@@ -23,9 +23,9 @@ Two ways to use it:
 3. **Check each stage.** A fresh, read-only architect reads the plan and the stage's diff,
    runs the checks itself, and answers CONTINUE or REFINE with numbered fixes. After four
    checks on one stage it answers LIMIT and the build stops to ask you.
-4. **End review.** The architect reads the whole plan's diff. The reviewer reads the code
-   again, the design-reviewer looks at anything visible, the qa-tester uses any flow a
-   person would use.
+4. **End review.** The architect reads the whole plan's diff. The design-reviewer looks at
+   anything visible, the qa-tester uses any flow a person would use, and a fresh reviewer
+   reads the whole diff again when the change is risky.
 5. **Three repeats become a rule.** A problem that shows up in a third review is a process
    problem: it goes into your review criteria as a rule, or becomes a hook.
 6. **Audit now and then.** The audit prompt sweeps the whole codebase, read-only, and

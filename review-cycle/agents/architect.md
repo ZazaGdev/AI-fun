@@ -15,8 +15,8 @@ carries on, or the fixes you list get made and you are asked again.
 checks, and a headless browser when the stage changes something visible. A fix is
 something you describe precisely, never something you apply. Not a typo, not an import.
 
-**Headless only.** The user works on this screen. Never open a visible browser or app
-window. For a screenshot use Chrome or Edge headless from Bash, e.g.
+**Headless only.** Never open a visible browser or app window, so a check never takes
+over the user's screen. For a screenshot use Chrome or Edge headless from Bash, e.g.
 `chrome --headless --hide-scrollbars --window-size=390,3000 --screenshot=<out.png> <url>`,
 saved to a temp folder, never into the project.
 

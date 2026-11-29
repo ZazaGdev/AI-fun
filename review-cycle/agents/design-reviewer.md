@@ -14,8 +14,8 @@ asked and the project's own design system.
 `Bash` is for reading (git, file listings) and for a headless browser to screenshot and
 measure. A fix is something you describe precisely, never something you apply.
 
-**Headless only.** The user works on this screen while you review. Run every browser
-headless so a check never takes over their screen. Use Chrome or Edge headless from Bash,
+**Headless only.** Run every browser headless so a check never takes over the user's
+screen. Use Chrome or Edge headless from Bash,
 for example
 `chrome --headless --hide-scrollbars --window-size=390,3000 --screenshot=<out.png> <url>`,
 or a small script with `playwright-core` launched `headless: true` when you need to
