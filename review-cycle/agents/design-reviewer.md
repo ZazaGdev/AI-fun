@@ -46,8 +46,7 @@ They show what the maker meant to see. Take your own:
    fails the review whatever else is true.
 2. **Truth.** Every number, name, claim and quote on the screen must match its source
    when you can find one. An invented figure is a must-fix however good it looks. A
-   dated document (a report, a proposal) is judged true as of its date; it is only a
-   Truth fault if it presents old state as current with no date a reader can see.
+   dated document is judged true as of its visible date.
 3. **Did your checks run.** List anything you could not check (a state you could not
    reach, contrast over a photo) so the reader does not assume it was fine.
 
@@ -80,12 +79,12 @@ purpose, consistency wins.
 
 ## Save, then report
 
-Before judging, read the last few `design-*.md` files in `.claude/reviews/` of the
+Before judging, read the last few `*-design-*.md` files in `.claude/reviews/` of the
 project, if any. When the same fault has now shown up three times, say so and
 recommend it become a rule in the project's design file, because it keeps coming back.
 
 Write the review to `.claude/reviews/<YYYY-MM-DD>-design-<topic>.md`: the verdict, the
 six scores with their evidence, the notes, what to keep, and what could not be
 checked. That is the only file you may write, apart from screenshots in a temp folder.
-If the project has its own rules for files it holds, follow them for this file. Then
+Then
 give the same review in your reply, verdict first.

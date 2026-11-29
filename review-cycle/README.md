@@ -61,19 +61,21 @@ Two ways to use it:
 
 - Reads your project's files, git history and its `.claude/` folder.
 - The reviewers write only their own review file in `.claude/reviews/`. The qa-tester
-  writes its reports under `docs/qa/`, and screenshots go to a temp folder. The build
+  writes its report and screenshots under `docs/qa/`; the other agents' screenshots go to
+  a temp folder. The build
   itself commits to your repo, and never pushes.
 - Sends nothing anywhere. The agents run headless browsers on your machine when a check
   needs one.
 
 The "reviewers write only their review file" limit is an instruction in each agent file.
 Claude Code does not enforce it. If you want it enforced, a PreToolUse hook can refuse any
-write by these agents outside `.claude/reviews/`.
+write by these agents outside `.claude/reviews/` (and `docs/qa/` for the qa-tester).
 
 ## Install
 
 ```sh
 git clone https://github.com/ZazaGdev/AI-fun.git
+mkdir -p ~/.claude/agents ~/.claude/skills
 cp AI-fun/review-cycle/agents/*.md ~/.claude/agents/
 cp -r AI-fun/review-cycle/skill ~/.claude/skills/review-cycle
 ```

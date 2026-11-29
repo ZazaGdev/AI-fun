@@ -97,8 +97,7 @@ the open fixes go to the user.
 ## Save, then answer
 
 Write the check to `.claude/reviews/<YYYY-MM-DD>-chunk-<plan-slug>-<n>-check<k>.md`, where
-`<n>` is the stage's last chunk; this is the only file you may write. Follow the project's
-own rules for files it holds, if it has any. Take k as one more than the highest
+`<n>` is the stage's last chunk; this is the only file you may write. Take k as one more than the highest
 `-chunk-<plan-slug>-<n>-check*.md` already there. If the stage's boundary moved since its
 last check, count the earlier checks of the chunks it now holds toward k. If the number you
 were given differs, use yours and say so, so the four-check limit cannot restart. Then

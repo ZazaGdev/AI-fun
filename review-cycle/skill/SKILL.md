@@ -51,7 +51,7 @@ and say which part, rather than working around it.
    the stage's commit range (`<first>..<last>` or one hash), the check number (1 for a
    first look) and, after a REFINE, the earlier check file. After the last stage also give
    it the whole plan's commit range and the "Later" lists of the earlier stages.
-   If the `architect` agent is not installed (agents load at session start), run a
+   If the `architect` agent is installed but not loaded yet (agents load at session start), run a
    general-purpose agent told to read `~/.claude/agents/architect.md` and follow it word
    for word.
 3. Commit the architect's check file (in `.claude/reviews/`), or name it to the next
@@ -74,7 +74,7 @@ with the reason, never as passed.
 When a separate builder agent does the building, each later stage gets a fresh builder,
 started with the plan path and the chunk to start at. It reads the plan and the commits
 rather than carrying the earlier stages' whole conversation. Fixes go to the builder that
-built the stage while it is under about 250K tokens of context; past that, a fresh builder
+built the stage while it is less than about two thirds of the way through its context window; past that, a fresh builder
 gets the plan path, the numbered fixes and the chunk they belong to. A session that builds
 its own plan just carries on.
 
