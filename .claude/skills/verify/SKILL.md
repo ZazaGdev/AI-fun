@@ -20,7 +20,7 @@ python "$S/repo/.claude/skills/verify/make_test_data.py" "$S"
 ```
 
 That makes `$S/home` (a fake home with one session log of 3 replies and one skill),
-`$S/empty-home`, and `$S/disk` (a small project with a `__pycache__` and a `node_modules`).
+`$S/empty-home`, and `$S/disk` (a small project folder to scan).
 
 Run every tool with the fake home: `USERPROFILE="$S/home" HOME="$S/home" python ...`.
 
@@ -39,17 +39,21 @@ Run the steps for each tool the change touches, plus step 5 always.
 3. **disk-cleanup**: `python -m unittest discover -s "$S/repo/disk-cleanup/tests"` ends in `OK`
    (one real Recycle Bin test skipped). Then
    `python "$S/repo/disk-cleanup/skill/scripts/disk_cleanup.py" scan "$S/disk" --out "$S/reports"`
-   first prints "Scanning" with the `$S/disk` folder and lists the cache folders. Should fail
-   safely: `clean "$S/reports/<scan-*.json>" --groups 1` without `--yes` moves nothing (the
-   folders are still there).
+   first prints "Scanning" with the `$S/disk` folder and ends "Nothing was removed". It finds
+   nothing there: the scratchpad is under AppData, which disk-cleanup never touches, so what
+   it finds is checked by the tests, which build a made-up PC. Should fail: `scan "$S/nope"`
+   exits 2 with "Not a folder", and `clean "$S/reports/<scan-*.json>" --groups 1` exits 2
+   with "Unknown group" and moves nothing.
 4. **review-cycle**: no code. Every file in `$S/repo/review-cycle/agents/` and
    `$S/repo/review-cycle/skill/SKILL.md` opens with `---`, has `name:` and `description:`,
-   and closes the frontmatter: `head -6` each and look.
-5. **Nothing private** (always): from the repo, this prints nothing.
+   and closes the frontmatter: `head -8` each and look.
+5. **Nothing private** (always): from the repo, these print nothing.
    ```
-   git grep -n -I -i -E "Users[\\\\/]+$USERNAME([\\\\/\"' ]|$)|$(git config user.email)|$(basename "$(dirname "$PWD")")" -- . ':!*.png'
+   git grep -n -I -E "Users[\\\\/]+$USERNAME([\\\\/\"' ]|$)" -- . ':!*.png'
+   git grep -n -I -i -F -e "$(git config user.email)" -e "$(basename "$(dirname "$PWD")")" -- . ':!*.png'
    ```
-   It looks for the real user folder, the git email and the folder this repo lives in. Also
+   They look for the real user folder (case-sensitive, so a short user name does not match
+   placeholders such as `c:\Users\x`), the git email and the folder this repo lives in. Also
    read any new screenshot or fixture for real names, paths or session content.
 6. Show the evidence: each command's last lines, and any screenshot path in full.
 
