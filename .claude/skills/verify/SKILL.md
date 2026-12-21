@@ -29,7 +29,7 @@ Run every tool with the fake home: `USERPROFILE="$S/home" HOME="$S/home" python 
 Run the steps for each tool the change touches, plus step 5 always.
 
 1. **api-bill**: `USERPROFILE="$S/home" HOME="$S/home" python "$S/repo/api-bill/skill/scripts/apibill.py" 24h`
-   prints a cost line for 3 replies and a card path under `$S/home/api-bill/` (it fetches the
+   prints a cost above $0.00 for 3 replies, no "Unpriced" line, and a card path under `$S/home/api-bill/` (it fetches the
    public pricing page; offline it says STALE). Should fail: the same with `$S/empty-home` exits
    with "No Claude Code usage found".
 2. **setup-map**: `USERPROFILE="$S/home" HOME="$S/home" python "$S/repo/setup-map/skill/scripts/setup_map.py" --out "$S/map.html"`

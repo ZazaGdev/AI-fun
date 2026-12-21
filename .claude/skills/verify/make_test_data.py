@@ -18,7 +18,7 @@ def write(rel, text):
 t = dt.datetime.now(dt.timezone.utc)
 write("home/.claude/projects/C--demo-app/s1.jsonl", "".join(
     json.dumps({"timestamp": (t - dt.timedelta(hours=i)).isoformat(), "requestId": f"r{i}",
-                "message": {"id": f"m{i}", "model": "claude-sonnet-4-5",
+                "message": {"id": f"m{i}", "model": "claude-sonnet-5-5",
                             "usage": {"input_tokens": 1000, "output_tokens": 500,
                                       "cache_read_input_tokens": 20000}}}) + "\n"
     for i in range(3)))
