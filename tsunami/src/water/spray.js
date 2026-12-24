@@ -5,7 +5,7 @@ import {
 import { STEP } from '../event/script.js';
 import { GRID } from '../ground/height.js';
 import { AMBIENT } from '../picture/sky.js';
-import { brokenAt, gridUv } from './shape.js';
+import { brokenAt, gridUv, landAt } from './shape.js';
 
 const FREE = 100000;
 // Kept apart for the walls, because the crests in the bay use up all others just before the front reaches the houses.
@@ -51,7 +51,7 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
     const fast = length(moving.zw).greaterThan(3.5).and(moving.y.greaterThan(0.25)).and(wild.z.greaterThan(0.4));
     const part = level.sub(here.x).div(max(tall, 0.2));
     const chance = hash(uint(j.mul(nx).add(i)).add(step.mul(7919)));
-    If(amount.greaterThan(0.3).and(tall.greaterThan(0.45)).and(part.greaterThan(0.55)).and(part.lessThan(1.01)).and(fast).and(chance.lessThan(tall.mul(0.12).mul(brokenAt(vec2(x, z)).mul(0.8).add(0.2)))), () => {
+    If(amount.greaterThan(0.3).and(tall.greaterThan(0.45)).and(part.greaterThan(0.55)).and(part.lessThan(1.01)).and(fast).and(chance.lessThan(tall.mul(mix(0.12, 0.4, landAt(x))).mul(brokenAt(vec2(x, z)).mul(0.8).add(0.2)))), () => {
       const k = atomicAdd(found.element(0), uint(1));
       If(k.lessThan(uint(SOURCES)), () => {
         source.element(k.mul(2)).assign(vec4(x, level, z, tall));
@@ -170,9 +170,12 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
         const at = a.xz.add(b.xy.mul(ahead)).add(side.mul(random(4).sub(0.5).mul(2.4)));
         const throwUp = random(6).pow(2.5).mul(sqrt(tall)).mul(mix(2.6, 3.4, torn)).add(mix(0.4, 1.5, torn));
         const burst = random(7).mul(0.65).add(0.7);
+        // In the streets the front runs faster than drops fly off a wave of its height, and would swallow them as they leave it.
+        const carried = length(texture(flow, gridUv(a.xz), 0).zw).mul(random(7).mul(0.3).add(1)).add(0.5);
+        const pace = mix(run.mul(burst), carried, landAt(a.x)).toVar();
         const wild = random(8).sub(0.5).mul(3.2);
         place.element(instanceIndex).assign(vec4(at.x, a.y.add(random(5).sub(0.45).mul(tall).mul(0.35).mul(float(1).sub(torn.mul(0.7)))), at.y, 1));
-        motion.element(instanceIndex).assign(vec4(b.x.mul(run).mul(burst).add(side.x.mul(wild)), throwUp, b.y.mul(run).mul(burst).add(side.y.mul(wild)), select(soft, random(9).mul(1.8).add(1), random(9).mul(0.9).add(0.45))));
+        motion.element(instanceIndex).assign(vec4(b.x.mul(pace).add(side.x.mul(wild)), throwUp, b.y.mul(pace).add(side.y.mul(wild)), select(soft, random(9).mul(1.8).add(1), random(9).mul(0.9).add(0.45))));
         });
       });
     });
@@ -231,8 +234,10 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
     const isSheet = shared.x.greaterThan(1.5);
     const isPuff = select(isSheet, 0, shared.x);
     const alpha = select(isSheet, veil, mix(bead, puff, isPuff)).mul(gap.div(select(isSheet, 0.55, mix(0.15, 1.1, isPuff))).saturate()).mul(smoothstep(0.3, 1.3, seen));
-    const mud = smoothstep(0.05, 0.8, shared.w).mul(smoothstep(0.45, 0.95, shared.y).mul(0.45).add(0.55));
-    const tint = mix(vec3(0.92, 0.95, 0.96), vec3(0.66, 0.57, 0.45), select(isSheet, shared.z.mul(0.35).add(0.72), mud));
+    // On land by its place, because a drop that flies ahead of the front is over ground where no mud has been yet.
+    const mud = smoothstep(0.05, 0.8, max(shared.w, landAt(world.x))).mul(smoothstep(0.45, 0.95, shared.y).mul(0.45).add(0.55));
+    const dirt = mix(vec3(0.66, 0.57, 0.45), vec3(0.42, 0.35, 0.27), landAt(world.x).mul(isPuff.oneMinus()));
+    const tint = mix(vec3(0.92, 0.95, 0.96), select(isSheet, vec3(0.66, 0.57, 0.45), dirt), select(isSheet, shared.z.mul(0.35).add(0.72), mud));
     const view = normalize(world.sub(cameraPosition));
     const forward = max(0, dot(view, sky.sunNode)).pow(4).mul(0.55);
     const lit = pmremTexture(environment, vec3(0, 1, 0), float(1)).mul(0.8 * AMBIENT).add(vec3(1, 0.94, 0.85).mul(sky.sunLight / Math.PI * 0.6).mul(forward.add(0.62)));
