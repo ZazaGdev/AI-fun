@@ -655,12 +655,11 @@ State of the second round:
   - no check: whether water looks like water is judged on stills. `--flicker` covers the motion of the wall.
   - Open, what still gives it away:
     - Close to fast water the glints are soft and a little hatched, because the smoothing over pictures smears what runs at 15 m/s.
-    - Foam on the piled up water is a net of thin lines with hard edges, a little like veins.
     - The middle of the wall is soft from 2 to 5 m: large round folds with little that is small on them.
 - Still open after 6b:
   - `--flicker` follows only 4 m of front in the street, so its 1.1 % says less than the numbers of the bay.
   - Some torn sheets look like small leaves when they fly close by.
-- Point 10: the first three of four lines are built, the foam at house fronts is open.
+- Point 10, the last flaws in the stills: built.
   - Black hole: fixed (`roofs.js`, `writer.js`, `buildings.js`). It was no water but the gable of a fallen timber house. `triangle` does not
     turn a face by its normal as `quad` does, so the gable at one end of every pitched roof was wound the wrong way round: black from
     inside, missing from outside. Five such holes were in the stills of six fallen houses, and standing houses were open under the roof
@@ -676,8 +675,10 @@ State of the second round:
     it is over 2 to 3 m deep or full of mud (the calm bay has muddy patches too), and not where a wave breaks. The flood on land is as it
     was. The wave at 40.4 s differs from point 9 by 2.60 of 255, two runs of the old code by 2.51; calm sea 0.21, drained bay 0.45.
     no check: whether brown water looks like sand is judged on stills.
+  - Foam at house fronts: fixed (`flood.js`, `piled`). Only on steep water behind the front, the net of the foam is mixed with its fine
+    grain and with broad noise, and its edge is soft and of uneven width. No more reads of textures than before.
+    no check: whether foam looks like veins is judged on stills.
   - Open:
-    - Foam on the water piled up at house fronts is a net of thin hard lines, like veins. Not begun.
     - At 120 s from high above, small light patches stay in the bay where waves break in the brown water.
     - The glitter of the sun on brown water now reaches out into the bay, seen from high above on the right.
     - Time on the card was not measured. A pixel pays for both shaders only in the band where the water turns brown.

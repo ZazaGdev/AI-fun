@@ -72,9 +72,13 @@ export function floodLook({ shape, chop, foam, sea, at, wall, skin, flow, fields
   const lain = smoothstep(0.12, 0.85, fields.x.mul(spots.mul(0.5).add(0.9)));
   const amount = max(mix(lain.mul(0.86), front, rolling), touching.mul(spots.mul(0.3).add(0.5))).saturate().toVar();
   const web = mix(spots.mul(0.25).add(0.44), streaks.x.mul(0.62).add(fine.x.mul(0.38)).sub(0.42).mul(evened).mul(1.25).add(0.44), max(at.trust, standing)).toVar();
-  const pattern = mix(web, clumps.y.mul(0.32).add(web.mul(0.72)), rolling).toVar();
+  // Blurred there, because on water piled up at a house the bare net of the foam is read as veins.
+  const piled = standing.mul(rolling.oneMinus()).toVar();
+  const ragged = web.mul(0.5).add(fine.y.sub(0.4).mul(0.5)).add(noise.r.mul(0.3)).add(0.23);
+  const pattern = mix(mix(web, ragged, piled), clumps.y.mul(0.32).add(web.mul(0.72)), rolling).toVar();
   const line = amount.oneMinus().mul(0.86).add(0.05);
-  const cover = smoothstep(line.sub(0.05), line.add(0.17), pattern).mul(smoothstep(0.02, 0.14, amount)).toVar();
+  const soft = piled.mul(spots.mul(0.3).add(0.2).saturate());
+  const cover = smoothstep(line.sub(soft.mul(0.5).add(0.05)), line.add(soft).add(0.17), pattern).mul(smoothstep(0.02, 0.14, amount)).toVar();
 
   const bubbles = streaks.zw.mul(0.03 / 9).add(fine.zw.mul(0.014 / 2.3)).add(clumps.zw.mul(0.1 / 27)).mul(cover).mul(smoothstep(45, 5, away)).mul(max(at.trust, standing));
   const tilted = normalize(base.sub(lifted).sub(vec3(slope.x, 0, slope.y).mul(max(0.25, base.y.abs())).mul(cover.mul(-0.5).add(1))).sub(vec3(bubbles.x, 0, bubbles.y)));
