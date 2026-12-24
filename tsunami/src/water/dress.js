@@ -1,6 +1,6 @@
 import { FloatType, HalfFloatType, StorageBufferAttribute } from 'three/webgpu';
 import {
-  Fn, If, dot, exp, float, globalId, int, ivec2, length, max, min, mix, select, smoothstep, storage, texture, textureLoad, textureStore, uniform, uvec2, vec2, vec4,
+  Fn, If, cos, dot, exp, float, globalId, int, ivec2, length, max, min, mix, select, sin, smoothstep, storage, texture, textureLoad, textureStore, uniform, uvec2, vec2, vec4,
 } from 'three/tsl';
 import { STEP } from '../event/script.js';
 import { NOTHING, createDrawn, field } from './drawn.js';
@@ -9,6 +9,7 @@ import { brokenAt } from './shape.js';
 /** Seconds after which the coordinates carried by the flow start again, so that they never stretch without end. */
 export const CARRY = 1.4;
 const BEAT = 8;
+const UNEVEN = 0.12;
 
 export function createDress(renderer, solver, solid, bodies) {
   const { nx, nz, dx, x0, z0, state } = solver;
@@ -50,7 +51,19 @@ export function createDress(renderer, solver, solid, bodies) {
 
     const size = vec2(nx, nz);
     const from = vec2(float(i), float(j)).add(0.5).sub(u.mul(STEP / dx)).div(size).toVar();
-    const old = texture(fields, from, 0).toVar();
+    const x = float(i).add(0.5).mul(dx).add(x0);
+    const z = float(j).add(0.5).mul(dx).add(z0);
+    // Eddies that travel with the water tear foam apart, because a patch that is only carried along keeps the straight edges of what
+    // made it. The speed of an eddy is the slope of one pattern turned by a right angle, so it gathers water nowhere.
+    const drift = texture(carry, from, 0).toVar();
+    const q = vec2(x, z).add(drift.xy).toVar();
+    const [a1, b1] = [q.x.mul(0.74).add(q.y.mul(0.41)), q.y.mul(0.83).sub(q.x.mul(0.36)).add(1.7)].map((v) => v.toVar());
+    const [a2, b2] = [q.x.mul(1.9).sub(q.y.mul(1.27)).add(0.6), q.y.mul(1.61).add(q.x.mul(1.13))].map((v) => v.toVar());
+    const eddy = vec2(sin(a1).mul(cos(b1)).add(sin(a2).mul(cos(b2)).mul(0.6)), cos(a1).mul(sin(b1)).negate().sub(cos(a2).mul(sin(b2)).mul(0.6))).toVar();
+    const patchy = sin(a1.add(b2.mul(0.5))).mul(sin(b1.sub(a2.mul(0.4)))).mul(0.5).add(0.5).toVar();
+    const torn = smoothstep(0.1, 0.6, texture(fields, from, 0).z).mul(min(speed.mul(0.16), 2.2)).toVar();
+    const foamFrom = from.sub(eddy.mul(torn).mul(STEP / dx).div(size)).toVar();
+    const old = texture(fields, foamFrom, 0).toVar();
     const step = vec2(1 / nx, 1 / nz);
     const near = texture(fields, from.add(step.mul(vec2(1.5, 0.5))), 0).add(texture(fields, from.sub(step.mul(vec2(1.5, 0.5))), 0))
       .add(texture(fields, from.add(step.mul(vec2(-0.5, 1.5))), 0)).add(texture(fields, from.sub(step.mul(vec2(-0.5, 1.5))), 0)).mul(0.25);
@@ -61,9 +74,7 @@ export function createDress(renderer, solver, solid, bodies) {
     const stirred = bodies.at(j.clamp(0, nz - 1).mul(nx).add(i.clamp(0, nx - 1))).toVar();
     const churn = breaking.mul(9).add(stirred.mul(4)).add(smoothstep(0.5, 3, shear).mul(1.3)).add(atWall.mul(smoothstep(0.5, 5, speed)).mul(2.5)).add(rough.mul(0.35));
     const turbulence = old.z.add(churn.mul(STEP).mul(float(1.15).sub(old.z).max(0))).mul(exp(float(-STEP).div(mix(2.4, 7, smoothstep(0.6, 4, speed)))));
-    const x = float(i).add(0.5).mul(dx).add(x0);
-    const z = float(j).add(0.5).mul(dx).add(z0);
-    const made = stirred.mul(3.2).add(breaking.mul(brokenAt(vec2(x, z)).mul(4.6).add(0.15))).add(smoothstep(0.8, 4, shear).mul(0.8)).add(atWall.mul(smoothstep(0.6, 4, speed)).mul(1.3)).add(smoothstep(0.35, 0.9, old.z).mul(0.12));
+    const made = stirred.mul(patchy.mul(1.3).add(0.35)).mul(3.2).add(breaking.mul(brokenAt(vec2(x, z)).mul(4.6).add(0.15))).add(smoothstep(0.8, 4, shear).mul(0.8)).add(atWall.mul(smoothstep(0.6, 4, speed)).mul(patchy.mul(1.1).add(0.3))).add(smoothstep(0.35, 0.9, old.z).mul(0.12));
     const life = mix(4, 6.5, smoothstep(0.4, 3, speed));
     const foam = old.x.add(made.mul(STEP).mul(float(1).sub(old.x).max(0))).mul(exp(float(-STEP).div(life)));
     const stir = smoothstep(1.6, 6, speed).mul(smoothstep(-130, -15, x).mul(0.9).add(0.03)).mul(float(1.4).div(max(h, 0.7))).add(smoothstep(-20, 70, x).mul(smoothstep(0.7, 2, speed)).mul(0.6));
@@ -76,7 +87,7 @@ export function createDress(renderer, solver, solid, bodies) {
     const cellAt = uvec2(globalId.xy);
     textureStore(fieldsNext, cellAt, kept(next)).toWriteOnly();
 
-    const moved = texture(carry, from, 0).sub(vec4(u, u).mul(STEP));
+    const moved = drift.sub(vec4(u, u).mul(STEP));
     textureStore(carryNext, cellAt, kept(select(vec4(fresh.xx, fresh.yy).greaterThan(0.5), moved, vec4(0)))).toWriteOnly();
 
     const was = textureLoad(marks, ivec2(i, j)).toVar();
@@ -85,7 +96,16 @@ export function createDress(renderer, solver, solid, bodies) {
     const slow = (seconds) => mix(1, Math.exp((-STEP * BEAT) / seconds), beat);
     // Rises over about two seconds, because a splash of one moment leaves no tide mark.
     const reached = max(was.x, level.sub(1.2));
-    const highest = select(h.greaterThan(0.08).and(level.greaterThan(was.x)), mix(reached, level, beat.mul((STEP * BEAT) / 2)), was.x);
+    const risen = select(h.greaterThan(0.08).and(level.greaterThan(was.x)), mix(reached, level, beat.mul((STEP * BEAT) / 2)), was.x).toVar();
+    // Evened out where it is steeper than UNEVEN, because a splash lifts one cell metres over the next and a wall then shows its mark in
+    // stairs as wide as a cell. Only while there is water, so that a mark which has dried stays where it is.
+    const pull = float(0).toVar();
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b], k) => {
+      const next = textureLoad(marks, ivec2(i.add(a).clamp(0, nx - 1), j.add(b).clamp(0, nz - 1))).x.sub(risen).toVar();
+      const joined = next.greaterThan(-9).and(around[k].w.sub(me.w).abs().lessThan(1.5));
+      pull.addAssign(select(joined, next.sub(next.clamp(-UNEVEN, UNEVEN)), 0));
+    });
+    const highest = select(risen.greaterThan(-10).and(h.greaterThan(0.08)), risen.add(pull.mul(0.2)), risen);
     const wetness = select(h.greaterThan(0.015), 1, was.y.mul(slow(38)));
     const silt = was.z.add(select(wet, old.y.mul(beat).mul(STEP * BEAT).mul(0.09).mul(smoothstep(6, 0.8, speed).mul(0.8).add(0.2)), 0)).min(1);
     const scum = max(was.w.mul(slow(25)), select(h.lessThan(0.12).and(wet), old.x, 0));

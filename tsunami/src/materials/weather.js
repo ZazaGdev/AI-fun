@@ -2,6 +2,24 @@ import { abs, float, max, mix, select, smoothstep, step, texture, vec2, vec3 } f
 import { MUD_COLOR, soak } from './library.js';
 import { gridUv } from './ground-material.js';
 
+// Over eight metres of wall, because the highest splash differs from cell to cell and standing water does not. A place far above or
+// below the others counts less and less and is never left out at once: with a limit the mark got a step wherever one place more came in.
+const ALONG = [-3.8, -1.9, 1.9, 3.8];
+const APART = 2.5;
+export function highestAt(dress, place, beside, own) {
+  const seen = smoothstep(-6, -3, own).toVar();
+  const from = max(own, -3).toVar();
+  let [sum, count] = [from.mul(seen), seen];
+  for (const away of ALONG) {
+    const near = texture(dress.marks, gridUv(place.add(beside.mul(away))), 0).x.toVar();
+    const off = near.sub(from).div(APART);
+    const share = smoothstep(-6, -3, near).mul(1 - (away / 4.8) ** 2).div(off.mul(off).add(1)).toVar();
+    sum = sum.add(near.mul(share));
+    count = count.add(share);
+  }
+  return select(own.greaterThan(-10), sum.div(count.max(0.001)), -20).toVar();
+}
+
 // One function for walls, cars, boats and leaves, because their tide marks have to meet at the same line.
 export function weathered({ dress, chop }, { p, n, color, rough, hold = 1, reach = 0.9, own = null }) {
   const place = p.xz.add(n.xz.mul(reach)).toVar();
@@ -9,15 +27,7 @@ export function weathered({ dress, chop }, { p, n, color, rough, hold = 1, reach
   const byZ = step(abs(n.z), abs(n.x)).toVar();
   const across = mix(p.x, p.z, byZ).toVar();
   const beside = mix(vec2(1, 0), vec2(0, 1), byZ).toVar();
-  // Read over nine metres of wall, because the highest splash differs from cell to cell and standing water does not.
-  let [sum, count] = [marks.x.mul(step(-10, marks.x)), step(-10, marks.x)];
-  for (const away of [-4.5, -2, 2, 4.5]) {
-    const near = texture(dress.marks, gridUv(place.add(beside.mul(away))), 0).x;
-    const counts = step(-10, near).mul(step(abs(near.sub(marks.x)), 1.6));
-    sum = sum.add(near.mul(counts));
-    count = count.add(counts);
-  }
-  const highest = select(marks.x.greaterThan(-10), sum.div(count.max(1)), -20).toVar();
+  const highest = highestAt(dress, place, beside, marks.x);
   const flat = vec2(across, p.y);
   const patchy = texture(chop, flat.div(17)).r.mul(0.5).add(0.5).saturate().toVar();
   const fine = texture(chop, flat.div(1.9)).a.toVar();

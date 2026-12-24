@@ -1,6 +1,6 @@
 import { StorageBufferAttribute } from 'three/webgpu';
 import { Fn, float, globalId, int, select, storage, texture, uniform, vec2, vec4 } from 'three/tsl';
-import { GRID } from '../ground/height.js';
+import { GRID, WALL_X, isMouth } from '../ground/height.js';
 import { SOFT_REACH } from './drawn.js';
 import { gridUv } from './shape.js';
 
@@ -60,6 +60,21 @@ export function createDrawnCheck(renderer, { shape, sim }) {
     });
   }
 
+  // The mean along the shore of how much higher the drawn water stands one metre further in, because a single place says nothing
+  // among the waves and a line across the whole flood is what one sees from above.
+  const lineAtWall = (data) => {
+    const i = Math.round((WALL_X - x0) / dx);
+    let [sum, count] = [0, 0];
+    for (let j = 0; j < nz; j++) {
+      const z = z0 + (j + 0.5) * dx;
+      const [a, b] = [(j * nx + i - 2) * 4, (j * nx + i) * 4];
+      if (Math.abs(z) > 110 || isMouth(WALL_X, z, 3) || data[a + 1] < 2 || data[b + 1] < 2) continue;
+      sum += data[b] - data[a];
+      count++;
+    }
+    return count > 100 ? sum / count : 0;
+  };
+
   const check = async () => {
     renderer.compute(read);
     const data = new Float32Array(await renderer.getArrayBufferAsync(attribute));
@@ -74,7 +89,7 @@ export function createDrawnCheck(renderer, { shape, sim }) {
       }
       if (mean < 999 && drawn - mean > worst.stand) Object.assign(worst, { stand: drawn - mean, standAt: at(), standIn: { drawn, depth, level, mean } });
     }
-    return worst;
+    return { ...worst, line: lineAtWall(data) };
   };
   return Object.assign(check, { frontIn });
 }

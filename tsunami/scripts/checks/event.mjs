@@ -17,6 +17,7 @@ export async function checkEvent() {
       const drawn = [];
       const eye = { x: 117.5, z: 1.5, past: -99, early: null, covered: false };
       const hut = { young: 0, fell: null };
+      const marks = [];
       const cars = { seen: 0, over: 0, worst: '' };
       for (let time = 1; time <= 210; time++) {
         await t.runTo(time);
@@ -44,6 +45,7 @@ export async function checkEvent() {
           cars.seen++;
           if (tilt > 60) { cars.over++; cars.worst = `one at ${at.map((n) => n.toFixed(1))} leans by ${tilt.toFixed(0)} degrees after ${time} s`; }
         }
+        if (time === 60 || time === 79 || time === 150) marks.push({ time, ...(await t.markSteps()) });
         if (time === 47) {
           const drops = await t.fromWalls();
           for (let k = 0; k < drops.length; k += 4) if (drops[k + 3] > 0.8 && Math.abs(drops[k] - 40) < 6 && Math.abs(drops[k + 2] + 14.5) < 6) hut.young++;
@@ -64,9 +66,9 @@ export async function checkEvent() {
           t.view('beach');
         }
       }
-      return { seen, drawn, cars, eye, hut, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
+      return { seen, drawn, cars, eye, hut, marks, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
     });
-    const { seen, drawn, road, bodies, log, hanging } = result;
+    const { seen, drawn, road, bodies, log, hanging, marks } = result;
     const lowest = Math.min(...seen.map((s) => s.lowest));
     const broken = seen.reduce((sum, s) => sum + s.broken, 0) + bodies.reduce((sum, s) => sum + s.broken, 0);
     const [deepestAt, deepest] = road.reduce((a, b) => (b[1] > a[1] ? b : a));
@@ -81,6 +83,10 @@ export async function checkEvent() {
     console.log(`  shore road after the drain: ${road.at(-1)[1].toFixed(2)} m at ${road.at(-1)[0]} s; over 4 m for ${road.filter(([, d]) => d > 4).length} s, over 2 m for ${road.filter(([, d]) => d > 2).length} s`);
     report('drawn water over the solver', rise.rise <= 1.2, `at most ${rise.rise.toFixed(2)} m higher, at ${rise.riseAt?.join(', ')} after ${rise.time} s (1.2 allowed; if more, lower RISE in shape.js)`);
     report('no water standing up at walls', stand.stand <= 1.2, `at most ${stand.stand.toFixed(2)} m over the water around it, at ${stand.standAt?.join(', ')} after ${stand.time} s (1.2 allowed; if more, lower STAND_UP in drawn.js)`);
+    const step = most(drawn, (d) => d.line);
+    report('no line over the sea wall', step.line <= 0.45, `one metre further in over the edge of the promenade the drawn water stands at most ${step.line.toFixed(2)} m higher, mean along the shore after ${step.time} s (0.45 allowed; it was a straight line across the flood at 1 m; if more, look at bank in drawn.js)`);
+    const marked = most(marks, (m) => m.over / Math.max(1, m.seen));
+    report('no stairs in the wet mark', marks.every((m) => m.seen > 2000) && marked.over / marked.seen <= 0.005, `${percent(marked.over / marked.seen)} of ${marked.seen} places along the walls have a step over 0.15 m in 0.1 m after ${marked.time} s (0.5 % allowed), the largest ${marked.step.toFixed(2)} m at ${marked.at?.map((v) => v.toFixed(1)).join(', ')}; if more, look at UNEVEN in dress.js and highestAt in weather.js`);
     const { strain, cars, eye, hut } = result;
     report('the front is not hollow', eye.past > 1.5 && eye.covered && eye.early > -0.6, `with the front ${eye.past.toFixed(1)} m past an eye in the street the picture is ${eye.covered ? 'brown' : 'still that of dry air'}, and it turned with the front at ${eye.early?.toFixed(1)} m (brown wanted, and not from more than 0.6 m before the front; if not, look at REACH in src/water/cover.js)`);
     report('no spray from a hut under water', hut.fell !== null && hut.fell < 46.7 && hut.young <= 100, `${hut.young} new drops at 47 s where the hut at x = 40, z = -14.5 stood, which fell at ${hut.fell?.toFixed(1)} s (100 allowed, and it has to fall before 46.7 s or this says nothing; if more, look at throws in src/water/spray.js, which stood there as a box of spray)`);

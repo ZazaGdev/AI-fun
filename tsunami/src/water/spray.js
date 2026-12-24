@@ -143,8 +143,11 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
       const up = random(17).pow(1.4).mul(tongue.mul(0.9).add(0.35)).mul(out.mul(-0.55).add(1)).mul(c0.y).mul(select(soft, 0.6, 1)).add(0.8);
       const outwards = way.mul(out).mul(tongue.mul(3.5).add(2)).add(b0.xy.mul(random(16).mul(1.1).add(0.35)));
       const at = a0.xz.add(way.mul(out).mul(vec2(a0.w, b0.z)).mul(0.42)).toVar();
-      const y = a0.y.add(random(14).sub(0.8).mul(b0.w).mul(0.45)).max(texture(flow, gridUv(at), 0).x.add(0.1));
-      place.element(instanceIndex).assign(vec4(at.x, y, at.y, 1));
+      const y = a0.y.add(random(14).sub(0.8).mul(b0.w).mul(0.45)).toVar();
+      const over = texture(flow, gridUv(at), 0).x.add(0.1).toVar();
+      // What breaks deep under water throws little up, or the sea wall leaves a grey belt of mist along the whole front.
+      const starts = random(20).lessThan(exp(max(0, over.sub(y)).mul(-0.6)).mul(b0.w.div(2.5).min(1)));
+      place.element(instanceIndex).assign(vec4(at.x, max(y, over), at.y, select(starts, 1, 0)));
       motion.element(instanceIndex).assign(vec4(outwards.x, up, outwards.y, select(soft, random(19).mul(2.6).add(1.6), random(19).mul(1).add(0.7).add(select(isTorn, SHEET, 0)))));
     }).ElseIf(instanceIndex.greaterThanEqual(uint(FREE)), () => {
       const walls = atomicLoad(found.element(1)).min(uint(WALLS)).toVar();

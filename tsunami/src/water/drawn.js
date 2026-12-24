@@ -31,7 +31,9 @@ export function createDrawn({ solver, cell, fields, solid, flow, flowNext }) {
       const c = cell(i.add(a), j.add(b)).toVar();
       const wall = isSolid(i.add(a), j.add(b));
       const share = select(wall.or(c.x.lessThan(0.05)), 0, 0.25);
-      sum.addAssign(vec4(c.x.add(c.w).mul(share), share, select(wall, 0.25, 0), 0));
+      const bank = float(0).toVar();
+      for (const [p, q] of [[1, 0], [0, 1]]) bank.addAssign(select(wall.or(isSolid(i.add(a + p), j.add(b + q))), 0, smoothstep(0.35, 0.8, cell(i.add(a + p), j.add(b + q)).w.sub(c.w).abs())));
+      sum.addAssign(vec4(c.x.add(c.w).mul(share), share, select(wall, 0.25, 0), bank.min(1)));
     }
     textureStore(broad, uvec2(globalId.xy), sum).toWriteOnly();
   })().compute(halves, [8, 8]);
@@ -58,6 +60,10 @@ export function createDrawn({ solver, cell, fields, solid, flow, flowNext }) {
     const level = me.x.add(me.w).toVar();
     const around = texture(broad, vec2(globalId.xy).add(0.5).div(vec2(nx, nz)), 0).toVar();
     const mean = select(around.y.greaterThan(0.01), around.x.div(max(around.y, 0.01)), level).toVar();
+    // Evened out, because the solver lifts deep water over a step of the ground such as the sea wall within one cell. Real water
+    // needs metres for it, and drawn as it is the step was a straight line across the whole flood.
+    const bank = smoothstep(0.03, 0.14, around.w).mul(smoothstep(0.6, 1.4, me.x)).mul(smoothstep(0.02, 0, around.z)).toVar();
+    level.assign(mix(level, mean, bank));
     const x = float(i).add(0.5).mul(dx).add(x0);
     const held = max(smoothstep(15, 55, x), smoothstep(0, 0.12, around.z)).toVar();
     const over = max(0, level.sub(mean).sub(STAND_UP / 2)).toVar();

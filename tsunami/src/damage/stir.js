@@ -4,6 +4,10 @@ import { GRID } from '../ground/height.js';
 
 const [MOST, SIDE] = [64, 24];
 const { nx, nz, dx, x0, z0 } = GRID;
+// In kg: lighter things churn less, because the current takes them along before they can hold it up. By their size alone the
+// parasols and sunbeds on the beach, set out in rows, turned into two white rectangles of foam as soon as the front was over them.
+const CHURNS = 160;
+export const churnOf = (mass, pace) => Math.min(1, pace / 3) * Math.min(1, mass / CHURNS);
 
 export function createStir(renderer) {
   const attribute = new StorageBufferAttribute(new Uint32Array(nx * nz), 1);
@@ -49,9 +53,10 @@ export function createStir(renderer) {
         if (!here) continue;
         const [u, w] = [here.u - b.speed[0], here.w - b.speed[2]];
         const pace = Math.hypot(u, w);
-        if (pace < 0.4) continue;
+        const churn = churnOf(b.mass, pace);
+        if (pace < 0.4 || churn < 0.03) continue;
         places.array[k].set(b.at[0], b.at[2], Math.hypot(b.size[0], b.size[2]) * 0.42, Math.min(b.size[0], b.size[2]) / 2);
-        pushes.array[k++].set(u / pace, w / pace, Math.min(1, pace / 3), 0);
+        pushes.array[k++].set(u / pace, w / pace, churn, 0);
       }
       for (let n = k; n < MOST; n++) pushes.array[n].set(0, 0, 0, 0);
       if (k) renderer.compute(splash);

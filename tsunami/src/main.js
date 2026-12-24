@@ -21,6 +21,7 @@ import { createBar } from './ui/bar.js';
 import { bakeChop, bakeFoam, createSeaTiles } from './water/bake.js';
 import { createCover } from './water/cover.js';
 import { createDrawnCheck } from './water/drawn-check.js';
+import { createWeatherCheck } from './materials/weather-check.js';
 import { createShape } from './water/shape.js';
 import { createSim } from './water/sim.js';
 import { createSpray } from './water/spray.js';
@@ -101,6 +102,7 @@ async function start() {
   const damage = createDamage(RAPIER, { sim, city, buildings, rubbish, stir, spray });
 
   const drawn = createDrawnCheck(renderer, { shape, sim });
+  const marksOn = createWeatherCheck(renderer, { dress, buildings });
   const hanging = createHangCheck({ scene, damage, sim });
 
   const clock = createClock({
@@ -189,7 +191,7 @@ async function start() {
     stats: () => ({ time: clock.time, paused: clock.paused, scale: scale.value, size: [canvas.width, canvas.height] }),
     covered: async () => new Float32Array(await renderer.getArrayBufferAsync(picture.covered))[0] > 0.5,
     fromWalls: async () => new Float32Array(await renderer.getArrayBufferAsync(spray.attributes.places)).subarray(spray.heldFrom * 4),
-    drawn, hanging, measure: sim.measure, roadDepth: sim.roadDepth,
+    drawn, hanging, markSteps: () => marksOn((id) => damage.log.some((one) => one.id === id)), measure: sim.measure, roadDepth: sim.roadDepth,
     async buffers() {
       const { places, motions } = spray.attributes;
       const small = {};
