@@ -58,7 +58,7 @@ export function createDress(renderer, solver, solid, bodies) {
     const rough = smoothstep(2, 9, speed).mul(smoothstep(0.02, 0.3, h));
     const stirred = bodies.at(j.clamp(0, nz - 1).mul(nx).add(i.clamp(0, nx - 1))).toVar();
     const churn = breaking.mul(9).add(stirred.mul(4)).add(smoothstep(0.5, 3, shear).mul(1.3)).add(atWall.mul(smoothstep(0.5, 5, speed)).mul(2.5)).add(rough.mul(0.35));
-    const turbulence = old.z.add(churn.mul(STEP).mul(float(1.15).sub(old.z).max(0))).mul(exp(float(-STEP).div(mix(1.6, 5, smoothstep(1, 5, speed)))));
+    const turbulence = old.z.add(churn.mul(STEP).mul(float(1.15).sub(old.z).max(0))).mul(exp(float(-STEP).div(mix(2.4, 7, smoothstep(0.6, 4, speed)))));
     const x = float(i).add(0.5).mul(dx).add(x0);
     const z = float(j).add(0.5).mul(dx).add(z0);
     const made = stirred.mul(3.2).add(breaking.mul(brokenAt(vec2(x, z)).mul(4.6).add(0.15))).add(smoothstep(0.8, 4, shear).mul(0.8)).add(atWall.mul(smoothstep(0.6, 4, speed)).mul(1.3)).add(smoothstep(0.35, 0.9, old.z).mul(0.12));
@@ -82,7 +82,7 @@ export function createDress(renderer, solver, solid, bodies) {
     const reached = max(was.x, level.sub(1.2));
     const highest = select(h.greaterThan(0.08).and(level.greaterThan(was.x)), mix(reached, level, STEP / 2), was.x);
     const wetness = select(h.greaterThan(0.015), 1, was.y.mul(Math.exp(-STEP / 38)));
-    const silt = was.z.add(select(wet, old.y.mul(STEP).mul(0.035).mul(smoothstep(4, 0.5, speed)), 0)).min(1);
+    const silt = was.z.add(select(wet, old.y.mul(STEP).mul(0.09).mul(smoothstep(5, 0.8, speed)), 0)).min(1);
     const scum = max(was.w.mul(Math.exp(-STEP / 25)), select(h.lessThan(0.12).and(wet), old.x, 0));
     textureStore(marksNext, cellAt, mix(vec4(highest, wetness, silt, scum), vec4(NOTHING, select(h.greaterThan(0.015), 1, 0), 0, 0), clear)).toWriteOnly();
   })().compute(whole, [8, 8]);

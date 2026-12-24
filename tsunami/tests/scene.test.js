@@ -27,7 +27,7 @@ describe('ground', () => {
   });
 
   it('has kerbs and is the same on every call', () => {
-    expect(groundHeight(SHORE_ROAD.from - 0.1, 9) - groundHeight(SHORE_ROAD.from + 0.1, 9)).toBeCloseTo(KERB, 1);
+    expect(groundHeight(SHORE_ROAD.to + 0.1, 9) - groundHeight(SHORE_ROAD.to - 0.1, 9)).toBeCloseTo(KERB, 1);
     for (let k = 0; k < 200; k++) {
       const [x, z] = [GRID.x0 + k * 4.3, -290 + k * 2.9];
       expect(Number.isFinite(groundHeight(x, z))).toBe(true);

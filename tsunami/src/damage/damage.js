@@ -330,7 +330,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
       bodies.step(time);
       for (const b of bodies.list) if (b.awake) for (const o of b.parts) {
         const by = spun(b.turn, o.by);
-        if (b.touched && b.wet > 0.25 && (b.muddy ?? 0) < 1) {
+        if (b.touched && b.wet > (b.kind === 'tree' ? 0.03 : 0.25) && (b.muddy ?? 0) < 1) {
           b.muddy = Math.min(1, (b.muddy ?? 0) + STEP / 9);
           pieces.soil(o.id, Math.max(b.muddy, KNOCKED.has(pieces.list[o.id].kind) ? 0.3 : 0));
           if (b.kind === 'car' && b.muddy > 0.2 && seeded(o.id, 31) < 0.6) pieces.setState(o.id, BROKEN);

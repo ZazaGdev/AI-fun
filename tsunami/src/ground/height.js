@@ -14,8 +14,12 @@ export const STREET_STEP = 60;
 export const STREET_HALF = 4;
 export const CROSS_STREETS = [134, 194, 254, 314, 374].map((x) => ({ from: x - 3.5, to: x + 3.5 }));
 
-export const CITY_TOP = 11.5;
-export const cityHeight = (x) => mix(WALL_TOP, CITY_TOP, clamp((x - WALL_X) / (CITY_END - WALL_X), 0, 1));
+export const CITY_TOP = 16;
+const UPHILL = { x: 134, y: 4.4 };
+// Steeper from the first cross street on, because on one gentle slope the flood ran 250 m inland and could not drain in time.
+const evenSlope = (x) => (x < UPHILL.x ? mix(WALL_TOP, UPHILL.y, clamp((x - WALL_X) / (UPHILL.x - WALL_X), 0, 1)) : mix(UPHILL.y, CITY_TOP, clamp((x - UPHILL.x) / (CITY_END - UPHILL.x), 0, 1)));
+// The promenade meets the shore road without a step, because behind a kerb the road stayed a pond until the end.
+export const cityHeight = (x) => (x < SHORE_ROAD.from && x > WALL_X ? mix(WALL_TOP, evenSlope(SHORE_ROAD.from) - KERB, (x - WALL_X) / (SHORE_ROAD.from - WALL_X)) : evenSlope(x));
 
 const nearestStreet = (z) => z - Math.round(z / STREET_STEP) * STREET_STEP;
 

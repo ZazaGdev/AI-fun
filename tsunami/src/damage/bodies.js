@@ -154,7 +154,8 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
           b.body.setLinvel({ x: b.speed[0], y: 0, z: b.speed[2] }, true);
         }
         // Parts are set free inside walls, and the push out of them would otherwise throw them over the roofs.
-        if (b.speed[1] > 2 && !HEAVIES.has(b.kind)) { b.speed[1] = 2; b.body.setLinvel({ x: b.speed[0], y: 2, z: b.speed[2] }, true); }
+        const highest = HEAVIES.has(b.kind) && b.wet > 0.08 ? 7 : 2;
+        if (b.speed[1] > highest) { b.speed[1] = highest; b.body.setLinvel({ x: b.speed[0], y: highest, z: b.speed[2] }, true); }
         const pace = Math.hypot(...b.speed);
         if (pace > FASTEST) {
           for (let k = 0; k < 3; k++) b.speed[k] *= FASTEST / pace;

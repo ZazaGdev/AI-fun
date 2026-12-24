@@ -66,7 +66,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const ripple = texture(sea.textures[1], here.div(4.9).add(0.37)).yz.mul(calm.mul(0.4).add(0.12).add(land.mul(0.13)).add(rough.mul(0.9))).mul(smoothstep(70, 8, away));
   slope = slope.add(ripple).mul(mix(1, smoothstep(0, 0.45, flow.y).mul(0.9).add(0.1), land));
   // A film of a few millimetres is wet ground and not water: drawn as water it mirrors the sky like foil.
-  const film = mix(1, smoothstep(0.015, 0.06, flow.y), land).toVar();
+  const film = mix(1, smoothstep(0.02, 0.12, flow.y), land).toVar();
   const resting = land.mul(max(smoothstep(1.9, 0.4, speed), smoothstep(1.3, 0.5, flow.y).mul(float(1).sub(fields.w)))).toVar();
   const chopSlope = (tile, height, shift) => shape.along(chop, at, tile, null, shift).yz.mul(height / tile).mul(at.trust);
   const wild = rough.add(breaking.mul(brokenAt(here).mul(0.3).add(0.05))).toVar();
@@ -100,7 +100,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
 
   // Silt scatters the light below the surface, so muddy chop looks soft and dull where clear water would glitter.
   const silty = mud.mul(smoothstep(0.1, 0.45, rough.add(land.mul(0.12)))).toVar();
-  slope = slope.mul(silty.mul(-0.42).add(1));
+  slope = slope.mul(silty.mul(-0.22).add(1));
   const base = normalize(bent).toVar();
   // Light scatters inside foam and fills its hollows, so foam takes much less of the bumps than bare water.
   const tilted = normalize(base.add(vec3(0, cover.mul(0.5), 0)).sub(vec3(slope.x, 0, slope.y).mul(max(0.25, base.y.abs())).mul(float(1).sub(cover.mul(0.55))))).toVar();
@@ -155,7 +155,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     });
 
     const around = pmremTexture(environment, normalize(mix(normal, vec3(0, 1, 0), silty.mul(0.6))), float(1)).mul(AMBIENT).toVar();
-    const body = mix(CLEAR_BODY, FLOOD_BODY.mul(mix(mix(0.72, 0.5, resting), 1.12, clumps.mul(0.42).add(tufts.mul(0.2)).add(0.5).saturate())), mud).toVar();
+    const body = mix(CLEAR_BODY, FLOOD_BODY.mul(mix(mix(0.6, 0.5, resting), 1.2, clumps.mul(0.42).add(tufts.mul(0.2)).add(0.5).saturate())), mud).toVar();
     const froth = mix(FOAM_CLEAN, FOAM_DIRTY, mud.mul(0.85)).mul(hollow);
     const covered = cover.mul(edge).toVar();
     const albedo = mix(body.mul(float(1).sub(passing)), froth, covered);

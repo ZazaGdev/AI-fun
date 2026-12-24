@@ -94,7 +94,7 @@ export function createShape({ dress, chop, sea }) {
   const calmOf = (depth, fields) => smoothstep(0.1, 2.4, depth).mul(float(1).sub(fields.z).max(0)).mul(float(1).sub(fields.y.mul(0.8)));
   const roughOf = (flow, fields) => {
     const speed = length(flow.zw);
-    return min(0.62, speed.mul(0.018).add(fields.z.mul(0.3))).mul(smoothstep(0, 0.9, flow.y));
+    return min(0.62, speed.mul(mix(0.018, 0.034, fields.y)).add(fields.z.mul(0.3))).mul(smoothstep(0, 0.9, flow.y));
   };
 
   const surface = (xz, cell) => {

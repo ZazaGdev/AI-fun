@@ -66,7 +66,7 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
       const strikes = wall.greaterThan(0.5).or(wall.greaterThan(0.1).and(moving.y.greaterThan(1.3)));
       // Only while the step stands out of the water, because the sea wall throws it up at the first blow and never again.
       const hits = ahead.w.sub(own).greaterThan(0.75).and(ahead.x.add(ahead.w).greaterThan(moving.x.sub(0.35))).and(ahead.x.lessThan(0.7));
-      If(hits.or(strikes).and(chance.lessThan(pace.sub(2.4).mul(0.16))), () => {
+      If(hits.or(strikes).and(chance.lessThan(pace.sub(3).mul(0.3))), () => {
         const k = atomicAdd(found.element(0), uint(1));
         If(k.lessThan(uint(SOURCES)), () => {
           source.element(k.mul(2)).assign(vec4(vec3(x, moving.x, z).add(vec3(heading.x, 0, heading.y).mul(0.7)), pace.negate()));
@@ -108,7 +108,7 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
         If(a.w.lessThan(0), () => {
           const side = vec2(b.y.negate(), b.x);
           const at = a.xz.add(side.mul(random(4).sub(0.5).mul(1.3)));
-          const up = tall.mul(random(6).pow(1.7).mul(1.35).add(0.35)).min(15);
+          const up = tall.mul(random(6).pow(1.6).mul(1.6).add(0.4)).min(16);
           const back = random(7).mul(1.9).add(0.3).negate();
           const wild = random(8).sub(0.5).mul(tall.mul(0.85));
           place.element(instanceIndex).assign(vec4(at.x, a.y.add(random(5).sub(0.3).mul(0.7)), at.y, 1));
