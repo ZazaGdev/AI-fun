@@ -1,0 +1,81 @@
+import { Color, DataTexture, EquirectangularReflectionMapping, FloatType, LinearFilter, RGBAFormat, RepeatWrapping, Vector3 } from 'three/webgpu';
+import { cameraPosition, equirectUV, float, fog, mix, normalWorldGeometry, normalize, positionWorld, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+
+const SUN_AZIMUTH = Math.PI + 0.72;
+const SUN_TO_SKY = 4.6;
+const SUN_CAP = 24;
+const GROUND_BOUNCE = [0.16, 0.145, 0.12];
+
+function readSky({ data, width, height }) {
+  const light = (k) => data[k] + data[k + 1] + data[k + 2];
+  let brightest = 0;
+  for (let k = 0; k < data.length; k += 4) if (light(k) > light(brightest)) brightest = k;
+  const row = Math.floor(brightest / 4 / width);
+  const column = (brightest / 4) % width;
+  const elevation = Math.PI / 2 - ((row + 0.5) / height) * Math.PI;
+  const shift = Math.round(((SUN_AZIMUTH / (2 * Math.PI) + 0.5) % 1) * width) - column;
+  const turned = new Float32Array(data.length);
+  const up = [0, 0, 0];
+  const rim = [0, 0, 0];
+  let rimCount = 0;
+  for (let j = 0; j < height; j++) {
+    const angle = Math.PI / 2 - ((j + 0.5) / height) * Math.PI;
+    const share = Math.cos(angle) * (Math.PI / height) * ((2 * Math.PI) / width);
+    for (let i = 0; i < width; i++) {
+      const from = (j * width + i) * 4;
+      const to = (j * width + ((i + shift + width * 2) % width)) * 4;
+      for (let c = 0; c < 3; c++) {
+        const value = Math.min(SUN_CAP, data[from + c]);
+        turned[to + c] = value;
+        if (angle > 0) up[c] += value * Math.sin(angle) * share;
+        if (angle > 0.01 && angle < 0.07) rim[c] += value;
+      }
+      if (angle > 0.01 && angle < 0.07) rimCount++;
+      turned[to + 3] = 1;
+    }
+  }
+  return { turned, elevation, up, rim: rim.map((v) => v / rimCount) };
+}
+
+export async function createSky(url) {
+  const loaded = await new HDRLoader().setDataType(FloatType).loadAsync(url);
+  const { width, height } = loaded.image;
+  const { turned, elevation, up, rim } = readSky(loaded.image);
+  const lit = turned.slice();
+  const bright = (up[0] + up[1] + up[2]) / 3;
+  for (let j = Math.floor(height / 2); j < height; j++) {
+    const blend = Math.min(1, (j - height / 2) / (height * 0.04));
+    for (let i = 0; i < width; i++) {
+      for (let c = 0; c < 3; c++) {
+        const k = (j * width + i) * 4 + c;
+        lit[k] = lit[k] * (1 - blend) + blend * GROUND_BOUNCE[c] * bright * (1 + SUN_TO_SKY * 0.6) / Math.PI;
+      }
+    }
+  }
+  const make = (data) => {
+    const made = new DataTexture(data, width, height, RGBAFormat, FloatType);
+    Object.assign(made, { mapping: EquirectangularReflectionMapping, magFilter: LinearFilter, minFilter: LinearFilter, wrapS: RepeatWrapping, flipY: true, needsUpdate: true });
+    return made;
+  };
+  const picture = make(turned);
+  const environment = make(lit);
+  const sun = new Vector3(Math.cos(SUN_AZIMUTH) * Math.cos(elevation), Math.sin(elevation), Math.sin(SUN_AZIMUTH) * Math.cos(elevation));
+  const haze = uniform(new Color(...rim));
+  const sunLight = bright * SUN_TO_SKY;
+
+  const skyAt = (direction) => {
+    const raised = normalize(vec3(direction.x, direction.y.max(0.004), direction.z));
+    const seen = texture(picture, equirectUV(raised), 0).rgb;
+    return mix(haze, seen, smoothstep(-0.005, 0.11, direction.y));
+  };
+  const away = positionWorld.sub(cameraPosition).length();
+  const hazeAmount = float(1).sub(away.div(3600).pow(1.25).negate().exp()).mul(0.94);
+
+  return {
+    environment, sun, sunLight, skyLight: bright, sunColor: new Color(1, 0.94, 0.85), haze, skyAt, hazeAmount,
+    background: vec4(skyAt(normalWorldGeometry.normalize()), 1),
+    fog: fog(haze, hazeAmount),
+  };
+}
+

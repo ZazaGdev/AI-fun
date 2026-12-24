@@ -1,0 +1,122 @@
+import { ReadbackBuffer } from 'three/webgpu';
+import { float, smoothstep, mix } from 'three/tsl';
+import { STEP } from '../event/script.js';
+import { GRID, SHORE_ROAD } from '../ground/height.js';
+import { SETTLE, groundWithBuildings, startState } from './begin.js';
+import { createDress } from './dress.js';
+import { createSolver } from './solver.js';
+
+const SEA_ROUGH = 0.022;
+const CITY_ROUGH = 0.042;
+
+export function createSim(renderer, buildings) {
+  const ground = groundWithBuildings(buildings);
+  const start = startState(ground);
+  const solver = createSolver(renderer, {
+    ...GRID, start, sea: true, open: true, rough: (x) => mix(float(SEA_ROUGH), CITY_ROUGH, smoothstep(40, 90, x)),
+  });
+  const dress = createDress(renderer, solver);
+  const device = renderer.backend.device;
+  const settled = () => device.queue.onSubmittedWorkDone();
+
+  const back = new ReadbackBuffer(dress.coarseAttribute.array.byteLength);
+  const copy = { data: new Float32Array(dress.coarseAttribute.array.length), time: -Infinity };
+  let reading = false;
+  let round = 0;
+
+  function step(time) {
+    solver.step(time);
+    dress.step(time + STEP);
+  }
+
+  async function readCopy(time) {
+    if (reading) return;
+    reading = true;
+    const mine = round;
+    try {
+      const { buffer } = await renderer.getArrayBufferAsync(dress.coarseAttribute, back);
+      if (mine === round) {
+        copy.data.set(new Float32Array(buffer));
+        copy.time = time;
+      }
+      back.release();
+    } finally {
+      reading = false;
+    }
+  }
+
+  function restart() {
+    round++;
+    solver.restart();
+    dress.restart();
+    dress.show();
+  }
+
+  return {
+    ground, solver, dress, step, copy, restart, settled,
+    async leadIn(onProgress) {
+      const steps = Math.round(SETTLE / STEP);
+      for (let s = 0; s < steps; s++) {
+        solver.step((s - steps) * STEP);
+        if (s % 60 === 59) {
+          await settled();
+          onProgress(s / steps);
+        }
+      }
+      solver.keepFirst();
+      restart();
+      await settled();
+    },
+    show(time) {
+      dress.show();
+      readCopy(time);
+    },
+    waterAt(x, z) {
+      const [nx, nz] = dress.coarseSize;
+      const i = Math.floor((x - GRID.x0) / 2);
+      const j = Math.floor((z - GRID.z0) / 2);
+      if (i < 0 || j < 0 || i >= nx || j >= nz) return null;
+      const k = (j * nx + i) * 4;
+      return copy.data[k + 1] > 0.02 ? { level: copy.data[k], depth: copy.data[k + 1], u: copy.data[k + 2], w: copy.data[k + 3] } : null;
+    },
+    async buffers() {
+      const { state, edge } = solver.attributes;
+      return { state: await renderer.getArrayBufferAsync(state), edge: await renderer.getArrayBufferAsync(edge), coarse: await renderer.getArrayBufferAsync(dress.coarseAttribute) };
+    },
+    async measure() {
+      const state = new Float32Array(await renderer.getArrayBufferAsync(solver.attributes.state));
+      const edge = new Float32Array(await renderer.getArrayBufferAsync(solver.attributes.edge));
+      const { nx, nz, dx, x0, z0 } = GRID;
+      const out = { lowest: Infinity, broken: 0, fastest: 0, road: 0, front: -Infinity, volume: 0 };
+      let roadCells = 0;
+      let shore = 0;
+      for (let j = 0; j < nz; j++) {
+        const z = z0 + (j + 0.5) * dx;
+        let edgeHere = null;
+        for (let i = 0; i < nx; i++) {
+          const k = (j * nx + i) * 4;
+          const h = state[k];
+          const x = x0 + (i + 0.5) * dx;
+          if (!Number.isFinite(h + state[k + 1] + state[k + 2])) out.broken++;
+          out.lowest = Math.min(out.lowest, h);
+          out.volume += h * dx * dx;
+          if (h > 0.05) {
+            out.fastest = Math.max(out.fastest, Math.hypot(state[k + 1], state[k + 2]) / h);
+            if (state[k + 3] < 12) out.front = Math.max(out.front, x);
+          } else edgeHere ??= x;
+          if (x > SHORE_ROAD.from && x < SHORE_ROAD.to && Math.abs(z) < 120) {
+            out.road += h;
+            roadCells++;
+          }
+        }
+        shore += (edgeHere ?? 0) / nz;
+      }
+      let through = 0;
+      for (const v of edge) through += v;
+      let first = 0;
+      const begin = new Float32Array(await renderer.getArrayBufferAsync(solver.attributes.first));
+      for (let k = 0; k < begin.length; k += 4) first += begin[k] * dx * dx;
+      return { ...out, road: out.road / roadCells, shore, balance: (out.volume - first - through) / out.volume };
+    },
+  };
+}
