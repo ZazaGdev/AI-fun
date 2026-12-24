@@ -1,0 +1,246 @@
+# Tsunami: a live three.js scene
+
+Helper: opus high (the owner asked for Opus 5.6; realism needs judgement)
+
+The owner's words: "how tsunami would affect the city and how much damage would it do, showing in
+high quality detail with an ultra realistic physics and interactive free floating camera", "close-up
+shots and highly ultra-realistic shots", "live scene in browser, interactive camera, pause/continue",
+"build up the tsunami simulation as well in code, all three.js, ultra realistic", "no Blender".
+
+**Realism is what the owner judges. Boxes with a blue plane is a fail.** Fewer streets in high detail
+beat a large plain city. Decided: an invented coastal city, no real place.
+
+## Goal
+
+On http://localhost:5200/ a two to three minute event plays by itself: a calm beach, the sea draws
+back, the wave arrives and breaks, water runs up through the streets, things break and float, water
+flows back. Pause, continue and restart work at any moment. The camera flies freely with mouse and
+keys, also while paused, with ready viewpoints on number keys. The water is a real simulation on the
+graphics card and the damage follows from it.
+
+## Out of scope
+
+- Sound, a rendered video file, a public page, posts, any `git push`, slow motion, scrubbing, menus.
+- People or bodies: none in the scene, not even far away or on signs.
+- Blender, downloaded or generated 3D models. **All geometry and animation is three.js code.**
+- `media/`, the other tools in this repo and its root files, and the reference project named in the
+  hand-off (read only: look at how it does things, never copy its code).
+- A WebGL fallback: without WebGPU show one clear sentence.
+
+## Files
+
+Everything in `tsunami/`, plain JavaScript modules, each under 800 lines.
+Exact version `three@0.188.0`, `@dimforge/rapier3d-compat` (Apache-2.0), dev: `vite`, `vitest`,
+`playwright`. Import three only from `three/webgpu`, `three/tsl` and `three/addons/...`.
+Own `.gitignore` for `node_modules`, `dist*`. Look up current three.js usage in
+`node_modules/three/examples/jsm` and in Context7 (`/mrdoob/three.js`), not from memory: the names are
+`RenderPipeline` (not PostProcessing), `pass`, `mrt`, `traa`, `ao` (GTAONode), `ssr`, `bloom`,
+`CSMShadowNode`, `instancedArray`, `Fn().compute()`, `getArrayBufferAsync` with `ReadbackBuffer`.
+
+| Folder | Job |
+|---|---|
+| `src/main.js`, `src/ui/`, `src/camera/` | start, small bar, free flight, viewpoints |
+| `src/event/` | the one clock and the sea level script |
+| `src/ground/` | one height function for sea bed, beach, streets, hill: the only source of truth |
+| `src/water/` | solver, dressing fields (foam, mud, wetness), surface mesh, far sea, spray |
+| `src/city/` | layout, buildings from parts, street furniture, plants, signs |
+| `src/cars/` | the car bodies |
+| `src/damage/` | rigid bodies, buoyancy, what breaks when |
+| `src/picture/` | sky, sun, shadows, passes, grading |
+| `src/materials/` | shared materials, all of which know about wetness |
+| `public/textures/` | CC0 files only, at most 40 MB in all, listed in `docs/CREDITS.md` |
+| `scripts/look.mjs`, `scripts/check.mjs` | stills and measurements in headless Chrome |
+
+### Space and time
+
+Metres, y up. `+x` is inland, `z` runs along the shore, mean sea level is y = 0. Simulated area about
+900 m by 600 m: roughly 350 m of sea bed (down to about -9 m), 60 m of beach, a promenade wall at +2.5 m,
+city streets rising gently from +2.5 to about +6 m over 350 m, then a hill that ends the flood.
+Beyond it, only for the eye: the sea to the horizon, headlands at both sides, a hazy hill with trees
+and simple houses.
+
+One clock, `event time`, advanced in fixed steps of 1/60 s with the solver sub-stepped inside. Pause
+stops the clock and everything that hangs on it (water, bodies, spray, palms, clouds); the camera and
+the picture go on. Restart puts every buffer and body back without a page reload. No `Math.random`
+or wall-clock time in anything that moves: seeded numbers and event time, so two runs match closely.
+
+Rough script: 0-14 s calm with small real waves washing the beach; 14-38 s the sea draws back about
+150 m and bares wet, rippled sea bed, rocks, weed, small boats lying over; 38-52 s a white line on the
+horizon grows into the wave, 7-9 m at the promenade, and breaks over the bared bed; 52-105 s the
+flood runs up the streets, with a second surge; 105-160 s it drains back to sea and leaves mud, wrecks and
+puddles; then it stays, still draining, until restart. Tune the times to what the solver does, by
+changing the sea level script and never by faking the flood.
+
+### The water model
+
+2D shallow water equations (h, hu, hv) over the ground height on a 0.5 m grid (about 1800 x 1200), in
+storage buffers, as compute passes: hydrostatic reconstruction (Audusse), slopes limited with minmod for
+second order, HLLC fluxes so sideways speed survives and eddies form behind buildings, implicit
+Manning friction (rougher among the houses), two-stage time step, CFL at most 0.45 at 22 m/s. It must be
+well balanced (a lake over bumpy ground stays still), never give negative depth, and stay finite.
+
+- **Buildings stand in the water as raised ground**, cell by cell, so flow piles up in front, squeezes
+  and speeds up between them and leaves wakes. When a building gives way its cells drop to rubble height,
+  over about a second.
+- **Sea edge**: the script sets the incoming wave through the outgoing Riemann invariant, so waves
+  leaving are not reflected. The side edges let water out. Small swell comes in through the same edge.
+- **Dressing fields** moved with the flow on the same or half grid: foam (made where the front is
+  steep, where flow hits walls and where it shears; fades), mud (picked up from fast flow over sand and
+  soil), turbulence. Kept per cell: highest water reached, time since last wet, mud left behind.
+- **Copy for the processor**: a 2 m version of level, depth and velocity read back without waiting,
+  a few steps late, for the rigid bodies and the damage.
+
+### How the water looks
+
+This is where such scenes usually fail, so in this order:
+
+1. **Edges.** The drawn level in dry and wall cells is taken from wet neighbours (a few widening
+   passes), so the surface runs *into* ground and walls and the depth test cuts a clean line. It must
+   never climb walls, show 0.5 m stair steps, or leave gaps. Thin sheets fade by depth.
+2. **Shape.** Drawn as patches that get coarser with distance, without cracks. Smooth (bicubic) reading
+   of the solver, plus finer moving detail whose height follows local speed and turbulence: flat in
+   the calm, choppy and torn in the flood. Detail is carried *with the flow* (two blended phases), never
+   sliding across it.
+3. **The front.** Shallow water cannot curl over. So find the front (steep, fast, shallow
+   ahead) and there push the surface forward and up into a rolling, lumpy wall with strong 3D noise,
+   thick white-brown foam in clumps, a dark face, and spray thrown forward. In the bay it is a steep
+   face with a plunging lip and light through the thin crest; on land it is a boiling metre-high front
+   full of rubbish. Study it from the side and from ahead at 10 m.
+4. **Colour.** Calm sea: clear green-blue, sand seen through the shallows with absorption by depth,
+   refraction. The flood: opaque grey-brown, darker where deep, never blue. Reflections of sky and
+   buildings (screen space plus sky), roughness that rises with turbulence and foam, sun glitter.
+5. **Foam** as real structure: lace, streaks along the flow, scum lines behind buildings, bubbles up
+   close; from a texture of layered noise with height and shadow, not white paint.
+6. **Spray and mist** on the card: about 100,000 particles from the front and from walls hit hard
+   (sheets thrown up building corners), as stretched droplets close up and lit soft puffs further off,
+   fading softly where they meet things, drifting with the wind.
+
+### The city
+
+About five short blocks at the front in full detail: a promenade with railing and palms, a shore road,
+three streets inland, two cross streets, 24 to 30 buildings. Simpler ones behind, the same kit.
+
+- Buildings from parts with real depth: concrete frame, recessed windows with frames, sills and glass
+  that reflects, dark rooms with a hint of curtains and things inside (interior mapping), balconies with
+  railings and washing, air conditioners, pipes, cables, shop fronts with shutters, awnings and invented
+  names, parapets, water tanks, dishes, stairs. Stains, repairs and slightly different plaster on each.
+  Three families: 4-8 floor concrete blocks (stand), 2-3 floor brick and concrete houses (lose their
+  ground floor), 1-2 floor timber houses, kiosks and beach bars with tile or sheet roofs (give way).
+- Streets: worn asphalt with markings, cracks, patches and manholes, kerbs, paved footpaths, lamp posts,
+  poles with sagging wires, signs, bins, benches, planters, scooters, parked cars, parasols, sunbeds,
+  rowing boats and one or two fishing boats.
+- Cars: at least four different own bodies (hatchback, saloon, van, pickup), no real brands, built from
+  smooth cross-sections with rounded edges, wheel arches, separate glass, lamps, mirrors, wheels with
+  rims, a dark interior, plates; varied paint, dirt. They are seen from 2 m, so no boxes on wheels.
+- Palms with bent trunks and drooping split leaves; trees and hedges; all bend in wind and in flow.
+- **Scale cues** are what sells it: doors 2.1 m, floors 3 m, kerbs 0.15 m, railings 1.1 m.
+- Textures: CC0 sets from Poly Haven (asphalt, plaster, concrete, brick, roof tiles, corrugated iron,
+  planks, beach sand, damp sand, mud, pavement), 1k or 2k jpg, colour plus normal plus roughness/AO, broken
+  up with large scale variation so nothing repeats visibly. Sky: a CC0 `..._puresky` picture with sun and
+  clouds (for example `kloofendal_48d_partly_cloudy_puresky`), used for background and ambient light, with
+  the sun light in the exact direction and colour of its sun. Files come from
+  `https://api.polyhaven.com/files/<name>`; send a plain browser user agent, never the owner's name,
+  e-mail or project.
+
+### Wet and dirty
+
+Every ground, wall, car and prop material reads the "highest water" and "last wet" fields at its world
+position: below the line it is darker, smoother and mud-coloured, with an uneven tide mark and drips;
+streets keep a film, then puddles and silt; sand stays dark and mirrors the sky after the sea draws back.
+
+### Damage
+
+- Rapier for up to about 600 bodies: all cars, boats, sunbeds, bins, kiosk parts, crates, planks, roof
+  pieces, trunks, broken walls. Fixed colliders for buildings and ground. Buoyancy, drag and lift from the
+  2 m copy at 4 to 8 points per body, so cars lift, turn, bob, knock together, wedge in side streets and
+  pile up against buildings; most fill slowly and sit low, nose down. Bodies at rest sleep.
+- 20,000 to 40,000 small things (splinters, leaves, bottles, foam board, reeds) on the card, carried by the
+  flow, thickest just behind the front and in eddies, stranded when it drains.
+- What breaks is decided from depth times speed squared at the walls of each building: glass and shop
+  fronts first (pieces fly inward with the flow, water and rubbish show in the rooms), then ground floor
+  infill, railings, poles that lean and drop their wires, then whole weak houses: walls fold, the roof
+  drops, breaks and floats off in parts. Strong ones keep their frame with a torn, stained ground floor.
+  Nothing may vanish or pop: every broken part becomes a body, small pieces or rubble.
+
+### The picture
+
+WebGPU, HDR, `RenderPipeline`: shadows in cascades that reach from door handles to the bay, ambient
+occlusion, screen space reflections where affordable, TRAA with right velocities for everything that
+moves (water and instances too, or it smears), light bloom, sea haze by distance, AgX or similar with
+gentle grading and grain. Camera near 0.1 m, far several km, no z-fighting. If the camera dips below the
+surface it is in brown murk. Pixels capped near 2560x1440; the scale steps down by itself if frames stay
+over 18 ms and never flickers between steps.
+
+### Controls
+
+Drag (or click to lock) to look, WASD, Q/E down and up, Shift faster, wheel sets speed, smooth start and
+stop. Space pause and continue, R restart, H hides the bar, 1 beach front, 2 street level, 3 above the
+city, 4 behind the promenade wall at car height, 5 rooftop towards the sea. A slim bar with buttons for the same and the name of the
+phase. Plain English, no em dashes. It starts by itself at viewpoint 1.
+
+`window.__tsunami` for the scripts: `ready`, `time`, `pause()`, `play()`, `restart()`, `runTo(seconds)`
+(steps as fast as the card allows), `view(name | {from, to, fov})`, `stats()`.
+
+## Chunks
+
+Each leaves a page that runs, tests that pass, and commits on `main` (`feat:`, `fix:`, `docs:`, `test:`,
+no attribution lines, never push). Commit often.
+
+1. **The sea, the ground and the light.** Project, clock, camera, bar, ground, solver with its tests,
+   dressing fields, the water's look including the front and first spray, beach, sky, sun, shadows, passes, the
+   street layout as plain but correctly sized buildings standing in the water, `look.mjs`, `check.mjs`.
+   Most effort goes in "How the water looks".
+2. **The city and the cars.** Detailed buildings, streets, props, plants, cars, wet materials, far town
+   and headlands. Everything looks right standing still, before and after the flood.
+3. **Damage and the last look.** Bodies, buoyancy, breaking, small rubbish, splashes at walls, mud and
+   wrecks after the drain, then rounds of stills against the list below, then speed.
+
+Lead check after chunk 1
+Lead check after chunk 2
+
+## Verification
+
+Everything headless, `chromium.launch({ channel: 'chrome', headless: true })` with the flags
+named in the hand-off (real NVIDIA card, refuse to report if it is not).
+Another project shares the card: one browser at a time, runs under about two minutes, closed after.
+Stills go to the session's scratch folder, never into the repo. Never open a window. Port 5200 only.
+
+- `npm test`: ground, layout (no overlapping buildings, streets wide enough), clock, sea level script,
+  breaking rules. Pure code, no browser.
+- `npm run check`: on the card. Still lake over bumpy ground moves under 1 mm/s; a dam break matches the exact
+  solution within 5 % in level and front place; no depth below 0 and no NaN over the whole event;
+  water stays within 1 % of what came through the edges; flood depth on the shore road 4-8 m; pause for
+  3 s changes no buffer while the camera moves; after restart the state equals the first start; no console errors.
+- `npm run check -- --speed`: 1920x1080, whole event from viewpoints 1, 2 and 3 with nothing else on the card
+  (`nvidia-smi` first). Pass: average at least 60 a second and 99 % of frames under 22 ms.
+- `npm run look -- <folder>`: stills at fixed times and places: calm beach, drained bay, the wave from
+  the beach at 10 m, the front in a street, street level in the flood, cars piled up, a wall splash, above the
+  city at the peak, a house giving way, the street after the drain, plus a strip of six frames 0.1 s apart.
+
+**Realism list**, checked by looking at every still at full size and at crops, with each "no" fixed or
+written down honestly:
+
+1. Is the flood brown, opaque and full of things, with foam in streaks and lace, as in footage from
+   Japan 2011 and the Indian Ocean 2004?
+2. Does the front look like a tumbling wall with its own shape, not a ramp of a sheet?
+3. Does water pile up on the sea side of buildings, speed up between them and leave wakes?
+4. Is the line where water meets walls, ground and cars clean, with foam and a wet margin?
+5. Is there any surface over 2 m wide with no detail at 3 m distance? Any visible repeat?
+6. Do cars, doors, kerbs and floors have the right size beside each other?
+7. Do floating things sit in the water (partly sunk, tilted, wet), and pile up where flow would push them?
+8. Do sun direction, shadows, reflections and sky agree? Is there contact shadow under everything?
+9. After the drain: tide marks, mud, puddles, wrecks?
+10. Would a stranger take a still at half size for a photo or a good film shot? If not, what gives it away?
+
+## Risks
+
+- **It looks like a game from 2005.** Chunk 1 spends its time on water and light before any city detail.
+- **Mesh water edges and TRAA smearing** are the two classic tells: check them in motion with the strip.
+- **Shader and buffer limits**: ask the adapter for 10 storage buffers per stage or pack fields in vec4s.
+- **Speed**: solver, shadows and reflections compete. Give up reflections' resolution first, then
+  far shadows, then particles; solver grid last.
+- **Late readback**: bodies use water a few steps old; clamp forces so nothing is flung.
+- **Loading** over 15 s: build geometry in groups, show one line of progress.
+- The repo is public: no private paths, names or e-mails in any file that is committed.
+
+## Outcome
