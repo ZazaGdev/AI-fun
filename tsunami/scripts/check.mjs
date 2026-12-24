@@ -1,5 +1,6 @@
 import { withPage } from './chrome.mjs';
 import { checkEvent, checkPause } from './checks/event.mjs';
+import { checkPace } from './checks/pace.mjs';
 import { failed, percent, report } from './checks/report.mjs';
 import { checkSpeed } from './checks/speed.mjs';
 import { checkStart } from './checks/start.mjs';
@@ -59,6 +60,7 @@ async function checkFall() {
 const parts = {
   solver: checkSolver, fall: checkFall, pause: checkPause, event: checkEvent,
   start: () => checkStart(folder),
+  pace: () => checkPace(words.find((w) => w.startsWith('--pace='))?.slice(7).split(',') ?? ['street']),
   speed: () => checkSpeed(words.find((w) => w.startsWith('--speed='))?.slice(8).split(',') ?? ['beach', 'street', 'above']),
 };
 const asked = words.filter((w) => w.startsWith('--') && w !== '--').map((w) => w.slice(2).split('=')[0]);

@@ -15,7 +15,7 @@ town is not a real place.
     npm run dev
 
 Then open http://localhost:5200/ in a current Chrome or Edge. It needs WebGPU and a fairly strong graphics card. Loading
-takes about ten seconds, then the event starts by itself.
+takes 10 to 18 seconds, then the event starts by itself.
 
 ## Controls
 
@@ -35,7 +35,8 @@ takes about ten seconds, then the event starts by itself.
 
     npm test                      the parts that need no browser
     npm run check                 water, damage, pause and restart on the graphics card, in headless Chrome
-    npm run check -- --event      one part alone: --solver, --fall, --pause, --event, --start or --speed
+    npm run check -- --event      one part alone: --solver, --fall, --pause, --event, --start, --pace or --speed
+    npm run check -- --pace       plays all 210 s at 60 pictures a second and fails if it lags real time by over 5 %
     npm run check -- --speed=street
     npm run look -- <folder>      stills at fixed times and places, --only=flood,above for some of them
 
