@@ -41,7 +41,7 @@ export function createGroundMaterial(library, dress, chop) {
     paving.color = paving.color.mul(mix(0.62, 0.9, patchy));
     all = blend(all, paving, city);
     const asphalt = broken(library, ASPHALT, uv, 3.1, patchy);
-    asphalt.color = mix(asphalt.color.mul(mix(0.5, 0.85, wide)), vec3(0.62, 0.61, 0.57), markings(uv).mul(smoothstep(-0.7, 0.2, fine).mul(0.85)));
+    asphalt.color = mix(vec3(asphalt.color.dot(vec3(0.3, 0.59, 0.11))).mul(mix(0.5, 0.85, wide)), vec3(0.62, 0.61, 0.57), markings(uv).mul(smoothstep(-0.7, 0.2, fine).mul(0.85)));
     all = blend(all, asphalt, road);
 
     const mud = broken(library, MUD, uv, 2.4, patchy);

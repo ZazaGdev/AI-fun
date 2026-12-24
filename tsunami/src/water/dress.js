@@ -5,7 +5,7 @@ import {
 import { STEP } from '../event/script.js';
 
 /** Seconds after which the coordinates carried by the flow start again, so that they never stretch without end. */
-export const CARRY = 5;
+export const CARRY = 3.2;
 const NOTHING = -20;
 const WIDEN = 6;
 
@@ -46,7 +46,10 @@ export function createDress(renderer, solver) {
     const speed = length(u).toVar();
     const heading = u.div(max(speed, 0.01));
     const steep = max(0, dot(slope, heading).negate());
-    const breaking = smoothstep(0.16, 0.5, steep).mul(smoothstep(0.7, 3, speed)).mul(smoothstep(0.08, 0.35, h)).toVar();
+    const look = (metres) => cell(i.add(int(heading.x.mul(metres / dx).round())), j.add(int(heading.y.mul(metres / dx).round())));
+    const [soon, later] = [look(2).toVar(), look(4.5).toVar()];
+    const openAhead = select(isWall(soon).or(isWall(later)), 0, 1).mul(smoothstep(0.95, 0.6, soon.x.div(max(h, 0.1))));
+    const breaking = smoothstep(0.16, 0.5, steep).mul(smoothstep(0.7, 3, speed)).mul(smoothstep(0.08, 0.35, h)).mul(openAhead).toVar();
     const shear = length(vec4(speedOf(e).sub(speedOf(w)), speedOf(s).sub(speedOf(n)))).div(2 * dx);
     const atWall = select(isWall(e).or(isWall(w)).or(isWall(s)).or(isWall(n)), 1, 0);
 
@@ -62,11 +65,11 @@ export function createDress(renderer, solver) {
     const rough = smoothstep(2, 9, speed).mul(smoothstep(0.02, 0.3, h));
     const churn = breaking.mul(9).add(smoothstep(0.5, 3, shear).mul(1.3)).add(atWall.mul(smoothstep(0.5, 5, speed)).mul(2.5)).add(rough.mul(0.35));
     const turbulence = old.z.add(churn.mul(STEP).mul(float(1.15).sub(old.z).max(0))).mul(exp(float(-STEP).div(mix(1.6, 5, smoothstep(1, 5, speed)))));
-    const made = breaking.mul(6).add(smoothstep(0.8, 4, shear).mul(0.8)).add(atWall.mul(smoothstep(0.6, 4, speed)).mul(1.4)).add(smoothstep(0.35, 0.9, old.z).mul(0.3));
-    const life = mix(5, 16, smoothstep(0.4, 3, speed));
+    const made = breaking.mul(5).add(smoothstep(1, 5, shear).mul(0.5)).add(atWall.mul(smoothstep(0.6, 4, speed)).mul(1)).add(smoothstep(0.35, 0.9, old.z).mul(0.07));
+    const life = mix(4, 6.5, smoothstep(0.4, 3, speed));
     const foam = old.x.add(made.mul(STEP).mul(float(1).sub(old.x).max(0))).mul(exp(float(-STEP).div(life)));
     const x = float(i).add(0.5).mul(dx).add(x0);
-    const stir = smoothstep(1.6, 6, speed).mul(smoothstep(-330, -190, x)).mul(float(1.4).div(max(h, 0.7))).add(smoothstep(-20, 70, x).mul(smoothstep(0.7, 2, speed)).mul(0.6));
+    const stir = smoothstep(1.6, 6, speed).mul(smoothstep(-260, -70, x).mul(0.85).add(0.06)).mul(float(1.4).div(max(h, 0.7))).add(smoothstep(-20, 70, x).mul(smoothstep(0.7, 2, speed)).mul(0.6));
     const mud = old.y.add(stir.mul(STEP).mul(float(1).sub(old.y).max(0)).mul(1.6)).mul(exp(float(-STEP).div(220)));
     const front = max(breaking, old.w.mul(Math.exp(-STEP / 0.7)));
     const alive = float(1).sub(clear);
@@ -98,7 +101,21 @@ export function createDress(renderer, solver) {
     const me = cell(int(globalId.x), int(globalId.y)).toVar();
     const thin = smoothstep(0.05, 0.012, me.x).mul(0.09);
     const u = me.yz.div(max(me.x, 0.05));
-    textureStore(flow, uvec2(globalId.xy), select(me.x.greaterThan(0.012), vec4(me.x.add(me.w).sub(thin), me.x, u), vec4(NOTHING, 0, 0, 0))).toWriteOnly();
+    const level = me.x.add(me.w).toVar();
+    const mean = float(0).toVar();
+    const wet = float(0).toVar();
+    const walls = float(0).toVar();
+    for (const [a, b] of [[13, 0], [-13, 0], [0, 13], [0, -13], [9, 9], [-9, 9], [9, -9], [-9, -9], [5, 0], [-5, 0], [0, 5], [0, -5], [18, 0], [-18, 0], [0, 18], [0, -18]]) {
+      const near = cell(int(globalId.x).add(a), int(globalId.y).add(b)).toVar();
+      const share = select(near.x.greaterThan(0.05), 1, 0);
+      mean.addAssign(near.x.add(near.w).mul(share));
+      wet.addAssign(share);
+      walls.addAssign(select(near.w.greaterThan(level.add(0.3)), 1, 0));
+    }
+    const middle = select(wet.greaterThan(2), mean.div(max(wet, 1)), level.min(me.w.add(0.8)));
+    const over = max(0, level.sub(middle).sub(0.1));
+    level.subAssign(over.sub(over.div(over.add(1)).mul(0.8)).mul(smoothstep(0, 1.5, walls)));
+    textureStore(flow, uvec2(globalId.xy), select(me.x.greaterThan(0.012), vec4(level.sub(thin), me.x, u), vec4(NOTHING, 0, 0, 0))).toWriteOnly();
   })().compute(whole, [8, 8]);
 
   const widen = (from, to) => Fn(() => {
@@ -134,11 +151,14 @@ export function createDress(renderer, solver) {
     const most = float(0).toVar();
     const mine = cell(i, j).toVar();
     const own = mine.x.add(mine.w).toVar();
+    const walls = float(0).toVar();
     for (let a = -3; a <= 3; a++) {
       for (let b = -3; b <= 3; b++) {
         if (a * a + b * b > 10) continue;
         const c = cell(i.add(a * 2), j.add(b * 2)).toVar();
-        const level = c.x.add(c.w);
+        const shown = textureLoad(flow, ivec2(i.add(a * 2).clamp(0, nx - 1), j.add(b * 2).clamp(0, nz - 1))).x;
+        const level = select(c.x.greaterThan(0.05), shown, c.x.add(c.w)).toVar();
+        If(c.x.lessThan(0.01).and(c.w.greaterThan(own.add(0.5))), () => { walls.addAssign(1); });
         If(c.x.greaterThan(0.01).or(level.lessThan(own.add(0.5))), () => {
           lo.assign(min(lo, level));
           hi.assign(max(hi, level));
@@ -148,7 +168,7 @@ export function createDress(renderer, solver) {
       }
     }
     const heading = push.div(max(length(push), 0.01));
-    textureStore(jumpNext, uvec2(globalId.xy), vec4(min(lo, hi), hi, heading.mul(most))).toWriteOnly();
+    textureStore(jumpNext, uvec2(globalId.xy), vec4(min(lo, hi), hi, heading.mul(most).mul(smoothstep(9, 1, walls)))).toWriteOnly();
   })().compute([groups(nx / 2), groups(nz / 2)], [8, 8]);
 
   const smoothJump = Fn(() => {

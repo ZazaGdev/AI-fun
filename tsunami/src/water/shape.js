@@ -97,14 +97,15 @@ export function createShape({ dress, chop, sea }) {
     const part = flow.x.sub(jump.x).div(max(tall, 0.25)).saturate().toVar();
     const power = tall.mul(smoothstep(0.08, 0.7, amount)).toVar();
     const climb = vec2(0.31, 0.83).mul(flow.x);
-    const big = along(chop, at, 19, lod(19, 1024).add(1), climb).r.toVar();
-    const mid = along(chop, at, 6.1, lod(6.1, 1024).add(1), climb).a.toVar();
-    const small = along(chop, at, 2.3, lod(2.3, 1024).add(1), climb).r.toVar();
+    // Turned upside down, because its sharp ridges then become the creases between round heaps of foam.
+    const big = along(chop, at, 21, lod(21, 1024).max(4), climb).r.negate().toVar();
+    const mid = along(chop, at, 7.7, lod(7.7, 1024).max(3.5), climb).a.negate().toVar();
+    const small = along(chop, at, 2.9, lod(2.9, 1024).max(3), climb).r.negate().toVar();
     const crest = smoothstep(0.2, 0.95, part);
     const off = smoothstep(0.02, 0.35, part);
     const lumps = big.mul(0.3).add(mid.mul(0.2)).add(small.mul(0.07)).mul(off);
     const push = power.mul(crest.mul(big.mul(0.35).add(0.62)).add(lumps)).min(5);
-    const lift = power.mul(crest.mul(0.06).add(lumps.mul(0.75)));
+    const lift = power.min(3).mul(crest.mul(0.07).add(lumps.mul(0.6)));
     return vec3(xz.x.add(heading.x.mul(push)), eta.add(lift), xz.y.add(heading.y.mul(push)));
   };
 

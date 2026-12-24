@@ -244,3 +244,40 @@ written down honestly:
 - The repo is public: no private paths, names or e-mails in any file that is committed.
 
 ## Outcome
+
+### Chunk 1 (in progress: it runs and floods, the rounds on realism are not finished)
+
+Built: project, clock, camera, bar, ground, layout, solver (1800 x 1200 cells, two sub-steps of 1/120 s), dressing
+fields, water surface with moving detail, breaking lip, foam, refraction and screen space reflections, 100,000 spray
+particles, sky, sun with three shadow cascades, ambient occlusion, TRAA, bloom, murk under water, `npm test`,
+`npm run check`, `npm run look`.
+
+Measured on an RTX 5070 Ti at 1920x1080:
+
+- Still lake 0.02 mm/s. Dam break 0.22 % off in level, 0.66 % in front place, along x and z.
+- Whole event: lowest depth 0, no NaN, water balance 0.00 %, shore road 7.45 m deep at its highest (mean along 240 m
+  of road, read every 5 s, so a short peak between two readings could be higher).
+- Pause and restart leave the solver state, edge sums and processor copy equal bit for bit. The dressing textures and
+  the spray are not compared yet.
+- Speed, card otherwise idle: 236 (beach), 254 (street) and 222 (above) pictures a second, 99 % under 10.2 ms. These
+  are times between pictures without a frame limit, so only about one picture in four holds a solver step. At 60 a
+  second each one does: judge by the 99 % value, not by the average.
+
+Different from the plan, and why:
+
+- The sea bares about 80 m, not 150 m. On a bed that falls 9 m in 350 m gravity alone needs 35 s to pull water back
+  150 m, longer than the time given. The bed is steeper near the beach than a straight line for the same reason.
+- The front reaches the shore road at about 55 s, not 52 s.
+- A change at the sea edge takes over a minute to reach the beach. The first 86 s before event time 0 are therefore solved
+  on one line of cells on the processor, and only the last 14 s with the full solver.
+- The incoming wave is 7.6 m, because the houses throw water back: 9.2 m gave 11.7 m on the road.
+- The drawn level is lowered where water stands up against a wall. This changes the picture only, not the solver.
+
+What still gives the picture away:
+
+- The toe of the front on land is blue-green, and so are thin edges after the drain: mud starts too late there.
+- A spike of water stands up in the street behind the front (still `front-street`), and foam heaps on land look like rock.
+- Close up the fast flood looks like hair, because the carried pattern is stretched too far.
+- Swimming spray hangs in the street at 168 s, where the water is almost calm.
+- The wave in the bay has little light through its crest and an even height along the shore.
+- Tide marks on walls are one flat grey tone. Small boats in the bay and rubbish in the front belong to chunks 2 and 3.

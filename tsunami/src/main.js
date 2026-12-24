@@ -76,15 +76,15 @@ async function start() {
   for (const mesh of createGround(createGroundMaterial(library, dress, chop))) scene.add(mesh);
   scene.add(createPlainBuildings(buildings, library, dress, chop));
 
-  const picture = createPicture(renderer, scene, camera, 8.4 / (sky.skyLight + sky.sunLight * 0.75));
+  const picture = createPicture(renderer, scene, camera, 11.5 / (sky.skyLight + sky.sunLight * 0.75));
   const water = createWaterSurface({ shape, dress, chop, foam, sea, sky, environment: sky.environment, depthBefore: picture.depthBefore, camera });
   scene.add(water.mesh);
-  const spray = createSpray(renderer, { sim, shape, sky, environment: sky.environment, picture, camera });
+  const spray = createSpray(renderer, { sim, sky, environment: sky.environment, picture });
 
   const clock = createClock({
-    onStep(time) {
+    onStep(time, steps) {
       sim.step(time);
-      spray.step(time);
+      spray.step(time, steps);
     },
     onRestart() {
       sim.restart();
@@ -110,7 +110,9 @@ async function start() {
       shown = clock.steps;
     }
     water.update(time);
-    picture.render(pictures++);
+    const { x, y, z } = camera.position;
+    const covered = sim.waterAt(x, z);
+    picture.render(pictures++, covered && covered.level > y ? sky.skyLight * 0.9 : 0);
   };
   const restart = () => {
     clock.restart();

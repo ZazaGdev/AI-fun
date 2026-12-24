@@ -6,10 +6,10 @@ import { createPatches } from './patches.js';
 import { CHOP_TILE, gridUv } from './shape.js';
 
 const CLEAR = vec3(0.34, 0.085, 0.07);
-const CLEAR_BODY = vec3(0.012, 0.062, 0.066);
-const FLOOD_BODY = vec3(0.145, 0.108, 0.07);
+const CLEAR_BODY = vec3(0.022, 0.083, 0.078);
+const FLOOD_BODY = vec3(0.165, 0.126, 0.085);
 const FOAM_CLEAN = vec3(0.86, 0.88, 0.88);
-const FOAM_DIRTY = vec3(0.62, 0.53, 0.41);
+const FOAM_DIRTY = vec3(0.5, 0.425, 0.33);
 
 export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environment, depthBefore, camera }) {
   const patches = createPatches();
@@ -64,15 +64,16 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const chopSlope = (tile, height, shift) => shape.along(chop, at, tile, null, shift).yz.mul(height / tile);
   const wild = rough.add(breaking.mul(0.35)).toVar();
   slope = slope.add(chopSlope(CHOP_TILE, 1, vec2(0)).mul(wild).mul(0.5));
-  slope = slope.add(chopSlope(5.2, 0.34, climb).mul(wild.mul(1.2)));
-  slope = slope.add(chopSlope(1.7, 0.075, climb).mul(wild.mul(1.6).add(0.05)).mul(smoothstep(60, 6, away)));
+  slope = slope.add(chopSlope(5.2, 0.34, climb).mul(wild.mul(0.85)));
+  slope = slope.add(chopSlope(1.7, 0.075, climb).mul(wild.mul(0.5).add(0.05)).mul(smoothstep(60, 6, away)));
 
   const lace = shape.along(foam, at, 7.5, null, climb).toVar();
   const laceFine = shape.along(foam, at, 2.1, null, climb).toVar();
   const clumps = shape.along(chop, at, 31, null, climb).a.toVar();
-  const frontFoam = breaking.mul(smoothstep(0.25, 0.8, part.add(clumps.mul(0.22)))).mul(1.15);
-  const amount = max(fields.x.mul(0.92).add(clumps.mul(0.16).mul(fields.x)), frontFoam).saturate().toVar();
-  const pattern = lace.x.mul(0.62).add(laceFine.x.mul(0.38)).toVar();
+  const frontFoam = breaking.mul(mix(0.42, 1.02, smoothstep(0.2, 0.85, part.add(clumps.mul(0.2)))));
+  const amount = max(fields.x.mul(0.62).add(clumps.mul(0.16).mul(fields.x)), frontFoam).saturate().toVar();
+  const close = smoothstep(45, 4, away).mul(0.38).toVar();
+  const pattern = mix(lace.x, laceFine.x, close).toVar();
   const line = float(1).sub(amount).mul(0.86).add(0.05);
   const cover = smoothstep(line.sub(0.05), line.add(0.16), pattern).mul(smoothstep(0.015, 0.12, amount)).toVar();
   slope = slope.add(lace.zw.mul(0.045 / 7.5).add(laceFine.zw.mul(0.02 / 2.1)).mul(cover).mul(smoothstep(45, 5, away)).mul(2.2));
@@ -81,8 +82,11 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const tilted = normalize(base.sub(vec3(slope.x, 0, slope.y).mul(max(0.25, base.y.abs())))).toVar();
   const normal = normalize(tilted.add(eye.mul(max(0, float(0.04).sub(dot(tilted, eye))).mul(1.02)))).toVar();
 
-  const shine = mix(float(0.045), 0.2, rough.mul(1.6).saturate()).add(smoothstep(20, 900, away).mul(0.17)).toVar();
+  const shine = mix(float(0.045), 0.3, rough.mul(1.9).add(mud.mul(0.25)).saturate()).add(smoothstep(20, 900, away).mul(0.17)).toVar();
   const roughness = mix(shine, 0.85, cover).toVar();
+
+  // Foam lies in heaps, and the gaps between them must get less light than the tops or it looks like paint.
+  const hollow = mix(0.66, 1.05, smoothstep(0.15, 0.85, pattern.mul(0.75).add(laceFine.y.mul(0.25)))).toVar();
 
   const lit = Fn(() => {
     const cosine = max(0.03, dot(eye, normal)).toVar();
@@ -125,7 +129,6 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
 
     const around = pmremTexture(environment, normal, float(1)).toVar();
     const body = mix(CLEAR_BODY, FLOOD_BODY.mul(mix(0.72, 1.12, clumps.mul(0.5).add(0.5).saturate())), mud).toVar();
-    const hollow = mix(0.5, 1.06, smoothstep(0.15, 0.85, pattern.mul(0.7).add(laceFine.y.mul(0.3))));
     const froth = mix(FOAM_CLEAN, FOAM_DIRTY, mud.mul(0.85)).mul(hollow);
     const covered = cover.mul(edge).toVar();
     const albedo = mix(body.mul(float(1).sub(passing)), froth, covered);
@@ -133,7 +136,8 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     const thin = breaking.mul(smoothstep(0.3, 0.9, part)).mul(float(1).sub(mud)).add(calm.mul(0.12).mul(float(1).sub(base.y).mul(6).saturate()));
     const glow = vec3(0.04, 0.3, 0.24).mul(toSun.mul(thin)).mul(float(1).sub(covered)).mul(sky.sunLight * 0.12);
     const light = ground.mul(passing).mul(float(1).sub(covered)).mul(float(1).sub(fresnel.mul(edge)))
-      .add(mirrored.mul(fresnel).mul(edge).mul(float(1).sub(covered.mul(0.85)))).add(around.mul(albedo)).add(glow);
+      .add(mirrored.mul(fresnel).mul(edge).mul(float(1).sub(covered.mul(0.85)))).add(around.mul(albedo)).add(glow)
+      .add(froth.mul(covered).mul(sky.sunLight / Math.PI * 0.42).mul(dot(normal, sky.sunNode).mul(0.5).add(0.5)).mul(smoothstep(85, 55, p.x).mul(0.8).add(0.12)));
     return light;
   });
   const albedoOut = Fn(() => {
@@ -142,7 +146,6 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     const thick = max(0, behind.sub(ahead));
     const extinction = mix(CLEAR, vec3(9, 11, 14), mud).add(fields.z.mul(1.2));
     const body = mix(CLEAR_BODY, FLOOD_BODY, mud).mul(float(1).sub(exp(extinction.mul(thick).negate())));
-    const hollow = mix(0.5, 1.06, smoothstep(0.15, 0.85, pattern.mul(0.7).add(laceFine.y.mul(0.3))));
     return mix(body, mix(FOAM_CLEAN, FOAM_DIRTY, mud.mul(0.85)).mul(hollow), cover.mul(smoothstep(0.005, 0.09, thick)));
   });
 
