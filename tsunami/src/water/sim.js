@@ -98,6 +98,17 @@ export function createSim(renderer, buildings) {
       }
       return out;
     },
+    async roadDepth() {
+      const state = new Float32Array(await renderer.getArrayBufferAsync(solver.attributes.state));
+      const { nx, dx, x0, z0 } = GRID;
+      let sum = 0;
+      let count = 0;
+      for (let z = -120 + dx / 2; z < 120; z += dx) {
+        const row = Math.floor((z - z0) / dx) * nx;
+        for (let i = Math.ceil((SHORE_ROAD.from - x0) / dx); i < (SHORE_ROAD.to - x0) / dx; i++, count++) sum += state[(row + i) * 4];
+      }
+      return sum / count;
+    },
     async measure() {
       const state = new Float32Array(await renderer.getArrayBufferAsync(solver.attributes.state));
       const edge = new Float32Array(await renderer.getArrayBufferAsync(solver.attributes.edge));

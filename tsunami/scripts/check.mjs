@@ -31,16 +31,20 @@ async function checkEvent() {
           const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
           out[name] = [...hash.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
         }
-        return JSON.stringify(out);
+        return out;
       };
+      const unlike = (a, b) => Object.keys(a).filter((name) => a[name] !== b[name]);
       t.pause();
       t.restart();
       const first = await digest();
       const seen = [];
       const began = performance.now();
-      for (let time = 5; time <= 170; time += 5) {
+      const road = [];
+      for (let time = 1; time <= 170; time++) {
         await t.runTo(time);
-        seen.push({ time, ...(await t.measure()) });
+        road.push([time, await t.roadDepth()]);
+        if (time % 5) continue;
+        seen.push({ time, ...(await t.measure()), drawn: await t.drawn() });
         if (time === 60) {
           const before = await digest();
           t.view('street');
@@ -49,24 +53,29 @@ async function checkEvent() {
             t.fly(0.05);
             await new Promise((done) => requestAnimationFrame(done));
           }
-          seen.paused = before === (await digest());
+          seen.paused = unlike(before, await digest());
         }
       }
       const took = (performance.now() - began) / 1000;
       t.restart();
-      return { seen, paused: seen.paused, restarted: first === (await digest()), took };
+      return { seen, road, paused: seen.paused, restarted: unlike(first, await digest()), took };
     });
     const lowest = Math.min(...result.seen.map((s) => s.lowest));
     const broken = result.seen.reduce((sum, s) => sum + s.broken, 0);
-    const deepest = Math.max(...result.seen.map((s) => s.road));
+    const [deepestAt, deepest] = result.road.reduce((a, b) => (b[1] > a[1] ? b : a));
+    const most = (key) => result.seen.reduce((a, b) => (b.drawn[key] > a.drawn[key] ? b : a));
+    const [rise, stand] = [most('rise'), most('stand')];
     const worst = Math.max(...result.seen.map((s) => Math.abs(s.balance)));
     for (const s of result.seen) if (s.time % 10 === 0) console.log(`  t ${s.time}: road ${s.road.toFixed(2)} m, waterline ${s.shore.toFixed(0)} m, front ${s.front.toFixed(0)} m, fastest ${s.fastest.toFixed(1)} m/s, balance ${percent(s.balance)}`);
     report('depth never negative', lowest >= 0, `lowest ${lowest}`);
     report('all numbers finite', broken === 0, `${broken} cells that are not numbers over the whole event`);
     report('water balance', worst < 0.01, `worst ${percent(worst)} of the water inside`);
-    report('flood depth on the shore road', deepest >= 4 && deepest <= 8, `mean along the road at its highest ${deepest.toFixed(2)} m (4 to 8 wanted)`);
-    report('pause', result.paused, 'buffers after 3 s of flying around while paused');
-    report('restart', result.restarted, 'buffers after restart against the first start');
+    report('flood depth on the shore road', deepest >= 4 && deepest <= 8, `mean along the road at its highest ${deepest.toFixed(2)} m at ${deepestAt} s, read every second (4 to 8 wanted)`);
+    report('drawn water over the solver', rise.drawn.rise <= 1.2, `at most ${rise.drawn.rise.toFixed(2)} m higher, at ${rise.drawn.riseAt?.join(', ')} after ${rise.time} s (1.2 allowed; if more, lower RISE in shape.js)`);
+    report('no water standing up at walls', stand.drawn.stand <= 1.2, `at most ${stand.drawn.stand.toFixed(2)} m over the water around it, at ${stand.drawn.standAt?.join(', ')} after ${stand.time} s (1.2 allowed; if more, lower STAND_UP in drawn.js)`);
+    const same = (names) => (names.length ? `changed: ${names.join(', ')}` : 'solver, dressing textures and spray are equal bit for bit');
+    report('pause', !result.paused.length, `${same(result.paused)} after 3 s of flying around while paused`);
+    report('restart', !result.restarted.length, `${same(result.restarted)} after a restart, against the first start`);
     console.log(`  whole event in ${result.took.toFixed(0)} s`);
   }, { ready: () => window.__tsunami?.ready });
   report('console', !problems.length, problems.length ? problems.slice(0, 3).join(' | ') : 'no errors');

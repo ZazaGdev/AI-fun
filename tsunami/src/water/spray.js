@@ -36,7 +36,7 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
     const wild = textureLoad(fields, vec2(i.mul(2), j.mul(2)).toIVec2()).toVar();
     const x = float(i).add(0.5).div(nx).mul(GRID.nx * GRID.dx).add(GRID.x0);
     const z = float(j).add(0.5).div(nz).mul(GRID.nz * GRID.dx).add(GRID.z0);
-    const fast = length(moving.zw).greaterThan(2.5).and(moving.y.greaterThan(0.2)).and(wild.z.greaterThan(0.2));
+    const fast = length(moving.zw).greaterThan(3.5).and(moving.y.greaterThan(0.25)).and(wild.z.greaterThan(0.4));
     const part = level.sub(here.x).div(max(tall, 0.2));
     const chance = hash(uint(j.mul(nx).add(i)).add(step.mul(7919)));
     If(amount.greaterThan(0.3).and(tall.greaterThan(0.45)).and(part.greaterThan(0.55)).and(part.lessThan(1.01)).and(fast).and(chance.lessThan(tall.mul(0.12).mul(brokenAt(vec2(x, z)).mul(0.8).add(0.2)))), () => {
@@ -110,7 +110,7 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
   const pace = length(flying);
   const up = normalize(mix(flying.div(max(pace, 0.01)), vec3(0, 1, 0), soft).add(vec3(0, 0.001, 0)));
   const right = normalize(cross(up, eye));
-  const drop = seed.pow(3).mul(0.085).add(0.014).mul(away.mul(0.035).add(1));
+  const drop = seed.pow(4).mul(0.05).add(0.01).mul(away.mul(0.02).add(1));
   const wide = mix(drop, seed.mul(0.7).add(0.7).mul(age.mul(2.2).add(1)), soft);
   const long = mix(drop.add(pace.mul(0.016)), wide, soft);
   const corner = uv().sub(0.5);

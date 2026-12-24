@@ -157,7 +157,7 @@ async function start() {
     view: flight.view,
     fly(amount) { camera.position.x += amount; },
     stats: () => ({ time: clock.time, paused: clock.paused, scale: scale.value, size: [canvas.width, canvas.height] }),
-    drawn, measure: sim.measure,
+    drawn, measure: sim.measure, roadDepth: sim.roadDepth,
     async buffers() {
       const { places, motions } = spray.attributes;
       return { ...(await sim.buffers()), places: await renderer.getArrayBufferAsync(places), motions: await renderer.getArrayBufferAsync(motions) };

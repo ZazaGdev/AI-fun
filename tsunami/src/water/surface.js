@@ -9,9 +9,9 @@ import { CHOP_TILE, brokenAt, gridUv } from './shape.js';
 const CLEAR = vec3(0.34, 0.085, 0.07);
 const CLEAR_BODY = vec3(0.021, 0.064, 0.061);
 const FLOOD_BODY = vec3(0.138, 0.11, 0.078);
-const FLOOD_DIM = vec3(26, 30, 36);
-const FOAM_CLEAN = vec3(0.7, 0.725, 0.73);
-const FOAM_DIRTY = vec3(0.5, 0.442, 0.36);
+const FLOOD_DIM = vec3(52, 60, 72);
+const FOAM_CLEAN = vec3(0.62, 0.645, 0.65);
+const FOAM_DIRTY = vec3(0.41, 0.35, 0.268);
 
 export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environment, depthBefore, camera }) {
   const patches = createPatches();
@@ -77,15 +77,15 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const broken = max(brokenAt(here), land).toVar();
   const tufts = shape.along(chop, at, 8.3, null, climb).r.toVar();
   const lip = smoothstep(0.62, 0.95, part.add(clumps.mul(0.12)));
-  const frontFoam = breaking.mul(mix(lip.mul(0.85), mix(0.42, 1, smoothstep(0.2, 0.85, part.add(clumps.mul(0.25)))), broken).max(smoothstep(0.34, 0.06, part.add(tufts.mul(0.1))).mul(0.78)));
+  const frontFoam = breaking.mul(mix(lip.mul(0.85), mix(0.42, 1, smoothstep(0.2, 0.85, part.add(clumps.mul(0.25)))), broken).max(smoothstep(0.24, 0.03, part.add(tufts.mul(0.12))).mul(tufts.mul(0.35).add(0.5))));
   // Only water runs out where a wall or the ground is near behind the surface, so this also finds things that stand in the flood.
   const thickHere = max(0, distanceAt(screenUV).sub(dot(p.sub(cameraPosition), cameraForward))).toVar();
   const touching = smoothstep(0.6, 0.04, thickHere).mul(smoothstep(0.5, 2.6, speed)).mul(smoothstep(0.03, 0.12, flow.y)).mul(smoothstep(120, 40, away));
   const spotted = clumps.mul(0.2).add(tufts.mul(0.17)).toVar();
-  const lying = max(fields.x.mul(0.66), frontFoam).toVar();
-  const amount = max(mix(lying.add(spotted.mul(lying)), min(lying, 0.62).add(spotted.mul(lying.mul(1.3).min(1))), land), touching.mul(0.62).add(touching.mul(spotted))).saturate().toVar();
+  const lying = max(fields.x.mul(0.66), frontFoam).min(0.9).toVar();
+  const amount = max(mix(lying.add(spotted.mul(lying)), min(lying, 0.5).add(spotted.mul(1.35).mul(lying.mul(1.3).min(1))), land), touching.mul(0.56).add(touching.mul(spotted))).saturate().toVar();
   const close = smoothstep(45, 4, away).mul(0.42).toVar();
-  const pattern = mix(lace.x, laceFine.x, close).toVar();
+  const pattern = mix(spotted.add(0.5), mix(lace.x, laceFine.x, close), at.trust.mul(0.8).add(0.2)).toVar();
   const line = float(1).sub(amount).mul(0.86).add(0.05);
   const cover = smoothstep(line.sub(0.04), line.add(0.14), pattern).mul(smoothstep(0.015, 0.12, amount)).toVar();
   const grain = shape.along(foam, at, 0.62, null, climb).y.toVar();
@@ -99,8 +99,8 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const shine = mix(float(0.045), 0.3, rough.mul(1.9).add(mud.mul(0.1)).saturate()).add(smoothstep(20, 900, away).mul(0.17)).toVar();
   const roughness = mix(shine, 0.85, cover).toVar();
 
-  const speckle = mix(0.5, grain, smoothstep(26, 5, away));
-  const hollow = mix(0.74, 1.04, smoothstep(0.15, 0.85, pattern.mul(0.55).add(laceFine.y.mul(0.2)).add(speckle.mul(0.35)))).toVar();
+  const speckle = mix(0.5, grain, smoothstep(60, 8, away));
+  const hollow = mix(0.66, 1.05, smoothstep(0.15, 0.85, pattern.mul(0.55).add(laceFine.y.mul(0.2)).add(speckle.mul(0.35)))).toVar();
   const extinctionOf = () => mix(CLEAR, FLOOD_DIM, mud).add(fields.z.mul(1.2));
 
   const lit = Fn(() => {

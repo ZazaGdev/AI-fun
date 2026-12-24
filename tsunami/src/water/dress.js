@@ -67,13 +67,14 @@ export function createDress(renderer, solver, solid) {
     const mud = old.y.add(stir.mul(STEP).mul(float(1).sub(old.y).max(0)).mul(1.6)).mul(exp(float(-STEP).div(220))).toVar();
     mud.assign(max(mud, smoothstep(12, 34, x)));
     const front = max(breaking, old.w.mul(Math.exp(-STEP / 0.7)));
-    const alive = float(1).sub(clear);
+    // Chosen and not multiplied, because a negative number times 0 is -0 and then a restart differs from the first start.
+    const kept = (value) => select(clear.greaterThan(0.5), vec4(0), value);
     const next = select(wet, vec4(foam, mud, turbulence, front), vec4(old.x.mul(0.96), old.y, old.z.mul(0.9), old.w.mul(0.9)));
     const cellAt = uvec2(globalId.xy);
-    textureStore(fieldsNext, cellAt, next.mul(alive)).toWriteOnly();
+    textureStore(fieldsNext, cellAt, kept(next)).toWriteOnly();
 
     const moved = texture(carry, from, 0).sub(vec4(u, u).mul(STEP));
-    textureStore(carryNext, cellAt, moved.mul(vec4(fresh.xx, fresh.yy)).mul(alive)).toWriteOnly();
+    textureStore(carryNext, cellAt, kept(select(vec4(fresh.xx, fresh.yy).greaterThan(0.5), moved, vec4(0)))).toWriteOnly();
 
     const was = textureLoad(marks, ivec2(i, j)).toVar();
     // Rises over about half a second, because a splash of one moment leaves no tide mark.

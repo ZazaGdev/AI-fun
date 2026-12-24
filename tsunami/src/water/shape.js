@@ -91,7 +91,7 @@ export function createShape({ dress, chop, sea }) {
     return { a: at.a, b: at.b, share: first.div(sum).toVar(), trust: sum.mul(1.6).saturate().toVar() };
   };
 
-  const calmOf = (depth, fields) => smoothstep(0.1, 2.4, depth).mul(float(1).sub(fields.z).max(0)).mul(float(1).sub(fields.y.mul(0.65)));
+  const calmOf = (depth, fields) => smoothstep(0.1, 2.4, depth).mul(float(1).sub(fields.z).max(0)).mul(float(1).sub(fields.y.mul(0.8)));
   const roughOf = (flow, fields) => {
     const speed = length(flow.zw);
     return min(0.62, speed.mul(0.018).add(fields.z.mul(0.3))).mul(smoothstep(0, 0.9, flow.y));

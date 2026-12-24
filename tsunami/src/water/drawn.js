@@ -4,7 +4,7 @@ import { Fn, If, float, globalId, int, ivec2, length, max, min, mix, select, smo
 export const NOTHING = -20;
 const WIDEN = 6;
 const BLUR = 6;
-export const STAND_UP = 0.6;
+export const STAND_UP = 0.45;
 
 export function field(width, height, type) {
   const made = new StorageTexture(width, height);
@@ -61,7 +61,7 @@ export function createDrawn({ solver, cell, fields, solid, flow, flowNext }) {
     const over = max(0, level.sub(mean).sub(STAND_UP / 2)).toVar();
     level.subAssign(over.sub(over.div(over.div(STAND_UP / 2).add(1))).mul(held));
     const front = textureLoad(fields, ivec2(i, j)).w;
-    level.assign(mix(level, mean, held.mul(0.6).mul(smoothstep(0.35, 1.2, me.x)).mul(float(1).sub(front.mul(0.7).saturate()))));
+    level.assign(mix(level, min(mean, level.add(0.15)), held.mul(0.6).mul(smoothstep(0.35, 1.2, me.x)).mul(float(1).sub(front.mul(mix(0.7, 0.2, smoothstep(15, 55, x))).saturate()))));
     textureStore(flow, uvec2(globalId.xy), select(wet, vec4(level.sub(thin), me.x, u), vec4(NOTHING, 0, 0, 0))).toWriteOnly();
   })().compute(whole, [8, 8]);
 
@@ -114,7 +114,7 @@ export function createDrawn({ solver, cell, fields, solid, flow, flowNext }) {
       }
     }
     const heading = push.div(max(length(push), 0.01));
-    const found = vec4(min(lo, hi), hi, heading.mul(most).mul(smoothstep(12, 2, walls)));
+    const found = vec4(min(lo, hi), hi, heading.mul(most).mul(smoothstep(16, 6, walls)));
     textureStore(jumpNext, uvec2(globalId.xy), select(hi.greaterThan(NOTHING + 1), found, vec4(0))).toWriteOnly();
   })().compute(halves, [8, 8]);
 
