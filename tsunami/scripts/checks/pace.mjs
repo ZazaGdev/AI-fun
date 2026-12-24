@@ -13,7 +13,7 @@ export async function checkPace(views) {
 async function playAll(view) {
   console.log(`graphics card before the run: ${cardLoad()}`);
   const problems = await withPage(async (page) => {
-    const { took, frames, missed, stretches } = await page.evaluate(async ([name, end, rate]) => {
+    const { took, frames, stretches } = await page.evaluate(async ([name, end, rate]) => {
       const t = window.__tsunami;
       // Headless Chrome follows the fastest screen of the PC, so its pictures are thinned out to what most viewers have.
       const next = window.requestAnimationFrame.bind(window);
@@ -35,24 +35,21 @@ async function playAll(view) {
       const began = performance.now();
       const stretches = [];
       let from = began;
-      let last = began;
-      let [frames, missed] = [0, 0];
+      let frames = 0;
       while (t.time < end) {
         await new Promise((done) => window.requestAnimationFrame(done));
         frames++;
         const now = performance.now();
-        if (now - last > 2000 / rate) missed++;
-        last = now;
         if (t.time >= (stretches.length + 1) * 10) {
           stretches.push((now - from) / 1000);
           from = now;
         }
       }
-      return { took: (performance.now() - began) / 1000, frames, missed, stretches };
+      return { took: (performance.now() - began) / 1000, frames, stretches };
     }, [view, EVENT, RATE]);
     const slowest = Math.max(...stretches);
     const right = took <= EVENT * SLOWER;
-    report(`real time at ${view}`, right, `${EVENT} s of the event took ${took.toFixed(1)} s at ${(frames / took).toFixed(0)} pictures a second, ${missed} of ${frames} came a whole picture late, the slowest 10 s took ${slowest.toFixed(2)} s from ${stretches.indexOf(slowest) * 10} s on${right ? '' : HELP}`);
+    report(`real time at ${view}`, right, `${EVENT} s of the event took ${took.toFixed(1)} s at ${(frames / took).toFixed(0)} pictures a second, the slowest 10 s took ${slowest.toFixed(2)} s from ${stretches.indexOf(slowest) * 10} s on${right ? '' : HELP}`);
   }, { ready: () => window.__tsunami?.ready });
   clean(`console in real time at ${view}`, problems);
 }
