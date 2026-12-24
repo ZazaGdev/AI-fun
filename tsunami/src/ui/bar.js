@@ -28,7 +28,7 @@ export function createBar({ clock, view, restart }) {
     } else if (event.code === 'KeyR') restart();
     else if (event.code === 'KeyH') hide();
     else {
-      const id = Object.keys(VIEWS).find((name) => VIEWS[name].key === event.key);
+      const id = Object.keys(VIEWS).find((name) => event.code === `Digit${VIEWS[name].key}` || event.key === VIEWS[name].key);
       if (id) view(id);
     }
   });

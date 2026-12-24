@@ -344,7 +344,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
       rubbish.step(time, number);
     },
     report() {
-      const out = { bodies: bodies.living, kinds: {}, awake: 0, fastest: 0, lowest: Infinity, lowestKind: '', broken: 0, lost: [], fates: {}, log };
+      const out = { bodies: bodies.living, kinds: {}, awake: 0, fastest: 0, lowest: Infinity, lowestKind: '', broken: 0, lost: [], fates: {}, log, strain: { ...bodies.strain } };
       for (const b of bodies.list) {
         if (b.retired) continue;
         out.kinds[b.kind] = (out.kinds[b.kind] ?? 0) + 1;

@@ -29,7 +29,9 @@ export function createFlight(camera, element, groundAt) {
     dragging = true;
     element.setPointerCapture(event.pointerId);
   });
-  element.addEventListener('pointerup', () => { dragging = false; });
+  const letGo = () => { dragging = false; };
+  element.addEventListener('pointerup', letGo);
+  element.addEventListener('pointercancel', letGo);
   element.addEventListener('dblclick', () => element.requestPointerLock());
   element.addEventListener('pointermove', (event) => { if (dragging || document.pointerLockElement === element) look(event.movementX, event.movementY); });
   element.addEventListener('wheel', (event) => {
@@ -38,7 +40,10 @@ export function createFlight(camera, element, groundAt) {
   }, { passive: false });
   addEventListener('keydown', (event) => { if (!event.ctrlKey && !event.metaKey) held.add(event.code); });
   addEventListener('keyup', (event) => held.delete(event.code));
-  addEventListener('blur', () => held.clear());
+  addEventListener('blur', () => {
+    held.clear();
+    letGo();
+  });
 
   function view(target) {
     const spot = typeof target === 'string' ? VIEWS[target] : target;

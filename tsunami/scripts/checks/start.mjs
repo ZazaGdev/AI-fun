@@ -80,7 +80,7 @@ export async function checkStart(folder) {
     });
     const to = await look(page);
     await still(page, 'start-2560');
-    report('large window', to.size[0] === 2560 && to.size[1] === 1440 && to.scale === 1 && count > 55, `${to.size.join(' x ')}, ${count.toFixed(0)} pictures a second in the flood, ${(to.time - from.time).toFixed(1)} s of the event in 12 s, picture scale ${to.scale}`);
+    report('large window', to.size[0] === 2560 && to.size[1] === 1440 && to.scale === 1 && count > 55 && to.time - from.time > 11.4, `${to.size.join(' x ')}, ${count.toFixed(0)} pictures a second in the flood, ${(to.time - from.time).toFixed(1)} s of the event in 12 s, picture scale ${to.scale}`);
   }, { ready, size: { width: 2560, height: 1440 } });
   clean('console in a large window', large);
 }

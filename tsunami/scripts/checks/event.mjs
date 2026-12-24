@@ -26,11 +26,11 @@ export async function checkEvent() {
           }
         }
         road.push([time, await t.roadDepth()]);
-        const { bodies: many, awake, fastest, lowest, lowestKind, broken, lost } = t.damage.report();
-        bodies.push({ time, many, awake, fastest, lowest, lowestKind, broken, lost: lost.slice(0, 5) });
+        const { bodies: many, awake, broken, lost } = t.damage.report();
+        bodies.push({ time, many, awake, broken, lost: lost.slice(0, 5) });
         if (time % 5 === 0) seen.push({ time, ...(await t.measure()), drawn: await t.drawn() });
       }
-      return { seen, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, took: (performance.now() - began) / 1000 };
+      return { seen, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
     });
     const { seen, road, bodies, log, hanging } = result;
     const lowest = Math.min(...seen.map((s) => s.lowest));
@@ -47,11 +47,10 @@ export async function checkEvent() {
     console.log(`  shore road after the drain: ${road.at(-1)[1].toFixed(2)} m at ${road.at(-1)[0]} s; over 4 m for ${road.filter(([, d]) => d > 4).length} s, over 2 m for ${road.filter(([, d]) => d > 2).length} s`);
     report('drawn water over the solver', rise.drawn.rise <= 1.2, `at most ${rise.drawn.rise.toFixed(2)} m higher, at ${rise.drawn.riseAt?.join(', ')} after ${rise.time} s (1.2 allowed; if more, lower RISE in shape.js)`);
     report('no water standing up at walls', stand.drawn.stand <= 1.2, `at most ${stand.drawn.stand.toFixed(2)} m over the water around it, at ${stand.drawn.standAt?.join(', ')} after ${stand.time} s (1.2 allowed; if more, lower STAND_UP in drawn.js)`);
-    const deep = most(bodies, (b) => -b.lowest);
-    const fast = most(bodies, (b) => b.fastest);
+    const { strain } = result;
     const lost = bodies.find((b) => b.lost.length);
-    report('no body under the ground', deep.lowest >= -0.1, `lowest ${deep.lowest.toFixed(2)} m over the ground: ${deep.lowestKind} after ${deep.time} s (-0.1 allowed; if lower, look at the rescue in bodies.js)`);
-    report('no body flung', fast.fastest <= 15, `fastest ${fast.fastest.toFixed(1)} m/s after ${fast.time} s (15 allowed; if more, lower FASTEST in bodies.js)`);
+    report('no body under the ground', strain.rescued <= 1000 && strain.deepest > -1, `${strain.rescued} times a body was lifted back out of the ground, at most ${(-strain.deepest).toFixed(2)} m under it (1000 times and 1 m allowed, because the sea wall stands 0.86 m in the ground and a wedged car is lifted at every step; if more, find what pushes it down, the rescue in bodies.js only hides it)`);
+    report('no body flung', strain.fastest <= 30, `fastest ${strain.fastest.toFixed(1)} m/s before the cut to 13: ${strain.fastestKind} (30 allowed; if more, find what throws it, FASTEST in bodies.js only hides it)`);
     report('no piece lost', !lost, lost ? `after ${lost.time} s: ${lost.lost.join(', ')} changed without a fate; set one where damage.js changes it` : 'every changed piece has a fate');
     report('nothing hangs in the air', hanging.length === 0, hanging.length ? `${hanging.length} times, first ${hanging.slice(0, 8).join(' | ')}; a gap: find what held it in bodies.js; a shape outside its body: give the piece a "lay" as roofs.js does` : 'at 33 moments from 50 to 210 s every body rests on something, is in the water or falls freely, and is drawn where it is');
     const falls = log.filter((l) => l.how === 'collapse');

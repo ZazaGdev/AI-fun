@@ -54,6 +54,7 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
   const v = { x: 0, y: 0, z: 0 };
   const q = { x: 0, y: 0, z: 0, w: 1 };
   let tick = 0;
+  const strain = { fastest: 0, fastestKind: '', rescued: 0, deepest: 0 };
   const dropped = new Set();
   // Each only once, because Rapier gives the slot to the next collider: an old handle then takes away the collider of some
   // other body, which has no weight from then on and hangs in the air until the end.
@@ -94,6 +95,7 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
 
   return {
     list,
+    strain,
     get world() { return world; },
     get living() { return list.reduce((n, b) => n + (b.retired ? 0 : 1), 0); },
     // Only what has been under water for some seconds may go, because the eye must never see a thing vanish.
@@ -167,9 +169,13 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
         if (!b.awake || b.retired) continue;
         read(b);
         if ((tick + b.born) % 12 === 0) b.soaked = b.wet > 0.97 ? b.soaked + 1 : 0;
+        const raw = Math.hypot(...b.speed);
+        if (raw > strain.fastest) Object.assign(strain, { fastest: raw, fastestKind: `${b.kind} at ${b.at.map((one) => one.toFixed(1))}, ${time.toFixed(1)} s` });
         const ground = groundHeight(b.at[0], b.at[2]);
         // Fast flat things can slip through the thin surface of the ground, and would then fall for ever.
         if (b.at[1] < ground - 0.05) {
+          strain.rescued++;
+          strain.deepest = Math.min(strain.deepest, b.at[1] - ground);
           b.at[1] = ground + 0.1;
           b.speed[1] = 0;
           b.body.setTranslation({ x: b.at[0], y: b.at[1], z: b.at[2] }, true);
@@ -202,6 +208,7 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
       list.length = 0;
       dropped.clear();
       tick = 0;
+      Object.assign(strain, { fastest: 0, fastestKind: '', rescued: 0, deepest: 0 });
     },
     dump() {
       const all = new Float64Array(list.length * 13);

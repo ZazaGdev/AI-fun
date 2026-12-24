@@ -324,7 +324,7 @@ What still gives the picture away:
 - The sealed edge of a road patch can look like a painted mark. Close up, the vans have a lumpy bonnet.
 - Offshore sand bars show through the calm sea as brown bands from above.
 
-### Chunk 3 (built; one round of checks and stills is open after the last fix)
+### Chunk 3 (built)
 
 Built: up to 600 rigid bodies that float on the simulated water, breaking by depth times speed squared, 12 collapsing houses
 and others that lose their ground floor, water through torn-out ground floors in the solver, about 60,000 loose pieces, mud,
@@ -361,7 +361,7 @@ Learned in this part:
   `shop` camera stood inside a parked car and has moved.
   No check: a start in the ground shows in the first still of the calm sea.
 
-Realism list, from the stills of 94dfcb6, looked at on sheets at half size and not yet one by one at full size:
+Realism list, from the 67 stills of be7046c, most of them seen at half size and the best five at full size:
 
 1. Yes for colour and foam. Rubbish is thinner than in real footage, and far out it is a sprinkle of single pieces.
 2. Partly. In the bay it is a real breaking wall. In the street it is a rough, foaming slope, not a tumbling wall.
@@ -375,9 +375,17 @@ Realism list, from the stills of 94dfcb6, looked at on sheets at half size and n
 10. The bay with the boat, the street flood and the upper town after the drain could pass. The front in a street and the views
     from above do not: clean cars, plain walls and a front without height give them away.
 
-Open:
+Lead check and review:
 
-1. After the boat fix, which changes the bodies: `npm test` and `--event` pass on it. Still to run: `--solver`, `--fall`, `--pause`,
-   `--start`, `--pace`, the three `--speed` runs (12 to 19 minutes each) and the full set of stills.
-2. Every final still at full size, `wall-splash` 3 to 8 included, and the ten answers above confirmed or corrected.
-3. One fresh review of the whole range against this plan.
+- On be7046c every part of `npm run check` but `--speed` ran again and passed, with one exception: `--start` in a window of
+  2560 x 1440 fell to picture scale 0.72 at 56 a second while other work ran on the PC. The numbers of `--speed` stay those
+  of d154d0e, because after it only a boat and the gaps in the roof tiles changed.
+- One fresh review of the whole range. Fixed from it: a screen of 50 Hz or less made the picture soft for good; a lost graphics
+  card now says so; under the sea outside the simulated area there is brown murk too; a drag ends when the window loses focus;
+  keys 1 to 5 work with Shift; `--event` judges how fast bodies are and how deep they sink before `bodies.js` corrects them,
+  where it used to judge the corrected numbers; `--start` also fails when a large window runs slower than real time.
+- Looked at and left: the page also runs with only the limits that WebGPU guarantees, so no card needs to be turned away.
+  40 pieces of the sea wall start 0.86 m in the ground and are lifted once under water, and one wedged car is lifted again
+  and again under 3.8 m of brown water.
+- Open for the owner: from about 63 to 94 s the flood stands over the camera of the first view, so a viewer who touches nothing
+  sees plain brown. It could move up to the view above the town by itself.

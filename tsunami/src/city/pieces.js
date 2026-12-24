@@ -82,7 +82,12 @@ export function createPieces() {
         write(p.id, p.at, p.turn, p.state);
       }
     },
-    dump: () => now.array.slice(0, list.length * 8).buffer,
+    dump() {
+      const all = new Float32Array(list.length * 16);
+      all.set(now.array.subarray(0, list.length * 8));
+      all.set(rest.array.subarray(0, list.length * 8), list.length * 8);
+      return all.buffer;
+    },
     show() {
       if (!touched.size && !moving.size) return;
       for (const id of new Set([...touched, ...moving])) {

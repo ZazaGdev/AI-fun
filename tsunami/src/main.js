@@ -11,6 +11,7 @@ import { createHangCheck } from './damage/hang-check.js';
 import { createRubbish } from './damage/rubbish.js';
 import { createStir } from './damage/stir.js';
 import { GRID, groundHeight } from './ground/height.js';
+import { clamp } from './ground/noise.js';
 import { createGround } from './ground/mesh.js';
 import { createGroundMaterial } from './materials/ground-material.js';
 import { loadLibrary } from './materials/library.js';
@@ -45,6 +46,12 @@ async function start() {
   const requiredLimits = await askCard();
   const renderer = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true, requiredLimits });
   await renderer.init();
+  const lost = renderer.onDeviceLost;
+  renderer.onDeviceLost = (info) => {
+    lost.call(renderer, info);
+    renderer.setAnimationLoop(null);
+    message.textContent = 'The graphics card stopped working for this page: reload it, and close other programs that use the card if it happens again.';
+  };
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   const canvas = renderer.domElement;
@@ -133,7 +140,7 @@ async function start() {
     water.update(time);
     city.update(camera, time);
     const { x, y, z } = camera.position;
-    const covered = sim.waterAt(x, z);
+    const covered = sim.waterAt(clamp(x, GRID.x0 + 1, GRID.x0 + GRID.nx * GRID.dx - 1), clamp(z, GRID.z0 + 1, GRID.z0 + GRID.nz * GRID.dx - 1));
     picture.render(pictures++, covered && covered.level > y ? sky.skyLight * 0.9 : 0);
   };
   const restart = () => {
