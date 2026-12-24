@@ -3,12 +3,14 @@ export const STEP = 1 / 60;
 export const LEAD_IN = 100;
 export const EVENT_END = 210;
 export const SEA_KEYS = [
-  [-100, 0], [-64, 0], [-42, -2.6], [0, -3.6], [18.5, -3.6], [22.8, 8.8], [25.8, 8.9], [28.4, 4.2], [30.5, 2.8], [33, 3], [35.5, 3.8], [38.5, 3.2],
-  [42, 0], [45.5, -3], [50, -3.8], [150, -3.6], [400, -3.4],
+  [-100, 0], [-64, 0], [-42, -2.6], [0, -4], [23, -4], [27.3, 14.8], [29.8, 14.8], [32, 2.2], [35, -1],
+  [42, -1.5], [46, -3], [50, -3.8], [150, -3.6], [400, -3.4],
 ];
+/** While the wave runs in, water of 15 m depth moves so fast that two sub-steps of the solver would cross 0.6 of a cell each. */
+export const RUSH = { from: 26, to: 56, substeps: 3 };
 
 export const PHASES = [
-  [0, 'Calm sea'], [12, 'The sea draws back'], [33, 'The wave is coming'], [48, 'The flood'], [90, 'The water flows back'], [160, 'Afterwards'],
+  [0, 'Calm sea'], [12, 'The sea draws back'], [33, 'The wave is coming'], [46, 'The flood'], [90, 'The water flows back'], [160, 'Afterwards'],
 ];
 
 export const phaseAt = (time) => PHASES.findLast(([from]) => time >= from)?.[1] ?? PHASES[0][1];

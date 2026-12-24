@@ -26,7 +26,9 @@ export function createHangCheck({ scene, damage, sim }) {
     });
     for (const [id, points] of shapes) if (points.length > MOST_POINTS) shapes.set(id, points.filter((_, i) => i % Math.ceil(points.length / MOST_POINTS) === 0));
   };
-  const corners = ([x, y, z]) => [-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [-1, 1].map((c) => [(a * x) / 2, (b * y) / 2, (c * z) / 2])));
+  // Not its corners alone, because a tree 5 m long that drifts across a step in the flood has both ends in the air and its middle in the water.
+  const PARTS = [-0.5, -0.25, 0, 0.25, 0.5];
+  const filled = ([x, y, z]) => PARTS.flatMap((a) => PARTS.flatMap((b) => PARTS.map((c) => [a * x, b * y, c * z])));
 
   return () => {
     if (!shapes) gather();
@@ -34,7 +36,7 @@ export function createHangCheck({ scene, damage, sim }) {
     for (const b of damage.bodies.list) {
       if (b.retired) continue;
       const drawn = shapes.get(b.id)?.map((v) => spun(b.parts[0].turn, v).map((c, k) => c + b.parts[0].by[k]));
-      const points = drawn ?? corners(b.size);
+      const points = drawn ?? filled(b.size);
       const name = `${b.kind} ${b.id} at ${b.at.map((n) => n.toFixed(1))}`;
       const away = drawn ? drawn.filter((v) => v.some((c, k) => Math.abs(c) > b.size[k] * 0.75 + OUTSIDE)).length / drawn.length : 0;
       if (away > 0.2) out.push({ id: b.id, text: `${name}: ${Math.round(away * 100)} % of its shape lies outside its body` });

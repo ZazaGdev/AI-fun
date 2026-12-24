@@ -398,15 +398,30 @@ The owner asked for three things: the wall of the incoming wave flickers, parked
    car at 90 degrees was drawn at 180 as soon as its body woke. `heldBy` in `parts.js` is now the one way to put pieces on a body.
    Streets drive on the right like the other roads. `npm test` checks the turn, the kerb and the direction. Seen in three streets,
    on the shore road and on the cross road; 51 of 57 cars are still carried off by 56 s. `--event`, `--start` and `--pause` are owed.
-2. Flicker: not started, the cause is not known. Compare runs of consecutive frames at normal speed from above, the street and
-   the beach before changing anything. Places to test one by one, from reading the code only:
-   - `climb` in `shape.js` and `surface.js` moves the foam and lump patterns with the height of the water, so they race when
-     the wave lifts it by metres in a second.
-   - The steep front is one to three solver cells wide, but far patches have cells of 1 m and more, so the front jumps from
-     vertex to vertex (`patches.js`, `surface`).
-   - The velocity for the smoothing over time (`drift` in `surface.js`) follows the water, not the wave, which runs faster.
-   - Thresholds on `part`, `jump` and `trust` that switch from one step to the next.
-3. Bigger wave: not started. It must come from `SEA_KEYS` in `script.js`, 1.5 to 2 times as high in the bay, with the old and new
-   height measured. Watch the time step of the solver, the 4 to 8 m wanted on the shore road (that range belongs to the smaller
-   wave), how long each of the five views is under water, the drain by 210 s, and the frame rate. The flicker is judged on the
-   bigger wave.
+2. Flicker: cause found, a fix works in an experiment, nothing of it is in `src/` yet and there is no check yet.
+   - Number used: the wall is unrolled along its own motion (front found per metre of shore, foot and crest projected to the
+     screen), then the share of its points whose brightness goes up and down again by more than 14 of 255 in three pictures.
+     On the bigger wave, spray hidden, 24 pictures: above 5.78 %, beach 3.70 %, street 9.34 %. With the fix 0.97, 0.36 and 2.58 %.
+     At fixed pixels the number misleads, because fine foam that really moves flips them too.
+   - Cause 1: foam and lumps are fixed to the water, but the wave runs through it at about 22 m/s, and one metre of ground is the
+     whole height of the wall, so the pattern on the wall is a new one in every picture. Fix: on the wall of the bay wave read them
+     at (z, height of the water, rising 2 m/s) in both shaders. `climb` alone is not the cause: without it nothing changes.
+   - Cause 2: the sharp front crosses a solver cell in 1.4 steps, so its height and light pulse. Fix: soften the drawn level along
+     x and z near the front (Gauss, 2.2 cells) after the widening in `drawn.js`, and take normals there over 0.9 m.
+   - Cause 3: cells of 1 m and more in far patches. Fix: `SPLIT` 4 for 2, paid for by `forceSinglePass`, which gave the
+     same picture in one pass instead of two.
+   - Cause 4: the smoothing got the speed of the water. Fix: the speed of the wave, from the change of flow over the change of
+     depth across the front.
+   - Open: the softened level is up to 4.5 m over the solver in single cells at the foot of the front (1.2 m allowed by `--event`).
+     Decide whether the check compares with the highest water within the softening, or the softening gets narrower at the foot.
+3. Bigger wave: done, all of `--event`, `--solver`, `--pause` and `npm test` pass. A tree that `--event` once called hanging did not: it
+   drifted at 13 m/s, two thirds in the water, across a step in the flood. The check looked only at the 8 corners of its 5 m long body, and
+   both ends were in the air. It now looks along the whole body, limit unchanged. With the smaller wave this tree still stood at that moment.
+   - Height of the front, mean over 200 m of shore, old and new: x = -100: 5.2 and 8.0 m; -60: 3.4 and 5.9 m; -30: 1.8 and 3.9 m; 0: 1.5
+     and 3.3 m. Crest over mean sea level: 1.7 and 4.5; 1.0 and 3.4; 0.9 and 3.0; 1.8 and 3.6 m. At x = -100 at 39.8 and 39.7 s.
+   - Shore road 5.04 and 7.15 m, inside the 4 to 8 m that `--event` wants, so that range stays. 0.12 and 0.20 m left at 210 s.
+   - Under water, old and new: beach view 34.5 and 41.5 s, street view 0 and 9 s (57 to 66 s), sea wall 59.5 and 61.3 s, others 0.
+   - Speed of the water stays at the limit of 24 m/s. Two sub-steps would give a CFL number of 0.61 (0.53 before), so from 26 to 56 s the solver
+     takes three, which gives 0.41.
+   - Open: the water reaches the promenade at 45.7 s for 48.3 s and x = 134 at 49.5 s for 55.1 s, so the times of the stills in the
+     streets in `spots.mjs` are too late.

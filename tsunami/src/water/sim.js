@@ -1,13 +1,13 @@
 import { DataTexture, RedFormat, StorageBufferAttribute } from 'three/webgpu';
 import { Fn, float, globalId, int, ivec2, mix, select, smoothstep, storage, textureLoad, vec2 } from 'three/tsl';
-import { STEP } from '../event/script.js';
+import { RUSH, STEP } from '../event/script.js';
 import { GRID, SHORE_ROAD } from '../ground/height.js';
 import { SETTLE, groundWithBuildings, startState } from './begin.js';
 import { asphaltMask } from '../materials/ground-material.js';
 import { createDress } from './dress.js';
 import { createCopies } from './copies.js';
 import { createFalls } from './fall.js';
-import { createSolver } from './solver.js';
+import { SUBSTEPS, createSolver } from './solver.js';
 
 const SEA_ROUGH = 0.022;
 // Two values, because with one for the whole town the smooth streets drained as slowly as the yards.
@@ -23,6 +23,7 @@ export function createSim(renderer, buildings, stir) {
   const start = startState(ground);
   const solver = createSolver(renderer, {
     ...GRID, start, sea: true, open: true,
+    substepsAt: (time) => (time > RUSH.from && time < RUSH.to ? RUSH.substeps : SUBSTEPS),
     rough(x, z, place) {
       const outside = mix(float(SEA_ROUGH), mix(float(YARD_ROUGH), STREET_ROUGH, asphaltMask(vec2(x, z))), smoothstep(40, 90, x));
       const hall = textureLoad(solidAt, place).x;

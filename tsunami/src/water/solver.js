@@ -76,7 +76,7 @@ fn settle(s: vec3f, z: f32, dt: f32, rough: f32) -> vec4f {
  * Shallow water on the graphics card.
  * `sea`: the left edge follows the script, otherwise it is closed. `open`: water leaves through the edges along x.
  */
-export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea = false, open = false, rough = () => float(0), substeps = SUBSTEPS }) {
+export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea = false, open = false, rough = () => float(0), substepsAt = () => SUBSTEPS }) {
   const cells = nx * nz;
   if (start.length !== cells * 4) throw new Error(`The solver got ${start.length} start values for ${cells} cells: pass depth, two momenta and ground height for each cell.`);
   const buffer = (array) => new StorageBufferAttribute(array, 4);
@@ -89,7 +89,7 @@ export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea 
   const [state, half, first, faceX, faceZ] = ['state', 'half', 'first', 'faceX', 'faceZ'].map((key) => node(key));
   const edge = node('edge', 'float');
 
-  const dt = uniform(STEP / substeps);
+  const dt = uniform(STEP / SUBSTEPS);
   const wave = uniform(0);
   const swell = uniformArray(SWELL.map(() => 0), 'float');
   const depthAtEdge = Math.max(0.1, -start[3]);
@@ -188,6 +188,8 @@ export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea 
   return {
     nx, nz, dx, x0, z0, state, attributes,
     step(time) {
+      const substeps = substepsAt(time);
+      dt.value = STEP / substeps;
       for (let s = 0; s < substeps; s++) {
         const now = time + (s + 0.5) * (STEP / substeps);
         wave.value = sea ? incoming(now) : 0;
