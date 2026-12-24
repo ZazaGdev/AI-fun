@@ -37,15 +37,16 @@ export function createHangCheck({ scene, damage, sim }) {
       const points = drawn ?? corners(b.size);
       const name = `${b.kind} ${b.id} at ${b.at.map((n) => n.toFixed(1))}`;
       const away = drawn ? drawn.filter((v) => v.some((c, k) => Math.abs(c) > b.size[k] * 0.75 + OUTSIDE)).length / drawn.length : 0;
-      if (away > 0.2) out.push([b.id, `${name}: ${Math.round(away * 100)} % of its shape lies outside its body`]);
-      if (!b.body.numColliders() || !b.body.mass()) out.push([b.id, `${name}: it lost its collider and its weight, look at drop() in bodies.js`]);
+      if (away > 0.2) out.push({ id: b.id, text: `${name}: ${Math.round(away * 100)} % of its shape lies outside its body` });
+      if (!b.body.numColliders() || !b.body.mass()) out.push({ id: b.id, text: `${name}: it lost its collider and its weight, look at drop() in bodies.js` });
       if (damage.bodies.touches(b)) continue;
       let gap = Infinity;
       for (const v of points) {
         const [x, y, z] = spun(b.turn, v).map((c, k) => c + b.at[k]);
-        gap = Math.min(gap, y - Math.max(groundHeight(x, z), sim.waterAt(x, z)?.level ?? -Infinity));
+        // The bodies read the water between cells, so at a wall the wet cells beside a dry one carry them, as they carry the drawn water.
+        gap = Math.min(gap, y - Math.max(groundHeight(x, z), sim.waterAt(x, z)?.level ?? -Infinity, damage.water(x, z)?.level ?? -Infinity));
       }
-      if (gap > GAP) out.push([b.id, `${name}: ${gap.toFixed(2)} m over ground and water`]);
+      if (gap > GAP) out.push({ id: b.id, text: `${name}: ${gap.toFixed(2)} m over ground and water`, rising: b.speed[1] });
     }
     return out;
   };

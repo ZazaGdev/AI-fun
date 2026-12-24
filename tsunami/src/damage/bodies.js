@@ -8,6 +8,8 @@ const [FIXED, HEAVY, LIGHT] = [1, 2, 4];
 const GROUPS = { fixed: (FIXED << 16) | 7, heavy: (HEAVY << 16) | 7, light: (LIGHT << 16) | FIXED | HEAVY };
 const HEAVIES = new Set(['car', 'rowboat', 'fishingBoat', 'tank', 'planter', 'bench', 'bin', 'scooter']);
 const FASTEST = 13;
+// The least share of a light thing that sits in the water, because one that pushes away seven times its weight hops out of every wave.
+const SUNK = 0.35;
 const EDGE = { x0: -260, x1: 420, z0: -288, z1: 288 };
 
 const boxes = {
@@ -69,13 +71,24 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
     body.angvel(v); b.spin[0] = v.x; b.spin[1] = v.y; b.spin[2] = v.z;
   }
 
+  const along = ([x, y, z, w], k, lx, lz) => {
+    const [ax, az] = [[1 - 2 * (y * y + z * z), 2 * (x * z - w * y)], [2 * (x * y - w * z), 2 * (y * z + w * x)], [2 * (x * z + w * y), 1 - 2 * (x * x + y * y)]][k];
+    return ax * lx + az * lz;
+  };
+
   // Without this push a board can stand on its edge for ever, because the lift on its corners is the same on both sides.
-  function lieDown({ body, turn, flat, mass, size }) {
+  // Not in the air, where nothing could turn it.
+  function lieDown({ body, turn, flat, mass, size, at, wet }) {
+    if (!wet && at[1] - groundHeight(at[0], at[2]) > Math.max(...size)) return;
     const [x, y, z, w] = turn;
     const axis = [[1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)], [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)], [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)]][flat];
     const up = Math.abs(axis[1]);
     if (up > 0.93) return;
-    const push = (axis[1] < 0 ? 1 : -1) * mass * GRAVITY * Math.max(...size) * 0.09;
+    const flatly = Math.hypot(axis[0], axis[2]) || 1;
+    const [lx, lz] = [axis[2] / flatly, -axis[0] / flatly];
+    // Only the width across the turn counts, because a push meant for the length spins a long thin board to and fro.
+    const width = Math.max(...[0, 1, 2].filter((k) => k !== flat).map((k) => size[k] * Math.sqrt(Math.max(0, 1 - along(turn, k, lx, lz) ** 2))));
+    const push = (axis[1] < 0 ? 1 : -1) * mass * GRAVITY * width * 0.09;
     body.addTorque({ x: axis[2] * push, y: 0, z: -axis[0] * push }, true);
   }
 
@@ -106,10 +119,12 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
         else desc.setMassProperties(weight, { x: middle[0] - x, y: middle[1] - y, z: middle[2] - z }, { x: weight * (b + c) / 12, y: weight * (a + c) / 12, z: weight * (a + b) / 12 }, { x: 0, y: 0, z: 0, w: 1 });
         world.createCollider(desc, body);
       });
+      const box = waterBox[kind] ?? size.map((s) => Math.max(0.05, s));
+      const closed = kind === 'parasol' && seeded(seed, 6) < 0.8 ? 0.001 : FULL[kind] ?? 0.4;
       const thin = size.indexOf(Math.min(...size));
       const made = {
         flat: HEAVIES.has(kind) || size[thin] > 0.35 * Math.min(...size.filter((_, k) => k !== thin)) ? -1 : thin,
-        kind, id, body, parts, size: waterBox[kind] ?? size.map((s) => Math.max(0.05, s)), mass: weight, full: kind === 'parasol' && seeded(seed, 6) < 0.8 ? 0.001 : FULL[kind] ?? 0.4, low: floorOf[kind] ?? 0, middle,
+        kind, id, body, parts, size: box, mass: weight, full: HEAVIES.has(kind) ? closed : Math.min(closed, weight / (1000 * box[0] * box[1] * box[2] * SUNK)), low: floorOf[kind] ?? 0, middle,
         at: [...at], turn: [...turn], speed: [...speed], spin: [...spin], fill: 0, fillTime: 20 + 40 * seeded(seed, 2), sinks: seeded(seed, 3) < 0.35, awake: !asleep, touched: false, born: list.length, soaked: 0,
       };
       list.push(made);

@@ -14,15 +14,20 @@ export async function checkEvent() {
       const road = [];
       const bodies = [];
       const hanging = [];
-      let before = [];
       for (let time = 1; time <= 210; time++) {
         await t.runTo(time);
+        if (time % 5 === 0 && time >= 50) {
+          const before = t.hanging();
+          await t.runTo(time + 0.1);
+          // Thrown off a wave it falls, and gravity then takes 0.98 m/s off its rise in this tenth of a second. What hangs keeps its speed.
+          for (const { id, text, rising } of t.hanging()) {
+            const was = before.find((one) => one.id === id);
+            if (was && !(was.rising - rising > 0.5)) hanging.push(`${time} s: ${text}`);
+          }
+        }
         road.push([time, await t.roadDepth()]);
         const { bodies: many, awake, fastest, lowest, lowestKind, broken, lost } = t.damage.report();
         bodies.push({ time, many, awake, fastest, lowest, lowestKind, broken, lost: lost.slice(0, 5) });
-        // Counted only when it still hangs a second later, because until then it may be on its way up or down.
-        if (time % 5 === 0 && time >= 50) before = t.hanging();
-        if (time % 5 === 1 && time > 50) hanging.push(...t.hanging().filter(([id]) => before.some(([was]) => was === id)).map(([, text]) => `${time} s: ${text}`));
         if (time % 5 === 0) seen.push({ time, ...(await t.measure()), drawn: await t.drawn() });
       }
       return { seen, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, took: (performance.now() - began) / 1000 };
@@ -48,7 +53,7 @@ export async function checkEvent() {
     report('no body under the ground', deep.lowest >= -0.1, `lowest ${deep.lowest.toFixed(2)} m over the ground: ${deep.lowestKind} after ${deep.time} s (-0.1 allowed; if lower, look at the rescue in bodies.js)`);
     report('no body flung', fast.fastest <= 15, `fastest ${fast.fastest.toFixed(1)} m/s after ${fast.time} s (15 allowed; if more, lower FASTEST in bodies.js)`);
     report('no piece lost', !lost, lost ? `after ${lost.time} s: ${lost.lost.join(', ')} changed without a fate; set one where damage.js changes it` : 'every changed piece has a fate');
-    report('nothing hangs in the air', hanging.length === 0, hanging.length ? `${hanging.length} times, first ${hanging.slice(0, 8).join(' | ')}; a gap: find what held it in bodies.js; a shape outside its body: give the piece a "lay" as roofs.js does` : 'at 32 moments from 51 to 206 s every body rests on something or is in the water, and is drawn where it is');
+    report('nothing hangs in the air', hanging.length === 0, hanging.length ? `${hanging.length} times, first ${hanging.slice(0, 8).join(' | ')}; a gap: find what held it in bodies.js; a shape outside its body: give the piece a "lay" as roofs.js does` : 'at 33 moments from 50 to 210 s every body rests on something, is in the water or falls freely, and is drawn where it is');
     const falls = log.filter((l) => l.how === 'collapse');
     report('houses give way', falls.length >= 3, `${falls.length} fall down (${falls.map((l) => l.time.toFixed(0)).join(', ')} s), ${log.length - falls.length} lose their ground floor; 3 collapses wanted, change HOLD in breaking.js`);
     console.log(`  what became of the pieces: ${JSON.stringify(result.fates)}`);

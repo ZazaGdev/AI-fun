@@ -293,7 +293,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
 
   restart();
   return {
-    bodies, restart,
+    bodies, restart, water,
     get log() { return log; },
     step(time, number) {
       for (const p of watched) {

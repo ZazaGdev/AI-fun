@@ -20,6 +20,11 @@ export function waterForce(body, water, out, time = 0) {
   const [sx, sy, sz] = [size[0], size[1] - low, size[2]];
   const high = (Math.abs(m[3]) * sx + Math.abs(m[4]) * sy + Math.abs(m[5]) * sz) / 2;
   const volume = (sx * sy * sz * full) / 8;
+  // As it lies now and not in its own measures, because a wall piece afloat lies on its face: braked by its thin edge alone it
+  // bounced on still water for ever.
+  const shadow = (row) => Math.abs(m[row]) * sy * sz + Math.abs(m[row + 1]) * sx * sz + Math.abs(m[row + 2]) * sx * sy;
+  const above = shadow(3);
+  const beside = Math.max(shadow(0), shadow(6));
   out.fill(0);
   let wet = 0;
   let deepest = 0;
@@ -37,9 +42,9 @@ export function waterForce(body, water, out, time = 0) {
     const lift = RHO * GRAVITY * volume * under;
     const [vx, vy, vz] = [speed[0] + spin[1] * rz - spin[2] * ry, speed[1] + spin[2] * rx - spin[0] * rz, speed[2] + spin[0] * ry - spin[1] * rx];
     const [dx, dy, dz] = [here.u - vx, -vy, here.w - vz];
-    const side = (0.55 * Math.max(sx, sz) * Math.min(sy, high * 2) * under) / 8;
+    const side = (0.55 * beside * under) / 8;
     const grip = Math.min(RHO * 0.55 * side * Math.hypot(dx, dz) + mass * 0.02, (mass / 8) * 0.09 / STEP);
-    const heave = Math.min(RHO * 0.6 * ((sx * sz) / 8) * (Math.abs(dy) + 0.5) * under, (mass / 8) * 0.14 / STEP);
+    const heave = Math.min(RHO * 0.6 * (above / 8) * (Math.abs(dy) + 0.5) * under, (mass / 8) * 0.14 / STEP);
     const fx = grip * dx - lift * clamp(here.sx ?? 0, 0.2);
     const fz = grip * dz - lift * clamp(here.sz ?? 0, 0.2);
     const fy = lift + heave * dy;
@@ -53,7 +58,7 @@ export function waterForce(body, water, out, time = 0) {
   const most = mass * GRAVITY * 4;
   const size3 = Math.hypot(out[0], out[1], out[2]);
   if (size3 > most) for (let i = 0; i < 6; i++) out[i] *= most / size3;
-  const twist = mass * GRAVITY * Math.max(sx, sz) * 0.5;
+  const twist = mass * GRAVITY * Math.max(sx, sy, sz) * 0.5;
   for (let i = 3; i < 6; i++) out[i] = clamp(out[i], twist);
   out.wet = wet;
   out.depth = deepest;

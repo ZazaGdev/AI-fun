@@ -54,6 +54,18 @@ describe('bodies in water', () => {
     expect(level - (box.at[1] - 0.5)).toBeCloseTo(0.6, 1);
   });
 
+  it('floats a hollow pipe low in the water and does not spin it in the air', () => {
+    const bodies = createBodies(R, { buildings: [], water: pool(1), cell: 8 });
+    const tilt = [0, 0, Math.sin(0.6), Math.cos(0.6)];
+    const pipe = bodies.add({ kind: 'beam', id: 2, at: [-100, 1.1, 0], size: [0.1, 2.9, 0.3], mass: 12, turn: [0, 0, Math.SQRT1_2, Math.SQRT1_2] });
+    const thrown = bodies.add({ kind: 'beam', id: 3, at: [-90, 12, 0], size: [0.1, 2.9, 0.3], mass: 12, turn: tilt });
+    for (let k = 0; k < 40; k++) bodies.step(k / 60);
+    expect(Math.hypot(...thrown.spin)).toBeLessThan(0.01);
+    for (let k = 40; k < 900; k++) bodies.step(k / 60);
+    expect(pipe.wet).toBeGreaterThan(0.25);
+    expect(Math.hypot(...pipe.spin)).toBeLessThan(0.6);
+  });
+
   it('floats a car in half a metre to a metre of water, lets it sink to the windows, and drops nothing out of the world', () => {
     const [x, z] = [150, 0];
     const y = cityHeight(x) - 0.15;
