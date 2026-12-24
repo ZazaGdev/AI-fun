@@ -4,6 +4,7 @@ import { STEP } from '../event/script.js';
 import { GRID, SHORE_ROAD } from '../ground/height.js';
 import { SETTLE, groundWithBuildings, startState } from './begin.js';
 import { createDress } from './dress.js';
+import { createFalls } from './fall.js';
 import { createSolver } from './solver.js';
 
 const SEA_ROUGH = 0.022;
@@ -18,6 +19,7 @@ export function createSim(renderer, buildings) {
     ...GRID, start, sea: true, open: true, rough: (x) => mix(float(SEA_ROUGH), CITY_ROUGH, smoothstep(40, 90, x)),
   });
   const dress = createDress(renderer, solver, solidAt);
+  const falls = createFalls(renderer, { solver, buildings, ground, solid, solidAt });
   const device = renderer.backend.device;
   const settled = () => device.queue.onSubmittedWorkDone();
 
@@ -35,6 +37,7 @@ export function createSim(renderer, buildings) {
   });
 
   function step(time) {
+    falls.step();
     solver.step(time);
     dress.step(time + STEP);
   }
@@ -57,13 +60,14 @@ export function createSim(renderer, buildings) {
 
   function restart() {
     round++;
+    falls.restart();
     solver.restart();
     dress.restart();
     dress.show();
   }
 
   return {
-    ground, solver, dress, step, copy, restart, settled,
+    ground, solver, dress, step, copy, restart, settled, dropBuilding: falls.drop, fallen: falls.fallen,
     async leadIn(onProgress) {
       const steps = Math.round(SETTLE / STEP);
       for (let s = 0; s < steps; s++) {
@@ -91,12 +95,33 @@ export function createSim(renderer, buildings) {
     },
     async buffers() {
       const { state, edge } = solver.attributes;
-      const out = { state: await renderer.getArrayBufferAsync(state), edge: await renderer.getArrayBufferAsync(edge), coarse: await renderer.getArrayBufferAsync(dress.coarseAttribute) };
+      const out = { solid: solid.slice().buffer, ground: ground.slice().buffer, state: await renderer.getArrayBufferAsync(state), edge: await renderer.getArrayBufferAsync(edge), coarse: await renderer.getArrayBufferAsync(dress.coarseAttribute) };
       for (const [name, reader] of readers) {
         renderer.compute(reader);
         out[name] = await renderer.getArrayBufferAsync(spare.value);
       }
       return out;
+    },
+    async over(id) {
+      const b = buildings[id];
+      const state = new Float32Array(await renderer.getArrayBufferAsync(solver.attributes.state));
+      const { nx, dx, x0, z0 } = GRID;
+      const out = { cells: 0, wet: 0, depth: 0, speed: 0, ground: [Infinity, -Infinity], level: 0, beside: 0, solid: 0 };
+      const row = Math.floor(((b.z0 + b.z1) / 2 - z0) / dx) * nx;
+      const side = (row + Math.round((b.x0 - x0) / dx) - 3) * 4;
+      out.beside = state[side] + state[side + 3];
+      for (let j = Math.round((b.z0 - z0) / dx); j < Math.round((b.z1 - z0) / dx); j++) for (let i = Math.round((b.x0 - x0) / dx); i < Math.round((b.x1 - x0) / dx); i++) {
+        const [h, u, v, g] = state.subarray((j * nx + i) * 4, (j * nx + i) * 4 + 4);
+        out.cells++;
+        out.solid += solid[j * nx + i] ? 1 : 0;
+        out.ground = [Math.min(out.ground[0], g), Math.max(out.ground[1], g)];
+        if (h < 0.05) continue;
+        out.wet++;
+        out.depth += h;
+        out.level += h + g;
+        out.speed = Math.max(out.speed, Math.hypot(u, v) / h);
+      }
+      return { ...out, depth: out.depth / Math.max(1, out.wet), level: out.level / Math.max(1, out.wet) };
     },
     async roadDepth() {
       const state = new Float32Array(await renderer.getArrayBufferAsync(solver.attributes.state));

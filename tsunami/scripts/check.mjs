@@ -2,6 +2,7 @@ import { cardLoad, withPage } from './chrome.mjs';
 
 const speed = process.argv.includes('--speed');
 const solverOnly = process.argv.includes('--solver');
+const fallOnly = process.argv.includes('--fall');
 const failed = [];
 const report = (name, ok, words) => {
   console.log(`${ok ? 'pass' : 'FAIL'}  ${name}: ${words}`);
@@ -81,6 +82,42 @@ async function checkEvent() {
   report('console', !problems.length, problems.length ? problems.slice(0, 3).join(' | ') : 'no errors');
 }
 
+async function checkFall() {
+  const problems = await withPage(async (page) => {
+    const got = await page.evaluate(async () => {
+      const t = window.__tsunami;
+      const digest = async () => {
+        const out = {};
+        for (const [name, bytes] of Object.entries(await t.buffers())) out[name] = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].join();
+        return out;
+      };
+      t.pause();
+      t.restart();
+      const first = await digest();
+      const house = t.buildings.find((b) => b.detailed && b.family === 'house' && b.x0 < 90) ?? t.buildings.find((b) => b.detailed && b.family !== 'kiosk');
+      await t.runTo(60);
+      const before = await t.sim.over(house.id);
+      t.sim.dropBuilding(house.id);
+      await t.runTo(60.5);
+      const middle = await t.sim.over(house.id);
+      await t.runTo(66);
+      const after = await t.sim.over(house.id);
+      const all = await t.measure();
+      t.restart();
+      const second = await digest();
+      const back = await t.sim.over(house.id);
+      return { house: { id: house.id, family: house.family, ground: house.ground, height: house.height }, before, middle, after, back, all, unlike: Object.keys(first).filter((name) => first[name] !== second[name]) };
+    });
+    const { house, before, middle, after, back, all } = got;
+    const wanted = house.ground + 1.1;
+    report('building falls in about a second', middle.ground[1] < before.ground[1] - 0.5 && middle.ground[1] > wanted + 0.5, `${house.family} ${house.id}: ground ${before.ground[1].toFixed(2)} m, ${middle.ground[1].toFixed(2)} m after half a second, ${after.ground[1].toFixed(2)} m at the end (${wanted.toFixed(2)} wanted)`);
+    report('water runs over the rubble', Math.abs(after.ground[0] - wanted) < 0.001 && after.solid === 0 && after.wet === after.cells && after.depth > 0.5, `${after.wet} of ${after.cells} cells wet, ${after.depth.toFixed(2)} m deep, level ${after.level.toFixed(2)} m, beside it ${after.beside.toFixed(2)} m, fastest ${after.speed.toFixed(1)} m/s`);
+    report('water stays sound after a fall', all.broken === 0 && all.lowest >= 0 && Math.abs(all.balance) < 0.01, `${all.broken} cells that are not numbers, lowest depth ${all.lowest}, balance ${percent(all.balance)}`);
+    report('restart after a fall', !got.unlike.length && back.solid === back.cells && back.ground[0] === before.ground[0], got.unlike.length ? `changed: ${got.unlike.join(', ')}` : 'solver, ground, walls, dressing textures and spray are equal bit for bit');
+  }, { ready: () => window.__tsunami?.ready });
+  report('console after a fall', !problems.length, problems.length ? problems.slice(0, 3).join(' | ') : 'no errors');
+}
+
 async function checkSpeed() {
   console.log(`graphics card before the run: ${cardLoad()}`);
   for (const view of ['beach', 'street', 'above']) {
@@ -116,9 +153,13 @@ async function checkSpeed() {
 
 try {
   if (speed) await checkSpeed();
+  else if (fallOnly) await checkFall();
   else {
     await checkSolver();
-    if (!solverOnly) await checkEvent();
+    if (!solverOnly) {
+      await checkFall();
+      await checkEvent();
+    }
   }
 } catch (error) {
   console.error(`not run to the end: ${error.message}`);
