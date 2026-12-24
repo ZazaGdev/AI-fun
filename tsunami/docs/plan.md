@@ -590,6 +590,31 @@ State of the second round:
   - Time on the card, medians of two runs each in turn, processor at 33 to 65 %, with a solver step, before and after: street 20.4, 22.3 and 18.1,
     20.9 ms; flood 21.5, 18.5 and 17.4, 21.1 ms. No extra cost is seen in that noise. Measure again on a quiet PC against 14 ms.
   - Open: the pose of a standing tree's collider stays upright. A yard tree still vanishes once water stands 0.3 m over its top.
+- Point 8, the flaws in the pictures: five of six lines built, the rubbish in the air is open.
+  - Foam in patches: fixed (`stir.js`, `dress.js`). Not the huts made them but the parasols and sunbeds, 48 light things in rows that
+    each churned like a car. What a body churns now goes by its mass (`churnOf`, test in `damage.test.js`), and eddies that travel with
+    the water tear foam apart, so a patch does not keep the edges of what made it.
+  - Line at the sea wall: fixed (`drawn.js`). The solver lifts 3.2 m of water at 17 m/s by 1.2 m within one cell over the step of the
+    promenade. The drawn level is evened out over steps of the ground under deep water (`bank`). Mean height of the line along the
+    shore, 47 to 55 s: 0.61 to 0.94 m before, at most 0.28 m now. `--event` allows 0.45 m.
+  - Stairs in the wet mark: fixed. Two causes: a splash lifted the mark of one cell metres over the next (`dress.js`, now evened out where
+    it is steeper than `UNEVEN`), and `weathered` dropped neighbours at a hard limit (`highestAt` in `weather.js`, now weights). Largest
+    step in 0.1 m of wall at 79 s: 2.02 m before, 0.03 m now; places over 0.15 m: 3.6 % and 0. `--event` allows 0.5 %. The mark of
+    splashes on the houses at the sea is lower than before and close to the highest flood.
+  - Box of spray: fixed (`spray.js`). The wall of the hut went on throwing water while the flood ran over it and while it fell. Now a
+    wall throws at the first blow and as long as it stands out of the water. Over something low the burst opens sideways and flies inland. The
+    burst of a falling house starts in a round place at the surface and fades; it uses the drops kept for walls, because the crests in the
+    bay use up the others. Torn sheets have a ragged outline. New drops at the hut at 47 s: 896 before, 0 to 40 now, 100 allowed in `--event`.
+  - Palm crown: built (`bending.js`, `bend.js`, `plants.js`). Every leaf knows its own heading, swings round to the current or folds over or
+    under the crown by its shorter way, is pressed narrow and flutters. The crown is pulled as soon as its hanging leaves reach
+    the water (`hangs`), about 0.6 s from round to streaming. `--trees`: largest step 1.9 degrees of 3, a test in `bend.test.js`.
+  - Open, rubbish in the air: beside the lamp post itself nothing hangs any more, but from angle 3 at 46.9 s one long board floats about a metre
+    over the crest, far behind the green bin. Not looked into: find out first whether it is rubbish (`rubbish.js`) or a body (`t.hanging`
+    looks only every 5 s from 50 s on).
+  - Seen on the way and left: parasols drift in their rows, open, for seconds; the water piled up at house fronts is a smooth brown cliff
+    close by (for point 9); thin grey mist lies on parts of the front where the sea wall breaks.
+  - Time of a step with a picture, two runs each in turn, processor at 64 to 86 %, before and after: front 24.5, 25.4 and 27.6, 26.9 ms; flood
+    24.3, 25.2 and 25.9, 25.1 ms. Measure again on a quiet PC.
 - Still open after 6b:
   - Close by in the sun, seen from the side (`front-side`), the pulled foam looks a little like fur or straw. First thing to try:
     `PULLED` nearer to 1 and less of the finest bumps (`chopSlope(1.7, ...)`) under foam.
