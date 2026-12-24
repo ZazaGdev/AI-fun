@@ -1,6 +1,6 @@
 import { DoubleSide, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, StorageBufferAttribute, Vector4 } from 'three/webgpu';
 import {
-  Fn, If, Loop, cos, cross, float, hash, instanceIndex, int, max, mix, min, mx_noise_float, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, sqrt, storage, texture, transformNormalToView, uint, uniform, uniformArray, varying, vec2, vec3, vec4, normalGeometry,
+  Break, Fn, If, Loop, cos, cross, float, hash, instanceIndex, int, max, mix, min, mx_noise_float, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, sqrt, storage, texture, transformNormalToView, uint, uniform, uniformArray, varying, vec2, vec3, vec4, normalGeometry,
 } from 'three/tsl';
 import { STEP } from '../event/script.js';
 import { GRID, STREET_STEP, groundHeight } from '../ground/height.js';
@@ -11,6 +11,10 @@ import { torn } from '../city/rubble.js';
 
 const { nx, nz, dx, x0, z0 } = GRID;
 const BURSTS = 24;
+/** In metres: the load of a front lies this deep behind its edge, and every piece keeps to a place of its own in there. */
+const LOAD = 14;
+const LOOK = 18;
+const FOOT = 2.6;
 export const DUST = { glass: 0, wood: 1, brick: 2, pale: 3 };
 const [WAITING, AFLOAT, LYING, FLYING] = [0, 1, 2, 3];
 
@@ -47,10 +51,11 @@ const SHAPES = [
   { count: 11000, size: [0.05, 0.22], look: 3, write: plate([[-0.5, 0], [-0.2, -0.3], [0.3, -0.24], [0.5, 0.05], [0.1, 0.32], [-0.3, 0.2]], 0.012) },
   { count: 3200, size: [0.12, 0.75], look: 4, write: plate([[-0.5, -0.3], [0.35, -0.34], [0.5, 0.2], [0.05, 0.36], [-0.42, 0.25]], 0.06) },
   { count: 1800, size: [0.2, 0.3], look: 5, write: (w) => w.lathe([0, -0.5, 0], [[0, 0], [0.13, 0.01], [0.14, 0.1], [0.14, 0.62], [0.05, 0.85], [0.05, 1], [0, 1]], 7) },
-  { count: 1600, size: [0.5, 1.5], look: 6, write: brokenFurniture },
+  { count: 1200, size: [0.35, 1.05], look: 6, write: brokenFurniture },
   { count: 7000, size: [0.04, 0.2], look: 7, write: plate([[-0.5, -0.2], [0.2, -0.42], [0.5, 0.1], [-0.1, 0.45]], 0.035), shard: true },
 ];
 const LOOSE = SHAPES.filter((s) => !s.shard).reduce((n, s) => n + s.count, 0);
+const BOARDS = SHAPES.slice(0, 3).reduce((n, s) => n + s.count, 0);
 const TOTAL = SHAPES.reduce((n, s) => n + s.count, 0);
 
 export function rubbishHomes(buildings, count, seed = 71) {
@@ -58,10 +63,12 @@ export function rubbishHomes(buildings, count, seed = 71) {
   const out = new Float32Array(count * 4);
   const inWall = (x, z) => buildings.some((b) => x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3);
   for (let k = 0; k < count;) {
-    const x = 48 - 75 * Math.log(1 - random() * 0.93);
-    const near = random() < 0.68;
+    // Some of it on the beach and the promenade, or the wall of water that crosses them is clean until the first street.
+    const early = random() < 0.16;
+    const x = early ? 30 + random() * 35 : 48 - 75 * Math.log(1 - random() * 0.93);
+    const near = !early && random() < 0.72;
     // Most of it starts in the streets and the more so in the middle one, because the front gathers what lies on its way.
-    const street = random() < 0.45 ? 0 : Math.floor(random() * 5) - 2;
+    const street = random() < 0.24 ? 0 : Math.floor(random() * 5) - 2;
     const z = near ? street * STREET_STEP + (random() - 0.5) * 11 : (random() - 0.5) * 290;
     if (x > 280 || inWall(x, z)) continue;
     out.set([x, groundHeight(x, z), z, random()], k * 4);
@@ -142,7 +149,21 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
         const way = water.div(max(fast, 0.05)).toVar();
         const across = p.x.mul(way.y.negate()).add(p.z.mul(way.x));
         const rolls = sin(across.mul(1.15).add(sin(p.x.mul(0.11).add(p.z.mul(0.07))).mul(2.2))).mul(smoothstep(0.3, 1.6, fast)).mul(0.42);
-        const goal = water.mul(seedOf(3).mul(0.3).add(1)).add(wander).add(vec2(way.y.negate(), way.x).mul(rolls));
+        // Held back to a place of its own, because rubbish that only runs with the water ends up at the very edge as one dry heap.
+        const edge = float(-1).toVar();
+        If(isShard.not().and(fast.greaterThan(4)), () => {
+          Loop({ start: int(0), end: int(LOOK), type: 'int', name: 'm' }, ({ m }) => {
+            const ahead = float(m).add(seedOf(11));
+            const there = cellAt(p.xz.add(way.mul(ahead))).toVar();
+            If(there.w.greaterThan(level.add(0.4)), () => { Break(); });
+            If(there.x.lessThan(0.15), () => { edge.assign(ahead); Break(); });
+          });
+        });
+        const atFront = edge.greaterThan(-0.5);
+        const place = seedOf(10).pow(1.6).mul(LOAD);
+        const haste = select(atFront, edge.sub(place).mul(0.12).clamp(-0.35, 0.35), seedOf(3).mul(0.05));
+        If(isShard.not(), () => { v.w.assign(mix(v.w, select(atFront, smoothstep(LOOK, LOAD * 0.6, edge), 0), 0.05)); });
+        const goal = water.mul(haste.add(1)).add(wander).add(vec2(way.y.negate(), way.x).mul(rolls));
         v.xz.assign(mix(v.xz, goal, 0.12));
         const reach = v.xz.mul(STEP);
         const open = (xz) => cellAt(xz).w.lessThan(level.add(0.4));
@@ -171,24 +192,37 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
     const at = p.xyz.toVar();
     const up = vec3(0, 1, 0).toVar();
     const loose = float(0.1).toVar();
+    const sway = vec3(0).toVar();
+    const inFront = select(int(instanceIndex).greaterThanEqual(LOOSE), 0, v.w).toVar();
     // A third of it is soaked and goes under after a while, so that the ground is not bare once the water has gone.
     const sunk = smoothstep(0, 1, v.y.sub(one.mul(110).add(6)).div(5)).mul(select(two.lessThan(0.33), 1, 0)).max(smoothstep(0, -1.5, v.y)).toVar();
     If(afloat, () => {
-      const s = shape.surface(p.xz, float(0.5)).toVar();
-      const [a, b] = [shape.surface(p.xz.add(vec2(0.6, 0)), float(0.5)), shape.surface(p.xz.add(vec2(0, 0.6)), float(0.5))];
+      // The drawn foot of the wall runs a little ahead of the water that carries the pieces, and would push along bare.
+      const before = v.xz.div(v.xz.length().max(0.5)).mul(smoothstep(0.4, 0, seedOf(10)).mul(FOOT)).mul(inFront);
+      const base = cellAt(p.xz).toVar();
+      // Not into a house, because its ground is the roof and the piece would lie up there.
+      const free = cellAt(p.xz.add(before)).w.lessThan(base.x.add(base.w).add(0.4));
+      const q = p.xz.add(select(free, before, vec2(0))).toVar();
+      const s = shape.surface(q, float(0.5)).toVar();
+      const [a, b] = [shape.surface(q.add(vec2(0.6, 0)), float(0.5)), shape.surface(q.add(vec2(0, 0.6)), float(0.5))];
       up.assign(normalize(cross(b.sub(s), a.sub(s))));
-      const ground = cellAt(p.xz).w;
-      const churned = texture(sim.dress.fields, gridUv(p.xz), 0).toVar();
-      // The front carries its load in a layer several pieces deep, and on one surface they would all lie side by side.
-      const heap = smoothstep(0.05, 0.6, churned.w).mul(seedOf(8).pow(1.6)).mul(0.75).add(churned.z.mul(seedOf(9)).mul(0.1));
-      at.assign(vec3(s.x, mix(max(s.y, ground).add(heap), ground, sunk), s.z));
-      loose.assign(min(1, churned.w.mul(1.1).add(churned.z.mul(0.2)).add(0.1)));
+      const ground = cellAt(q).w;
+      const churned = texture(sim.dress.fields, gridUv(q), 0).toVar();
+      // In the wall a piece rolls under and comes up again. Pushed in against the way the surface faces and not down, because
+      // on an upright wall a piece that only sinks stays in sight.
+      const round = sin(now.mul(one.mul(1.7).add(1.5)).add(two.mul(40)));
+      const long = select(int(instanceIndex).lessThan(BOARDS), 0.25, 0);
+      const under = smoothstep(0, 0.6, seedOf(8).mul(1.5).sub(0.5).add(long).add(round.mul(0.5))).mul(inFront);
+      const inside = s.sub(up.mul(under.mul(1.3).add(inFront.mul(seedOf(9).mul(0.16).add(0.04)))));
+      at.assign(vec3(inside.x, mix(max(inside.y, ground), ground, sunk), inside.z));
+      loose.assign(min(1, inFront.mul(0.22).add(churned.z.mul(0.2)).add(0.1)));
+      sway.assign(vec3(sin(now.mul(three.mul(2).add(1.6)).add(one.mul(50))), 0, cos(now.mul(two.mul(2).add(1.4)).add(three.mul(50)))).mul(inFront.mul(0.3)));
     });
     const flying = p.w.greaterThan(2.5);
     const spin = select(flying, now.mul(seedOf(5).sub(0.5).mul(22)), p.x.mul(0.31).add(p.z.mul(0.23)).mul(one.sub(0.5).mul(2.4)));
     const yaw = one.mul(6.283).add(spin).toVar();
     const lean = vec3(three.sub(0.5), 0, seedOf(6).sub(0.5)).mul(select(flying, 9, loose.mul(2)));
-    const axis = normalize(up.add(lean).add(vec3(0, 1e-3, 0)));
+    const axis = normalize(up.add(lean).add(sway).add(vec3(0, 1e-3, 0)));
     const tip = normalize(vec4(axis.z, 0, axis.x.negate(), axis.y.add(1.001))).toVar();
     const flat = vec4(0, sin(yaw.mul(0.5)), 0, cos(yaw.mul(0.5))).toVar();
     turn.element(instanceIndex).assign(vec4(tip.xyz.mul(flat.w).add(flat.xyz.mul(tip.w)).add(cross(tip.xyz, flat.xyz)), tip.w.mul(flat.w).sub(tip.xyz.dot(flat.xyz))));
@@ -237,9 +271,9 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
       const is = (kind) => c.sub(kind * 4 + 1.5).abs().lessThan(1.2);
       color = select(is(0), vec3(0.34, 0.42, 0.4), select(is(1), wood, select(is(2), mix(vec3(0.27, 0.12, 0.07), vec3(0.35, 0.3, 0.24), b), vec3(0.4, 0.37, 0.32)))).mul(a.mul(0.5).add(0.7));
     }
-    const muddy = varying(seed(9)).mul(0.6).add(0.15);
-    material.colorNode = mix(color, vec3(0.16, 0.125, 0.085), muddy).mul(0.66);
-    material.roughnessNode = float(k === 5 || shard ? 0.25 : 0.55).add(a.mul(0.2));
+    const muddy = varying(seed(9)).mul(0.5).add(0.35);
+    material.colorNode = mix(color, vec3(0.13, 0.1, 0.068), muddy).mul(0.5);
+    material.roughnessNode = float(k === 5 || shard ? 0.22 : 0.34).add(a.mul(0.2));
     material.metalnessNode = float(0);
     const mesh = new Mesh(geometry, material);
     Object.assign(mesh, { frustumCulled: false, castShadow: false, receiveShadow: true });
