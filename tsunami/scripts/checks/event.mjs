@@ -1,0 +1,92 @@
+import { withPage } from '../chrome.mjs';
+import { clean, percent, report } from './report.mjs';
+
+const ready = () => window.__tsunami?.ready;
+
+export async function checkEvent() {
+  const problems = await withPage(async (page) => {
+    const result = await page.evaluate(async () => {
+      const t = window.__tsunami;
+      t.pause();
+      t.restart();
+      const began = performance.now();
+      const seen = [];
+      const road = [];
+      const bodies = [];
+      for (let time = 1; time <= 210; time++) {
+        await t.runTo(time);
+        road.push([time, await t.roadDepth()]);
+        const { bodies: many, awake, fastest, lowest, lowestKind, broken, lost } = t.damage.report();
+        bodies.push({ time, many, awake, fastest, lowest, lowestKind, broken, lost: lost.slice(0, 5) });
+        if (time % 5 === 0) seen.push({ time, ...(await t.measure()), drawn: await t.drawn() });
+      }
+      return { seen, road, bodies, log: t.damage.log, hanging: t.damage.hanging(), fates: t.damage.report().fates, took: (performance.now() - began) / 1000 };
+    });
+    const { seen, road, bodies, log, hanging } = result;
+    const lowest = Math.min(...seen.map((s) => s.lowest));
+    const broken = seen.reduce((sum, s) => sum + s.broken, 0) + bodies.reduce((sum, s) => sum + s.broken, 0);
+    const [deepestAt, deepest] = road.reduce((a, b) => (b[1] > a[1] ? b : a));
+    const most = (list, value) => list.reduce((a, b) => (value(b) > value(a) ? b : a));
+    const [rise, stand] = [most(seen, (s) => s.drawn.rise), most(seen, (s) => s.drawn.stand)];
+    const worst = Math.max(...seen.map((s) => Math.abs(s.balance)));
+    for (const s of seen) if (s.time % 15 === 0) console.log(`  t ${s.time}: road ${s.road.toFixed(2)} m, waterline ${s.shore.toFixed(0)} m, front ${s.front.toFixed(0)} m, fastest ${s.fastest.toFixed(1)} m/s, balance ${percent(s.balance)}, bodies ${bodies[s.time - 1].many} (${bodies[s.time - 1].awake} awake)`);
+    report('depth never negative', lowest >= 0, `lowest ${lowest}`);
+    report('all numbers finite', broken === 0, `${broken} cells or bodies that are not numbers over the whole event`);
+    report('water balance', worst < 0.01, `worst ${percent(worst)} of the water inside`);
+    report('flood depth on the shore road', deepest >= 4 && deepest <= 8, `mean along the road at its highest ${deepest.toFixed(2)} m at ${deepestAt} s, read every second (4 to 8 wanted; change SEA_KEYS in script.js)`);
+    console.log(`  shore road after the drain: ${road.at(-1)[1].toFixed(2)} m at ${road.at(-1)[0]} s; over 4 m for ${road.filter(([, d]) => d > 4).length} s, over 2 m for ${road.filter(([, d]) => d > 2).length} s`);
+    report('drawn water over the solver', rise.drawn.rise <= 1.2, `at most ${rise.drawn.rise.toFixed(2)} m higher, at ${rise.drawn.riseAt?.join(', ')} after ${rise.time} s (1.2 allowed; if more, lower RISE in shape.js)`);
+    report('no water standing up at walls', stand.drawn.stand <= 1.2, `at most ${stand.drawn.stand.toFixed(2)} m over the water around it, at ${stand.drawn.standAt?.join(', ')} after ${stand.time} s (1.2 allowed; if more, lower STAND_UP in drawn.js)`);
+    const deep = most(bodies, (b) => -b.lowest);
+    const fast = most(bodies, (b) => b.fastest);
+    const lost = bodies.find((b) => b.lost.length);
+    report('no body under the ground', deep.lowest >= -0.1, `lowest ${deep.lowest.toFixed(2)} m over the ground: ${deep.lowestKind} after ${deep.time} s (-0.1 allowed; if lower, look at the rescue in bodies.js)`);
+    report('no body flung', fast.fastest <= 15, `fastest ${fast.fastest.toFixed(1)} m/s after ${fast.time} s (15 allowed; if more, lower FASTEST in bodies.js)`);
+    report('no piece lost', !lost, lost ? `after ${lost.time} s: ${lost.lost.join(', ')} changed without a fate; set one where damage.js changes it` : 'every changed piece has a fate');
+    report('nothing hangs in the air', hanging.length === 0, hanging.length ? `after the drain without water or a touch: ${hanging.slice(0, 6).join(' | ')}; find what they rested on in bodies.js` : 'every body rests on something or lies in water after the drain');
+    const falls = log.filter((l) => l.how === 'collapse');
+    report('houses give way', falls.length >= 3, `${falls.length} fall down (${falls.map((l) => l.time.toFixed(0)).join(', ')} s), ${log.length - falls.length} lose their ground floor; 3 collapses wanted, change HOLD in breaking.js`);
+    console.log(`  what became of the pieces: ${JSON.stringify(result.fates)}`);
+    console.log(`  whole event in ${result.took.toFixed(0)} s`);
+  }, { ready });
+  clean('console over the event', problems);
+}
+
+export async function checkPause() {
+  const problems = await withPage(async (page) => {
+    const got = await page.evaluate(async () => {
+      const t = window.__tsunami;
+      const digest = async () => {
+        const out = {};
+        for (const [name, bytes] of Object.entries(await t.buffers())) {
+          const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+          out[name] = [...hash.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
+        }
+        return out;
+      };
+      const unlike = (a, b) => Object.keys(a).filter((name) => a[name] !== b[name]);
+      t.pause();
+      t.restart();
+      const first = await digest();
+      await t.runTo(66);
+      const before = await digest();
+      const from = t.camera.position.toArray();
+      const start = performance.now();
+      while (performance.now() - start < 3000) {
+        t.fly(0.05);
+        await new Promise((done) => requestAnimationFrame(done));
+      }
+      const flown = Math.hypot(...t.camera.position.toArray().map((v, k) => v - from[k]));
+      const paused = unlike(before, await digest());
+      t.restart();
+      const restarted = unlike(first, await digest());
+      await t.runTo(66);
+      return { names: Object.keys(first), flown, paused, restarted, again: unlike(before, await digest()) };
+    });
+    const same = (names) => (names.length ? `changed: ${names.join(', ')}` : `equal bit for bit: ${got.names.join(', ')}`);
+    report('pause', !got.paused.length && got.flown > 1, `${same(got.paused)}; the camera flew ${got.flown.toFixed(1)} m in 3 s meanwhile`);
+    report('restart', !got.restarted.length, same(got.restarted));
+    report('second run equals the first', !got.again.length, `${same(got.again)}, at 66 s`);
+  }, { ready });
+  clean('console while paused', problems);
+}

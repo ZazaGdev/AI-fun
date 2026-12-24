@@ -1,14 +1,11 @@
-import { cardLoad, withPage } from './chrome.mjs';
+import { withPage } from './chrome.mjs';
+import { checkEvent, checkPause } from './checks/event.mjs';
+import { failed, percent, report } from './checks/report.mjs';
+import { checkSpeed } from './checks/speed.mjs';
+import { checkStart } from './checks/start.mjs';
 
-const speed = process.argv.includes('--speed');
-const solverOnly = process.argv.includes('--solver');
-const fallOnly = process.argv.includes('--fall');
-const failed = [];
-const report = (name, ok, words) => {
-  console.log(`${ok ? 'pass' : 'FAIL'}  ${name}: ${words}`);
-  if (!ok) failed.push(name);
-};
-const percent = (v) => `${(v * 100).toFixed(2)} %`;
+const words = process.argv.slice(2);
+const folder = words.find((w) => !w.startsWith('--'));
 
 async function checkSolver() {
   const problems = await withPage(async (page) => {
@@ -20,66 +17,6 @@ async function checkSolver() {
     report('dam onto dry ground', dry.lowest >= 0 && Math.abs(dry.kept - 1) < 0.01, `lowest depth ${dry.lowest.toFixed(4)} m, water kept ${percent(dry.kept)}`);
   }, { path: '/proof.html', ready: () => Boolean(window.__proof) });
   report('solver page console', !problems.length, problems.length ? problems.slice(0, 3).join(' | ') : 'no errors');
-}
-
-async function checkEvent() {
-  const problems = await withPage(async (page) => {
-    const result = await page.evaluate(async () => {
-      const t = window.__tsunami;
-      const digest = async () => {
-        const out = {};
-        for (const [name, bytes] of Object.entries(await t.buffers())) {
-          const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-          out[name] = [...hash.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
-        }
-        return out;
-      };
-      const unlike = (a, b) => Object.keys(a).filter((name) => a[name] !== b[name]);
-      t.pause();
-      t.restart();
-      const first = await digest();
-      const seen = [];
-      const began = performance.now();
-      const road = [];
-      for (let time = 1; time <= 170; time++) {
-        await t.runTo(time);
-        road.push([time, await t.roadDepth()]);
-        if (time % 5) continue;
-        seen.push({ time, ...(await t.measure()), drawn: await t.drawn() });
-        if (time === 60) {
-          const before = await digest();
-          t.view('street');
-          const from = performance.now();
-          while (performance.now() - from < 3000) {
-            t.fly(0.05);
-            await new Promise((done) => requestAnimationFrame(done));
-          }
-          seen.paused = unlike(before, await digest());
-        }
-      }
-      const took = (performance.now() - began) / 1000;
-      t.restart();
-      return { seen, road, paused: seen.paused, restarted: unlike(first, await digest()), took };
-    });
-    const lowest = Math.min(...result.seen.map((s) => s.lowest));
-    const broken = result.seen.reduce((sum, s) => sum + s.broken, 0);
-    const [deepestAt, deepest] = result.road.reduce((a, b) => (b[1] > a[1] ? b : a));
-    const most = (key) => result.seen.reduce((a, b) => (b.drawn[key] > a.drawn[key] ? b : a));
-    const [rise, stand] = [most('rise'), most('stand')];
-    const worst = Math.max(...result.seen.map((s) => Math.abs(s.balance)));
-    for (const s of result.seen) if (s.time % 10 === 0) console.log(`  t ${s.time}: road ${s.road.toFixed(2)} m, waterline ${s.shore.toFixed(0)} m, front ${s.front.toFixed(0)} m, fastest ${s.fastest.toFixed(1)} m/s, balance ${percent(s.balance)}`);
-    report('depth never negative', lowest >= 0, `lowest ${lowest}`);
-    report('all numbers finite', broken === 0, `${broken} cells that are not numbers over the whole event`);
-    report('water balance', worst < 0.01, `worst ${percent(worst)} of the water inside`);
-    report('flood depth on the shore road', deepest >= 4 && deepest <= 8, `mean along the road at its highest ${deepest.toFixed(2)} m at ${deepestAt} s, read every second (4 to 8 wanted)`);
-    report('drawn water over the solver', rise.drawn.rise <= 1.2, `at most ${rise.drawn.rise.toFixed(2)} m higher, at ${rise.drawn.riseAt?.join(', ')} after ${rise.time} s (1.2 allowed; if more, lower RISE in shape.js)`);
-    report('no water standing up at walls', stand.drawn.stand <= 1.2, `at most ${stand.drawn.stand.toFixed(2)} m over the water around it, at ${stand.drawn.standAt?.join(', ')} after ${stand.time} s (1.2 allowed; if more, lower STAND_UP in drawn.js)`);
-    const same = (names) => (names.length ? `changed: ${names.join(', ')}` : 'solver, dressing textures and spray are equal bit for bit');
-    report('pause', !result.paused.length, `${same(result.paused)} after 3 s of flying around while paused`);
-    report('restart', !result.restarted.length, `${same(result.restarted)} after a restart, against the first start`);
-    console.log(`  whole event in ${result.took.toFixed(0)} s`);
-  }, { ready: () => window.__tsunami?.ready });
-  report('console', !problems.length, problems.length ? problems.slice(0, 3).join(' | ') : 'no errors');
 }
 
 async function checkFall() {
@@ -119,49 +56,19 @@ async function checkFall() {
   report('console after a fall', !problems.length, problems.length ? problems.slice(0, 3).join(' | ') : 'no errors');
 }
 
-async function checkSpeed() {
-  console.log(`graphics card before the run: ${cardLoad()}`);
-  for (const view of ['beach', 'street', 'above']) {
-    await withPage(async (page) => {
-      const spent = await page.evaluate(async (name) => {
-        const t = window.__tsunami;
-        t.view(name);
-        t.restart();
-        t.play();
-        const frames = [];
-        let last = performance.now();
-        const parts = {};
-        while (t.time < 100) {
-          await new Promise((done) => requestAnimationFrame(done));
-          const now = performance.now();
-          frames.push([t.time, now - last]);
-          last = now;
-        }
-        return { frames: frames.slice(20), parts, scale: t.stats().scale };
-      }, view);
-      const all = spent.frames.map(([, ms]) => ms).sort((a, b) => a - b);
-      const mean = all.reduce((a, b) => a + b, 0) / all.length;
-      const late = all[Math.floor(all.length * 0.99)];
-      const part = (from, to) => {
-        const some = spent.frames.filter(([time]) => time >= from && time < to).map(([, ms]) => ms);
-        return (some.length * 1000) / some.reduce((a, b) => a + b, 0);
-      };
-      report(`speed at ${view}`, 1000 / mean >= 60 && late < 22, `${(1000 / mean).toFixed(1)} a second on average (calm ${part(0, 20).toFixed(0)}, wave ${part(30, 50).toFixed(0)}, flood ${part(55, 100).toFixed(0)}), 99 % under ${late.toFixed(1)} ms, picture scale ${spent.scale}`);
-    }, { ready: () => window.__tsunami?.ready, flags: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] });
-  }
-  console.log(`graphics card after the run: ${cardLoad()}`);
+const parts = {
+  solver: checkSolver, fall: checkFall, pause: checkPause, event: checkEvent,
+  start: () => checkStart(folder),
+  speed: () => checkSpeed(words.find((w) => w.startsWith('--speed='))?.slice(8).split(',') ?? ['beach', 'street', 'above']),
+};
+const asked = words.filter((w) => w.startsWith('--') && w !== '--').map((w) => w.slice(2).split('=')[0]);
+const unknown = asked.filter((name) => !parts[name]);
+if (unknown.length) {
+  console.error(`There is no part called ${unknown.join(', ')}: use ${Object.keys(parts).map((name) => `--${name}`).join(', ')}, or nothing for solver, fall, pause and event.`);
+  process.exit(2);
 }
-
 try {
-  if (speed) await checkSpeed();
-  else if (fallOnly) await checkFall();
-  else {
-    await checkSolver();
-    if (!solverOnly) {
-      await checkFall();
-      await checkEvent();
-    }
-  }
+  for (const name of asked.length ? asked : ['solver', 'fall', 'pause', 'event']) await parts[name]();
 } catch (error) {
   console.error(`not run to the end: ${error.message}`);
   process.exit(1);

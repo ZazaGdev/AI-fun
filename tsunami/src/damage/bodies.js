@@ -143,6 +143,15 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
         if (whirl > 4) b.body.setAngvel({ x: b.spin[0] * 4 / whirl, y: b.spin[1] * 4 / whirl, z: b.spin[2] * 4 / whirl }, true);
       }
     },
+    hanging() {
+      const free = list.filter((b) => {
+        if (b.retired || b.wet > 0.02) return false;
+        let touches = 0;
+        for (let k = 0; k < b.body.numColliders(); k++) world.contactPairsWith(b.body.collider(k), () => { touches++; });
+        return !touches;
+      });
+      return free.map((b) => `${b.kind} ${b.id} at ${b.at.map((n) => n.toFixed(1))}`);
+    },
     restart() {
       world.free();
       world = R.World.restoreSnapshot(first.saved);
