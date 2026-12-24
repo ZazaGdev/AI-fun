@@ -111,7 +111,8 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
     const soft = instanceIndex.mod(uint(PUFF)).equal(uint(0));
     const random = (k) => hash(instanceIndex.mul(uint(13)).add(uint(k)).add(step.mul(uint(104729))));
     If(p.w.greaterThan(0), () => {
-      const drag = select(soft, float(1.4), select(v.w.greaterThan(SHEET), float(0.55), 0.22));
+      // Mist of a front in the streets keeps up with it, because left behind at once it is never seen before the wall.
+      const drag = select(soft, mix(float(1.4), 0.7, landAt(p.x)), select(v.w.greaterThan(SHEET), float(0.55), 0.22));
       const fall = select(soft, float(-1.1), -9.81);
       const wind = vec3(...WIND);
       v.xyz.assign(v.xyz.add(wind.sub(v.xyz).mul(drag).add(vec3(0, fall, 0)).mul(STEP)));
@@ -167,15 +168,20 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
         const run = sqrt(tall.mul(9.81)).mul(mix(1.15, 0.5, torn)).add(1);
         const side = vec2(b.y.negate(), b.x);
         const ahead = random(3).mul(0.7).add(0.1).mul(tall.min(4)).mul(0.75);
-        const at = a.xz.add(b.xy.mul(ahead)).add(side.mul(random(4).sub(0.5).mul(2.4)));
+        const at = a.xz.add(b.xy.mul(ahead)).add(side.mul(random(4).sub(0.5).mul(2.4))).toVar();
         const throwUp = random(6).pow(2.5).mul(sqrt(tall)).mul(mix(2.6, 3.4, torn)).add(mix(0.4, 1.5, torn));
         const burst = random(7).mul(0.65).add(0.7);
         // In the streets the front runs faster than drops fly off a wave of its height, and would swallow them as they leave it.
         const carried = length(texture(flow, gridUv(a.xz), 0).zw).mul(random(7).mul(0.3).add(1)).add(0.5);
         const pace = mix(run.mul(burst), carried, landAt(a.x)).toVar();
         const wild = random(8).sub(0.5).mul(3.2);
-        place.element(instanceIndex).assign(vec4(at.x, a.y.add(random(5).sub(0.45).mul(tall).mul(0.35).mul(float(1).sub(torn.mul(0.7)))), at.y, 1));
-        motion.element(instanceIndex).assign(vec4(b.x.mul(pace).add(side.x.mul(wild)), throwUp, b.y.mul(pace).add(side.y.mul(wild)), select(soft, random(9).mul(1.8).add(1), random(9).mul(0.9).add(0.45))));
+        const inTown = random(12).lessThan(landAt(a.x)).toVar();
+        const atFoot = inTown.and(random(22).lessThan(0.4)).toVar();
+        const isTorn = inTown.and(soft.not()).and(random(21).lessThan(0.14));
+        const y = select(atFoot, a.y.sub(tall.mul(random(5).mul(0.35).add(0.6))), a.y.add(random(5).sub(0.45).mul(tall).mul(0.35).mul(float(1).sub(torn.mul(0.7)))));
+        at.addAssign(b.xy.mul(select(atFoot, random(23).add(1.4), select(inTown, 0.9, 0))));
+        place.element(instanceIndex).assign(vec4(at.x, y, at.y, 1));
+        motion.element(instanceIndex).assign(vec4(b.x.mul(pace).add(side.x.mul(wild)), throwUp.add(select(isTorn, random(24).mul(1.6).add(0.8), 0)), b.y.mul(pace).add(side.y.mul(wild)), select(soft, random(9).mul(1.8).add(1), random(9).mul(0.9).add(0.45)).add(select(isTorn, SHEET, 0))));
         });
       });
     });
@@ -208,9 +214,11 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
   const up = normalize(mix(flying.div(max(pace, 0.01)), vec3(0, 1, 0), soft).add(vec3(0, 0.001, 0)));
   const right = normalize(cross(up, eye));
   const drop = seed.pow(4).mul(0.05).add(0.01).mul(away.mul(0.02).add(1));
-  const torn = seed.mul(0.7).add(0.35).mul(age.mul(1.5).add(0.8));
+  // Smaller where a front tears itself, because the large ones of a blow on a house front hide the whole wall there.
+  const small = landAt(p.x).mul(smoothstep(4, 9, length(v.xz))).toVar();
+  const torn = seed.mul(0.7).add(0.35).mul(age.mul(1.5).add(0.8)).mul(small.mul(-0.68).add(1));
   const wide = mix(mix(drop, torn, sheet), seed.mul(0.7).add(0.7).mul(age.mul(2.2).add(1)), soft);
-  const long = mix(mix(drop.add(pace.mul(0.016)), torn.mul(1.25).add(pace.mul(0.07)), sheet), wide, soft);
+  const long = mix(mix(drop.add(pace.mul(mix(0.016, 0.007, landAt(p.x)))), torn.mul(1.25).add(pace.mul(small.mul(-0.056).add(0.07))), sheet), wide, soft);
   const corner = uv().sub(0.5);
   const at = p.xyz.add(right.mul(corner.x.mul(wide))).add(up.mul(corner.y.mul(long)));
   material.positionNode = select(p.w.greaterThan(0), at, vec3(0, -900, 0));
@@ -224,7 +232,7 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
     const gap = picture.distance(screenUV).sub(picture.ahead(world)).toVar();
     If(gap.lessThan(0.02), () => { Discard(); });
     const ragged = sin(c.x.mul(9).add(shared.z.mul(50))).mul(sin(c.y.mul(7).add(shared.z.mul(91)))).mul(0.5).add(0.5);
-    const puff = exp(r.mul(r).mul(-3.2)).sub(0.04).max(0).mul(mix(0.55, 1, ragged)).mul(smoothstep(0, 0.12, float(1).sub(shared.y))).mul(shared.y).mul(0.24);
+    const puff = exp(r.mul(r).mul(-3.2)).sub(0.04).max(0).mul(mix(0.55, 1, ragged)).mul(smoothstep(0, 0.12, float(1).sub(shared.y))).mul(shared.y).mul(mix(0.24, 0.13, landAt(world.x)));
     const bead = smoothstep(1, 0.2, r).mul(0.75);
     // Eaten away from the thin places on, so that a sheet of water tears into threads and drops as it rises.
     const lace = texture(chop, uv().mul(vec2(0.17, 0.07)).add(vec2(shared.z.mul(17), shared.z.mul(31)))).r.mul(0.5).add(0.5);
@@ -235,8 +243,8 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
     const isPuff = select(isSheet, 0, shared.x);
     const alpha = select(isSheet, veil, mix(bead, puff, isPuff)).mul(gap.div(select(isSheet, 0.55, mix(0.15, 1.1, isPuff))).saturate()).mul(smoothstep(0.3, 1.3, seen));
     // On land by its place, because a drop that flies ahead of the front is over ground where no mud has been yet.
-    const mud = smoothstep(0.05, 0.8, max(shared.w, landAt(world.x))).mul(smoothstep(0.45, 0.95, shared.y).mul(0.45).add(0.55));
-    const dirt = mix(vec3(0.66, 0.57, 0.45), vec3(0.42, 0.35, 0.27), landAt(world.x).mul(isPuff.oneMinus()));
+    const mud = smoothstep(0.05, 0.8, max(shared.w, landAt(world.x))).mul(max(smoothstep(0.45, 0.95, shared.y).mul(0.45).add(0.55), landAt(world.x).mul(isPuff.oneMinus())));
+    const dirt = mix(mix(vec3(0.66, 0.57, 0.45), vec3(0.74, 0.7, 0.63), landAt(world.x)), vec3(0.42, 0.35, 0.27), landAt(world.x).mul(isPuff.oneMinus()));
     const tint = mix(vec3(0.92, 0.95, 0.96), select(isSheet, vec3(0.66, 0.57, 0.45), dirt), select(isSheet, shared.z.mul(0.35).add(0.72), mud));
     const view = normalize(world.sub(cameraPosition));
     const forward = max(0, dot(view, sky.sunNode)).pow(4).mul(0.55);

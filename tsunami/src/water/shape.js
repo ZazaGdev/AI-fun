@@ -128,10 +128,10 @@ export function createShape({ dress, chop, sea }) {
   const heapsOf = (wall, lodOf) => {
     // Read blurred, because the sharp ridges of the pattern make a cliff of rock out of the wall.
     const read = (tile, faster, blur) => upWall(chop, wall, tile, max(lodOf(tile), blur), faster);
-    return read(17, -0.8, 4.6).a.mul(-0.5).add(read(6.3, 0, 5.2).r.mul(-0.42)).add(read(2.7, 1.1, 5).r.mul(-0.12));
+    return read(17, -0.8, 5).a.mul(-0.6).add(read(6.3, 0, 5.6).r.mul(-0.4)).add(read(2.7, 1.1, 5).r.mul(-0.07));
   };
   /** Used for shape, foam and shade alike, because foam that hangs lower than its bulge looks painted on. */
-  const rollerOf = (part, heaps) => smoothstep(0.4, 0.64, part.add(heaps.mul(0.55)));
+  const rollerOf = (part, heaps) => smoothstep(0.32, 0.76, part.add(heaps.mul(0.5)));
   const rollOf = (jump, tall) => smoothstep(0.08, 0.6, length(jump.zw)).mul(smoothstep(0.4, 1.4, tall));
   const paceOf = (xz) => {
     const jump = texture(dress.jump, gridUv(xz), 0).toVar();
@@ -195,13 +195,13 @@ export function createShape({ dress, chop, sea }) {
       // that far forward the points stand over the foot again, and never before it over dry ground.
       const p = part.clamp(0.04, 0.97);
       const behind = log(p.div(p.oneMinus())).div(1.7).add(1.75).mul(SLOPE);
-      const nose = rollerOf(part, heaps).mul(smoothstep(1, 0.75, part)).mul(0.45);
-      const back = smoothstep(0.6, 1, part).pow(2).mul(1.5);
+      const nose = rollerOf(part, heaps).mul(smoothstep(0.95, 0.6, part)).mul(0.5).add(smoothstep(0.16, 0.02, part).mul(0.55));
+      const back = part.mul(0.8).add(smoothstep(0.4, 1, part).pow(1.6).mul(3.2));
       const ragged = upWall(chop, { ...wall, place: vec2(xz.y, now.mul(1.3)), side: vec2(xz.x.add(13.7), now.mul(1.3)) }, 19, float(4)).r;
       const roll = behind.add(nose).sub(back).add(heaps.mul(smoothstep(0.03, 0.4, part))).add(ragged.mul(0.6)).sub(AHEAD).mul(rollOf(jump, tall));
       const onLand = landAt(xz.x);
       forward.assign(mix(forward, roll, onLand));
-      up.assign(mix(up, heaps.mul(0.55).mul(smoothstep(0.35, 0.9, part)).mul(rollOf(jump, tall)), onLand));
+      up.assign(mix(up, heaps.mul(0.6).add(ragged.mul(0.45)).mul(smoothstep(0.35, 0.9, part)).mul(rollOf(jump, tall)), onLand));
     });
     return vec3(xz.x.add(heading.x.mul(forward)), eta.add(tanh(extra.add(up).div(RISE)).mul(RISE)), xz.y.add(heading.y.mul(forward)));
   };
