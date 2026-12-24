@@ -564,6 +564,25 @@ State of the second round:
 - Frame times, medians of three runs each in turn against the code before point 6b, processor at 93 % from other work, card at 5 to 8 %
   before and after, with a solver step: street 26.3 and 22.9 ms, flood 25.1 and 24.4 ms. No extra cost is seen, but on a PC this busy
   the numbers say little: measure again on a quiet one.
+- Point 7, trees that bend over slowly: built. The pure step is `src/damage/bend.js`, the woods `src/city/wood.js`, what the card draws
+  `src/city/bending.js`, the water at each plant `src/damage/trees.js`.
+  - Cause: as the plan said, `push` in the leaf material. Street trees also broke off at the first touch of the water, so none ever bent.
+  - Stem: angle and angular speed per plant, pushed by depth times speed squared on the wet part of stem and crown, held by stiffness
+    (radius to the fourth over height), braked by the water. Overloaded, the root gives way slowly: that part stays, the rest swings back.
+    The crown hangs on a softer spring, lags and swings after. Palm leaves on the side of the current fold over the crown.
+  - The water at a tree is also looked for 2 m up the current, because the copy is 6 to 8 steps old.
+  - Stem and crown turn along two arcs and keep their length. The tilt of the root turns the piece itself, so a tree that is torn out
+    starts as a body with the pose, the bend and the speed that it had. It is torn out by its tilt (0.38 to 0.63 radians), no longer by a load.
+  - Bushes, pots and grass have a light, quick version in the same table.
+  - Largest step in 1/60 s, before and after: palm 8.9 and 0.9 degrees, street tree 9.8 and 1.2 to 1.5, yard tree at least 4.4 and 1.1. All
+    59 trees: 2.4. From 3 to 30 degrees: 0.77, 0.48 and 0.50 s. `--trees` (new) allows 3 degrees a step and asks for 0.4 s,
+    `tests/bend.test.js` has the pure step. 27 of 30 street trees are torn out by 75 s, palms stay at a lean of 15 to 30 degrees.
+  - The new bends moved other bodies a little and showed two old faults. A beam of 19 m was held up by water five metres beside its end:
+    long things now have four places along their length where they float. The box of a tree's crown stood in the house beside it and was
+    thrown 0.5 m in one step: it is 0.07 of the height now and not 0.17.
+  - Time on the card, medians of two runs each in turn, processor at 33 to 65 %, with a solver step, before and after: street 20.4, 22.3 and 18.1,
+    20.9 ms; flood 21.5, 18.5 and 17.4, 21.1 ms. No extra cost is seen in that noise. Measure again on a quiet PC against 14 ms.
+  - Open: the pose of a standing tree's collider stays upright. A yard tree still vanishes once water stands 0.3 m over its top.
 - Still open after 6b:
   - Close by in the sun, seen from the side (`front-side`), the pulled foam looks a little like fur or straw. First thing to try:
     `PULLED` nearer to 1 and less of the finest bumps (`chopSlope(1.7, ...)`) under foam.
