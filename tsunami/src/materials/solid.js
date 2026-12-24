@@ -100,7 +100,7 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   const cell = flat.div(vec2(0.42, 0.33)).floor();
   const lot = fract(sin(cell.x.mul(12.99).add(cell.y.mul(78.23))).mul(43758.5));
   const thin = smoothstep(0.5, 0.72, texture(chop, flat.div(13).add(nodes.seed.mul(3))).a.mul(0.5).add(0.5).add(fine.mul(0.1)));
-  const missing = step(lot, thin.mul(0.75).add(0.05)).mul(isTiles).toVar();
+  const missing = step(lot, thin.mul(0.6).add(0.05)).mul(isTiles).toVar();
   const loose = step(0.93, lot).mul(isTiles);
   color = mix(color.mul(loose.mul(0.45).add(1)), vec3(0.055, 0.044, 0.033).mul(grain), missing).toVar();
   slope = mix(slope, vec2(slope.x.add(0.35), slope.y.sub(0.25)), loose).mul(float(1).sub(missing.mul(0.7))).toVar();

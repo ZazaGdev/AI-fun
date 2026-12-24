@@ -3,7 +3,7 @@ export const SPOTS = {
   'calm-edge': { at: 8, from: [10, 1.5, 12], to: [-8, -0.4, 2], fov: 55 },
   'eye-street': { at: 6, from: [110.5, 4.6, -5.3], to: [66, 4.1, 0.4], fov: 58 },
   'eye-shore': { at: 6, from: [70.5, 4.1, 48], to: [84, 5.2, 0], fov: 60 },
-  shop: { at: 6, from: [88, 4.2, 1.5], to: [92.6, 4.05, 6.4], fov: 60 },
+  shop: { at: 6, from: [91.3, 4.9, 4.4], to: [93.2, 4.1, 7.4], fov: 66 },
   balconies: { at: 6, from: [97, 5.2, -4.8], to: [89, 11.5, 7], fov: 55 },
   'car-corner': { at: 6, from: [100.2, 4.2, 0.9], to: [103.4, 3.25, 2.9], fov: 60 },
   'view-street': { at: 6, from: [122, 10.8, 1.5], to: [66, 4, -1], fov: 60 },

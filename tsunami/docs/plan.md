@@ -324,43 +324,60 @@ What still gives the picture away:
 - The sealed edge of a road patch can look like a painted mark. Close up, the vans have a lumpy bonnet.
 - Offshore sand bars show through the calm sea as brown bands from above.
 
-### Chunk 3 (in progress: it plays from start to end, the last checks and the final stills are open)
+### Chunk 3 (built; one round of checks and stills is open after the last fix)
 
 Built: up to 600 rigid bodies that float on the simulated water, breaking by depth times speed squared, 12 collapsing houses
 and others that lose their ground floor, water through torn-out ground floors in the solver, about 60,000 loose pieces, mud,
 silt and tide marks, a second surge at 70 to 80 s, a steeper town with ramps to the beach so that the flood drains by itself.
 No water is taken away anywhere: an early version let it seep into the ground, and that was removed.
 
-State on the commit that holds this note:
+Measured on an RTX 5070 Ti at 1920x1080. The scene is the one of d154d0e; 94dfcb6 changes only a check script:
 
-- Pass: `npm test` (20), `--pause`, `--event`. Shore road 5.04 m at 74 s, balance 0.00 %. NOT run since f97e4c9: `--solver`,
-  `--fall`, `--start`, any `--speed`.
-- The beam at 56 s did not hang. Between 55.9 and 56.3 s its rise went 1.46, 0.48, -0.50, -1.48, -2.45 m/s, which is free fall:
-  it was a 12 kg drainpipe hopping off a wave. Three causes in the bodies were fixed. The water braked a board by its measures in its
-  own frame, so one lying on its face was braked by its thin edge only and bounced on still water for ever (`float.js`). Light
-  things pushed away up to seven times their weight in water (`SUNK` in `bodies.js`). The push that lays boards flat also worked in
-  the air and spun thin ones to and fro.
-- The hanging check now looks twice, 0.1 s apart, and lets only a body pass that loses more than 0.5 m/s of its rise in between
-  (free fall loses 0.98). It also reads the water between cells as the bodies do, because a sunbed at a wall was carried (wet 0.31)
-  by wet cells beside a dry one.
-- Real time: with a normal frame limit (about 130 pictures a second in headless Chrome) 210 s of the event took 210.2 s at the
-  street view, every stretch of 10 s between 9.98 and 10.15 s. Measured with the body changes but before the wall spray. The half
-  pace was seen only in the speed run without a frame limit; that the late readback causes it there is likely, not proven.
-- Wall spray: 50,000 drops are kept for walls, because the crests in the bay used up all 100,000 just before the front reached the
-  houses. The blow is read 1.5 to 5 m in front of the wall, since at the wall itself the solver has the water stand still.
-  Sheets, tongues, drops and mist show in `wall-splash` 3 to 8. Its cost in speed is NOT measured.
-- Rooms get more light and a coat of mud once their walls are torn out; parked cars near each other differ in colour.
-- `--pause` compares the second run without the two spray buffers, because the card collects spray sources in thread order.
-- Speed was measured only at f0bfce1, street: 138 pictures a second on average, 99 % under 20.6 ms (22 allowed).
+- All of `npm test` (20), `--solver`, `--fall`, `--pause`, `--event`, `--start` pass. Shore road 5.04 m at 74 s, balance 0.00 %,
+  fastest body 13.0 m/s, nothing hangs at 33 moments. Ready after 9.5 to 14.3 s.
+- `--speed`, `HELD` still 50,000: beach 167.7 pictures a second, 99 % under 20.0 ms; street 153.1 and 19.7 ms; above 137.6 and
+  20.5 ms. Picture scale 1 each time.
+- What these numbers hide: without a frame limit the card is so far behind that the clock waits for the late readback, and the
+  event took 736, 932 and 1128 s. So few pictures hold a step. Those that do took 14.0 to 14.9 ms on average and 99 % stayed
+  under 27.0 to 29.4 ms, which is over 22.
+- A normal viewer does not meet this: with the frame limit of the screen (about 130 a second) 210 s took 210.2 s at the street
+  view, and 7 of about 23,900 pictures came later than 25 ms.
+- New `--pace` check, thinned to 60 a second: 210.2 s at street, 210.1 s at beach and above. It fails above 220.5 s.
 
-Open, in this order:
+Learned in this part:
 
-1. A check for real time over the whole event with a frame limit, best at 60 a second, that fails when it is more than 5 % slow.
-2. `--speed=beach`, `--speed=street`, `--speed=above` on an idle card. If one fails, lower `HELD` in `spray.js` first.
-3. White drops still fall beside walls at 208 s, when the water there is calm (`heap-drained`, `shore-drained`).
-4. Lower streets and promenade under a thin brown sheet at 205 s: at most two tries with a small change of the ground.
-5. Looks: is the water at the green car in `front-street` deeper than 0.4 m; leaf clumps on torn-out trees (`mouth-drained`);
-   mud, missing and loose tiles on the large roof in `street-flood`; shaded silt on the ground, judged again.
-6. All checks on the last commit, the full set of stills, the ten answers of the realism list, this note finished, the
-   loading time in the README (10 to 18 s measured, it says about ten).
-7. One fresh review of the whole range against this plan.
+- The white drops beside calm walls were in the stills only. Spray starts from fields that are renewed when a picture is drawn,
+  and `look.mjs` drew none while it ran ahead, so drops flew from where water had hit at the still before. It now draws for
+  3.3 s before each still. Spray at walls also needs depth times speed squared above 8 m3/s2 now.
+- The thin brown sheet on the lower streets stays. At 205 s 138 m3/s still run through x = 82, 16 to 40 cm deep at about
+  3.5 m/s, fed by 5,000 m3 between the houses behind it. One try: the sea front 25 cm higher between two street ends. It
+  halved the water there (20 to 10 cm) and no still looked different, so it is reverted. A second try was not made, because
+  no small change of the ground can empty those 5,000 m3 in time.
+- The car in front in `front-street` floats: water 0.61 m deep, the car lifted 0.25 m, 0.35 m over the foot of its wheels.
+- Roofs that came down have mud at the eaves, missing and loose tiles. Torn-out trees keep single muddy twigs. Silt in the
+  shade is paler.
+- In the full set of stills a rowing boat stood on its bow in the calm sea and on the bared bed (`calm-edge`, `drained-bed`).
+  It started tilted so far that its side was in the sea bed, which held it there; it now starts nearly level (`street.js`). The
+  `shop` camera stood inside a parked car and has moved.
+  No check: a start in the ground shows in the first still of the calm sea.
+
+Realism list, from the stills of 94dfcb6, looked at on sheets at half size and not yet one by one at full size:
+
+1. Yes for colour and foam. Rubbish is thinner than in real footage, and far out it is a sprinkle of single pieces.
+2. Partly. In the bay it is a real breaking wall. In the street it is a rough, foaming slope, not a tumbling wall.
+3. Yes: it heaps up on the sea side, runs faster between houses and leaves foam in the lee.
+4. Mostly. Clean lines and wet margins; on thin water beside pillars there is a soft pale seam.
+5. Large walls are plain at 3 m. The drained flood is smooth over tens of metres. No repeat was seen.
+6. Yes.
+7. Mostly. Cars tilt and sink, but rubbish lies evenly and piles up in few places.
+8. Yes. Shade is dark beside the bright sun.
+9. Tide marks, mud and wrecks yes. Puddles and silt show only in the upper town, the lower town is under a brown sheet.
+10. The bay with the boat, the street flood and the upper town after the drain could pass. The front in a street and the views
+    from above do not: clean cars, plain walls and a front without height give them away.
+
+Open:
+
+1. After the boat fix, which changes the bodies: `npm test` and `--event` pass on it. Still to run: `--solver`, `--fall`, `--pause`,
+   `--start`, `--pace`, the three `--speed` runs (12 to 19 minutes each) and the full set of stills.
+2. Every final still at full size, `wall-splash` 3 to 8 included, and the ten answers above confirmed or corrected.
+3. One fresh review of the whole range against this plan.
