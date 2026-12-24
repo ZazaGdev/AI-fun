@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout, inside } from '../src/city/layout.js';
+import { writeBuildings } from '../src/city/city.js';
+import { BROKEN, GONE, MOST_PIECES, createPieces } from '../src/city/pieces.js';
+import { PROPS } from '../src/city/props.js';
+import { propPlaces } from '../src/city/street.js';
+import { BODIES } from '../src/cars/body.js';
+import { parkedCars } from '../src/cars/cars.js';
 import { createClock } from '../src/event/clock.js';
 import { LEAD_IN, SEA_KEYS, STEP, incoming, phaseAt } from '../src/event/script.js';
 import { CITY_END, CROSS_STREETS, GRID, KERB, SEA_DEPTH, SHORE_ROAD, WALL_TOP, WALL_X, groundHeight, isRoad } from '../src/ground/height.js';
@@ -59,6 +65,74 @@ describe('layout', () => {
       }
     }
     for (const { from, to } of [SHORE_ROAD, ...CROSS_STREETS]) expect(to - from).toBeGreaterThanOrEqual(7);
+  });
+});
+
+describe('city pieces', () => {
+  const buildings = createLayout();
+  const corners = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const list = (n) => Array.from({ length: n }, (_, i) => i);
+  const signs = { names: list(24), plates: list(24), posters: list(8), signs: {}, cells: [], corners: () => corners };
+
+  it('gives every detailed building its breakable parts, each with its own id', () => {
+    const pieces = createPieces();
+    const { work } = writeBuildings(pieces, buildings, signs);
+    for (const one of work) one();
+    expect(pieces.list.length).toBeLessThan(MOST_PIECES * 0.9);
+    pieces.list.forEach((p, i) => {
+      expect(p.id).toBe(i);
+      expect([...p.at, ...p.size, p.mass].every(Number.isFinite), `piece ${i} (${p.kind}) has a number that is none`).toBe(true);
+    });
+    for (const b of buildings.filter((one) => one.detailed)) {
+      const kinds = new Set(pieces.of(b.id).map((p) => p.kind));
+      // A flat roof belongs to the frame, because buildings with one keep standing.
+      const weak = ['timber', 'kiosk'].includes(b.family);
+      for (const kind of ['frame', 'glass', ...(weak ? ['roof'] : []), ...(b.family === 'kiosk' ? [] : ['infill'])]) expect(kinds.has(kind), `building ${b.id} (${b.family}) has no ${kind}`).toBe(true);
+    }
+  });
+
+  it('puts a piece somewhere, takes it away and brings it back', () => {
+    const pieces = createPieces();
+    const id = pieces.add({ kind: 'car', at: [1, 2, 3], size: [1, 1, 1], yaw: 0.5 });
+    const first = pieces.where(id);
+    pieces.place(id, [4, 5, 6], [0, 0, 0, 1], BROKEN);
+    expect(pieces.where(id)).toEqual({ at: [4, 5, 6], turn: [0, 0, 0, 1], state: BROKEN });
+    pieces.setState(id, GONE);
+    expect(pieces.where(id).state).toBe(GONE);
+    pieces.restart();
+    expect(pieces.where(id)).toEqual(first);
+    expect(() => pieces.setState(99, GONE)).toThrow(/no piece 99/);
+  });
+});
+
+describe('things in the street', () => {
+  const buildings = createLayout();
+  const footprint = ({ x, z, yaw }, [w, , d]) => {
+    const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + (a * w * c + b * d * s) / 2, z + (-a * w * s + b * d * c) / 2]);
+  };
+  const apart = (p, q) => [p, q].some((shape) => shape.some((from, i) => {
+    const to = shape[(i + 1) % 4];
+    const n = [to[1] - from[1], from[0] - to[0]];
+    const spread = (points) => points.map(([x, z]) => x * n[0] + z * n[1]);
+    const [a, b] = [spread(p), spread(q)];
+    return Math.max(...a) <= Math.min(...b) || Math.max(...b) <= Math.min(...a);
+  }));
+  const walls = buildings.map((b) => ({ name: `building ${b.id}`, shape: [[b.x0, b.z0], [b.x1, b.z0], [b.x1, b.z1], [b.x0, b.z1]] }));
+  const cars = parkedCars(buildings).map((c) => ({ name: `${c.body} at ${c.x.toFixed(1)}, ${c.z.toFixed(1)}`, shape: footprint(c, [BODIES[c.body].wide, 1.5, BODIES[c.body].long]) }));
+  const standing = { lamp: [0.26, 1, 0.26], pole: [0.3, 1, 0.3] };
+  const props = propPlaces(buildings).map((p) => ({ name: `${p.kind} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`, shape: footprint(p, standing[p.kind] ?? PROPS[p.kind].size) }));
+
+  it('has 55 to 60 parked cars that touch nothing', () => {
+    expect(cars.length).toBeGreaterThanOrEqual(55);
+    expect(cars.length).toBeLessThanOrEqual(60);
+    cars.forEach((car, i) => { for (const other of [...cars.slice(i + 1), ...walls, ...props]) expect(apart(car.shape, other.shape), `${car.name} stands in ${other.name}`).toBe(true); });
+  });
+
+  it('has no prop inside a wall or another prop', () => {
+    const hits = [];
+    props.forEach((p, i) => { for (const other of [...props.slice(i + 1), ...walls]) if (!apart(p.shape, other.shape)) hits.push(`${p.name} stands in ${other.name}`); });
+    expect(hits.filter((hit) => !/^fence.*fence|^parasol|sunbed.*parasol/.test(hit))).toEqual([]);
   });
 });
 

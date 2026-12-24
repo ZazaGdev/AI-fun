@@ -1,4 +1,4 @@
-import { CanvasTexture, DoubleSide, LinearMipmapLinearFilter, MeshStandardNodeMaterial, SRGBColorSpace } from 'three/webgpu';
+import { CanvasTexture, DoubleSide, LinearMipmapLinearFilter, MeshPhysicalNodeMaterial, SRGBColorSpace } from 'three/webgpu';
 import { attribute, cameraPosition, float, max, mix, normalize, positionWorld, sin, smoothstep, step, texture, transformNormalToView, uniform, varying, vec3, dot } from 'three/tsl';
 import { STREET_HALF, STREET_STEP, groundHeight } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
@@ -49,7 +49,9 @@ function leafPicture() {
 }
 
 export function createLeafMaterial(fields, pieces, sky) {
-  const material = new MeshStandardNodeMaterial();
+  const material = new MeshPhysicalNodeMaterial();
+  // With the full gloss of a hard surface, leaves between the eye and the sun flash white.
+  material.specularIntensity = 0.12;
   material.side = DoubleSide;
   const [now, before] = [uniform(0), uniform(0)];
   const nodes = pieces.nodes();
