@@ -4,7 +4,8 @@ import {
 } from 'three/tsl';
 import { STEP } from '../event/script.js';
 import { GRID } from '../ground/height.js';
-import { gridUv } from './shape.js';
+import { AMBIENT } from '../picture/sky.js';
+import { brokenAt, gridUv } from './shape.js';
 
 const COUNT = 100000;
 const SOURCES = 8192;
@@ -30,16 +31,19 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
     const here = textureLoad(jump, vec2(i, j).toIVec2()).toVar();
     const amount = length(here.zw).toVar();
     const tall = here.y.sub(here.x).toVar();
-    const level = textureLoad(flow, vec2(i.mul(2), j.mul(2)).toIVec2()).x;
+    const moving = textureLoad(flow, vec2(i.mul(2), j.mul(2)).toIVec2()).toVar();
+    const level = moving.x;
+    const wild = textureLoad(fields, vec2(i.mul(2), j.mul(2)).toIVec2()).toVar();
+    const x = float(i).add(0.5).div(nx).mul(GRID.nx * GRID.dx).add(GRID.x0);
+    const z = float(j).add(0.5).div(nz).mul(GRID.nz * GRID.dx).add(GRID.z0);
+    const fast = length(moving.zw).greaterThan(2.5).and(moving.y.greaterThan(0.2)).and(wild.z.greaterThan(0.2));
     const part = level.sub(here.x).div(max(tall, 0.2));
     const chance = hash(uint(j.mul(nx).add(i)).add(step.mul(7919)));
-    If(amount.greaterThan(0.3).and(tall.greaterThan(0.45)).and(part.greaterThan(0.55)).and(part.lessThan(1.01)).and(chance.lessThan(tall.mul(0.12))), () => {
+    If(amount.greaterThan(0.3).and(tall.greaterThan(0.45)).and(part.greaterThan(0.55)).and(part.lessThan(1.01)).and(fast).and(chance.lessThan(tall.mul(0.12).mul(brokenAt(vec2(x, z)).mul(0.8).add(0.2)))), () => {
       const k = atomicAdd(found.element(0), uint(1));
       If(k.lessThan(uint(SOURCES)), () => {
-        const x = float(i).add(0.5).div(nx).mul(GRID.nx * GRID.dx).add(GRID.x0);
-        const z = float(j).add(0.5).div(nz).mul(GRID.nz * GRID.dx).add(GRID.z0);
         source.element(k.mul(2)).assign(vec4(x, level, z, tall));
-        source.element(k.mul(2).add(1)).assign(vec4(here.zw.div(amount), textureLoad(fields, vec2(i.mul(2), j.mul(2)).toIVec2()).y, amount));
+        source.element(k.mul(2).add(1)).assign(vec4(here.zw.div(amount), wild.y, amount));
       });
     });
   })().compute([Math.ceil(nx / 8), Math.ceil(nz / 8)], [8, 8]);
@@ -66,14 +70,16 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
         const a = source.element(pick.mul(2)).toVar();
         const b = source.element(pick.mul(2).add(1)).toVar();
         const tall = a.w;
-        const run = sqrt(tall.mul(9.81)).mul(1.15).add(1);
+        // In the bay the wave outruns the spray torn from its crest, so the spray trails behind it as a curtain.
+        const torn = smoothstep(25, -15, a.x).mul(random(10).lessThan(0.7).select(1, 0)).toVar();
+        const run = sqrt(tall.mul(9.81)).mul(mix(1.15, 0.5, torn)).add(1);
         const side = vec2(b.y.negate(), b.x);
         const ahead = random(3).mul(0.7).add(0.1).mul(tall.min(4)).mul(0.75);
         const at = a.xz.add(b.xy.mul(ahead)).add(side.mul(random(4).sub(0.5).mul(2.4)));
-        const throwUp = random(6).pow(2.5).mul(sqrt(tall)).mul(2.6).add(0.4);
+        const throwUp = random(6).pow(2.5).mul(sqrt(tall)).mul(mix(2.6, 3.4, torn)).add(mix(0.4, 1.5, torn));
         const burst = random(7).mul(0.65).add(0.7);
         const wild = random(8).sub(0.5).mul(3.2);
-        place.element(instanceIndex).assign(vec4(at.x, a.y.add(random(5).sub(0.45).mul(tall).mul(0.35)), at.y, 1));
+        place.element(instanceIndex).assign(vec4(at.x, a.y.add(random(5).sub(0.45).mul(tall).mul(0.35).mul(float(1).sub(torn.mul(0.7)))), at.y, 1));
         motion.element(instanceIndex).assign(vec4(b.x.mul(run).mul(burst).add(side.x.mul(wild)), throwUp, b.y.mul(run).mul(burst).add(side.y.mul(wild)), select(soft, random(9).mul(1.8).add(1), random(9).mul(0.9).add(0.45))));
       });
     });
@@ -127,7 +133,7 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
     const tint = mix(vec3(0.92, 0.95, 0.96), vec3(0.66, 0.57, 0.45), mud);
     const view = normalize(world.sub(cameraPosition));
     const forward = max(0, dot(view, sky.sunNode)).pow(4).mul(0.55);
-    const lit = pmremTexture(environment, vec3(0, 1, 0), float(1)).mul(0.8).add(vec3(1, 0.94, 0.85).mul(sky.sunLight / Math.PI * 0.6).mul(forward.add(0.62)));
+    const lit = pmremTexture(environment, vec3(0, 1, 0), float(1)).mul(0.8 * AMBIENT).add(vec3(1, 0.94, 0.85).mul(sky.sunLight / Math.PI * 0.6).mul(forward.add(0.62)));
     return vec4(mix(lit.mul(tint), sky.haze, sky.hazeAmount), alpha);
   })();
   const mesh = new Mesh(geometry, material);
@@ -135,6 +141,7 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
   picture.addSpray(mesh);
 
   return {
+    attributes: { places, motions },
     step(_, steps) {
       step.value = steps % 100000;
       renderer.compute([clear, gather, move]);

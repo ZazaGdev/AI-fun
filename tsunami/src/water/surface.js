@@ -3,13 +3,15 @@ import {
   Break, Fn, If, Loop, cameraPosition, cross, dot, exp, float, fract, int, length, max, min, mix, mrt, normalize, pmremTexture, positionWorld, pow, reflect, screenCoordinate, screenUV, select, smoothstep, texture, transformNormalToView, uniform, varying, varyingProperty, vec2, vec3, vec4, viewportSharedTexture,
 } from 'three/tsl';
 import { createPatches } from './patches.js';
-import { CHOP_TILE, gridUv } from './shape.js';
+import { AMBIENT } from '../picture/sky.js';
+import { CHOP_TILE, brokenAt, gridUv } from './shape.js';
 
 const CLEAR = vec3(0.34, 0.085, 0.07);
-const CLEAR_BODY = vec3(0.022, 0.083, 0.078);
-const FLOOD_BODY = vec3(0.165, 0.126, 0.085);
-const FOAM_CLEAN = vec3(0.86, 0.88, 0.88);
-const FOAM_DIRTY = vec3(0.5, 0.425, 0.33);
+const CLEAR_BODY = vec3(0.021, 0.064, 0.061);
+const FLOOD_BODY = vec3(0.138, 0.11, 0.078);
+const FLOOD_DIM = vec3(26, 30, 36);
+const FOAM_CLEAN = vec3(0.7, 0.725, 0.73);
+const FOAM_DIRTY = vec3(0.5, 0.442, 0.36);
 
 export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environment, depthBefore, camera }) {
   const patches = createPatches();
@@ -43,7 +45,8 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const flow = shape.level(here).toVar();
   const fields = texture(dress.fields, uv, 0).toVar();
   const jump = texture(dress.jump, uv, 0).toVar();
-  const at = shape.carried(here);
+  const at = shape.unstretched(here);
+  const land = smoothstep(4, 32, here.x).toVar();
   const toEye = cameraPosition.sub(p).toVar();
   const away = length(toEye).toVar();
   const eye = toEye.div(away).toVar();
@@ -51,7 +54,8 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const speed = length(flow.zw).toVar();
   const calm = shape.calmOf(flow.y, fields).toVar();
   const rough = shape.roughOf(flow, fields).toVar();
-  const mud = smoothstep(0.03, 0.75, fields.y).toVar();
+  const stirred = smoothstep(-150, -30, here.x).mul(0.045);
+  const mud = max(max(smoothstep(0.03, 0.75, fields.y), land), stirred).toVar();
   const tall = max(0, jump.y.sub(jump.x)).toVar();
   const breaking = smoothstep(0.08, 0.7, length(jump.zw)).mul(smoothstep(0.1, 0.8, tall)).toVar();
   const part = flow.x.sub(jump.x).div(max(tall, 0.25)).saturate().toVar();
@@ -59,10 +63,10 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
 
   let slope = vec2(0);
   sea.textures.forEach((tile, k) => { slope = slope.add(texture(tile, here.div(sea.sizes[k])).yz.mul(calm).mul(k ? 1 : 0.6)); });
-  const ripple = texture(sea.textures[1], here.div(4.9).add(0.37)).yz.mul(calm.mul(0.4).add(0.12)).mul(smoothstep(70, 8, away));
+  const ripple = texture(sea.textures[1], here.div(4.9).add(0.37)).yz.mul(calm.mul(0.4).add(0.12).add(land.mul(0.13)).add(rough.mul(0.9))).mul(smoothstep(70, 8, away));
   slope = slope.add(ripple);
-  const chopSlope = (tile, height, shift) => shape.along(chop, at, tile, null, shift).yz.mul(height / tile);
-  const wild = rough.add(breaking.mul(0.35)).toVar();
+  const chopSlope = (tile, height, shift) => shape.along(chop, at, tile, null, shift).yz.mul(height / tile).mul(at.trust);
+  const wild = rough.add(breaking.mul(brokenAt(here).mul(0.3).add(0.05))).toVar();
   slope = slope.add(chopSlope(CHOP_TILE, 1, vec2(0)).mul(wild).mul(0.5));
   slope = slope.add(chopSlope(5.2, 0.34, climb).mul(wild.mul(0.85)));
   slope = slope.add(chopSlope(1.7, 0.075, climb).mul(wild.mul(0.5).add(0.05)).mul(smoothstep(60, 6, away)));
@@ -70,23 +74,34 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const lace = shape.along(foam, at, 7.5, null, climb).toVar();
   const laceFine = shape.along(foam, at, 2.1, null, climb).toVar();
   const clumps = shape.along(chop, at, 31, null, climb).a.toVar();
-  const frontFoam = breaking.mul(mix(0.42, 1.02, smoothstep(0.2, 0.85, part.add(clumps.mul(0.2)))));
-  const amount = max(fields.x.mul(0.62).add(clumps.mul(0.16).mul(fields.x)), frontFoam).saturate().toVar();
-  const close = smoothstep(45, 4, away).mul(0.38).toVar();
+  const broken = max(brokenAt(here), land).toVar();
+  const tufts = shape.along(chop, at, 8.3, null, climb).r.toVar();
+  const lip = smoothstep(0.62, 0.95, part.add(clumps.mul(0.12)));
+  const frontFoam = breaking.mul(mix(lip.mul(0.85), mix(0.42, 1, smoothstep(0.2, 0.85, part.add(clumps.mul(0.25)))), broken).max(smoothstep(0.34, 0.06, part.add(tufts.mul(0.1))).mul(0.78)));
+  // Only water runs out where a wall or the ground is near behind the surface, so this also finds things that stand in the flood.
+  const thickHere = max(0, distanceAt(screenUV).sub(dot(p.sub(cameraPosition), cameraForward))).toVar();
+  const touching = smoothstep(0.6, 0.04, thickHere).mul(smoothstep(0.5, 2.6, speed)).mul(smoothstep(0.03, 0.12, flow.y)).mul(smoothstep(120, 40, away));
+  const spotted = clumps.mul(0.2).add(tufts.mul(0.17)).toVar();
+  const lying = max(fields.x.mul(0.66), frontFoam).toVar();
+  const amount = max(mix(lying.add(spotted.mul(lying)), min(lying, 0.62).add(spotted.mul(lying.mul(1.3).min(1))), land), touching.mul(0.62).add(touching.mul(spotted))).saturate().toVar();
+  const close = smoothstep(45, 4, away).mul(0.42).toVar();
   const pattern = mix(lace.x, laceFine.x, close).toVar();
   const line = float(1).sub(amount).mul(0.86).add(0.05);
-  const cover = smoothstep(line.sub(0.05), line.add(0.16), pattern).mul(smoothstep(0.015, 0.12, amount)).toVar();
-  slope = slope.add(lace.zw.mul(0.045 / 7.5).add(laceFine.zw.mul(0.02 / 2.1)).mul(cover).mul(smoothstep(45, 5, away)).mul(2.2));
+  const cover = smoothstep(line.sub(0.04), line.add(0.14), pattern).mul(smoothstep(0.015, 0.12, amount)).toVar();
+  const grain = shape.along(foam, at, 0.62, null, climb).y.toVar();
+  slope = slope.add(lace.zw.mul(0.03 / 7.5).add(laceFine.zw.mul(0.016 / 2.1)).mul(cover).mul(at.trust).mul(smoothstep(45, 5, away)).mul(2));
 
   const base = normalize(bent).toVar();
-  const tilted = normalize(base.sub(vec3(slope.x, 0, slope.y).mul(max(0.25, base.y.abs())))).toVar();
+  // Light scatters inside foam and fills its hollows, so foam takes much less of the bumps than bare water.
+  const tilted = normalize(base.add(vec3(0, cover.mul(0.5), 0)).sub(vec3(slope.x, 0, slope.y).mul(max(0.25, base.y.abs())).mul(float(1).sub(cover.mul(0.55))))).toVar();
   const normal = normalize(tilted.add(eye.mul(max(0, float(0.04).sub(dot(tilted, eye))).mul(1.02)))).toVar();
 
-  const shine = mix(float(0.045), 0.3, rough.mul(1.9).add(mud.mul(0.25)).saturate()).add(smoothstep(20, 900, away).mul(0.17)).toVar();
+  const shine = mix(float(0.045), 0.3, rough.mul(1.9).add(mud.mul(0.1)).saturate()).add(smoothstep(20, 900, away).mul(0.17)).toVar();
   const roughness = mix(shine, 0.85, cover).toVar();
 
-  // Foam lies in heaps, and the gaps between them must get less light than the tops or it looks like paint.
-  const hollow = mix(0.66, 1.05, smoothstep(0.15, 0.85, pattern.mul(0.75).add(laceFine.y.mul(0.25)))).toVar();
+  const speckle = mix(0.5, grain, smoothstep(26, 5, away));
+  const hollow = mix(0.74, 1.04, smoothstep(0.15, 0.85, pattern.mul(0.55).add(laceFine.y.mul(0.2)).add(speckle.mul(0.35)))).toVar();
+  const extinctionOf = () => mix(CLEAR, FLOOD_DIM, mud).add(fields.z.mul(1.2));
 
   const lit = Fn(() => {
     const cosine = max(0.03, dot(eye, normal)).toVar();
@@ -98,7 +113,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     const thickBent = distanceAt(bentUv).sub(ahead).toVar();
     const readUv = select(thickBent.greaterThan(0), bentUv, screenUV);
     const through = max(0, select(thickBent.greaterThan(0), thickBent, thick)).toVar();
-    const extinction = mix(CLEAR, vec3(9, 11, 14), mud).add(fields.z.mul(1.2));
+    const extinction = extinctionOf();
     const passing = exp(extinction.mul(through).negate()).toVar();
     const edge = smoothstep(0.005, 0.09, thick).toVar();
     const ground = viewportSharedTexture(readUv).rgb;
@@ -127,14 +142,14 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
       });
     });
 
-    const around = pmremTexture(environment, normal, float(1)).toVar();
+    const around = pmremTexture(environment, normal, float(1)).mul(AMBIENT).toVar();
     const body = mix(CLEAR_BODY, FLOOD_BODY.mul(mix(0.72, 1.12, clumps.mul(0.5).add(0.5).saturate())), mud).toVar();
     const froth = mix(FOAM_CLEAN, FOAM_DIRTY, mud.mul(0.85)).mul(hollow);
     const covered = cover.mul(edge).toVar();
     const albedo = mix(body.mul(float(1).sub(passing)), froth, covered);
     const toSun = max(0, dot(eye.negate(), sky.sunNode)).pow(2);
-    const thin = breaking.mul(smoothstep(0.3, 0.9, part)).mul(float(1).sub(mud)).add(calm.mul(0.12).mul(float(1).sub(base.y).mul(6).saturate()));
-    const glow = vec3(0.04, 0.3, 0.24).mul(toSun.mul(thin)).mul(float(1).sub(covered)).mul(sky.sunLight * 0.12);
+    const thin = breaking.mul(smoothstep(0.35, 0.95, part)).mul(1.6).mul(float(1).sub(mud)).add(calm.mul(0.12).mul(float(1).sub(base.y).mul(6).saturate()));
+    const glow = vec3(0.05, 0.34, 0.26).mul(toSun.mul(0.75).add(0.25).mul(thin)).mul(float(1).sub(covered)).mul(sky.sunLight * 0.12);
     const light = ground.mul(passing).mul(float(1).sub(covered)).mul(float(1).sub(fresnel.mul(edge)))
       .add(mirrored.mul(fresnel).mul(edge).mul(float(1).sub(covered.mul(0.85)))).add(around.mul(albedo)).add(glow)
       .add(froth.mul(covered).mul(sky.sunLight / Math.PI * 0.42).mul(dot(normal, sky.sunNode).mul(0.5).add(0.5)).mul(smoothstep(85, 55, p.x).mul(0.8).add(0.12)));
@@ -144,7 +159,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     const behind = distanceAt(screenUV);
     const ahead = dot(p.sub(cameraPosition), cameraForward);
     const thick = max(0, behind.sub(ahead));
-    const extinction = mix(CLEAR, vec3(9, 11, 14), mud).add(fields.z.mul(1.2));
+    const extinction = extinctionOf();
     const body = mix(CLEAR_BODY, FLOOD_BODY, mud).mul(float(1).sub(exp(extinction.mul(thick).negate())));
     return mix(body, mix(FOAM_CLEAN, FOAM_DIRTY, mud.mul(0.85)).mul(hollow), cover.mul(smoothstep(0.005, 0.09, thick)));
   });

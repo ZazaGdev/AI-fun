@@ -106,7 +106,8 @@ export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea 
   const ghost = Fn(([inside, j]) => {
     if (!sea) return inside.mul(vec4(1, -1, 1, 1));
     const z = float(j).add(0.5).mul(dx).add(z0);
-    let level = wave;
+    // Uneven along the shore, because a wave of one height everywhere looks made by a machine.
+    let level = wave.add(wave.max(0).mul(sin(z.div(41).add(1)).mul(0.09).add(sin(z.div(17).add(2.4)).mul(0.05))));
     SWELL.forEach(([a, , along], i) => { level = level.add(sin(z.mul((2 * Math.PI) / along).add(swell.element(i))).mul(a)); });
     const c = sqrt(level.add(depthAtEdge).max(0.05).mul(GRAVITY));
     const inward = c.mul(4).sub(2 * deepC);

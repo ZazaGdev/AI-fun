@@ -7,14 +7,18 @@ const LINE_DX = 1;
 
 export function groundWithBuildings(buildings, { nx, nz, dx, x0, z0 } = GRID) {
   const ground = new Float32Array(nx * nz);
+  const solid = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) ground[j * nx + i] = groundHeight(x0 + (i + 0.5) * dx, z0 + (j + 0.5) * dx);
   for (const b of buildings) {
     const top = b.ground + b.height;
     for (let j = Math.max(0, Math.round((b.z0 - z0) / dx)); j < Math.min(nz, Math.round((b.z1 - z0) / dx)); j++) {
-      for (let i = Math.round((b.x0 - x0) / dx); i < Math.round((b.x1 - x0) / dx); i++) ground[j * nx + i] = top;
+      for (let i = Math.round((b.x0 - x0) / dx); i < Math.round((b.x1 - x0) / dx); i++) {
+        ground[j * nx + i] = top;
+        solid[j * nx + i] = 255;
+      }
     }
   }
-  return ground;
+  return { ground, solid };
 }
 
 export function startState(ground) {

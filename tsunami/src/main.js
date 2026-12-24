@@ -11,9 +11,10 @@ import { createGroundMaterial } from './materials/ground-material.js';
 import { loadLibrary } from './materials/library.js';
 import { createPicture } from './picture/pipeline.js';
 import { createScale } from './picture/scale.js';
-import { createSky } from './picture/sky.js';
+import { AMBIENT, createSky } from './picture/sky.js';
 import { createBar } from './ui/bar.js';
 import { bakeChop, bakeFoam, createSeaTiles } from './water/bake.js';
+import { createDrawnCheck } from './water/drawn-check.js';
 import { createShape } from './water/shape.js';
 import { createSim } from './water/sim.js';
 import { createSpray } from './water/spray.js';
@@ -54,6 +55,7 @@ async function start() {
   const scene = new Scene();
   const camera = new PerspectiveCamera(58, 1, 0.1, 9000);
   scene.environment = sky.environment;
+  scene.environmentIntensity = AMBIENT;
   scene.backgroundNode = sky.background;
   scene.fogNode = sky.fog;
   sky.sunNode = uniform(sky.sun);
@@ -76,10 +78,12 @@ async function start() {
   for (const mesh of createGround(createGroundMaterial(library, dress, chop))) scene.add(mesh);
   scene.add(createPlainBuildings(buildings, library, dress, chop));
 
-  const picture = createPicture(renderer, scene, camera, 11.5 / (sky.skyLight + sky.sunLight * 0.75));
+  const picture = createPicture(renderer, scene, camera, 14.5 / (sky.skyLight + sky.sunLight * 0.75));
   const water = createWaterSurface({ shape, dress, chop, foam, sea, sky, environment: sky.environment, depthBefore: picture.depthBefore, camera });
   scene.add(water.mesh);
   const spray = createSpray(renderer, { sim, sky, environment: sky.environment, picture });
+
+  const drawn = createDrawnCheck(renderer, { shape, sim });
 
   const clock = createClock({
     onStep(time, steps) {
@@ -153,7 +157,11 @@ async function start() {
     view: flight.view,
     fly(amount) { camera.position.x += amount; },
     stats: () => ({ time: clock.time, paused: clock.paused, scale: scale.value, size: [canvas.width, canvas.height] }),
-    buffers: sim.buffers, measure: sim.measure,
+    drawn, measure: sim.measure,
+    async buffers() {
+      const { places, motions } = spray.attributes;
+      return { ...(await sim.buffers()), places: await renderer.getArrayBufferAsync(places), motions: await renderer.getArrayBufferAsync(motions) };
+    },
     async byHand(steps = 0, pause = 0) {
       byHand = true;
       if (steps) clock.advance(steps);

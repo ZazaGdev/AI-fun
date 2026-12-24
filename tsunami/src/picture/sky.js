@@ -5,7 +5,9 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 const SUN_AZIMUTH = Math.PI + 0.72;
 const SUN_TO_SKY = 4.6;
 const SUN_CAP = 24;
-const GROUND_BOUNCE = [0.16, 0.145, 0.12];
+const GROUND_BOUNCE = [0.3, 0.27, 0.225];
+/** The sky picture's own light leaves shadow sides darker than a camera shows them on a bright day. */
+export const AMBIENT = 1.55;
 
 function readSky({ data, width, height }) {
   const light = (k) => data[k] + data[k + 1] + data[k + 2];
@@ -69,12 +71,14 @@ export async function createSky(url) {
     const seen = texture(picture, equirectUV(raised), 0).rgb;
     return mix(haze, seen, smoothstep(-0.005, 0.11, direction.y));
   };
+  const limit = Math.max(rim[0], rim[1], rim[2]) * 2.6;
+  const softer = (seen) => seen.div(seen.dot(vec3(0.3, 0.59, 0.11)).div(limit).pow(2).mul(0.25).add(1).sqrt());
   const away = positionWorld.sub(cameraPosition).length();
   const hazeAmount = float(1).sub(away.div(3600).pow(1.25).negate().exp()).mul(0.94);
 
   return {
     environment, sun, sunLight, skyLight: bright, sunColor: new Color(1, 0.94, 0.85), haze, skyAt, hazeAmount,
-    background: vec4(skyAt(normalWorldGeometry.normalize()), 1),
+    background: vec4(softer(skyAt(normalWorldGeometry.normalize())), 1),
     fog: fog(haze, hazeAmount),
   };
 }

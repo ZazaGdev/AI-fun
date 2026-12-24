@@ -1,5 +1,5 @@
-import { ReadbackBuffer } from 'three/webgpu';
-import { float, smoothstep, mix } from 'three/tsl';
+import { DataTexture, ReadbackBuffer, RedFormat, StorageBufferAttribute } from 'three/webgpu';
+import { Fn, float, globalId, int, ivec2, mix, smoothstep, storage, textureLoad } from 'three/tsl';
 import { STEP } from '../event/script.js';
 import { GRID, SHORE_ROAD } from '../ground/height.js';
 import { SETTLE, groundWithBuildings, startState } from './begin.js';
@@ -10,12 +10,14 @@ const SEA_ROUGH = 0.022;
 const CITY_ROUGH = 0.042;
 
 export function createSim(renderer, buildings) {
-  const ground = groundWithBuildings(buildings);
+  const { ground, solid } = groundWithBuildings(buildings);
+  const solidAt = new DataTexture(solid, GRID.nx, GRID.nz, RedFormat);
+  solidAt.needsUpdate = true;
   const start = startState(ground);
   const solver = createSolver(renderer, {
     ...GRID, start, sea: true, open: true, rough: (x) => mix(float(SEA_ROUGH), CITY_ROUGH, smoothstep(40, 90, x)),
   });
-  const dress = createDress(renderer, solver);
+  const dress = createDress(renderer, solver, solidAt);
   const device = renderer.backend.device;
   const settled = () => device.queue.onSubmittedWorkDone();
 
@@ -23,6 +25,14 @@ export function createSim(renderer, buildings) {
   const copy = { data: new Float32Array(dress.coarseAttribute.array.length), time: -Infinity };
   let reading = false;
   let round = 0;
+
+  const spare = storage(new StorageBufferAttribute(new Float32Array(GRID.nx * GRID.nz * 4), 4), 'vec4', GRID.nx * GRID.nz);
+  const readers = ['fields', 'carry', 'marks', 'flow', 'jump'].map((name) => {
+    const { width, height } = dress[name].image;
+    return [name, Fn(() => {
+      spare.element(int(globalId.y).mul(width).add(int(globalId.x))).assign(textureLoad(dress[name], ivec2(globalId.xy)));
+    })().compute([Math.ceil(width / 4), Math.ceil(height / 4)], [4, 4])];
+  });
 
   function step(time) {
     solver.step(time);
@@ -81,7 +91,12 @@ export function createSim(renderer, buildings) {
     },
     async buffers() {
       const { state, edge } = solver.attributes;
-      return { state: await renderer.getArrayBufferAsync(state), edge: await renderer.getArrayBufferAsync(edge), coarse: await renderer.getArrayBufferAsync(dress.coarseAttribute) };
+      const out = { state: await renderer.getArrayBufferAsync(state), edge: await renderer.getArrayBufferAsync(edge), coarse: await renderer.getArrayBufferAsync(dress.coarseAttribute) };
+      for (const [name, reader] of readers) {
+        renderer.compute(reader);
+        out[name] = await renderer.getArrayBufferAsync(spare.value);
+      }
+      return out;
     },
     async measure() {
       const state = new Float32Array(await renderer.getArrayBufferAsync(solver.attributes.state));

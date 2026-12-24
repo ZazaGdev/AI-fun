@@ -1,5 +1,5 @@
 import { ClampToEdgeWrapping, DataTexture, FloatType, LinearFilter, RedFormat } from 'three/webgpu';
-import { float, floor, fract, length, log, log2, max, min, mix, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, dot, float, floor, fract, length, log, log2, max, min, mix, sin, smoothstep, sqrt, tanh, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { incoming } from '../event/script.js';
 import { GRID } from '../ground/height.js';
 
@@ -36,6 +36,13 @@ export function bicubic(source, uv, [w, h]) {
   return tap(a.x, a.y).mul(g0.x.mul(g0.y)).add(tap(b.x, a.y).mul(g1.x.mul(g0.y))).add(tap(a.x, b.y).mul(g0.x.mul(g1.y))).add(tap(b.x, b.y).mul(g1.x.mul(g1.y)));
 }
 
+/** Up and down along the shore, about -1 to 1: gives the crest in the bay high, low, broken and still clean parts. */
+export const unevenAt = (xz) => sin(xz.y.div(12.7).add(xz.x.div(47)).add(1)).mul(0.45)
+  .add(sin(xz.y.div(27).sub(xz.x.div(66)).add(4)).mul(0.5)).add(sin(xz.y.div(5.9).add(xz.x.div(31))).mul(0.2));
+export const brokenAt = (xz) => smoothstep(-0.2, 0.35, unevenAt(xz).add(smoothstep(-125, -45, xz.x).mul(1.1)));
+/** In metres, because without a limit chop, crest and lumps add up to towers of water that the solver does not have. */
+export const RISE = 0.95;
+
 export const gridUv = (xz) => xz.sub(vec2(GRID.x0, GRID.z0)).div(vec2(SIZE[0] * GRID.dx, SIZE[1] * GRID.dx)).saturate();
 
 /** All that decides where the drawn surface is, so that vertices, normals and spray agree. */
@@ -58,13 +65,30 @@ export function createShape({ dress, chop, sea }) {
 
   const carried = (xz) => {
     const moved = texture(dress.carry, gridUv(xz), 0).toVar();
-    return { a: xz.add(moved.xy), b: xz.add(moved.zw).add(vec2(41.3, 17.9)) };
+    return { a: xz.add(moved.xy), b: xz.add(moved.zw).add(vec2(41.3, 17.9)), moved };
   };
   const phase = dress.mixA;
   const evened = sqrt(phase.mul(phase).add(float(1).sub(phase).pow(2))).reciprocal();
   const along = (source, at, tile, lod = null, shift = vec2(0)) => {
     const read = (q) => (lod ? texture(source, q.add(shift).div(tile), lod) : texture(source, q.add(shift).div(tile)));
-    return mix(read(at.b), read(at.a), phase);
+    return mix(read(at.b), read(at.a), at.share ?? phase);
+  };
+  // Where the flow has pulled a pattern out to more than about 2 to 1 it looks like combed hair, so there it gives way.
+  const unstretched = (xz) => {
+    const at = carried(xz);
+    const uv = gridUv(xz);
+    const [ex, ez] = [vec2(1 / (SIZE[0] * GRID.dx), 0), vec2(0, 1 / (SIZE[1] * GRID.dx))];
+    const alongX = texture(dress.carry, uv.add(ex), 0).sub(at.moved).toVar();
+    const alongZ = texture(dress.carry, uv.add(ez), 0).sub(at.moved).toVar();
+    const trust = (p, q) => {
+      const [a, b] = [p.add(vec2(1, 0)), q.add(vec2(0, 1))];
+      const area = abs(a.x.mul(b.y).sub(a.y.mul(b.x))).max(0.05);
+      return smoothstep(1.75, 1.15, dot(a, a).add(dot(b, b)).div(area.mul(2)));
+    };
+    const first = trust(alongX.xy, alongZ.xy).add(0.02).mul(phase).toVar();
+    const second = trust(alongX.zw, alongZ.zw).add(0.02).mul(float(1).sub(phase)).toVar();
+    const sum = first.add(second);
+    return { a: at.a, b: at.b, share: first.div(sum).toVar(), trust: sum.mul(1.6).saturate().toVar() };
   };
 
   const calmOf = (depth, fields) => smoothstep(0.1, 2.4, depth).mul(float(1).sub(fields.z).max(0)).mul(float(1).sub(fields.y.mul(0.65)));
@@ -86,16 +110,19 @@ export function createShape({ dress, chop, sea }) {
       const size = sea.sizes[k];
       eta.addAssign(texture(tile, xz.div(size), lod(size, 256)).x.mul(calm));
     });
-    const rough = roughOf(flow, fields).toVar();
-    eta.addAssign(along(chop, at, CHOP_TILE, lod(CHOP_TILE, 1024)).r.mul(evened).mul(rough));
-    eta.addAssign(along(chop, at, CHOP_FINE, lod(CHOP_FINE, 1024)).a.mul(evened).mul(rough).mul(0.3));
+    const land = smoothstep(5, 45, xz.x).toVar();
+    const rough = roughOf(flow, fields).mul(mix(1, 0.6, land)).toVar();
+    const extra = along(chop, at, CHOP_TILE, lod(CHOP_TILE, 1024)).r.mul(evened).mul(rough).toVar();
+    extra.addAssign(along(chop, at, CHOP_FINE, lod(CHOP_FINE, 1024)).a.mul(evened).mul(rough).mul(0.3));
 
     const jump = texture(dress.jump, uv, 0).toVar();
     const amount = min(1, length(jump.zw)).toVar();
     const heading = jump.zw.div(max(amount, 0.02));
     const tall = max(0, jump.y.sub(jump.x)).toVar();
     const part = flow.x.sub(jump.x).div(max(tall, 0.25)).saturate().toVar();
-    const power = tall.mul(smoothstep(0.08, 0.7, amount)).toVar();
+    const uneven = unevenAt(xz).mul(float(1).sub(land)).toVar();
+    const broken = brokenAt(xz).toVar();
+    const power = min(tall, mix(9, 1.7, land)).mul(smoothstep(0.08, 0.7, amount)).mul(uneven.mul(0.35).add(1)).toVar();
     const climb = vec2(0.31, 0.83).mul(flow.x);
     // Turned upside down, because its sharp ridges then become the creases between round heaps of foam.
     const big = along(chop, at, 21, lod(21, 1024).max(4), climb).r.negate().toVar();
@@ -103,14 +130,14 @@ export function createShape({ dress, chop, sea }) {
     const small = along(chop, at, 2.9, lod(2.9, 1024).max(3), climb).r.negate().toVar();
     const crest = smoothstep(0.2, 0.95, part);
     const off = smoothstep(0.02, 0.35, part);
-    const lumps = big.mul(0.3).add(mid.mul(0.2)).add(small.mul(0.07)).mul(off);
-    const push = power.mul(crest.mul(big.mul(0.35).add(0.62)).add(lumps)).min(5);
-    const lift = power.min(3).mul(crest.mul(0.07).add(lumps.mul(0.6)));
-    return vec3(xz.x.add(heading.x.mul(push)), eta.add(lift), xz.y.add(heading.y.mul(push)));
+    const lumps = big.mul(0.3).add(mid.mul(0.2)).add(small.mul(0.08)).mul(off).mul(mix(broken.mul(0.9).add(0.1), 0.7, land));
+    const push = power.mul(crest.mul(big.mul(0.35).mul(broken).add(0.62)).add(lumps)).min(mix(4.5, 1.5, land));
+    const lift = power.min(3).mul(crest.mul(0.07).add(lumps.mul(0.5))).add(uneven.mul(0.5).mul(crest).mul(smoothstep(1, 3, power)));
+    return vec3(xz.x.add(heading.x.mul(push)), eta.add(tanh(extra.add(lift).div(RISE)).mul(RISE)), xz.y.add(heading.y.mul(push)));
   };
 
   return {
-    now, level, carried, along, surface, calmOf, roughOf, beyond,
+    now, level, carried, unstretched, along, surface, calmOf, roughOf, beyond,
     update: (time) => { now.value = time; },
   };
 }

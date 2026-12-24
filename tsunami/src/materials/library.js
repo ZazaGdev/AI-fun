@@ -49,6 +49,4 @@ export const broken = (library, index, uv, size, where) => {
 
 export const soak = Fn(([color, wet]) => mix(color, color.mul(color.mul(0.55).add(0.3)), wet));
 
-export const tideLine = (height, highest, ragged) => smoothstep(0.1, -0.08, height.sub(highest).add(ragged));
-
 export const MUD_COLOR = vec3(0.115, 0.088, 0.058);

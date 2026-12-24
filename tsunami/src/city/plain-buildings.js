@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
 import { abs, attribute, float, floor, fract, max, mix, normalGeometry, normalize, positionWorld, smoothstep, step, texture, transformNormalToView, varying, vec2, vec3 } from 'three/tsl';
 import { WALL_X, WALL_TOP } from '../ground/height.js';
-import { CONCRETE, MUD_COLOR, PLASTER, blend, broken, soak, tideLine } from '../materials/library.js';
+import { CONCRETE, MUD_COLOR, PLASTER, blend, broken, soak } from '../materials/library.js';
 import { gridUv } from '../materials/ground-material.js';
 import { FLOOR } from './layout.js';
 
@@ -70,13 +70,18 @@ function createMaterial(library, dress, chop) {
   surface.color = mix(surface.color, vec3(0.5), frame);
 
   const marks = texture(dress.marks, gridUv(p.xz.add(n.xz.mul(0.9))), 0).toVar();
-  const ragged = texture(chop, flat.div(6)).a.mul(0.16);
-  const line = tideLine(p.y, marks.x, ragged).toVar();
-  const wet = line.mul(max(marks.y, 0.35)).mul(smoothstep(-2, 0.3, marks.x.sub(p.y).negate().add(marks.y.mul(4)))).toVar();
-  const dirt = line.mul(smoothstep(0.02, 0.3, marks.z.add(0.1))).mul(patchy.mul(0.4).add(0.45));
-  const color = mix(surface.color, MUD_COLOR.mul(1.7), dirt.mul(float(1).sub(window.mul(0.5))));
+  const across = mix(p.x, p.z, abs(n.x));
+  const streaks = texture(chop, vec2(across.div(2.3), p.y.div(60))).r.mul(0.5).add(0.5).saturate().toVar();
+  const ragged = texture(chop, vec2(across.div(19), 0.31)).a.mul(0.3).add(texture(chop, flat.div(4)).a.mul(0.09)).toVar();
+  const under = marks.x.sub(p.y).sub(ragged).toVar();
+  const line = max(smoothstep(-0.03, 0.05, under), smoothstep(-0.75, 0.1, under).mul(smoothstep(0.62, 0.8, streaks)).mul(0.7)).mul(step(-10, marks.x)).toVar();
+  const wet = line.mul(smoothstep(0.35, 0.95, marks.y)).toVar();
+  const rim = smoothstep(0.28, 0, abs(under.sub(0.1)));
+  const lower = smoothstep(0, 2.2, under);
+  const dirt = line.mul(mix(0.3, 0.62, patchy).add(rim.mul(0.25)).add(lower.mul(0.2))).mul(mix(1, streaks.mul(0.6).add(0.6), 0.7)).saturate().toVar();
+  const color = mix(surface.color, MUD_COLOR.mul(mix(2.6, 1.9, wet)), dirt.mul(float(1).sub(window.mul(0.5))));
   material.colorNode = soak(color, wet).mul(mix(1, surface.ao, 0.7));
-  material.roughnessNode = mix(mix(surface.rough, 0.07, window.mul(float(1).sub(frame)).mul(float(1).sub(dirt))), 0.25, wet.mul(0.8));
+  material.roughnessNode = mix(mix(surface.rough, 0.07, window.mul(float(1).sub(frame)).mul(float(1).sub(dirt))), 0.2, wet.mul(0.8));
   const slope = surface.slope.mul(float(1).sub(window));
   const side = vec3(abs(n.z), 0, abs(n.x));
   material.normalNode = transformNormalToView(normalize(n.add(mix(vec3(slope.x, 0, slope.y), side.mul(slope.x).add(vec3(0, slope.y, 0)), upright).mul(0.8))));

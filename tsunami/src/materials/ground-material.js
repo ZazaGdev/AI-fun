@@ -1,5 +1,5 @@
 import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { abs, attribute, float, fract, max, min, mix, normalize, positionWorld, smoothstep, step, texture, transformNormalToView, varying, normalLocal, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, cameraPosition, cos, float, fract, max, min, mix, normalize, positionWorld, sin, smoothstep, step, texture, transformNormalToView, varying, normalLocal, vec2, vec3 } from 'three/tsl';
 import { CITY_END, CROSS_STREETS, GRID, SHORE_ROAD, STREET_HALF, STREET_STEP, WALL_X } from '../ground/height.js';
 import { ASPHALT, DAMP, MUD, MUD_COLOR, PAVING, ROCKS, SAND, blend, broken, soak } from './library.js';
 
@@ -35,6 +35,15 @@ export function createGroundMaterial(library, dress, chop) {
     const weed = smoothstep(0.35, 0.8, fine.add(wide)).mul(reef).mul(smoothstep(0, -1, p.y));
     all.color = mix(all.color, vec3(0.045, 0.05, 0.018), weed.mul(0.75));
 
+    const eyeAway = positionWorld.sub(cameraPosition).length();
+    const wander = fine.mul(0.5).add(wide.mul(2.4));
+    const comb = uv.x.mul(0.94).add(uv.y.mul(0.34)).div(0.17).add(wander.mul(3.4));
+    const groove = uv.x.mul(0.3).add(uv.y).div(1.9).add(wander.mul(1.3));
+    const bare = smoothstep(1.2, 0.1, p.y).mul(smoothstep(12, -4, uv.x)).mul(float(1).sub(reef)).toVar();
+    const ribs = bare.mul(smoothstep(26, 7, eyeAway)).mul(patchy.mul(0.7).add(0.3)).toVar();
+    all.slope = all.slope.add(vec2(0.94, 0.34).mul(cos(comb.mul(6.283)).mul(0.42).mul(ribs))).add(vec2(0.3, 1).mul(cos(groove.mul(6.283)).mul(0.1).mul(bare)));
+    all.color = all.color.mul(mix(1, sin(comb.mul(6.283)).mul(0.16).add(0.92), ribs));
+
     const city = between(uv.x, WALL_X, CITY_END).toVar();
     const road = asphaltMask(uv).mul(city).toVar();
     const paving = library.layer(PAVING, uv, 2.2);
@@ -53,7 +62,7 @@ export function createGroundMaterial(library, dress, chop) {
     all.color = mix(all.color, MUD_COLOR.mul(1.5), silt.mul(0.5));
 
     const puddle = wetNow.mul(smoothstep(0.35, 0.95, wide.mul(0.7).add(wetNow.mul(0.75)).sub(fine.mul(0.1)))).mul(city)
-      .add(seaBed.mul(smoothstep(0.15, 0.7, wide.sub(fine.mul(0.25)))).mul(0.8)).saturate().toVar();
+      .add(seaBed.mul(smoothstep(0.15, 0.7, wide.sub(fine.mul(0.25)).add(cos(groove.mul(6.283)).mul(0.14)).sub(sin(comb.mul(6.283)).mul(ribs).mul(0.16)))).mul(0.85)).saturate().toVar();
     const flat = puddle.mul(0.85);
     const rough = mix(mix(all.rough, all.rough.mul(0.5).min(0.42), wet), 0.07, puddle);
     const normal = normalize(varying(normalLocal).add(vec3(all.slope.x, 0, all.slope.y).mul(float(1).sub(flat)).mul(0.9)));
