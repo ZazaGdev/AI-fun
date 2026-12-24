@@ -19,6 +19,7 @@ export async function checkEvent() {
       const hut = { young: 0, fell: null };
       const marks = [];
       const cars = { seen: 0, over: 0, worst: '' };
+      const floating = [];
       for (let time = 1; time <= 210; time++) {
         await t.runTo(time);
         if (time % 5 === 0 && time >= 50) {
@@ -45,6 +46,7 @@ export async function checkEvent() {
           cars.seen++;
           if (tilt > 60) { cars.over++; cars.worst = `one at ${at.map((n) => n.toFixed(1))} leans by ${tilt.toFixed(0)} degrees after ${time} s`; }
         }
+        if (time >= 46 && time <= 60) floating.push({ time, ...(await t.rubbishOver()) });
         if (time === 60 || time === 79 || time === 150) marks.push({ time, ...(await t.markSteps()) });
         if (time === 47) {
           const drops = await t.fromWalls();
@@ -66,7 +68,7 @@ export async function checkEvent() {
           t.view('beach');
         }
       }
-      return { seen, drawn, cars, eye, hut, marks, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
+      return { seen, drawn, cars, floating, eye, hut, marks, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
     });
     const { seen, drawn, road, bodies, log, hanging, marks } = result;
     const lowest = Math.min(...seen.map((s) => s.lowest));
@@ -92,6 +94,10 @@ export async function checkEvent() {
     report('no spray from a hut under water', hut.fell !== null && hut.fell < 46.7 && hut.young <= 100, `${hut.young} new drops at 47 s where the hut at x = 40, z = -14.5 stood, which fell at ${hut.fell?.toFixed(1)} s (100 allowed, and it has to fall before 46.7 s or this says nothing; if more, look at throws in src/water/spray.js, which stood there as a box of spray)`);
     // Not 0, because some cars do roll in a real front: it is 4 % now and was 16 % when nearly all of them were tipped over.
     report('cars are not stood on end', cars.seen > 300 && cars.over / cars.seen <= 0.08, `${percent(cars.over / cars.seen)} of ${cars.seen} looks at a car in the water from 47 to 60 s find it over 60 degrees (8 % allowed); ${cars.worst || 'none'}. If more, look at where the current pushes it (sideOf) and at what lifts it (carrying) in bodies.js`);
+    const { floating } = result;
+    const [pieces, flying, standing] = ['seen', 'over', 'standing'].map((name) => floating.reduce((sum, one) => sum + one[name], 0));
+    const highest = most(floating, (one) => one.highest);
+    report('no rubbish over the water', pieces > 200000 && flying / pieces <= 0.0015 && highest.highest <= 4, `${(flying / pieces * 100).toFixed(2)} % of ${pieces} looks at a floating piece from 46 to 60 s find it over 0.4 m above the drawn water (0.15 % allowed), ${standing} boards stand with an end 1 m over it, the highest piece ${highest.highest.toFixed(1)} m at x = ${highest.at?.toFixed(0)} after ${highest.time} s (4 allowed); it was 0.32 % and 21 m when boards stood over the crest. If more, look at up and open in src/damage/rubbish.js`);
     const lost = bodies.find((b) => b.lost.length);
     report('no body under the ground', strain.rescued <= 1000 && strain.deepest > -1, `${strain.rescued} times a body was lifted back out of the ground, at most ${(-strain.deepest).toFixed(2)} m under it (1000 times and 1 m allowed, because the sea wall stands 0.86 m in the ground and a wedged car is lifted at every step; if more, find what pushes it down, the rescue in bodies.js only hides it)`);
     report('no body flung', strain.fastest <= 30, `fastest ${strain.fastest.toFixed(1)} m/s before the cut to 13: ${strain.fastestKind} (30 allowed; if more, find what throws it, FASTEST in bodies.js only hides it)`);

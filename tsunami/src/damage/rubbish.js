@@ -15,6 +15,8 @@ const BURSTS = 24;
 const LOAD = 14;
 const LOOK = 18;
 const FOOT = 2.6;
+const STEEPEST = 0.6;
+const CLIMB = 4;
 export const DUST = { glass: 0, wood: 1, brick: 2, pale: 3 };
 const [WAITING, AFLOAT, LYING, FLYING] = [0, 1, 2, 3];
 
@@ -166,7 +168,9 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
         const goal = water.mul(haste.add(1)).add(wander).add(vec2(way.y.negate(), way.x).mul(rolls));
         v.xz.assign(mix(v.xz, goal, 0.12));
         const reach = v.xz.mul(STEP);
-        const open = (xz) => cellAt(xz).w.lessThan(level.add(0.4));
+        // Not by the water alone, because thrown up at a house front it stands higher than the roof for a moment, and pieces that
+        // went in up there hung on the wall of the house.
+        const open = (xz) => cellAt(xz).w.lessThan(min(level.add(0.4), here.w.add(CLIMB)));
         If(open(vec2(p.x.add(reach.x), p.z)), () => { p.x.addAssign(reach.x); }).Else(() => { v.x.mulAssign(-0.2); });
         If(open(vec2(p.x, p.z.add(reach.y))), () => { p.z.addAssign(reach.y); }).Else(() => { v.z.mulAssign(-0.2); });
         If(here.x.lessThan(0.035).and(here.w.lessThan(p.y.add(1))), () => { p.w.assign(LYING); v.xz.assign(vec2(0)); });
@@ -201,11 +205,14 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
       const before = v.xz.div(v.xz.length().max(0.5)).mul(smoothstep(0.4, 0, seedOf(10)).mul(FOOT)).mul(inFront);
       const base = cellAt(p.xz).toVar();
       // Not into a house, because its ground is the roof and the piece would lie up there.
-      const free = cellAt(p.xz.add(before)).w.lessThan(base.x.add(base.w).add(0.4));
+      const free = cellAt(p.xz.add(before)).w.lessThan(min(base.x.add(base.w).add(0.4), base.w.add(CLIMB)));
       const q = p.xz.add(select(free, before, vec2(0))).toVar();
       const s = shape.surface(q, float(0.5)).toVar();
       const [a, b] = [shape.surface(q.add(vec2(0.6, 0)), float(0.5)), shape.surface(q.add(vec2(0, 0.6)), float(0.5))];
-      up.assign(normalize(cross(b.sub(s), a.sub(s))));
+      const faces = normalize(cross(b.sub(s), a.sub(s))).toVar();
+      // Never down and never quite level, because where the crest leans over its foot the surface faces the ground: pushed in against
+      // that a piece came out over the water, and a board that lay on it stood on end.
+      up.assign(normalize(vec3(faces.x, faces.y.abs().max(STEEPEST), faces.z)));
       const ground = cellAt(q).w;
       const churned = texture(sim.dress.fields, gridUv(q), 0).toVar();
       // In the wall a piece rolls under and comes up again. Pushed in against the way the surface faces and not down, because
@@ -288,6 +295,7 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
 
   return {
     attributes, meshes,
+    drawn: { pose: drawn[0], turn: drawn[1], count: TOTAL, loose: LOOSE, boards: SHAPES.slice(0, 3).map(({ size }, k) => ({ size, until: SHAPES.slice(0, k + 1).reduce((n, s) => n + s.count, 0) })) },
     burst({ at, spread, speed: [u, v2, w], count, kind }) {
       const shards = SHAPES.at(-1).count;
       const many = Math.min(400, Math.round(count));

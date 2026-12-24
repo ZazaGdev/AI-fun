@@ -9,6 +9,7 @@ import { createClock } from './event/clock.js';
 import { createDamage } from './damage/damage.js';
 import { createHangCheck } from './damage/hang-check.js';
 import { createRubbish } from './damage/rubbish.js';
+import { createRubbishCheck } from './damage/rubbish-check.js';
 import { createStir } from './damage/stir.js';
 import { GRID, groundHeight } from './ground/height.js';
 import { createGround } from './ground/mesh.js';
@@ -104,6 +105,7 @@ async function start() {
   const drawn = createDrawnCheck(renderer, { shape, sim });
   const marksOn = createWeatherCheck(renderer, { dress, buildings });
   const hanging = createHangCheck({ scene, damage, sim });
+  const rubbishOver = createRubbishCheck(renderer, { rubbish, shape, sim });
 
   const clock = createClock({
     mayStep: sim.copies.ready,
@@ -191,7 +193,7 @@ async function start() {
     stats: () => ({ time: clock.time, paused: clock.paused, scale: scale.value, size: [canvas.width, canvas.height] }),
     covered: async () => new Float32Array(await renderer.getArrayBufferAsync(picture.covered))[0] > 0.5,
     fromWalls: async () => new Float32Array(await renderer.getArrayBufferAsync(spray.attributes.places)).subarray(spray.heldFrom * 4),
-    drawn, hanging, markSteps: () => marksOn((id) => damage.log.some((one) => one.id === id)), measure: sim.measure, roadDepth: sim.roadDepth,
+    drawn, hanging, rubbishOver, markSteps: () => marksOn((id) => damage.log.some((one) => one.id === id)), measure: sim.measure, roadDepth: sim.roadDepth,
     async buffers() {
       const { places, motions } = spray.attributes;
       const small = {};
