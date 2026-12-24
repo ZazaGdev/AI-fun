@@ -492,6 +492,16 @@ The owner's words: "move up would be better, tumbling wall sounds good as well."
    - The same for the wide flood behind the front, over beach and promenade from 46 to 50 s: it is one even light tan with small dark
      dents everywhere and looks like a field of dry sand. Wanted: dark grey-brown water with long swells and a wet shine, and foam in
      streaks, bands and torn nets with open water between them, more of it near things in the way and less further back.
+   - Causes read from the code by the lead, to be proved first by switching each off:
+     - Bare muddy water is drawn matt (`surface.js`): `silty` halves the fresnel part and adds 0.24 to a roughness that is already 0.3.
+       But mud changes only what comes from below the surface. The surface stays wet and mirrors the sky strongly at a flat look. The
+       glitter that `silty` was made against comes from bumps that are too fine: take those away and keep the mirror.
+     - The bumps come from the ridged pattern `chop`, which reads as clods of earth on a matt surface. Bare water needs rounder and longer
+       forms, drawn out along or across the current, and the sharp ridges only where water breaks.
+     - Foam is nearly everywhere: `torn` has a floor of 0.62 on the wall, and behind the front `fields.x` starts at 1 and lives 6.5 s
+       (`dress.js`). A wall with 25 to 45 % foam and a flood with 10 to 30 % leave water to be seen.
+     - The body of the flood is lit by the whole sky at 1.2 times its colour, so it is as light as dry sand. In footage it is dark.
+   - The water piled up at house fronts is a smooth brown cliff close by: the same cure.
    - Judged on stills from the side, from ahead, from above and at angle 3 (from [78, 4.9, 40] to [76, 4.6, 80], fov 58, at 46.9 s), each
      at full size and as a crop, and on six frames in a row. `--flicker` stays under its limits.
 
