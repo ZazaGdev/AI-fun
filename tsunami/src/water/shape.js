@@ -1,5 +1,5 @@
 import { ClampToEdgeWrapping, DataTexture, FloatType, LinearFilter, RedFormat } from 'three/webgpu';
-import { abs, dot, float, floor, fract, length, log, log2, max, min, mix, sin, smoothstep, sqrt, tanh, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { If, abs, dot, float, floor, fract, length, log, log2, max, min, mix, select, sin, smoothstep, sqrt, tanh, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { incoming } from '../event/script.js';
 import { GRID } from '../ground/height.js';
 
@@ -8,11 +8,14 @@ const [FROM, SPAN] = [-60, 512];
 export const CHOP_TILE = 23;
 const CHOP_FINE = 7.3;
 const CLIMB = 2;
-export const BAY_END = 32;
+const FALL = 2.6;
+const BAY_END = 32;
+const LAND = 46;
 
-// Ends on the beach, because on land houses break the front up and its wall is only a slope of foam.
-export const bayAt = (x) => smoothstep(BAY_END, 4, x);
-export const inBay = (x) => x.lessThan(BAY_END);
+const bayAt = (x) => smoothstep(BAY_END, 4, x);
+// In the bay the pattern on the wall rises and on land it rolls down. Both fade out at BAY_END, because a speed that changes
+// from place to place would tear the pattern further and further apart.
+export const landAt = (x) => smoothstep(BAY_END, LAND, x);
 
 function scriptTexture() {
   const count = 2048;
@@ -46,6 +49,10 @@ export function bicubic(source, uv, [w, h]) {
 export const unevenAt = (xz) => sin(xz.y.div(12.7).add(xz.x.div(47)).add(1)).mul(0.45)
   .add(sin(xz.y.div(27).sub(xz.x.div(66)).add(4)).mul(0.5)).add(sin(xz.y.div(5.9).add(xz.x.div(31))).mul(0.2));
 export const brokenAt = (xz) => smoothstep(-0.2, 0.35, unevenAt(xz).add(smoothstep(-125, -45, xz.x).mul(1.1)));
+/** In metres, and must change with SOFT in drawn.js, because it undoes the slope that the softening gives to a front. */
+const SLOPE = 1.2;
+/** In metres: the softened foot runs so far before the water of the solver, and the wall must not, or it is hollow behind. */
+const AHEAD = 1.1;
 /** In metres, because without a limit chop, crest and lumps add up to towers of water that the solver does not have. */
 export const RISE = 0.9;
 
@@ -69,20 +76,24 @@ export function createShape({ dress, chop, sea }) {
     return vec4(flow.x.add(beyond(xz)), flow.yzw);
   };
 
-  const carried = (xz) => {
+  const carried = (xz, shown = xz) => {
     const moved = texture(dress.carry, gridUv(xz), 0).toVar();
-    return { a: xz.add(moved.xy), b: xz.add(moved.zw).add(vec2(41.3, 17.9)), moved };
+    return { a: shown.add(moved.xy), b: shown.add(moved.zw).add(vec2(41.3, 17.9)), moved };
   };
   const phase = dress.mixA;
   const evened = sqrt(phase.mul(phase).add(float(1).sub(phase).pow(2))).reciprocal();
-  const along = (source, at, tile, lod = null, shift = vec2(0)) => {
+  const flowing = (source, at, tile, lod = null, shift = vec2(0)) => {
     const read = (q) => (lod ? texture(source, q.add(shift).div(tile), lod) : texture(source, q.add(shift).div(tile)));
-    const flowing = mix(read(at.b), read(at.a), at.share ?? phase);
-    return at.wall ? mix(flowing, read(at.wall.place), at.wall.share) : flowing;
+    return mix(read(at.b), read(at.a), at.share ?? phase);
   };
+  const upWall = (source, wall, tile, lod = null, faster = 0) => {
+    const read = (q) => { const place = q.add(vec2(0, now.mul(faster).mul(wall.land))).div(tile); return lod ? texture(source, place, lod) : texture(source, place); };
+    return mix(read(wall.side), read(wall.place), wall.turn);
+  };
+  const along = (source, at, tile, lod = null, shift = vec2(0)) => mix(flowing(source, at, tile, lod, shift), upWall(source, at.wall, tile, lod), at.wall.share);
   // Where the flow has pulled a pattern out to more than about 2 to 1 it looks like combed hair, so there it gives way.
-  const unstretched = (xz) => {
-    const at = carried(xz);
+  const unstretched = (xz, shown = xz) => {
+    const at = carried(xz, shown);
     const uv = gridUv(xz);
     const [ex, ez] = [vec2(1 / (SIZE[0] * GRID.dx), 0), vec2(0, 1 / (SIZE[1] * GRID.dx))];
     const alongX = texture(dress.carry, uv.add(ex), 0).sub(at.moved).toVar();
@@ -99,14 +110,29 @@ export function createShape({ dress, chop, sea }) {
   };
 
   // The front runs through the water at about 22 m/s and is as steep as a wall, so a pattern that lies on the water is a new one
-  // there in every picture and flickers. On the wall it is laid along the shore and up the height, and rises slowly.
+  // there in every picture and flickers, so on the wall it is laid along the wall and up the height. In the streets the wall can
+  // face any way, and a pattern that turns with it would jump: there it is laid along z and along x, blended by the direction.
   const wallOf = (xz, level, jump) => {
     const tall = max(0, jump.y.sub(jump.x));
     const part = level.sub(jump.x).div(max(tall, 0.25)).saturate();
     const steep = smoothstep(0.08, 0.4, length(jump.zw)).mul(smoothstep(0.5, 1.5, tall));
-    const onFace = smoothstep(0.015, 0.12, part).mul(smoothstep(1.02, 0.86, part));
-    return { place: vec2(xz.y, level.sub(now.mul(CLIMB))).toVar(), share: steep.mul(onFace).mul(bayAt(xz.x)).toVar() };
+    // Ends below the crest on land, because the wide flat top behind it has one height and would pull the pattern into stripes.
+    const onFace = smoothstep(0.015, 0.12, part).mul(smoothstep(1.02, 0.86, part)).mul(select(xz.x.greaterThan(BAY_END), smoothstep(0.94, 0.74, part), 1));
+    const land = xz.x.greaterThan(BAY_END).select(1, 0).toVar();
+    const up = level.add(now.mul(mix(-CLIMB, FALL, land))).toVar();
+    const facing = jump.zw.mul(jump.zw).toVar();
+    const turn = mix(1, smoothstep(0.3, 0.7, facing.x.div(facing.x.add(facing.y).max(1e-4))), land).toVar();
+    return { place: vec2(xz.y, up).toVar(), side: vec2(xz.x.add(13.7), up).toVar(), turn, land, share: steep.mul(onFace).mul(max(bayAt(xz.x), landAt(xz.x))).toVar() };
   };
+  /** In metres: the round heaps, 0.5 to 1.5 m wide, that tumble down the wall, the small ones faster than the large. */
+  const heapsOf = (wall, lodOf) => {
+    // Read blurred, because the sharp ridges of the pattern make a cliff of rock out of the wall.
+    const read = (tile, faster, blur) => upWall(chop, wall, tile, max(lodOf(tile), blur), faster);
+    return read(17, -0.8, 4.6).a.mul(-0.5).add(read(6.3, 0, 5.2).r.mul(-0.42)).add(read(2.7, 1.1, 5).r.mul(-0.12));
+  };
+  /** Used for shape, foam and shade alike, because foam that hangs lower than its bulge looks painted on. */
+  const rollerOf = (part, heaps) => smoothstep(0.4, 0.64, part.add(heaps.mul(0.55)));
+  const rollOf = (jump, tall) => smoothstep(0.08, 0.6, length(jump.zw)).mul(smoothstep(0.4, 1.4, tall));
   const paceOf = (xz) => {
     const jump = texture(dress.jump, gridUv(xz), 0).toVar();
     const heading = jump.zw.div(max(length(jump.zw), 0.02)).toVar();
@@ -137,33 +163,51 @@ export function createShape({ dress, chop, sea }) {
     });
     const land = smoothstep(5, 45, xz.x).toVar();
     const rough = roughOf(flow, fields).mul(mix(1, 0.6, land)).toVar();
-    const extra = along(chop, at, CHOP_TILE, lod(CHOP_TILE, 1024)).r.mul(evened).mul(rough).toVar();
-    extra.addAssign(along(chop, at, CHOP_FINE, lod(CHOP_FINE, 1024)).a.mul(evened).mul(rough).mul(0.3));
+    const extra = flowing(chop, at, CHOP_TILE, lod(CHOP_TILE, 1024)).r.mul(evened).mul(rough).toVar();
+    extra.addAssign(flowing(chop, at, CHOP_FINE, lod(CHOP_FINE, 1024)).a.mul(evened).mul(rough).mul(0.3));
 
     const jump = texture(dress.jump, uv, 0).toVar();
     const amount = min(1, length(jump.zw)).toVar();
     const heading = jump.zw.div(max(amount, 0.02));
     const tall = max(0, jump.y.sub(jump.x)).toVar();
     const part = flow.x.sub(jump.x).div(max(tall, 0.25)).saturate().toVar();
-    const uneven = unevenAt(xz).mul(float(1).sub(land)).toVar();
-    const broken = brokenAt(xz).toVar();
-    const power = min(tall, mix(12, 1.7, land)).mul(smoothstep(0.08, 0.7, amount)).mul(uneven.mul(0.35).add(1)).toVar();
-    const climb = vec2(0.31, 0.83).mul(flow.x).mul(land);
-    const held = { ...at, wall: wallOf(xz, flow.x, jump) };
-    // Turned upside down, because its sharp ridges then become the creases between round heaps of foam.
-    const big = along(chop, held, 21, lod(21, 1024).max(4), climb).r.negate().toVar();
-    const mid = along(chop, held, 7.7, lod(7.7, 1024).max(3.5), climb).a.negate().toVar();
-    const small = along(chop, held, 2.9, lod(2.9, 1024).max(3), climb).r.negate().toVar();
-    const crest = smoothstep(0.2, 0.95, part);
-    const off = smoothstep(0.02, 0.35, part);
-    const lumps = big.mul(0.3).add(mid.mul(0.2)).add(small.mul(0.08)).mul(off).mul(mix(broken.mul(0.9).add(0.1), 0.7, land));
-    const push = power.mul(crest.mul(big.mul(0.35).mul(broken).add(0.62)).add(lumps)).min(mix(6, 1.5, land));
-    const lift = power.min(3).mul(crest.mul(0.07).add(lumps.mul(0.5))).add(uneven.mul(0.5).mul(crest).mul(smoothstep(1, 3, power)));
-    return vec3(xz.x.add(heading.x.mul(push)), eta.add(tanh(extra.add(lift).div(RISE)).mul(RISE)), xz.y.add(heading.y.mul(push)));
+    const wall = wallOf(xz, flow.x, jump);
+    const [forward, up] = [float(0).toVar(), float(0).toVar()];
+    If(xz.x.lessThan(LAND), () => {
+      const uneven = unevenAt(xz).mul(float(1).sub(land)).toVar();
+      const broken = brokenAt(xz).toVar();
+      const power = min(tall, mix(12, 1.7, land)).mul(smoothstep(0.08, 0.7, amount)).mul(uneven.mul(0.35).add(1)).toVar();
+      const climb = vec2(0.31, 0.83).mul(flow.x).mul(land);
+      const held = { ...at, wall };
+      // Turned upside down, because its sharp ridges then become the creases between round heaps of foam.
+      const big = along(chop, held, 21, lod(21, 1024).max(4), climb).r.negate().toVar();
+      const mid = along(chop, held, 7.7, lod(7.7, 1024).max(3.5), climb).a.negate().toVar();
+      const small = along(chop, held, 2.9, lod(2.9, 1024).max(3), climb).r.negate().toVar();
+      const crest = smoothstep(0.2, 0.95, part);
+      const off = smoothstep(0.02, 0.35, part);
+      const lumps = big.mul(0.3).add(mid.mul(0.2)).add(small.mul(0.08)).mul(off).mul(mix(broken.mul(0.9).add(0.1), 0.7, land));
+      forward.assign(power.mul(crest.mul(big.mul(0.35).mul(broken).add(0.62)).add(lumps)).min(mix(6, 1.5, land)));
+      up.assign(power.min(3).mul(crest.mul(0.07).add(lumps.mul(0.5))).add(uneven.mul(0.5).mul(crest).mul(smoothstep(1, 3, power))));
+    });
+    If(xz.x.greaterThan(BAY_END), () => {
+      const heaps = heapsOf(wall, (tile) => lod(tile, 1024)).mul(smoothstep(0.98, 0.7, part).mul(0.75).add(0.25)).toVar();
+      // The softening has made a known slope of the wall, so how far a point lies behind the foot follows from its height. Pushed
+      // that far forward the points stand over the foot again, and never before it over dry ground.
+      const p = part.clamp(0.04, 0.97);
+      const behind = log(p.div(p.oneMinus())).div(1.7).add(1.75).mul(SLOPE);
+      const nose = rollerOf(part, heaps).mul(smoothstep(1, 0.75, part)).mul(0.45);
+      const back = smoothstep(0.6, 1, part).pow(2).mul(1.5);
+      const ragged = upWall(chop, { ...wall, place: vec2(xz.y, now.mul(1.3)), side: vec2(xz.x.add(13.7), now.mul(1.3)) }, 19, float(4)).r;
+      const roll = behind.add(nose).sub(back).add(heaps.mul(smoothstep(0.03, 0.4, part))).add(ragged.mul(0.6)).sub(AHEAD).mul(rollOf(jump, tall));
+      const onLand = landAt(xz.x);
+      forward.assign(mix(forward, roll, onLand));
+      up.assign(mix(up, heaps.mul(0.55).mul(smoothstep(0.35, 0.9, part)).mul(rollOf(jump, tall)), onLand));
+    });
+    return vec3(xz.x.add(heading.x.mul(forward)), eta.add(tanh(extra.add(up).div(RISE)).mul(RISE)), xz.y.add(heading.y.mul(forward)));
   };
 
   return {
-    now, level, carried, unstretched, wallOf, paceOf, along, surface, calmOf, roughOf, beyond,
+    now, level, carried, unstretched, wallOf, heapsOf, rollerOf, rollOf, paceOf, flowing, upWall, along, surface, calmOf, roughOf, beyond,
     update: (time) => { now.value = time; },
   };
 }

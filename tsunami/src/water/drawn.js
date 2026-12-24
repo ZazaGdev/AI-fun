@@ -1,6 +1,5 @@
 import { ClampToEdgeWrapping, HalfFloatType, LinearFilter, RGBAFormat, StorageTexture } from 'three/webgpu';
-import { Fn, If, float, globalId, int, ivec2, length, max, min, mix, select, smoothstep, texture, textureLoad, textureStore, uvec2, vec2, vec4 } from 'three/tsl';
-import { bayAt, inBay } from './shape.js';
+import { Fn, If, dot, float, globalId, int, ivec2, length, max, min, mix, select, smoothstep, texture, textureLoad, textureStore, uvec2, vec2, vec4 } from 'three/tsl';
 
 export const NOTHING = -20;
 const SOFT = 2.2;
@@ -97,21 +96,35 @@ export function createDrawn({ solver, cell, fields, solid, flow, flowNext }) {
   const soften = (from, to, [ax, az]) => Fn(() => {
     const [i, j] = [int(globalId.x), int(globalId.y)];
     const me = textureLoad(from, ivec2(i, j)).toVar();
-    const x = float(i).add(0.5).mul(dx).add(x0);
-    If(me.x.greaterThan(NOTHING + 1).and(inBay(x)), () => {
+    // Water that stands on a house keeps its own level: mixed with the street beside it, one of the two is metres too high.
+    If(me.x.greaterThan(NOTHING + 1).and(isSolid(i, j).and(me.y.greaterThan(0.01)).not()), () => {
       const sum = vec4(0).toVar();
       const weight = float(0).toVar();
       const front = float(0).toVar();
-      for (let k = -SOFT_REACH; k <= SOFT_REACH; k++) {
+      const inWall = isSolid(i, j).toVar();
+      const add = (k, open) => {
         const share = Math.exp(-(k * k) / (2 * SOFT * SOFT));
         const place = ivec2(i.add(k * ax).clamp(0, nx - 1), j.add(k * az).clamp(0, nz - 1));
         const near = textureLoad(from, place).toVar();
-        const counts = select(near.x.greaterThan(NOTHING + 1), share, 0);
+        const counts = select(near.x.greaterThan(NOTHING + 1), share, 0).mul(open);
         sum.addAssign(near.mul(counts));
         weight.addAssign(counts);
-        front.assign(max(front, textureLoad(fields, place).w.mul(Math.min(1, share * 1.6))));
+        front.assign(max(front, textureLoad(fields, place).w.mul(open).mul(Math.min(1, share * 1.6))));
+      };
+      add(0, select(inWall, 0, 1));
+      // Seen from open water nothing behind a wall counts, or the flood of one street would show in the yard next to it. A cell
+      // in a wall takes the water on its open side, so that the level there meets the house without a gap.
+      for (const side of [-1, 1]) {
+        const seen = float(1).toVar();
+        for (let k = 1; k <= SOFT_REACH; k++) {
+          const wall = isSolid(i.add(side * k * ax), j.add(side * k * az)).toVar();
+          seen.assign(select(wall.and(inWall.not()), 0, seen));
+          add(side * k, select(wall, 0, seen));
+        }
       }
-      me.assign(mix(me, sum.div(weight.max(0.01)), smoothstep(0.03, 0.35, front).mul(bayAt(x))));
+      const soft = sum.div(weight.max(0.01)).toVar();
+      soft.y.assign(select(inWall, me.y, soft.y));
+      me.assign(mix(me, soft, smoothstep(0.03, 0.35, front).mul(smoothstep(0, 0.05, weight))));
     });
     textureStore(to, uvec2(globalId.xy), me).toWriteOnly();
   })().compute(whole, [8, 8]);
@@ -123,13 +136,13 @@ export function createDrawn({ solver, cell, fields, solid, flow, flowNext }) {
     const hi = float(NOTHING).toVar();
     const push = vec2(0).toVar();
     const most = float(0).toVar();
-    const walls = float(0).toVar();
+    const walls = vec2(0).toVar();
     for (let a = -3; a <= 3; a++) {
       for (let b = -3; b <= 3; b++) {
         if (a * a + b * b > 10) continue;
         const [ci, cj] = [i.add(a * 2), j.add(b * 2)];
         const c = cell(ci, cj).toVar();
-        If(isSolid(ci, cj), () => { walls.addAssign(1); }).Else(() => {
+        If(isSolid(ci, cj), () => { walls.addAssign(vec2(a / 3, b / 3)); }).Else(() => {
           const place = ivec2(ci.clamp(0, nx - 1), cj.clamp(0, nz - 1));
           const level = select(c.x.greaterThan(0.05), textureLoad(flow, place).x, c.x.add(c.w)).toVar();
           lo.assign(min(lo, level));
@@ -140,7 +153,8 @@ export function createDrawn({ solver, cell, fields, solid, flow, flowNext }) {
       }
     }
     const heading = push.div(max(length(push), 0.01));
-    const found = vec4(min(lo, hi), hi, heading.mul(most).mul(smoothstep(16, 6, walls)));
+    // Not for walls beside the front, because held back there it ended in the street like a block, with a gap to the houses.
+    const found = vec4(min(lo, hi), hi, heading.mul(most).mul(smoothstep(8, 3, dot(walls, heading))));
     textureStore(jumpNext, uvec2(globalId.xy), select(hi.greaterThan(NOTHING + 1), found, vec4(0))).toWriteOnly();
   })().compute(halves, [8, 8]);
 

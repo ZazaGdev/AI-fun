@@ -2,7 +2,7 @@ import { StorageBufferAttribute } from 'three/webgpu';
 import { Fn, float, globalId, int, select, storage, texture, uniform, vec2, vec4 } from 'three/tsl';
 import { GRID } from '../ground/height.js';
 import { SOFT_REACH } from './drawn.js';
-import { BAY_END, gridUv } from './shape.js';
+import { gridUv } from './shape.js';
 
 export function createDrawnCheck(renderer, { shape, sim }) {
   const { nx, nz, dx, x0, z0 } = GRID;
@@ -21,7 +21,7 @@ export function createDrawnCheck(renderer, { shape, sim }) {
     out.element(k).assign(vec4(shape.surface(xz, float(dx)).y, shown, me.x.add(me.w), select(around.z.greaterThan(0.02), mean, float(1000))));
   })().compute([Math.ceil(nx / 8), Math.ceil(nz / 8)], [8, 8]);
 
-  // The front in the bay is drawn softened, so its foot stands metres over the cell below it and still under the crest beside
+  // The front is drawn softened, so its foot stands metres over the cell below it and still under the crest beside
   // it. What must not happen is water higher than any that the solver has within the softening.
   const highestNear = (data, k) => {
     const [i, j] = [k % nx, Math.floor(k / nx)];
@@ -69,7 +69,7 @@ export function createDrawnCheck(renderer, { shape, sim }) {
       if (depth < 0.05 || drawn < -15) continue;
       const at = () => [x0 + ((k / 4) % nx) * dx, z0 + Math.floor(k / 4 / nx) * dx];
       if (drawn - level > worst.rise) {
-        const rise = drawn - (at()[0] < BAY_END ? highestNear(data, k / 4) : level);
+        const rise = drawn - highestNear(data, k / 4);
         if (rise > worst.rise) Object.assign(worst, { rise, riseAt: at() });
       }
       if (mean < 999 && drawn - mean > worst.stand) Object.assign(worst, { stand: drawn - mean, standAt: at(), standIn: { drawn, depth, level, mean } });

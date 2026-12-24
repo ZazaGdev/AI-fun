@@ -4,7 +4,7 @@ import {
 } from 'three/tsl';
 import { createPatches } from './patches.js';
 import { AMBIENT } from '../picture/sky.js';
-import { CHOP_TILE, bayAt, brokenAt, gridUv } from './shape.js';
+import { CHOP_TILE, brokenAt, gridUv, landAt } from './shape.js';
 
 const CLEAR = vec3(0.44, 0.1, 0.08);
 const CLEAR_BODY = vec3(0.021, 0.064, 0.061);
@@ -12,6 +12,7 @@ const FLOOD_BODY = vec3(0.122, 0.096, 0.067);
 const FLOOD_DIM = vec3(52, 60, 72);
 const FOAM_CLEAN = vec3(0.52, 0.55, 0.555);
 const FOAM_DIRTY = vec3(0.41, 0.35, 0.268);
+const FOAM_FRONT = vec3(0.31, 0.262, 0.2);
 
 export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environment, depthBefore, camera }) {
   const patches = createPatches();
@@ -34,7 +35,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const cameraForward = uniform(camera.getWorldDirection(camera.position.clone()));
   const placed = Fn(() => {
     // Wider on the front, because it passes a cell of the solver in less than two steps and close readings made its light pulse.
-    const e = max(cell, mix(0.16, 0.9, smoothstep(0.08, 0.4, length(texture(dress.jump, gridUv(xz), 0).zw)).mul(bayAt(xz.x)))).toVar();
+    const e = max(cell, mix(0.16, mix(0.9, 0.4, smoothstep(30, 46, xz.x)), smoothstep(0.08, 0.4, length(texture(dress.jump, gridUv(xz), 0).zw)))).toVar();
     const p = shape.surface(xz, cell).toVar();
     const px = shape.surface(xz.add(vec2(e, 0)), cell);
     const pz = shape.surface(xz.add(vec2(0, e)), cell);
@@ -63,9 +64,17 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const breaking = smoothstep(0.08, 0.7, length(jump.zw)).mul(smoothstep(0.1, 0.8, tall)).toVar();
   const part = flow.x.sub(jump.x).div(max(tall, 0.25)).saturate().toVar();
   const climb = vec2(0.31, 0.83).mul(p.y).mul(land);
-  const wall = shape.wallOf(here, flow.x, jump);
-  const lying = shape.unstretched(here);
-  const at = { ...lying, wall, trust: mix(lying.trust, 1, wall.share).toVar() };
+  const inTown = landAt(here.x).toVar();
+  const base = normalize(bent).toVar();
+  // Not on the flat top, because all its points have about one height and a pattern laid up the height becomes a comb there.
+  const stands = mix(1, smoothstep(0.96, 0.82, base.y).max(smoothstep(0.85, 0.6, part)), inTown).toVar();
+  const upright = shape.wallOf(here, flow.x, jump);
+  const wall = { ...upright, share: upright.share.mul(stands).toVar() };
+  const rolling = shape.rollOf(jump, tall).mul(inTown).toVar();
+  // Laid where the point is drawn and not where it comes from, because the front stretches the water that it pushes forward. How
+  // far it was carried is read some metres back, because at the edge new water stands beside dry ground that was carried nowhere.
+  const lying = shape.unstretched(here.sub(jump.zw.mul(rolling.mul(2.5))), mix(here, p.xz, inTown));
+  const at = { ...lying, wall, trust: mix(lying.trust.max(rolling.mul(0.8)), 1, wall.share).toVar() };
 
   let slope = vec2(0);
   sea.textures.forEach((tile, k) => { slope = slope.add(texture(tile, here.div(sea.sizes[k])).yz.mul(calm).mul(k ? 1 : 0.6)); });
@@ -74,7 +83,12 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   // A film of a few millimetres is wet ground and not water: drawn as water it mirrors the sky like foil.
   const film = mix(1, smoothstep(0.02, 0.12, flow.y), land).toVar();
   const resting = land.mul(max(smoothstep(1.9, 0.4, speed), smoothstep(1.3, 0.5, flow.y).mul(float(1).sub(fields.w)))).toVar();
-  const chopSlope = (tile, height, shift) => shape.along(chop, at, tile, null, shift).yz.mul(height / tile).mul(at.trust);
+  let lifted = vec3(0);
+  const chopSlope = (tile, height, shift) => {
+    const standing = shape.upWall(chop, wall, tile).yz.mul(wall.share).mul(height / tile).toVar();
+    lifted = lifted.add(vec3(standing.x.mul(wall.turn.oneMinus()), standing.y, standing.x.mul(wall.turn)).mul(inTown));
+    return shape.flowing(chop, at, tile, null, shift).yz.mul(wall.share.oneMinus()).mul(height / tile).add(standing.mul(inTown.oneMinus())).mul(at.trust);
+  };
   const wild = rough.add(breaking.mul(brokenAt(here).mul(0.3).add(0.05))).toVar();
   slope = slope.add(chopSlope(CHOP_TILE, 1, vec2(0)).mul(wild).mul(0.5));
   slope = slope.add(chopSlope(5.2, 0.34, climb).mul(wild.mul(0.85)));
@@ -91,7 +105,11 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const thickHere = max(0, distanceAt(screenUV).sub(dot(p.sub(cameraPosition), cameraForward))).toVar();
   const touching = smoothstep(0.6, 0.04, thickHere).mul(smoothstep(0.5, 2.6, speed)).mul(smoothstep(0.03, 0.12, flow.y)).mul(smoothstep(120, 40, away));
   const spotted = clumps.mul(0.2).add(tufts.mul(0.17)).toVar();
-  const foamy = max(fields.x.mul(0.66), frontFoam).min(0.9).toVar();
+  const heaped = shape.heapsOf(wall, () => float(0)).mul(stands).toVar();
+  const roller = shape.rollerOf(part, heaped).toVar();
+  const torn = max(roller.mul(tufts.mul(0.22).add(0.66)), smoothstep(0.24, 0.03, part.add(heaped.mul(0.16)).add(tufts.mul(0.05))).mul(0.72)).max(tufts.mul(0.16).add(0.3)).saturate();
+  const recent = fields.w.max(rolling).mul(inTown).toVar();
+  const foamy = max(fields.x.mul(recent.mul(-0.35).add(1)).mul(0.66).mul(rolling.oneMinus()), mix(frontFoam, torn, rolling)).min(0.9).toVar();
   const whole = max(mix(foamy.add(spotted.mul(foamy)), min(foamy, 0.5).add(spotted.mul(1.35).mul(foamy.mul(1.3).min(1))), land), touching.mul(0.56).add(touching.mul(spotted))).saturate().toVar();
   const holes = float(1).sub(land).mul(smoothstep(12, 60, away)).mul(breaking).toVar();
   const heaps = clumps.mul(0.45).add(tufts.mul(0.55)).add(shape.along(chop, at, 3.1, null, climb).a.mul(0.35)).toVar();
@@ -107,12 +125,11 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   // Silt scatters the light below the surface, so muddy chop looks soft and dull where clear water would glitter.
   const silty = mud.mul(smoothstep(0.1, 0.45, rough.add(land.mul(0.12)))).toVar();
   slope = slope.mul(silty.mul(-0.22).add(1));
-  const base = normalize(bent).toVar();
   // Light scatters inside foam and fills its hollows, so foam takes much less of the bumps than bare water.
-  const tilted = normalize(base.add(vec3(0, cover.mul(0.5), 0)).sub(vec3(slope.x, 0, slope.y).mul(max(0.25, base.y.abs())).mul(float(1).sub(cover.mul(0.55))))).toVar();
+  const tilted = normalize(base.add(vec3(0, cover.mul(rolling.mul(-0.4).add(0.5)), 0)).add(lifted.mul(cover.mul(0.45).add(0.12))).sub(vec3(slope.x, 0, slope.y).mul(max(0.25, base.y.abs())).mul(float(1).sub(cover.mul(0.55))))).toVar();
   const normal = normalize(tilted.add(eye.mul(max(0, float(0.04).sub(dot(tilted, eye))).mul(1.02)))).toVar();
 
-  const shine = mix(float(0.045), 0.3, rough.mul(1.9).add(mud.mul(0.1)).saturate()).add(smoothstep(20, 900, away).mul(0.17)).add(silty.mul(0.24)).toVar();
+  const shine = mix(float(0.045), 0.3, rough.mul(1.9).add(mud.mul(0.1)).saturate()).add(rolling.mul(0.12)).add(smoothstep(20, 900, away).mul(0.17)).add(silty.mul(0.24)).toVar();
   const roughness = mix(shine, 0.85, cover).toVar();
 
   const speckle = mix(0.5, grain, smoothstep(60, 8, away));
@@ -136,7 +153,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     const edge = smoothstep(0.005, 0.09, thick).toVar();
     const ground = viewportSharedTexture(readUv).rgb;
 
-    const fresnel = pow(float(1).sub(cosine), 5).mul(0.98).add(0.02).mul(float(1).sub(roughness.mul(0.7))).mul(silty.mul(-0.5).add(1)).toVar();
+    const fresnel = pow(float(1).sub(cosine), 5).mul(0.98).add(0.02).mul(float(1).sub(roughness.mul(0.7))).mul(silty.mul(-0.5).add(1)).mul(rolling.mul(-0.5).add(1)).toVar();
     const bounce = reflect(eye.negate(), normal).toVar();
     bounce.y.assign(bounce.y.abs().max(0.02));
     bounce.assign(normalize(bounce));
@@ -162,7 +179,8 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
 
     const around = pmremTexture(environment, normalize(mix(normal, vec3(0, 1, 0), silty.mul(0.6))), float(1)).mul(AMBIENT).toVar();
     const body = mix(CLEAR_BODY, FLOOD_BODY.mul(mix(mix(0.6, 0.5, resting), 1.2, clumps.mul(0.42).add(tufts.mul(0.2)).add(0.5).saturate())), mud).toVar();
-    const froth = mix(FOAM_CLEAN, FOAM_DIRTY, mud.mul(0.85)).mul(hollow);
+    body.mulAssign(rolling.mul(-0.2).add(1));
+    const froth = mix(mix(FOAM_CLEAN, FOAM_DIRTY, mud.mul(0.85)), FOAM_FRONT, rolling.max(recent.mul(0.6))).mul(hollow);
     const covered = cover.mul(edge).toVar();
     const albedo = mix(body.mul(float(1).sub(passing)), froth, covered);
     const toSun = max(0, dot(eye.negate(), sky.sunNode)).pow(2);
@@ -173,7 +191,10 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     const light = murky.add(ground.mul(passing).mul(float(1).sub(covered)).mul(float(1).sub(fresnel.mul(edge))))
       .add(mirrored.mul(fresnel).mul(edge).mul(float(1).sub(covered.mul(0.85)))).add(around.mul(albedo)).add(glow)
       .add(froth.mul(covered).mul(sky.sunLight / Math.PI * 0.42).mul(dot(normal, sky.sunNode).mul(0.5).add(0.5)).mul(smoothstep(85, 55, p.x).mul(0.8).add(0.12)));
-    return light;
+    // By hand, because no light here knows that the heaps shade each other and that the foot sees only the street.
+    const under = smoothstep(0.22, 0.5, part.add(heaped.mul(0.55))).mul(roller.oneMinus());
+    const shaded = smoothstep(-0.7, 0.3, heaped).mul(0.45).add(0.55).mul(smoothstep(-0.1, 0.8, part).mul(0.35).add(0.65)).mul(under.mul(-0.25).add(1));
+    return light.mul(mix(1, shaded, rolling));
   });
   const albedoOut = Fn(() => {
     const behind = distanceAt(screenUV);
