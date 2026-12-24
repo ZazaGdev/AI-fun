@@ -1,12 +1,12 @@
-import { AgXToneMapping, Color, HalfFloatType, NoToneMapping, RGFormat, RenderPipeline, Scene, UnsignedByteType } from 'three/webgpu';
+import { AgXToneMapping, Color, HalfFloatType, NoToneMapping, RGFormat, RenderPipeline, Scene, StorageBufferAttribute, UnsignedByteType } from 'three/webgpu';
 import {
-  Fn, builtinAOContext, cameraViewMatrix, float, fract, luminance, mix, mrt, normalView, output, packNormalToRGB, pass, renderOutput, sample, screenCoordinate, screenUV, sin, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
+  Fn, builtinAOContext, cameraViewMatrix, float, fract, luminance, mix, mrt, normalView, output, packNormalToRGB, pass, renderOutput, sample, screenCoordinate, screenUV, sin, smoothstep, storage, uniform, unpackRGBToNormal, varying, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 
-export function createPicture(renderer, scene, camera, exposure) {
+export function createPicture(renderer, scene, camera, exposure, skyLight) {
   renderer.toneMapping = NoToneMapping;
   const pipeline = new RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
@@ -44,13 +44,15 @@ export function createPicture(renderer, scene, camera, exposure) {
   const mainDepth = main.getTextureNode('depth');
   const mist = air.getTextureNode();
 
-  const under = uniform(0);
-  const murk = uniform(new Color(0.1, 0.078, 0.052));
+  const covered = new StorageBufferAttribute(new Float32Array(1), 1);
+  const under = varying(storage(covered, 'float', 1).toReadOnly().element(0));
+  const murk = uniform(new Color(0.1, 0.078, 0.052).multiplyScalar(skyLight * 0.9));
   const open = smooth.rgb.max(0);
   const reach = near.mul(far).div(near.add(mainDepth.sample(screenUV).r.mul(far.sub(near))));
-  const seen = mix(open, murk.mul(screenUV.y.oneMinus().mul(0.7).add(0.5)), under.mul(reach.mul(-1.6).exp().oneMinus()));
+  // Darkened as well, because the sun does not reach the rubbish right before the eye in water this thick.
+  const seen = mix(open.mul(mix(vec3(1), vec3(0.42, 0.34, 0.26), under)), murk.mul(screenUV.y.oneMinus().mul(0.7).add(0.5)), under.mul(reach.mul(-1.6).exp().oneMinus()));
 
-  const light = seen.mul(float(1).sub(mist.a.saturate())).add(mist.rgb.max(0));
+  const light = mix(seen.mul(float(1).sub(mist.a.saturate())).add(mist.rgb.max(0)), seen, under);
   const glow = bloom(vec4(light, 1), 0.14, 0.7, 2.2 / exposure);
   const graded = Fn(() => {
     const lit = light.add(glow.rgb).toVar();
@@ -70,9 +72,8 @@ export function createPicture(renderer, scene, camera, exposure) {
     addSpray: (child) => airScene.add(child),
     distance: (uv) => near.mul(far).div(near.add(mainDepth.sample(uv).r.mul(far.sub(near)))),
     ahead: (world) => cameraViewMatrix.mul(vec4(world, 1)).z.negate(),
-    render(tick, murkLight = 0) {
-      under.value = murkLight > 0 ? 1 : 0;
-      if (murkLight) murk.value.setRGB(0.1, 0.078, 0.052).multiplyScalar(murkLight);
+    covered,
+    render(tick) {
       time.value = tick % 97;
       pipeline.render();
     },

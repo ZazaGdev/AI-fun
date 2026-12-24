@@ -11,7 +11,6 @@ import { createHangCheck } from './damage/hang-check.js';
 import { createRubbish } from './damage/rubbish.js';
 import { createStir } from './damage/stir.js';
 import { GRID, groundHeight } from './ground/height.js';
-import { clamp } from './ground/noise.js';
 import { createGround } from './ground/mesh.js';
 import { createGroundMaterial } from './materials/ground-material.js';
 import { loadLibrary } from './materials/library.js';
@@ -20,6 +19,7 @@ import { createScale } from './picture/scale.js';
 import { AMBIENT, createSky } from './picture/sky.js';
 import { createBar } from './ui/bar.js';
 import { bakeChop, bakeFoam, createSeaTiles } from './water/bake.js';
+import { createCover } from './water/cover.js';
 import { createDrawnCheck } from './water/drawn-check.js';
 import { createShape } from './water/shape.js';
 import { createSim } from './water/sim.js';
@@ -91,9 +91,10 @@ async function start() {
   for (const mesh of createGround(createGroundMaterial(library, dress, chop))) scene.add(mesh);
   const city = await createCity({ scene, buildings, library, fields: { dress, chop }, sky, say });
 
-  const picture = createPicture(renderer, scene, camera, 14.5 / (sky.skyLight + sky.sunLight * 0.75));
+  const picture = createPicture(renderer, scene, camera, 14.5 / (sky.skyLight + sky.sunLight * 0.75), sky.skyLight);
   const water = createWaterSurface({ shape, dress, chop, foam, sea, sky, environment: sky.environment, depthBefore: picture.depthBefore, camera });
   scene.add(water.mesh);
+  const cover = createCover(renderer, { shape, dress, covered: picture.covered });
   const spray = createSpray(renderer, { sim, sky, environment: sky.environment, picture, chop });
 
   const rubbish = createRubbish(renderer, { sim, shape, buildings, scene });
@@ -140,9 +141,8 @@ async function start() {
     rubbish.show();
     water.update(time);
     city.update(camera, time);
-    const { x, y, z } = camera.position;
-    const covered = sim.waterAt(clamp(x, GRID.x0 + 1, GRID.x0 + GRID.nx * GRID.dx - 1), clamp(z, GRID.z0 + 1, GRID.z0 + GRID.nz * GRID.dx - 1));
-    picture.render(pictures++, covered && covered.level > y ? sky.skyLight * 0.9 : 0);
+    cover.look(camera);
+    picture.render(pictures++);
   };
   const restart = () => {
     clock.restart();
@@ -187,6 +187,7 @@ async function start() {
     anotherFlight: (other, element) => createFlight(other, element, world),
     fly(amount) { camera.position.x += amount; },
     stats: () => ({ time: clock.time, paused: clock.paused, scale: scale.value, size: [canvas.width, canvas.height] }),
+    covered: async () => new Float32Array(await renderer.getArrayBufferAsync(picture.covered))[0] > 0.5,
     drawn, hanging, measure: sim.measure, roadDepth: sim.roadDepth,
     async buffers() {
       const { places, motions } = spray.attributes;

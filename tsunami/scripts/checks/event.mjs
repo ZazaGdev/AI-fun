@@ -15,6 +15,7 @@ export async function checkEvent() {
       const bodies = [];
       const hanging = [];
       const drawn = [];
+      const eye = { x: 117.5, z: 1.5, past: -99, early: null, covered: false };
       const cars = { seen: 0, over: 0, worst: '' };
       for (let time = 1; time <= 210; time++) {
         await t.runTo(time);
@@ -39,8 +40,19 @@ export async function checkEvent() {
         if (time % 5 === 0) seen.push({ time, ...(await t.measure()) });
         // Every second while the wave comes in, because the drawn front stands highest over the water for moments only.
         if (time % 5 === 0 || (time >= 34 && time <= 50)) drawn.push({ time, ...(await t.drawn()) });
+        if (time === 49) {
+          t.view({ from: [eye.x, t.groundAt(eye.x, eye.z) + 1.6, eye.z], to: [eye.x - 20, 5, 0], fov: 60 });
+          while (t.time < 49.9 && !(eye.past > 1.5)) {
+            await t.byHand(1, 0);
+            eye.past = (await t.drawn.frontIn(eye.z, eye.x - 30, t.groundAt))[3].edge - eye.x;
+            const covered = await t.covered();
+            if (covered && eye.early === null) eye.early = eye.past;
+            eye.covered = covered;
+          }
+          t.view('beach');
+        }
       }
-      return { seen, drawn, cars, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
+      return { seen, drawn, cars, eye, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
     });
     const { seen, drawn, road, bodies, log, hanging } = result;
     const lowest = Math.min(...seen.map((s) => s.lowest));
@@ -57,7 +69,8 @@ export async function checkEvent() {
     console.log(`  shore road after the drain: ${road.at(-1)[1].toFixed(2)} m at ${road.at(-1)[0]} s; over 4 m for ${road.filter(([, d]) => d > 4).length} s, over 2 m for ${road.filter(([, d]) => d > 2).length} s`);
     report('drawn water over the solver', rise.rise <= 1.2, `at most ${rise.rise.toFixed(2)} m higher, at ${rise.riseAt?.join(', ')} after ${rise.time} s (1.2 allowed; if more, lower RISE in shape.js)`);
     report('no water standing up at walls', stand.stand <= 1.2, `at most ${stand.stand.toFixed(2)} m over the water around it, at ${stand.standAt?.join(', ')} after ${stand.time} s (1.2 allowed; if more, lower STAND_UP in drawn.js)`);
-    const { strain, cars } = result;
+    const { strain, cars, eye } = result;
+    report('the front is not hollow', eye.past > 1.5 && eye.covered && eye.early > -0.6, `with the front ${eye.past.toFixed(1)} m past an eye in the street the picture is ${eye.covered ? 'brown' : 'still that of dry air'}, and it turned with the front at ${eye.early?.toFixed(1)} m (brown wanted, and not from more than 0.6 m before the front; if not, look at REACH in src/water/cover.js)`);
     // Not 0, because some cars do roll in a real front: it is 4 % now and was 16 % when nearly all of them were tipped over.
     report('cars are not stood on end', cars.seen > 300 && cars.over / cars.seen <= 0.08, `${percent(cars.over / cars.seen)} of ${cars.seen} looks at a car in the water from 47 to 60 s find it over 60 degrees (8 % allowed); ${cars.worst || 'none'}. If more, look at where the current pushes it (sideOf) and at what lifts it (carrying) in bodies.js`);
     const lost = bodies.find((b) => b.lost.length);
