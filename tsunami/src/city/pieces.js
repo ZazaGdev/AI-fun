@@ -113,13 +113,12 @@ export function createPieces() {
         tint: varying(restAt.element(id.add(1)).xyz), turned: (v) => turned(v, turn),
         normal: varying(turned(normalize(attribute('normal', 'vec4').xyz), turn)),
         shade: varying(attribute('normal', 'vec4').w),
-        position: (sway = (p) => p) => Fn((_, builder) => {
-          const p = positionGeometry;
+        position: (sway = (p) => p, shape = () => positionGeometry) => Fn((_, builder) => {
           if (builder.needsPreviousData()) {
             const was = beforeAt.element(id).toVar();
-            positionPrevious.assign(sway(turned(p, beforeAt.element(id.add(1))).add(was.xyz), true));
+            positionPrevious.assign(sway(turned(shape(true), beforeAt.element(id.add(1))).add(was.xyz), true));
           }
-          return select(from.w.greaterThan(0.01), sway(turned(p, turn).add(from.xyz), false), vec3(0, -900, 0));
+          return select(from.w.greaterThan(0.01), sway(turned(shape(false), turn).add(from.xyz), false), vec3(0, -900, 0));
         })(),
       };
     },

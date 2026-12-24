@@ -193,7 +193,7 @@ async function start() {
       const { places, motions } = spray.attributes;
       const small = {};
       for (const [name, one] of Object.entries(rubbish.attributes)) small[name] = await renderer.getArrayBufferAsync(one);
-      return { ...(await sim.buffers()), ...small, bodies: damage.bodies.dump(), pieces: city.pieces.dump(), places: await renderer.getArrayBufferAsync(places), motions: await renderer.getArrayBufferAsync(motions) };
+      return { ...(await sim.buffers()), ...small, bodies: damage.bodies.dump(), pieces: city.pieces.dump(), bends: city.plants.bending.dump(), places: await renderer.getArrayBufferAsync(places), motions: await renderer.getArrayBufferAsync(motions) };
     },
     async byHand(steps = 0, pause = 0) {
       byHand = true;

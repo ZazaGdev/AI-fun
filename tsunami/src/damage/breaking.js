@@ -3,7 +3,7 @@ import { STEP } from '../event/script.js';
 // Depth times speed squared, in m3/s2, because the push of the flow on a wall grows with it.
 export const STRENGTH = {
   awning: 2.5, cloth: 1, glass: 7, shopfront: 9, door: 11, sign: 12, shutter: 13, cooler: 16, railing: 16, infill: 30, furniture: 4,
-  fence: 26, 'road sign': 14, tree: 30, lamp: 60, pole: 95, bush: 34, plant: 6, 'sea wall': 150,
+  fence: 26, 'road sign': 14, lamp: 60, pole: 95, bush: 34, plant: 6, 'sea wall': 150,
 };
 const SPREAD = [0.55, 1.6];
 // Standing water counts too, because it presses on a dry room even where nothing flows.

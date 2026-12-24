@@ -1,9 +1,10 @@
 import { CanvasTexture, DoubleSide, LinearMipmapLinearFilter, MeshPhysicalNodeMaterial, SRGBColorSpace } from 'three/webgpu';
-import { attribute, cameraPosition, cos, float, fract, max, mix, normalize, positionWorld, sin, smoothstep, step, texture, transformNormalToView, uniform, varying, vec2, vec3, dot } from 'three/tsl';
+import { attribute, cameraPosition, cos, float, fract, max, mix, normalize, positionWorld, sin, step, texture, transformNormalToView, uniform, varying, vec2, vec3, dot } from 'three/tsl';
 import { STREET_HALF, STREET_STEP, groundHeight, isMouth } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
-import { gridUv } from '../materials/ground-material.js';
 import { weathered } from '../materials/weather.js';
+import { createBending } from './bending.js';
+import { WOOD } from './wood.js';
 import { createWriter, unit } from './writer.js';
 
 const SIZE = 512;
@@ -48,7 +49,7 @@ function leafPicture() {
   return made;
 }
 
-export function createLeafMaterial(fields, pieces, sky) {
+export function createLeafMaterial(fields, pieces, sky, bending) {
   const material = new MeshPhysicalNodeMaterial();
   // With the full gloss of a hard surface, leaves between the eye and the sun flash white.
   material.specularIntensity = 0.12;
@@ -56,16 +57,13 @@ export function createLeafMaterial(fields, pieces, sky) {
   const [now, before] = [uniform(0), uniform(0)];
   const nodes = pieces.nodes();
   const extra = attribute('extra', 'vec4');
-  const { dress } = fields;
   material.positionNode = nodes.position((p, was) => {
     const t = was ? before : now;
-    const flow = texture(dress.flow, gridUv(nodes.root.xz), 0).toVar();
-    const push = flow.zw.mul(smoothstep(0.1, 1.5, flow.y)).mul(0.16).mul(step(-10, flow.x)).clamp(-1.1, 1.1);
     const wind = sin(t.mul(1.3).add(p.x.mul(0.35)).add(p.z.mul(0.27))).mul(0.5).add(sin(t.mul(3.7).add(p.x.mul(1.3)).add(p.y)).mul(0.22)).add(0.35);
     const flutter = sin(t.mul(7.3).add(p.x.mul(4.1)).add(p.z.mul(5.3))).mul(0.025);
     const move = vec3(wind.mul(0.1), flutter, wind.mul(0.05)).mul(extra.z);
-    return p.add(move).add(vec3(push.x, 0, push.y).mul(smoothstep(0, 5, extra.w)).mul(extra.w.mul(0.4)));
-  });
+    return p.add(move);
+  }, bending.shape);
   const spot = varying(extra.xy);
   const look = varying(attribute('look', 'vec4'));
   const picture = texture(leafPicture(), spot);
@@ -79,7 +77,7 @@ export function createLeafMaterial(fields, pieces, sky) {
   const limp = step(0.8, dot(normalize(spot.sub(0.5).add(0.0001)), vec2(cos(twig), sin(twig)))).max(step(nodes.soil, 0.25));
   const holds = step(nodes.soil.mul(0.95), lot).mul(limp);
   material.opacityNode = max(picture.a.mul(positionWorld.sub(cameraPosition).length().div(28).add(1).min(3.2)).mul(holds), plain);
-  const n0 = normalize(nodes.normal);
+  const n0 = normalize(varying(nodes.turned(bending.turn(attribute('normal', 'vec4').xyz))));
   const p = positionWorld;
   const eye = normalize(cameraPosition.sub(p));
   const turned = n0.mul(step(0, dot(n0, eye)).mul(2).sub(1)).toVar();
@@ -100,10 +98,13 @@ export function createLeafMaterial(fields, pieces, sky) {
 
 const mixed = (a, b, t) => a + (b - a) * t;
 
+const palmLine = (tall, bend) => (t) => [bend * t * t, tall * t, bend * 0.35 * Math.sin(t * 2)];
+const treeFork = (tall) => [0.05, tall * 0.42, 0.04];
+
 function palm(random, tall, bend) {
   const leaves = createWriter({ instanced: true, extra: 4 });
   const middle = [0, tall / 2, 0];
-  const at = (t) => [bend * t * t, tall * t, bend * 0.35 * Math.sin(t * 2)];
+  const at = palmLine(tall, bend);
   leaves.set({ middle });
   const scars = [];
   for (let y = 0; y < tall;) { scars.push(y / tall); y += 0.07 + random() * 0.13; }
@@ -211,7 +212,7 @@ function tree(random, tall, count) {
       return [a[0] + (b[0] - a[0]) * t + sway[0] * bend + Math.cos(-s * 6.283) * r, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t + sway[1] * bend + Math.sin(-s * 6.283) * r];
     }, sides, 6, { values: (s, t) => [-1, 0, 0.1, Math.max(0, a[1] + (b[1] - a[1]) * t)] });
   };
-  const fork = [0.05, tall * 0.42, 0.04];
+  const fork = treeFork(tall);
   limb([0, -0.1, 0], fork, 0.14, 0.1, 9);
   const tips = [];
   const main = 5;
@@ -260,19 +261,28 @@ function grass(random) {
   return w.geometry();
 }
 
+const palmShape = (tall, bend) => ({ knee: tall * 0.5, base: tall * 0.985, pivot: palmLine(tall, bend)(1), leaves: true });
+const treeShape = (tall) => ({ knee: tall * 0.42, base: tall * 0.42, pivot: treeFork(tall) });
+
 export function createPlants({ pieces, fields, herd, buildings }, { sky, places }) {
   const random = randomFrom(33);
-  const { material, update } = createLeafMaterial(fields, pieces, sky);
-  const plant = (geometry, size, mass, options) => {
+  const bending = createBending(pieces.list.length);
+  const grown = [];
+  const { material, update } = createLeafMaterial(fields, pieces, sky, bending);
+  const plant = (geometry, size, mass, { wood = null, shape = { knee: size[1] * 0.6, base: size[1] * 0.5, limp: true }, ...options } = {}) => {
     const flock = herd({ near: [geometry], materials: [material], change: 1e9, reach: 330, ...options });
-    return (x, z, up = 0, kind = 'tree') => flock.add({ kind, at: [x, groundHeight(x, z) + size[1] / 2 + up, z], size, mass, yaw: random() * 6.283 });
+    return (x, z, up = 0, kind = 'tree') => {
+      const id = flock.add({ kind, at: [x, groundHeight(x, z) + size[1] / 2 + up, z], size, mass, yaw: random() * 6.283 });
+      bending.add(id, { tall: size[1], ...shape });
+      grown.push({ id, wood });
+    };
   };
   const free = (x, z, room) => !isMouth(x, z, room) && !buildings.some((b) => x > b.x0 - room && x < b.x1 + room && z > b.z0 - room && z < b.z1 + room);
-  const palms = [[6.8, 0.9], [8, 1.5], [7.3, -0.5]].map(([tall, bend]) => plant(palm(random, tall, bend), [1.2, tall, 1.2], 420));
+  const palms = [[6.8, 0.9], [8, 1.5], [7.3, -0.5]].map(([tall, bend]) => plant(palm(random, tall, bend), [1.2, tall, 1.2], 420, { wood: WOOD.palm(tall), shape: palmShape(tall, bend) }));
   for (let z = -116, k = 0; z < 120; z += 9.5, k++) if (free(64.3, z, 1.2)) palms[k % 3](64.3 + (random() - 0.5) * 0.3, z, 0, 'palm');
-  const trees = [[5.4, 1150], [6.6, 1500], [6, 1300]].map(([tall, count]) => plant(tree(random, tall, count), [1, tall, 1], 380));
+  const trees = [[5.4, 1150], [6.6, 1500], [6, 1300]].map(([tall, count]) => plant(tree(random, tall, count), [1, tall, 1], 380, { wood: WOOD.street(tall), shape: treeShape(tall) }));
   for (let k = -2; k <= 2; k++) for (const [x, side] of [[95, -1], [121, -1], [106, 1], [141, 1], [158, -1], [176, 1]]) if (free(x, k * STREET_STEP + side * (STREET_HALF + 0.9), 0.4)) trees[(k + 5 + side + Math.round(x)) % 3](x + random() * 2, k * STREET_STEP + side * (STREET_HALF + 0.9));
-  const yard = [plant(bush(random, [1.9, 1.5, 1.9], 150, 0.2, [0.42, 0.5, 0.34]), [1.8, 1.5, 1.8], 40, { reach: 170, shadow: false }), plant(tree(random, 4.2, 330), [1, 4.2, 1], 160)];
+  const yard = [plant(bush(random, [1.9, 1.5, 1.9], 150, 0.2, [0.42, 0.5, 0.34]), [1.8, 1.5, 1.8], 40, { reach: 170, shadow: false }), plant(tree(random, 4.2, 330), [1, 4.2, 1], 160, { wood: WOOD.yard(4.2), shape: treeShape(4.2) })];
   for (let k = 0; k < 420; k++) {
     const [x, z] = [84 + random() * 300, -280 + random() * 560];
     if (free(x, z, 0.9) && groundHeight(x, z) > groundHeight(x, z + 0.01) - 1 && Math.abs(z - Math.round(z / STREET_STEP) * STREET_STEP) > 7 && ![134, 194, 254, 314, 374].some((c) => Math.abs(x - c) < 6.5)) yard[k % 3 ? 0 : 1](x, z, 0, 'bush');
@@ -284,5 +294,5 @@ export function createPlants({ pieces, fields, herd, buildings }, { sky, places 
     const [x, z] = [49 + random() ** 0.6 * 10.3, -125 + random() * 250];
     if (Math.sin(z * 0.21) + Math.sin(z * 0.083 + 2) > -0.1 && free(x, z, 0.4)) tuft(x, z, -0.03, 'grass');
   }
-  return { update, material };
+  return { update(time) { update(time); bending.show(); }, material, bending, grown };
 }

@@ -5,6 +5,7 @@ import { createBodies, createSampler } from './bodies.js';
 import { STRENGTH, breaks, createHouse, loadOn, seeded, strengthOf } from './breaking.js';
 import { heldBy, sortParts, spun, times } from './parts.js';
 import { DUST } from './rubbish.js';
+import { createTrees } from './trees.js';
 
 const MOST_BODIES = 600;
 const FREE = ['car', 'bin', 'bench', 'planter', 'parasol', 'sunbed', 'scooter', 'rowboat', 'fishingBoat'];
@@ -27,6 +28,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
   const bodies = createBodies(R, { buildings, fixed, water });
   const carried = new Set([...riders.values()].flat());
   const watched = pieces.list.filter((p) => STRENGTH[p.kind] && (p.kind !== 'sea wall' || Math.abs(p.at[2]) < 150) && (p.building < 0 || (buildings[p.building].detailed && p.at[1] < buildings[p.building].ground + 7)));
+  const trees = createTrees({ pieces, plants: city.plants, water, fate: () => fate });
   const wires = pieces.list.filter((p) => p.kind === 'wire');
   // They come to lie while brown water stands over them, because nobody can then see them appear.
   const heaps = pieces.list.filter((p) => p.kind === 'heap');
@@ -43,6 +45,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
   function restart() {
     bodies.restart();
     pieces.restart();
+    trees.restart();
     houses = new Map(buildings.filter((b) => b.detailed && b.family !== 'block').map((b) => [b.id, createHouse(b)]));
     rooms = new Map(buildings.filter((b) => b.hall).map((b) => [b.id, { open: 0, level: b.ground }]));
     moving = [];
@@ -288,7 +291,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
 
   restart();
   return {
-    bodies, restart, water,
+    bodies, restart, water, trees,
     get log() { return log; },
     step(time, number) {
       for (const p of watched) {
@@ -322,6 +325,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
         pieces.setState(p.id, WHOLE);
         fate.set(p.id, 'left behind');
       }
+      for (const { piece, speed, spin } of trees.step()) release([piece], { kind: piece.kind, speed, spin });
       animate();
       fillRooms(number);
       bodies.step(time);

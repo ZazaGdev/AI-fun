@@ -111,7 +111,7 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
 
   const forward = new Vector3();
   return {
-    pieces, herds, signs, materials, cars, loose, indoor,
+    pieces, herds, signs, materials, cars, loose, indoor, plants,
     update(camera, time) {
       camera.updateMatrixWorld();
       camera.getWorldDirection(forward);
