@@ -1,3 +1,4 @@
+import { VIEWS } from '../../src/camera/rise.js';
 import { cardLoad, withPage } from '../chrome.mjs';
 import { clean, report } from './report.mjs';
 
@@ -5,9 +6,10 @@ export async function checkSpeed(views) {
   console.log(`graphics card before the run: ${cardLoad()}`);
   for (const view of views) {
     const problems = await withPage(async (page) => {
-      const spent = await page.evaluate(async (name) => {
+      const spent = await page.evaluate(async (spot) => {
         const t = window.__tsunami;
-        t.view(name);
+        // By its place and not by its name, so that the camera stays in the flood, which costs more than the view from above.
+        t.view(spot);
         t.restart();
         t.play();
         const frames = [];
@@ -22,7 +24,7 @@ export async function checkSpeed(views) {
           last = now;
         }
         return { frames: frames.slice(20), scale: t.stats().scale, took: (last - began) / 1000 };
-      }, view);
+      }, VIEWS[view]);
       const { frames } = spent;
       const sorted = (list) => list.map(([, ms]) => ms).sort((a, b) => a - b);
       const all = sorted(frames);

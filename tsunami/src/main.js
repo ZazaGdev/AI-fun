@@ -117,7 +117,8 @@ async function start() {
       damage.restart();
     },
   });
-  const flight = createFlight(camera, canvas, groundHeight);
+  const world = { groundAt: groundHeight, waterAt: sim.waterAt, timeNow: () => clock.time };
+  const flight = createFlight(camera, canvas, world);
   const scale = createScale(renderer, camera, picture);
   scale.fit();
   addEventListener('resize', scale.fit);
@@ -145,6 +146,7 @@ async function start() {
   };
   const restart = () => {
     clock.restart();
+    flight.restart();
     shown = -1;
   };
   const bar = createBar({ clock, view: flight.view, restart });
@@ -166,11 +168,12 @@ async function start() {
     scale.note(seconds * 1000);
   };
 
-  const runTo = async (goal) => {
+  const runTo = async (goal, each = null, most = 20) => {
     clock.pause();
     while (clock.time < goal - 1e-6) {
-      clock.advance(Math.min(20, Math.round((goal - clock.time) * 60)));
+      const done = clock.advance(Math.min(most, Math.round((goal - clock.time) * 60)));
       await sim.copies.wait(clock.steps);
+      if (each?.(done / 60) === false) break;
     }
     draw();
   };
@@ -179,7 +182,9 @@ async function start() {
     ready: true, renderer, scene, camera, sim, city, buildings, damage, rubbish, spray: spray.mesh, runTo, restart, loaded: performance.now(),
     get time() { return clock.time; },
     pause: clock.pause, play: clock.play,
-    view: flight.view,
+    view: flight.view, flight,
+    // The same camera a second time, so that a check can watch the event from several viewpoints in one run.
+    anotherFlight: (other, element) => createFlight(other, element, world),
     fly(amount) { camera.position.x += amount; },
     stats: () => ({ time: clock.time, paused: clock.paused, scale: scale.value, size: [canvas.width, canvas.height] }),
     drawn, hanging, measure: sim.measure, roadDepth: sim.roadDepth,

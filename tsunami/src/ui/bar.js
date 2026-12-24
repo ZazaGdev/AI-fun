@@ -1,4 +1,4 @@
-import { VIEWS } from '../camera/flight.js';
+import { VIEWS } from '../camera/rise.js';
 import { phaseAt } from '../event/script.js';
 
 const find = (id) => document.getElementById(id);

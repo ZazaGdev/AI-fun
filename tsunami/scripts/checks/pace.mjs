@@ -1,3 +1,4 @@
+import { VIEWS } from '../../src/camera/rise.js';
 import { cardLoad, withPage } from '../chrome.mjs';
 import { clean, report } from './report.mjs';
 
@@ -13,7 +14,7 @@ export async function checkPace(views) {
 async function playAll(view) {
   console.log(`graphics card before the run: ${cardLoad()}`);
   const problems = await withPage(async (page) => {
-    const { took, frames, stretches } = await page.evaluate(async ([name, end, rate]) => {
+    const { took, frames, stretches } = await page.evaluate(async ([spot, end, rate]) => {
       const t = window.__tsunami;
       // Headless Chrome follows the fastest screen of the PC, so its pictures are thinned out to what most viewers have.
       const next = window.requestAnimationFrame.bind(window);
@@ -29,7 +30,7 @@ async function playAll(view) {
       };
       next(pump);
       window.requestAnimationFrame = (call) => waiting.push(call);
-      t.view(name);
+      t.view(spot);
       t.restart();
       t.play();
       const began = performance.now();
@@ -46,7 +47,7 @@ async function playAll(view) {
         }
       }
       return { took: (performance.now() - began) / 1000, frames, stretches };
-    }, [view, EVENT, RATE]);
+    }, [VIEWS[view], EVENT, RATE]);
     const slowest = Math.max(...stretches);
     const right = took <= EVENT * SLOWER;
     report(`real time at ${view}`, right, `${EVENT} s of the event took ${took.toFixed(1)} s at ${(frames / took).toFixed(0)} pictures a second, the slowest 10 s took ${slowest.toFixed(2)} s from ${stretches.indexOf(slowest) * 10} s on${right ? '' : HELP}`);

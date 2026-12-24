@@ -28,14 +28,14 @@ takes 10 to 18 seconds, then the event starts by itself.
 | Mouse wheel | sets the flying speed |
 | Space | pause and go on; the camera still flies while paused |
 | R | start again |
-| 1 to 5 | beach, street, above the town, behind the sea wall, rooftop |
+| 1 to 5 | beach, street, above the town, behind the sea wall, rooftop; before the flood covers it, the camera rises by itself, unless you have moved it |
 | H | hide or show the bar |
 
 ## Checks
 
     npm test                      the parts that need no browser
-    npm run check                 water, damage, pause, restart and a wave that does not flicker, on the graphics card in headless Chrome
-    npm run check -- --event      one part alone: --solver, --fall, --pause, --event, --flicker, --start, --pace or --speed
+    npm run check                 water, damage, pause, restart, a wave that does not flicker and a camera that stays dry, on the graphics card in headless Chrome
+    npm run check -- --event      one part alone: --solver, --fall, --pause, --event, --flicker, --camera, --start, --pace or --speed
     npm run check -- --pace       plays all 210 s at 60 pictures a second and fails if it lags real time by over 5 %
     npm run check -- --speed=street
     npm run look -- <folder>      stills at fixed times and places, --only=flood,above for some of them
