@@ -83,7 +83,10 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const touching = smoothstep(0.6, 0.04, thickHere).mul(smoothstep(0.5, 2.6, speed)).mul(smoothstep(0.03, 0.12, flow.y)).mul(smoothstep(120, 40, away));
   const spotted = clumps.mul(0.2).add(tufts.mul(0.17)).toVar();
   const lying = max(fields.x.mul(0.66), frontFoam).min(0.9).toVar();
-  const amount = max(mix(lying.add(spotted.mul(lying)), min(lying, 0.5).add(spotted.mul(1.35).mul(lying.mul(1.3).min(1))), land), touching.mul(0.56).add(touching.mul(spotted))).saturate().toVar();
+  const whole = max(mix(lying.add(spotted.mul(lying)), min(lying, 0.5).add(spotted.mul(1.35).mul(lying.mul(1.3).min(1))), land), touching.mul(0.56).add(touching.mul(spotted))).saturate().toVar();
+  const holes = float(1).sub(land).mul(smoothstep(12, 60, away)).mul(breaking).toVar();
+  const heaps = clumps.mul(0.45).add(tufts.mul(0.55)).add(shape.along(chop, at, 3.1, null, climb).a.mul(0.35)).toVar();
+  const amount = whole.mul(mix(1, smoothstep(-0.55, 0.35, heaps), holes.mul(0.8))).toVar();
   const close = smoothstep(45, 4, away).mul(0.42).toVar();
   const pattern = mix(spotted.add(0.5), mix(lace.x, laceFine.x, close), at.trust.mul(0.8).add(0.2)).toVar();
   const line = float(1).sub(amount).mul(0.86).add(0.05);
@@ -100,7 +103,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const roughness = mix(shine, 0.85, cover).toVar();
 
   const speckle = mix(0.5, grain, smoothstep(60, 8, away));
-  const hollow = mix(0.66, 1.05, smoothstep(0.15, 0.85, pattern.mul(0.55).add(laceFine.y.mul(0.2)).add(speckle.mul(0.35)))).toVar();
+  const hollow = mix(0.66, 1.05, smoothstep(0.15, 0.85, pattern.mul(0.55).add(laceFine.y.mul(0.2)).add(speckle.mul(0.35)))).mul(mix(1, smoothstep(-0.8, 0.6, heaps).mul(0.62).add(0.38), holes)).toVar();
   const extinctionOf = () => mix(CLEAR, FLOOD_DIM, mud).add(fields.z.mul(1.2));
 
   const lit = Fn(() => {

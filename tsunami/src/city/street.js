@@ -41,9 +41,9 @@ export function propPlaces(buildings, seed = 21) {
     for (const s of [-1, 1]) if (random() < 0.88) put('sunbed', x - 0.2, z + s * 0.75, Math.PI / 2 + (random() - 0.5) * 0.2);
   }
   for (let k = 0; k < 7; k++) put('rowboat', 17 + random() * 6, -98 + k * 5.5 + random() * 1.5, Math.PI / 2 + (random() - 0.5) * 0.7, { tint: HULL[k % 4], roll: (random() - 0.5) * 0.35 });
-  put('rowboat', -31, 27, 0.8, { tint: HULL[2], roll: 0.4 });
+  put('rowboat', -26, 11, 0.8, { tint: HULL[2], roll: 0.4 });
   put('rowboat', -44, -16, 2.2, { tint: HULL[0], roll: -0.42 });
-  put('fishingBoat', -36, 14.5, 1.05, { tint: HULL[1], roll: 0.44 });
+  put('fishingBoat', -30, 26, 1.05, { tint: HULL[1], roll: 0.44 });
   put('fishingBoat', 22, 98, 1.75, { tint: HULL[3], roll: -0.1 });
   return out;
 }

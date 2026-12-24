@@ -64,7 +64,7 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
 
   const wide = texture(chop, flat.div(9).add(nodes.seed)).r.mul(0.5).add(0.5).saturate().toVar();
   const fine = texture(chop, flat.div(2.1).add(0.4)).a.toVar();
-  const drips = texture(chop, vec2(flat.x.div(1.9), flat.y.div(23)).add(nodes.seed)).r.mul(0.5).add(0.5).toVar();
+  const drips = texture(chop, vec2(flat.x.div(4.3), flat.y.div(31)).add(nodes.seed)).r.mul(0.5).add(0.5).toVar();
   let color = painted.mul(grain).mul(mix(1, mix(0.78, 1.1, wide), b.z)).toVar();
   let rough = base.rough.mul(b.x).add(b.y).toVar();
   let slope = base.slope.mul(a.z).toVar();
@@ -72,7 +72,7 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   const isPlaster = step(abs(float(kind).sub(KIND.plaster)), 0.5);
   const isMetal = step(abs(float(kind).sub(KIND.metal)), 0.5);
   const grime = smoothstep(0.42, 0.95, drips.add(fine.mul(0.12))).mul(float(1).sub(level)).mul(b.w.min(1)).toVar();
-  color = mix(color, color.mul(vec3(0.42, 0.39, 0.34)), grime.mul(0.7)).toVar();
+  color = mix(color, color.mul(vec3(0.42, 0.39, 0.34)), grime.mul(0.42)).toVar();
   color = mix(color, color.mul(vec3(0.5, 0.48, 0.44)), level.mul(smoothstep(0.35, 0.75, wide.add(fine.mul(0.2)))).mul(b.w.min(1)).mul(0.8)).toVar();
   const large = texture(chop, flat.div(21).add(nodes.seed.mul(5))).a.mul(0.5).add(0.5);
   const torn = smoothstep(0.78, 0.81, large.add(fine.mul(0.09)).add(smoothstep(2.2, 0, q.y.sub(2.8)).mul(0.09))).mul(isPlaster).mul(float(1).sub(level)).toVar();
@@ -99,6 +99,7 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   material.normalNode = transformNormalToView(bent);
   if (paint) {
     material.clearcoatNode = isGloss.mul(float(1).sub(got.dirt)).mul(0.9).mul(float(1).sub(inside));
+    material.clearcoatNormalNode = transformNormalToView(n);
     material.clearcoatRoughnessNode = float(0.05).add(wide.mul(0.05));
     material.roughnessNode = mix(got.rough, max(got.rough, 0.42), isGloss).clamp(0.06, 1);
   }

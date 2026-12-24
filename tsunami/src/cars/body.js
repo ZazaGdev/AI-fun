@@ -108,7 +108,9 @@ export function writeCar(spec, { solid, glass, printed, corners, fine }) {
   const { half, sill } = shape;
   const steps = fine ? Math.round(spec.long / 0.045) : 34;
   const rows = fine ? [0, 0.06, 0.13, 0.2, 0.26, 0.29, 0.32, 0.36, 0.41, 0.45, 0.48, 0.5, 0.52, 0.56, 0.6, 0.65, 0.7, 0.73, 0.76, 0.79, 0.83, 0.88, 0.94, 1] : [0, 0.2, 0.41, 0.5, 0.55, 0.7, 0.78, 0.88, 1];
-  const stations = Array.from({ length: steps + 1 }, (_, i) => -half + (spec.long * i) / steps);
+  const doorEnds = spec.bed || spec.cargo ? [spec.glass.from + 0.02, spec.bed ? 0.42 : -0.05] : [spec.glass.from + 0.04, ...spec.glass.posts];
+  const edges = [...spec.axles.flatMap((a) => [-1, 1].flatMap((s) => [a + s * (spec.wheel + 0.0651), a + s * (spec.wheel + 0.0645), a + s * (spec.wheel + 0.055), a + s * (spec.wheel + 0.03)])), ...(fine ? doorEnds.flatMap((d) => [d - 0.005, d + 0.005]) : [])];
+  const stations = [...Array.from({ length: steps + 1 }, (_, i) => -half + (spec.long * i) / steps).filter((z) => !edges.some((e) => Math.abs(e - z) < 0.004)), ...edges].sort((a, b) => a - b);
   const { from, to, posts } = spec.glass;
   const paint = { color: [1, 1, 1], kind: KIND.gloss, shade: 1 };
   const sideGlass = (z, v) => v >= 0.52 && v <= 0.73 && z > from + (v - 0.52) * 2.6 + 0.16 && z < to - (v - 0.52) * (spec.cargo || spec.bed ? 0.2 : 2.1) - 0.1 && !posts.some((p) => Math.abs(z - p) < 0.045);
@@ -118,7 +120,6 @@ export function writeCar(spec, { solid, glass, printed, corners, fine }) {
     if (z < 0 && z > spec.cabin[0]) return slope(z) > 0.34;
     return !spec.cargo && z > 0 && z < spec.cabin[1] && slope(z) < -0.42 && shape.top(z) > shape.belt(z) + 0.07;
   };
-  const doorEnds = spec.bed || spec.cargo ? [from + 0.02, 0.0 + (spec.bed ? 0.42 : -0.05)] : [from + 0.04, posts[0], posts[1]];
   for (const side of [1, -1]) {
     const point = (z, v) => shape.at(z, v, side);
     const normalAt = (z, v) => {
@@ -132,14 +133,14 @@ export function writeCar(spec, { solid, glass, printed, corners, fine }) {
       const size = Math.hypot(...n) || 1;
       return n.map((k) => k / size);
     };
-    for (let i = 0; i < steps; i++) for (let j = 0; j < rows.length - 1; j++) {
+    for (let i = 0; i < stations.length - 1; i++) for (let j = 0; j < rows.length - 1; j++) {
       const [z0, z1] = [stations[i], stations[i + 1]];
       const [zm, vm] = [(z0 + z1) / 2, (rows[j] + rows[j + 1]) / 2];
       if (spec.bed && zm > spec.bed[0] && zm < spec.bed[1] && vm > 0.56) continue;
       const ring = [[z0, rows[j]], [z1, rows[j]], [z1, rows[j + 1]], [z0, rows[j + 1]]];
       const isGlass = sideGlass(zm, vm) || screen(zm, vm);
       const y = point(zm, vm)[1];
-      const gap = fine && vm < 0.73 && y > sill + 0.1 && doorEnds.some((d) => Math.abs(zm - d) < 0.024);
+      const gap = fine && vm < 0.73 && y > sill + 0.1 && doorEnds.some((d) => Math.abs(zm - d) < 0.003);
       const bumper = Math.abs(zm) > half - 0.34 && y < 0.5 + (spec.lift ?? 0) && vm < 0.5;
       const trim = vm < 0.05 || (vm > 0.5 && vm < 0.525 && zm > from && zm < to);
       const frame = !isGlass && vm > 0.52 && vm < 0.74 && zm > from + 0.05 && zm < to + 0.1 && !spec.cargo;
@@ -154,14 +155,18 @@ export function writeCar(spec, { solid, glass, printed, corners, fine }) {
   const box = (color, kind, shade, a, b) => { solid.set({ color, kind, shade }); solid.box(a, b); };
   const w = spec.wide / 2;
   for (const end of [-1, 1]) {
-    const z = end * (half - 0.004);
-    const roof = shape.top(z);
-    const wide = shape.plan(z) * 0.93;
+    const swell = (x, y) => {
+      const t = clamp((y - sill - 0.16) / (shape.top(end * half) - sill - 0.18), 0, 1);
+      return 0.075 * (1 - Math.min(1, Math.abs(x) / (shape.plan(end * half) * 0.93)) ** 4) * Math.sin(t * Math.PI) ** 0.5 + 0.045 * smooth(0.02, 0.1, t) * smooth(0.52, 0.4, t);
+    };
+    const z = end * (half - 0.004 + 0.075);
+    const roof = shape.top(end * half);
+    const wide = shape.plan(end * half) * 0.95;
     solid.set(spec.dark ? { color: [0.05, 0.05, 0.052], kind: KIND.smooth, shade: 1 } : paint);
-    solid.quad([[-wide, sill + 0.16, z], [wide, sill + 0.16, z], [wide * 0.98, roof - 0.02, z], [-wide * 0.98, roof - 0.02, z]], [0, 0, end]);
+    solid.sheet((s, t) => { const x = (s * 2 - 1) * wide * end; const y = sill + 0.15 + (roof - sill - 0.165) * t; return [x, y, end * (half - 0.006 + swell(x, y))]; }, fine ? 18 : 6, fine ? 20 : 6);
     const lampY = end < 0 ? spec.nose : spec.tail - 0.12;
     for (const s of [-1, 1]) {
-      const lz = end * (half - (end < 0 ? 0.07 : 0.05));
+      const lz = end * (half + 0.004);
       const [x0, x1] = [s * (w - 0.17), s * (w - (end < 0 ? 0.56 : 0.4))];
       const [a, b] = [Math.min(x0, x1), Math.max(x0, x1)];
       const tall = end < 0 ? 0.075 : spec.cargo ? 0.2 : 0.085;
@@ -176,11 +181,11 @@ export function writeCar(spec, { solid, glass, printed, corners, fine }) {
     box(DARK, KIND.rubber, 0.35, [-grille[0], grille[1], Math.min(z, z + end * 0.012)], [grille[0], grille[2], Math.max(z, z + end * 0.012)]);
     if (end < 0) {
       for (let k = 0; k < (fine ? 4 : 0); k++) box([0.2, 0.2, 0.2], KIND.chrome, 0.8, [-grille[0], grille[1] + 0.012 + k * 0.034, z - 0.022], [grille[0], grille[1] + 0.022 + k * 0.034, z - 0.01]);
-      box(DARK, KIND.rubber, 0.3, [-w * 0.62, sill + 0.17, z - 0.01], [w * 0.62, sill + 0.27, z]);
+      box(DARK, KIND.rubber, 0.3, [-w * 0.6, sill + 0.19, z - 0.052], [w * 0.6, sill + 0.27, z]);
     }
     const plateY = end < 0 ? sill + 0.33 : spec.tail - 0.32;
     printed.set({ color: [1, 1, 1], kind: 0, shade: 1 });
-    const ring = [[-0.26, plateY - 0.056], [0.26, plateY - 0.056], [0.26, plateY + 0.056], [-0.26, plateY + 0.056]].map(([x, y]) => [x * -end, y, z + end * 0.02]);
+    const ring = [[-0.26, plateY - 0.056], [0.26, plateY - 0.056], [0.26, plateY + 0.056], [-0.26, plateY + 0.056]].map(([x, y]) => [x * -end, y, z + end * 0.058]);
     printed.quad(ring, [0, 0, end], null, corners);
   }
   const floorY = sill + 0.08;
@@ -240,7 +245,7 @@ function wheel(solid, [x, y, z], r, side, fine) {
   turnAround([[0.085, r * 0.68], [0.03, r * 0.63], [0.02, r * 0.6]], { color: [0.36, 0.37, 0.38], kind: KIND.chrome, shade: 0.8 });
   turnAround([[0.0, r * 0.62], [0.0, 0.02]], { color: [0.03, 0.03, 0.032], kind: KIND.metal, shade: 0.25 });
   if (!fine) return;
-  solid.set({ color: [0.4, 0.41, 0.42], kind: KIND.chrome, shade: 0.9 });
+  solid.set({ color: [0.3, 0.31, 0.33], kind: KIND.chrome, shade: 0.9 });
   for (let k = 0; k < 7; k++) {
     const a = (k / 7) * Math.PI * 2;
     const spoke = (rr, wide, out) => [-1, 1].map((q) => [x + side * out, y + Math.sin(a + (q * wide) / rr) * rr, z + Math.cos(a + (q * wide) / rr) * rr]);

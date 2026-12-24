@@ -16,7 +16,7 @@ function leafPicture() {
   const random = randomFrom(9);
   c.fillStyle = 'rgba(48,62,24,0)';
   c.fillRect(0, 0, SIZE, SIZE);
-  for (let k = 0; k < 330; k++) {
+  for (let k = 0; k < 620; k++) {
     const [a, r] = [random() * 6.283, Math.sqrt(random()) * SIZE * 0.42];
     const [x, y] = [SIZE / 2 + Math.cos(a) * r, SIZE / 2 + Math.sin(a) * r];
     const g = 0.55 + random() * 0.6;
@@ -25,7 +25,7 @@ function leafPicture() {
     c.rotate(random() * 6.283);
     c.fillStyle = `rgb(${Math.round(74 * g)},${Math.round(96 * g)},${Math.round(38 * g)})`;
     c.beginPath();
-    c.ellipse(0, 0, 21 + random() * 9, 8 + random() * 4, 0, 0, 7);
+    c.ellipse(0, 0, 13 + random() * 6, 5 + random() * 3, 0, 0, 7);
     c.fill();
     c.restore();
   }
@@ -61,7 +61,7 @@ export function createLeafMaterial(fields, pieces, sky) {
   const eye = normalize(cameraPosition.sub(p));
   const n = n0.mul(step(0, dot(n0, eye)).mul(2).sub(1)).toVar();
   const paint = look.rgb.mul(look.rgb);
-  const seen = mix(picture.rgb.mul(paint).mul(3.2), paint, plain).mul(nodes.seed.mul(0.35).add(0.8));
+  const seen = mix(picture.rgb.mul(paint).mul(2.1), paint, plain).mul(nodes.seed.mul(0.35).add(0.8));
   const got = weathered(fields, { p, n: vec3(0), color: seen, rough: float(0.55), reach: 0 });
   const through = max(0, dot(n, sky.sunNode).negate()).mul(max(0, dot(eye.negate(), sky.sunNode)).mul(0.7).add(0.3));
   material.colorNode = got.color;
@@ -79,7 +79,7 @@ function palm(random, tall, bend) {
   leaves.set({ middle });
   const rows = Math.round(tall * 9);
   {
-    leaves.set({ color: [0.25, 0.2, 0.145], shade: 0.95 });
+    leaves.set({ color: [0.135, 0.108, 0.08], shade: 0.9 });
     leaves.sheet((s, t) => {
       const c = at(t);
       const step1 = (t * rows) % 1;
