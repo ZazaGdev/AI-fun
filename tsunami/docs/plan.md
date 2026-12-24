@@ -497,15 +497,27 @@ State of the second round:
   - The front at z = 0 reaches x = 78, 100, 130 and 180 m at 47.1, 48.4, 50.1 and 53.5 s, before at 46.8, 47.8, 49.1 and 51.6 s.
   - Shore road at its highest 7.23 m at 65 s (7.15 m before), 0.19 m left at 210 s (0.20 m). 12 houses fall, 8 lose their ground
     floor. Drawn water at most 0.89 m over the solver.
-- Point 6, open: everything that is drawn. What the stills show with the new friction and without rubbish:
-  - The front is a real wall over the whole street, but its sides end like a block, with a gap between the water and the house walls
-    (in `drawn.js` the level is lowered near walls, `held` in `showFlow`, and `findJump` fades the front by `walls`).
-  - Its face is smooth with soft white patches, and from 5 m the mesh shows as pleats. Next: `wallOf` along both axes, blended by the
-    direction squared, running down the face as it rolls (in the bay it rises), lumps of 0.5 to 1.5 m, `soften` and wide normals
-    and the speed of the front (`paceOf`, `onFront`) also on land, darker brown and less white there.
-  - The overhang (`push` in `surface`, up to 1.5 m) still passes over dry ground: from 1 m beside it one looks under it.
-  - Rubbish piles up at the very edge as one dry heap of planks up to the height of a floor, because pieces run up to 1.3 times as fast
-    as the water. Idea: give each piece its own place 0 to 14 m behind the edge and hold it back there, let it roll in the wall, and
-    make it wet and dark.
-  - `front-street`, `front-side`, `front-rubbish`, `cars-float` and `shop-burst` in `spots.mjs` come 0.3 to 1 s later now.
-  - A street camera in `--flicker`, frame times, stills for the owner.
+- Point 6a, the drawing of the front: built.
+  - `soften` in `drawn.js` runs on land too. Seen from open water nothing behind a wall counts, a dry cell in a wall takes the water of
+    its open side, and water that stands on a house keeps its own level: mixed with the street, one of the two stood up to 3.7 m too high.
+  - `findJump` fades the crest only where the front runs at a wall. Beside a wall it goes on, so the front reaches both rows of houses.
+  - The softening gives the wall a known slope, so `surface` in `shape.js` knows from the height of a point how far it lies behind the
+    foot, and pushes it that far forward (`SLOPE`, `AHEAD`). The wall stands upright and nothing hangs over dry ground.
+  - Round heaps fall down the wall at 2.6 m/s (`FALL`, `heapsOf`). The foam of the crest hangs as low as they have fallen (`rollerOf`),
+    bulges over the dark face and shades it. The same heaps decide shape, foam and shade, so they move as one.
+  - Drops from the front on land leave with the speed of the water. Before, at 7 m/s from a front of 18 m/s, it swallowed all of them.
+  - Tried and dropped: hard fine bumps and unblurred heaps, both looked like rock.
+  - Height within 2 m behind the edge: 3.43 m in street z = 0, 3.76 m at z = 60, 3.83 m at z = -60 (3.49, 3.68, 3.76 m before).
+  - `--flicker` has a camera `town` ahead of the front in street z = 0, without spray and rubbish: 5.3 % before, 2.8 to 2.9 % now, 4.5 %
+    allowed. The three cameras on the bay give the same numbers as before.
+  - `--event` compares the drawn level everywhere with the highest water within the softening.
+- Point 6a, open:
+  - A camera at eye height sees the hollow inside of the wall for 0.2 s (0.15 to 0.23 s before): the wall is over it before the 2 m copy
+    of the water, which decides about the brown picture in `main.js`, says so.
+  - Close up in the sun the crest still looks a little like wet mud, and at 2 m one sees the edges where heaps fold over each other.
+  - Frame times could not be judged: other work kept the processor at 82 to 89 %. Time on the card with a solver step, medians of two
+    runs each, before and now: front 14.1 and 14.5, 14.0 and 16.1 ms; street 14.2 and 16.1, 15.3 and 17.0 ms; flood 14.9 and 16.0,
+    14.8 and 15.5 ms. Measure again on a quiet PC against 14 ms.
+- Point 6b, open. With rubbish the wall is hidden behind one dry heap of planks up to the height of a floor.
+  - It piles up at the very edge, because pieces run up to 1.3 times as fast as the water. Idea: give each piece its own place 0 to 14 m
+    behind the edge and hold it back there, let it roll in the wall, and make it wet and dark.
