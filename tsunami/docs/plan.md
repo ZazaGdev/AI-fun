@@ -286,3 +286,40 @@ What still gives the picture away:
 - A thin dark blue line, the sky in a film of water, runs in front of the flood on dry asphalt.
 - The street after the drain (168 s) is still under water, so the silt and puddles there are not seen in any still.
 - Nothing floats in the flood, buildings are plain and the promenade is bare: chunks 2 and 3.
+
+### Chunk 2 (built)
+
+Built: detailed buildings, shops with rooms, roofs, signs, street furniture, wires, palms, trees, 57 parked cars of four own
+bodies, fishing and rowing boats, worn asphalt, headlands and far houses, one shared function for wet, mud and tide marks.
+`npm test` also covers the pieces, the parked cars and the props; `npm run check -- --fall` runs only the falling building.
+
+Measured on an RTX 5070 Ti at 1920x1080, card at 0 % before the run:
+
+- 211 (beach), 175 (street) and 159 (above) pictures a second. 99 % under 12.0, 13.9 and 13.7 ms. The aim was 13 ms: street
+  and above miss it by about 1 ms.
+- Ready after 8.7 to 10.1 s. Textures 38 MB. Shore road 5.27 m deep at its highest. All checks of chunk 1 still pass.
+- A house dropped to rubble during the flood: all 900 cells under water after 6 s, 2.15 m deep, balance 0.00 %, and the
+  restart equals the first start bit for bit.
+
+Interfaces for chunk 3:
+
+- `sim.dropBuilding(id, height = own ground + RUBBLE, seconds = 1)`: lowers the ground of a building's cells in event time, then
+  clears its cells in the `solid` texture. `sim.fallen(id)` gives 0 to 1, `sim.over(id)` reads the water on the rubble. Restart
+  undoes it. The rubble is flat in the solver, and it has no visible geometry yet. (`src/water/fall.js`)
+- `city.pieces`: `list`, `of(building, kind)`, `place(id, at, turn, state)`, `where(id)`, `setState(id, GONE | BROKEN | WHOLE)`,
+  `tint(id, color)`, `restart()`. Each entry has `size`, `mass`, `building` and `at` in the middle of the piece.
+- Kinds of a building: `frame`, `infill`, `glass`, `door`, `shopfront`, `shutter`, `railing`, `cooler`, `sign`, `cloth`, `roof`, `tank`,
+  `dish`, `rooms`, `furniture`. A flat roof belongs to `frame`. Upper walls belong to `frame` too, also in timber houses.
+- Kinds of the street: `car`, `lamp`, `pole`, `wire`, `bin`, `bench`, `planter`, `bollard`, `fence`, `parasol`, `sunbed`, `scooter`, `rowboat`,
+  `fishingBoat`, `road sign`, `sea wall`, `tree`, `palm`, `bush`, `plant`, `grass`. `BROKEN` changes only glass so far.
+- `sim.waterAt(x, z)`: level, depth and speed from the 2 m copy. `sim.ground` follows fallen buildings.
+
+What still gives the picture away:
+
+- Everything stands still in the flood: cars and bins sit under water where they were parked.
+- 205 s into the event the street is still under water, so mud and silt on the ground are not seen in any still.
+- Tide marks are one even dark band with a wavy edge.
+- Walls between windows are plain at 3 m, and the pastel plaster is clean and even for an old town.
+- Trees have few clumps and one shape of leaf. The scrub on the headlands is still made of separate dark blobs.
+- The sealed edge of a road patch can look like a painted mark. Close up, the vans have a lumpy bonnet.
+- Offshore sand bars show through the calm sea as brown bands from above.
