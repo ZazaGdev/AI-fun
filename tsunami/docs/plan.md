@@ -621,13 +621,38 @@ State of the second round:
   - Open, rubbish in the air: beside the lamp post itself nothing hangs any more, but from angle 3 at 46.9 s one long board floats about a metre
     over the crest, far behind the green bin. Not looked into: find out first whether it is rubbish (`rubbish.js`) or a body (`t.hanging`
     looks only every 5 s from 50 s on).
-  - Seen on the way and left: parasols drift in their rows, open, for seconds; the water piled up at house fronts is a smooth brown cliff
-    close by (for point 9); thin grey mist lies on parts of the front where the sea wall breaks.
+  - Seen on the way and left: parasols drift in their rows, open, for seconds; thin grey mist lies on parts of the front where the sea wall breaks.
   - Time of a step with a picture, two runs each in turn, processor at 64 to 86 %, before and after: front 24.5, 25.4 and 27.6, 26.9 ms; flood
     24.3, 25.2 and 25.9, 25.1 ms. Measure again on a quiet PC.
+- Point 9, the look of the water on land: built. The water before x = 4 m is drawn by `src/water/bay.js` with the old code, the flood by
+  `src/water/flood.js`, both blended over the first metres of beach along an uneven line. `surface.js` keeps the coordinates and the light.
+  - Causes, each switched off alone and then all together at 47.1 s (hut) and 49.2 s (`front-side`). All four are true, none is enough alone:
+    - Foam and the ridges of `chop` do most of it. Without foam the wall is wet brown at once, without ridges the clods are gone.
+    - The matt surface (`silty`) shows only when the foam is gone, because foam lay over nearly all of the water.
+    - The light body makes sand of whatever is left, most of all from above and at 60 to 170 s.
+    - More than the plan said: the foam field was one even value over the whole flood, so no threshold could give it a structure.
+    - The fur came from the coordinates: a pattern laid by height, or seen from above, is pulled long where the wall is steep or runs out flat.
+  - Water: about half as light as before, full mirror of the sky, the moving waves of the sea (`createSeaTiles`) carried by the current
+    instead of ridges. The sun is thrown back with 1.8 % and not 4 %, and its second image in the sky picture is limited: no white blots.
+  - Foam (`dress.js`, on land only): made in places that stand still, so the current draws it out into streaks, behind things, on steep
+    slopes and at the front. Thin foam goes faster than thick, so patches keep their edges and leave open water between them.
+  - Wall: patterns are laid by the drawn slope, with a longer way at foot and top. Torn foam at crest and foot, wet brown water between.
+  - Water piled up at house fronts: foam runs down it in streaks and it glitters. No smooth cliff any more.
+  - Mean brightness of the water in the pictures, 0 to 255, before and after: hut 140 and 115 (darkest tenth 104 and 69), palms 140 and 125
+    (100 and 76), wall from the side 109 and 77, pile at a house 127 and 73, street at 74 s 104 and 72.
+  - The bay: the picture of the wave at 40.4 s differs from the old one by 2.54 of 255, two runs of the old code by 2.51 (spray).
+  - `--flicker`: 0.98, 0.36 and 2.52 % in the bay as before, 1.10 % in the street (3.8 % before).
+  - Time of a picture alone, medians of three runs each in turn, processor at 48 to 89 %, before and after: bay 11.1 and 11.1, hut 16.9 and
+    14.6, side 13.9 and 11.2, flood 14.9 and 12.1 ms. With a step: hut 28.2 and 24.5, flood 26.7 and 22.6 ms. Each pixel now pays for the
+    bay or for the town and not for both. Measure again on a quiet PC.
+  - Tried and dropped: foam pushed about by the waves under it (noise of single pixels), a thin veil of foam between the nets (dirty
+    glass), mirrored houses in the front itself (dots at its edge).
+  - no check: whether water looks like water is judged on stills. `--flicker` covers the motion of the wall.
+  - Open, what still gives it away:
+    - Brown water before x = 4 m keeps the old light, matt look. From high above at 47 s it is a sandy strip behind the dark flood.
+    - Close to fast water the glints are soft and a little hatched, because the smoothing over pictures smears what runs at 15 m/s.
+    - Foam on the piled up water is a net of thin lines with hard edges, a little like veins.
+    - The middle of the wall is soft from 2 to 5 m: large round folds with little that is small on them.
 - Still open after 6b:
-  - Close by in the sun, seen from the side (`front-side`), the pulled foam looks a little like fur or straw. First thing to try:
-    `PULLED` nearer to 1 and less of the finest bumps (`chopSlope(1.7, ...)`) under foam.
-  - `--flicker` follows only 4 m of front in the street, so its 3.6 to 3.8 % says less than the numbers of the bay.
-  - From 2 to 5 m one sees edges where the heaps fold over each other, and pulled out white streaks where the wall turns its side.
+  - `--flicker` follows only 4 m of front in the street, so its 1.1 % says less than the numbers of the bay.
   - Some torn sheets look like small leaves when they fly close by, and a few boards still stand up.
