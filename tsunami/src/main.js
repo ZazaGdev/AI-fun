@@ -204,7 +204,7 @@ async function start() {
       draw();
       if (pause) await sim.settled();
     },
-    grid: GRID,
+    grid: GRID, groundAt: groundHeight,
   };
   message.textContent = '';
   renderer.setAnimationLoop(loop);

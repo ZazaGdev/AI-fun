@@ -16,13 +16,17 @@ const YARD_ROUGH = 0.03;
 // Higher than any street, because columns, walls that still stand and furniture brake the water in a torn-out ground floor.
 const HALL_ROUGH = 0.075;
 
+// A front that pushes planks and rubbish through a street is held back at its foot and stands up as a wall, where clean water
+// would run ahead as a thin sheet. From the beach on only, because the small waves of the calm sea carry nothing.
+const HELD = { rough: 0.09, seconds: 0.4, share: (x) => smoothstep(42, 62, x) };
+
 export function createSim(renderer, buildings, stir) {
   const { ground, solid } = groundWithBuildings(buildings);
   const solidAt = new DataTexture(solid, GRID.nx, GRID.nz, RedFormat);
   solidAt.needsUpdate = true;
   const start = startState(ground);
   const solver = createSolver(renderer, {
-    ...GRID, start, sea: true, open: true,
+    ...GRID, start, sea: true, open: true, held: HELD,
     substepsAt: (time) => (time > RUSH.from && time < RUSH.to ? RUSH.substeps : SUBSTEPS),
     rough(x, z, place) {
       const outside = mix(float(SEA_ROUGH), mix(float(YARD_ROUGH), STREET_ROUGH, asphaltMask(vec2(x, z))), smoothstep(40, 90, x));

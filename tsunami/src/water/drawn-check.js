@@ -1,5 +1,5 @@
 import { StorageBufferAttribute } from 'three/webgpu';
-import { Fn, float, globalId, int, select, storage, texture, vec2, vec4 } from 'three/tsl';
+import { Fn, float, globalId, int, select, storage, texture, uniform, vec2, vec4 } from 'three/tsl';
 import { GRID } from '../ground/height.js';
 import { SOFT_REACH } from './drawn.js';
 import { BAY_END, gridUv } from './shape.js';
@@ -35,7 +35,32 @@ export function createDrawnCheck(renderer, { shape, sim }) {
     return highest;
   };
 
-  return async () => {
+  // The surface leans forward at the front, so its height is read where a drawn point really is and not in the cell it comes from.
+  const [ALONG, ROWS, FINE] = [1024, 7, 0.0625];
+  const line = new StorageBufferAttribute(new Float32Array(ALONG * ROWS * 4), 4);
+  const lineOut = storage(line, 'vec4', ALONG * ROWS);
+  const [from, middle] = [uniform(0), uniform(0)];
+  const follow = Fn(() => {
+    const xz = vec2(from.add(float(globalId.x).mul(FINE)), middle.add(float(globalId.y).sub((ROWS - 1) / 2)));
+    const wet = texture(sim.dress.flow, gridUv(xz), 0).x.greaterThan(-15);
+    lineOut.element(int(globalId.y).mul(ALONG).add(int(globalId.x))).assign(select(wet, vec4(shape.surface(xz, float(FINE)), 1), vec4(0)));
+  })().compute([Math.ceil(ALONG / 8), 1], [8, 8]);
+
+  async function frontIn(z, start, groundAt, behind = 2) {
+    [from.value, middle.value] = [start, z];
+    renderer.compute(follow);
+    const data = new Float32Array(await renderer.getArrayBufferAsync(line));
+    return Array.from({ length: ROWS }, (_, row) => {
+      let [edge, high] = [-Infinity, 0];
+      const over = (k) => data[k + 1] - groundAt(data[k], data[k + 2]);
+      const points = Array.from({ length: ALONG }, (__, i) => (row * ALONG + i) * 4).filter((k) => data[k + 3]);
+      for (const k of points) if (over(k) > 0.15) edge = Math.max(edge, data[k]);
+      for (const k of points) if (data[k] > edge - behind) high = Math.max(high, over(k));
+      return { edge, high };
+    });
+  }
+
+  const check = async () => {
     renderer.compute(read);
     const data = new Float32Array(await renderer.getArrayBufferAsync(attribute));
     const worst = { rise: 0, riseAt: null, stand: 0, standAt: null };
@@ -51,4 +76,5 @@ export function createDrawnCheck(renderer, { shape, sim }) {
     }
     return worst;
   };
+  return Object.assign(check, { frontIn });
 }

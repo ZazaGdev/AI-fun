@@ -1,6 +1,6 @@
 import { StorageBufferAttribute } from 'three/webgpu';
 import {
-  Fn, If, float, globalId, instanceIndex, int, ivec2, select, sin, sqrt, storage, uniform, uniformArray, vec4, wgslFn,
+  Fn, If, float, globalId, instanceIndex, int, ivec2, select, sin, smoothstep, sqrt, storage, uniform, uniformArray, vec4, wgslFn,
 } from 'three/tsl';
 import { GRAVITY, STEP, SWELL, incoming } from '../event/script.js';
 
@@ -75,8 +75,9 @@ fn settle(s: vec3f, z: f32, dt: f32, rough: f32) -> vec4f {
 /**
  * Shallow water on the graphics card.
  * `sea`: the left edge follows the script, otherwise it is closed. `open`: water leaves through the edges along x.
+ * `held`: more friction where a cell became wet less than `seconds` ago, `share(x)` of it, because a front pushes rubbish along.
  */
-export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea = false, open = false, rough = () => float(0), substepsAt = () => SUBSTEPS }) {
+export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea = false, open = false, rough = () => float(0), held = null, substepsAt = () => SUBSTEPS }) {
   const cells = nx * nz;
   if (start.length !== cells * 4) throw new Error(`The solver got ${start.length} start values for ${cells} cells: pass depth, two momenta and ground height for each cell.`);
   const buffer = (array) => new StorageBufferAttribute(array, 4);
@@ -88,6 +89,8 @@ export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea 
   const node = (key, type = 'vec4') => storage(attributes[key], type, attributes[key].count);
   const [state, half, first, faceX, faceZ] = ['state', 'half', 'first', 'faceX', 'faceZ'].map((key) => node(key));
   const edge = node('edge', 'float');
+  if (held) attributes.wetFor = new StorageBufferAttribute(new Float32Array(cells), 1);
+  const wetFor = held && node('wetFor', 'float');
 
   const dt = uniform(STEP / SUBSTEPS);
   const wave = uniform(0);
@@ -159,10 +162,14 @@ export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea 
         0,
       ).xyz.mul(dt.div(dx));
       const old = state.element(index).toVar();
-      const roughness = rough(float(i).add(0.5).mul(dx).add(x0), float(j).add(0.5).mul(dx).add(z0), ivec2(i, j));
+      const x = float(i).add(0.5).mul(dx).add(x0);
+      let roughness = rough(x, float(j).add(0.5).mul(dx).add(z0), ivec2(i, j));
+      if (held) roughness = roughness.add(smoothstep(held.seconds, 0, wetFor.element(index)).mul(held.share(x)).mul(held.rough));
       if (last) {
         const middle = half.element(index);
-        state.element(index).assign(settle(old.xyz.add(middle.xyz).add(change).mul(0.5), old.w, dt, roughness));
+        const next = settle(old.xyz.add(middle.xyz).add(change).mul(0.5), old.w, dt, roughness).toVar();
+        state.element(index).assign(next);
+        if (held) wetFor.element(index).assign(select(next.x.greaterThan(0.05), wetFor.element(index).add(dt), 0));
       } else half.element(index).assign(settle(old.xyz.add(change), old.w, dt, roughness));
     });
   })().compute([Math.ceil(nx / WORK), Math.ceil(nz / WORK)], [WORK, WORK]);
@@ -184,6 +191,7 @@ export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea 
   const keepFirst = copy(state, first);
   const backToFirst = copy(first, state);
   const clearEdge = Fn(() => { edge.element(instanceIndex).assign(0); })().compute(2 * (nx + nz));
+  const allDry = held ? [Fn(() => { wetFor.element(instanceIndex).assign(0); })().compute(cells)] : [];
 
   return {
     nx, nz, dx, x0, z0, state, attributes,
@@ -198,6 +206,6 @@ export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea 
       }
     },
     keepFirst: () => renderer.compute([keepFirst, clearEdge]),
-    restart: () => renderer.compute([backToFirst, clearEdge]),
+    restart: () => renderer.compute([backToFirst, clearEdge, ...allDry]),
   };
 }
