@@ -5,7 +5,9 @@ import { FASTEST, FULL, filled, waterForce } from './float.js';
 
 const [FIXED, HEAVY, LIGHT] = [1, 2, 4];
 // Light things pass through each other, because parts that start inside one another would otherwise burst apart.
-const GROUPS = { fixed: (FIXED << 16) | 7, heavy: (HEAVY << 16) | 7, light: (LIGHT << 16) | FIXED | HEAVY };
+const GROUPS = { fixed: (FIXED << 16) | 7, heavy: (HEAVY << 16) | 7, light: (LIGHT << 16) | FIXED | HEAVY, frail: (LIGHT << 16) | FIXED };
+// Things up to this many kg give way to cars and boats, because pressed by one against a palm they shot out sideways at 30 m/s.
+const FRAIL = 10;
 const HEAVIES = new Set(['car', 'rowboat', 'fishingBoat', 'tank', 'planter', 'bench', 'bin', 'scooter']);
 // The least share of a light thing that sits in the water, because one that pushes away seven times its weight hops out of every wave.
 const SUNK = 0.35;
@@ -129,9 +131,10 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
       const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...at).setRotation({ x: turn[0], y: turn[1], z: turn[2], w: turn[3] })
         .setLinvel(...speed).setAngvel({ x: spin[0], y: spin[1], z: spin[2] }).setLinearDamping(0.05).setAngularDamping(0.25).setSleeping(asleep).setCcdEnabled(kind === 'car' && !asleep));
       const middle = middleOf[kind] ?? [0, 0, 0];
+      const group = HEAVIES.has(kind) ? GROUPS.heavy : weight > FRAIL ? GROUPS.light : GROUPS.frail;
       const shapes = (boxes[kind] ?? (([x, y, z]) => [[0, 0, 0, Math.max(0.04, x * 0.47), Math.max(0.04, y * 0.47), Math.max(0.04, z * 0.47)]]))(size);
       shapes.forEach(([x, y, z, hx, hy, hz], i) => {
-        const desc = R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(kind === 'car' ? 0.45 : 0.55).setRestitution(0.05).setCollisionGroups(HEAVIES.has(kind) ? GROUPS.heavy : GROUPS.light);
+        const desc = R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(kind === 'car' ? 0.45 : 0.55).setRestitution(0.05).setCollisionGroups(group);
         const [a, b, c] = size.map((s) => Math.max(0.25, s) ** 2);
         if (i) desc.setMass(0);
         else desc.setMassProperties(weight, { x: middle[0] - x, y: middle[1] - y, z: middle[2] - z }, { x: weight * (b + c) / 12, y: weight * (a + c) / 12, z: weight * (a + b) / 12 }, { x: 0, y: 0, z: 0, w: 1 });

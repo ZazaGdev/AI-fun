@@ -125,6 +125,21 @@ describe('bodies in water', () => {
     expect(car.at[1] - ground).toBeGreaterThan(2);
   });
 
+  it('does not shoot a parasol off a palm that a boat presses it against', () => {
+    const [x, y] = [100, groundHeight(100, 0)];
+    const flood = () => ({ level: y + 3.6, depth: 3.6, u: 12, w: 0, sx: 0, sz: 0 });
+    let fastest = 0;
+    for (let k = 0; k < 24; k++) {
+      const bodies = createBodies(R, { buildings: [], fixed: [{ id: 9, at: [x, y + 4, 0], size: [0.3, 8, 0.3] }], water: flood, cell: 2 });
+      bodies.add({ kind: 'parasol', id: 5, at: [x + 0.7, y + 2.5, 0.27], turn: [-0.7, 0.7, -0.12, -0.13], size: [2.3, 2.4, 2.3], mass: 7 });
+      const yaw = (k % 6) * 0.5;
+      bodies.add({ kind: 'fishingBoat', id: 6, at: [x - 9, y + 3.2, -2.4 + Math.floor(k / 6) * 1.2], turn: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], size: [2.6, 3, 7.6], mass: 3600, speed: [11, 0, 0] });
+      for (let n = 0; n < 150; n++) bodies.step(n / 60);
+      fastest = Math.max(fastest, bodies.strain.fastest);
+    }
+    expect(fastest).toBeLessThan(20);
+  });
+
   it('takes nothing away from a body when a shell is dropped a second time', () => {
     const buildings = createLayout();
     const hall = buildings.find((b) => b.hall);
