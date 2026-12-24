@@ -95,10 +95,11 @@ async function checkFall() {
       t.restart();
       const first = await digest();
       const house = t.buildings.find((b) => b.detailed && b.family === 'house' && b.x0 < 90) ?? t.buildings.find((b) => b.detailed && b.family !== 'kiosk');
-      await t.runTo(60);
+      // Before the flood comes, because its own damage opens the ground floor and the house is then no wall any more.
+      await t.runTo(46);
       const before = await t.sim.over(house.id);
       t.sim.dropBuilding(house.id);
-      await t.runTo(60.5);
+      await t.runTo(46.5);
       const middle = await t.sim.over(house.id);
       await t.runTo(66);
       const after = await t.sim.over(house.id);
