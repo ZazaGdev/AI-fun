@@ -14,12 +14,15 @@ const SUNK = 0.35;
 // Water that stands higher than on both of its sides, seen over these metres, was thrown up at a wall.
 // Up to `flood` metres over the ground it carries all the same, because the flood itself stands that high.
 const HEAP = { reaches: [5, 10, 15], over: 0.5, flood: 5 };
+// Of its height, and much less than the leaves reach: they are soft, and a box as wide as they are stood in the front of the house
+// beside the tree and was thrown half a metre down in the step in which the tree came loose.
+const CROWN = 0.07;
 const EDGE = { x0: -260, x1: 420, z0: -288, z1: 288 };
 
 const boxes = {
   car: ([w, , l]) => [[0, -0.01, 0, w / 2, 0.36, l / 2], [0, 0.55, 0.15, w * 0.4, 0.24, l * 0.27], [0, -0.46, 0, w * 0.42, 0.12, l * 0.33]],
   fishingBoat: () => [[0, -0.75, 0, 1.2, 0.75, 3.7], [0, 0.7, 0.4, 0.8, 0.9, 1]], rowboat: () => [[0, -0.1, 0, 0.62, 0.28, 1.8]],
-  lamp: ([, h]) => [[0, 0, 0, 0.09, h / 2, 0.09]], pole: ([, h]) => [[0, 0, 0, 0.13, h / 2, 0.13], [0, h * 0.43, 0, 0.85, 0.06, 0.06]], tree: ([, h]) => [[0, -h * 0.1, 0, 0.15, h * 0.4, 0.15], [0, h * 0.25, 0, h * 0.17, h * 0.15, h * 0.17]],
+  lamp: ([, h]) => [[0, 0, 0, 0.09, h / 2, 0.09]], pole: ([, h]) => [[0, 0, 0, 0.13, h / 2, 0.13], [0, h * 0.43, 0, 0.85, 0.06, 0.06]], tree: ([, h]) => [[0, -h * 0.1, 0, 0.15, h * 0.4, 0.15], [0, h * 0.25, 0, h * CROWN, h * 0.15, h * CROWN]],
   parasol: () => [[0, 0, 0, 0.05, 1.15, 0.05], [0, 0.95, 0, 0.9, 0.12, 0.9]], 'road sign': () => [[0, 0, 0, 0.05, 1.3, 0.05], [0, 1.1, 0, 0.05, 0.28, 0.28]],
 };
 const middleOf = { car: [0, -0.24, -0.34], rowboat: [0, -0.22, 0.1], fishingBoat: [0, -1.05, 0.2], lamp: [0, -0.8, 0], tree: [0, 0.2, 0], bin: [0, -0.2, 0], 'road sign': [0, 0, 0] };
