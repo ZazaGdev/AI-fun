@@ -51,7 +51,7 @@ export function floodLook({ shape, chop, foam, sea, at, wall, skin, flow, fields
   waves(sea.textures[1], 4.1, 3);
   If(away.lessThan(40), () => { waves(sea.textures[1], 1.27, smoothstep(40, 12, away).mul(1.6)); });
   slope.mulAssign(lively);
-  lifted.mulAssign(1.1);
+  lifted.mulAssign(1.7);
 
   const noise = both(chop, 17).toVar();
   const spots = noise.a.mul(0.5).add(noise.r.mul(0.35)).toVar();
@@ -68,7 +68,7 @@ export function floodLook({ shape, chop, foam, sea, at, wall, skin, flow, fields
   const flat = smoothstep(0.9, 0.98, base.y).mul(smoothstep(0.75, 0.95, part));
   const crest = smoothstep(0.6, 0.92, high).mul(flat.mul(-0.4).add(1));
   const foot = smoothstep(0.24, 0.06, part.add(heaped.mul(0.2)).add(noise.r.mul(0.08)));
-  const front = max(max(crest.mul(0.82), foot.mul(0.7)), smoothstep(-0.1, 0.5, spots).mul(0.6));
+  const front = max(max(crest.mul(0.82), foot.mul(0.7)), smoothstep(-0.27, 0.48, spots).mul(0.62));
   const lain = smoothstep(0.12, 0.85, fields.x.mul(spots.mul(0.5).add(0.9)));
   const amount = max(mix(lain.mul(0.86), front, rolling), touching.mul(spots.mul(0.3).add(0.5))).saturate().toVar();
   const web = mix(spots.mul(0.25).add(0.44), streaks.x.mul(0.62).add(fine.x.mul(0.38)).sub(0.42).mul(evened).mul(1.25).add(0.44), max(at.trust, standing)).toVar();

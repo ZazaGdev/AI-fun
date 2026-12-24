@@ -122,7 +122,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     const edge = smoothstep(0.005, 0.09, thick).toVar();
     const ground = viewportSharedTexture(readUv).rgb;
 
-    const fresnel = pow(float(1).sub(cosine), 5).mul(0.98).add(0.02).mul(float(1).sub(roughness.mul(0.7))).mul(silty.mul(mix(-0.5, 0, inTown)).add(1)).add(rolling.mul(0.012)).toVar();
+    const fresnel = pow(float(1).sub(cosine), 5).mul(0.98).add(0.02).mul(float(1).sub(roughness.mul(0.7))).mul(silty.mul(mix(-0.5, 0, inTown)).add(1)).add(rolling.mul(0.012)).min(mix(1, 0.3, rolling)).toVar();
     const bounce = reflect(eye.negate(), normal).toVar();
     bounce.y.assign(bounce.y.abs().max(0.02));
     bounce.assign(normalize(bounce));
