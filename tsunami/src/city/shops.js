@@ -1,5 +1,5 @@
 import { KIND } from '../materials/solid.js';
-import { DEEP } from './facade.js';
+import { DEEP, INDOORS } from './facade.js';
 import { FLOOR } from './layout.js';
 import { slab } from './pieces.js';
 
@@ -23,7 +23,7 @@ export function shopFront(kit, face, { box: [u0, u1, v0, v1], seed, home, style,
   const { random } = style;
   const [a, c, d, e] = [u0, u1, v0 - 0.02, v0 + 2.42];
   core.set({ ...home, color: style.base, shade: 1 });
-  face.panel(core, [u0, u1, v0 - 0.02, v1], [a + 0.001, c - 0.001, d + 0.001, e], { back: true });
+  face.panel(core, [u0, u1, v0 - 0.02, v1], [a + 0.001, c - 0.001, d + 0.001, e], { back: INDOORS });
   const closed = seed < 0.28;
   let leftPane = null;
   if (closed) rollerShutter(core, face, [a, c, d, e], pick([[0.32, 0.33, 0.33], [0.13, 0.2, 0.24], [0.35, 0.3, 0.22], [0.2, 0.24, 0.2]], random), 0);

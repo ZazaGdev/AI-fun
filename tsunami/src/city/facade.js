@@ -1,6 +1,7 @@
 import { KIND } from '../materials/solid.js';
 import { FLOOR } from './layout.js';
 
+export const INDOORS = 0.2;
 export const DEEP = 0.2;
 const RAIL = 1.1;
 const BOARD = 0.17;
@@ -48,12 +49,12 @@ export function createFace(kit, b, side) {
     if (u1 - u0 > 1e-3 && v1 - v0 > 1e-3) writer.quad([at(u0, v0, w), at(u1, v0, w), at(u1, v1, w), at(u0, v1, w)], [nx * out, 0, nz * out], shades);
   };
 
-  function panel(writer, [u0, u1, v0, v1], hole, { thick = DEEP, back = false } = {}) {
+  function panel(writer, [u0, u1, v0, v1], hole, { thick = DEEP, back = 0 } = {}) {
     if (!hole) {
       flat(writer, u0, u1, v0, v1, 0);
       if (back) {
         const { shade } = writer.pen;
-        writer.set({ shade: 0.2 });
+        writer.set({ shade: back });
         flat(writer, u0, u1, v0, v1, -thick, -1);
         writer.set({ shade });
       }
@@ -62,7 +63,7 @@ export function createFace(kit, b, side) {
     const [a, c, d, e] = hole;
     const { shade } = writer.pen;
     for (const [w, out] of back ? [[0, 1], [-thick, -1]] : [[0, 1]]) {
-      if (out < 0) writer.set({ shade: 0.2 });
+      if (out < 0) writer.set({ shade: back });
       flat(writer, u0, a, v0, v1, w, out);
       flat(writer, c, u1, v0, v1, w, out);
       flat(writer, a, c, e, v1, w, out);

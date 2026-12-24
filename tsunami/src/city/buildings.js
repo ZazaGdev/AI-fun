@@ -1,7 +1,7 @@
 import { isRoad } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
-import { DEEP, baysOf, createFace, floorAt, sidesOf } from './facade.js';
+import { DEEP, INDOORS, baysOf, createFace, floorAt, sidesOf } from './facade.js';
 import { FLOOR } from './layout.js';
 import { shopFront, rooms } from './shops.js';
 import { addRubble } from './rubble.js';
@@ -11,6 +11,8 @@ const WALLS = [[0.62, 0.52, 0.36], [0.6, 0.36, 0.24], [0.66, 0.62, 0.53], [0.52,
 const BOARDS = [[0.36, 0.45, 0.46], [0.52, 0.5, 0.44], [0.3, 0.38, 0.32], [0.5, 0.3, 0.2], [0.24, 0.2, 0.17], [0.55, 0.47, 0.33]];
 const TRIMS = [[0.6, 0.58, 0.53], [0.09, 0.2, 0.15], [0.1, 0.18, 0.27], [0.2, 0.11, 0.06], [0.5, 0.49, 0.46], [0.22, 0.05, 0.035]];
 const RAILS = [[0.05, 0.055, 0.055], [0.42, 0.42, 0.4], [0.07, 0.13, 0.12], [0.2, 0.22, 0.23]];
+// Walls of a house that can fall need a back, because they float with either side up and a missing one is a hole in the picture.
+const LOOSE_BACK = 0.7;
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 
 export function styleOf(b) {
@@ -47,7 +49,10 @@ export function addBuilding(kit, b) {
   for (const { face, street } of faces) {
     const bays = baysOf(face.long, style.wish);
     const [first, last] = [bays[0][0], bays.at(-1)[1]];
-    for (const [u0, u1] of [[0, first], [last, face.long]]) face.flat(core.set(partOf(face, 'post', [u0, u1, 0, b.height, -0.1, 0], 70)), u0, u1, -0.6, b.height, 0);
+    for (const [u0, u1] of [[0, first], [last, face.long]]) {
+      face.flat(core.set(partOf(face, 'post', [u0, u1, 0, b.height, -0.1, 0], 70)), u0, u1, -0.6, b.height, 0);
+      if (b.weak) face.flat(core.set({ shade: LOOSE_BACK }), u0, u1, -0.6, b.height, -0.1, -1);
+    }
     face.flat(core.set({ ...home, color: style.base }), first, last, -0.6, 0.12, 0);
     core.set(home);
     if (hall) for (const [i, [u0]] of [...bays, [last]].entries()) {
@@ -68,11 +73,12 @@ export function addBuilding(kit, b) {
         const wide = u1 - u0;
         const isBalcony = street && b.floors > 1 && strong && ((i + pattern) % 3 !== 0 || pattern === 2) && style.balconies > 0.3 + 0.25 * (i % 2);
         const blind = !street && random() < (i % 2 ? 0.6 : 0.2);
-        if (blind) { face.panel(core, [u0, u1, v0, v1], null); return; }
+        const back = b.weak ? LOOSE_BACK : 0;
+        if (blind) { face.panel(core, [u0, u1, v0, v1], null, { back }); return; }
         const half = Math.min(wide / 2 - 0.2, street ? style.window[0] / 2 + (isBalcony ? 0.15 : 0) : 0.38);
         const sill = isBalcony ? 0.03 : street ? style.window[1] : 1.25;
         const hole = [middleU - half, middleU + half, v0 + sill, v0 + style.window[2]];
-        face.panel(core, [u0, u1, v0, v1], hole);
+        face.panel(core, [u0, u1, v0, v1], hole, { back });
         opening(kit, face, hole, spec, { isBalcony, floor: v0, room: [u0 + 0.12, u1 - 0.12] });
         if (isBalcony) face.balcony(middleU - Math.min(wide / 2 - 0.08, half + 0.55), middleU + Math.min(wide / 2 - 0.08, half + 0.55), v0, { style: style.railing, color: style.rail, slab: style.slab, home: own, random });
         if (b.detailed && random() < style.cooler) cooler(kit, face, isBalcony ? middleU + half + 0.05 : middleU + half * 0.2, isBalcony ? v0 + 0.05 : v0 + sill - 0.72, isBalcony ? 0.05 : 0.08, b);
@@ -124,6 +130,7 @@ function groundBay(kit, face, spec, hall) {
   const { random } = style;
   const wide = u1 - u0;
   const middle = (u0 + u1) / 2;
+  const back = hall ? INDOORS : b.weak ? LOOSE_BACK : 0;
   const box = [u0 + (hall ? 0.17 : 0), u1 - (hall ? 0.17 : 0), v0, v1];
   if (hall) face.flat(core.set({ ...home, color: style.base }), u0 - 0.001, u0 + 0.17, v0, v1, 0);
   if (hall) face.flat(core, u1 - 0.17, u1 + 0.001, v0, v1, 0);
@@ -138,10 +145,10 @@ function groundBay(kit, face, spec, hall) {
   wall();
   const door = street && index === (b.id % 2);
   if (!street && (index % 2 || b.id % 3 === 0)) {
-    face.panel(core, box, null, { back: hall });
+    face.panel(core, box, null, { back });
   } else if (door) {
     const hole = [middle - 0.52, middle + 0.52, v0 - 0.02, v0 + 2.13];
-    face.panel(core, box, hole, { back: hall });
+    face.panel(core, box, hole, { back });
     core.set({ color: style.trim, kind: KIND.smooth, shade: 0.8 });
     face.frame(core, hole, { bars: 0, back: b.detailed });
     core.set({ ...face.piece('door', [...hole, -0.16, -0.11], 38), color: style.shutter.map((v) => v * 0.9 + 0.02), kind: KIND.smooth, shade: 0.9 });
@@ -157,7 +164,7 @@ function groundBay(kit, face, spec, hall) {
   } else {
     const half = Math.min(wide / 2 - 0.35, street ? style.window[0] / 2 : 0.45);
     const hole = [middle - half, middle + half, v0 + (street ? 0.95 : 1.3), v0 + 2.2];
-    face.panel(core, box, hole, { back: hall });
+    face.panel(core, box, hole, { back });
     opening(kit, face, hole, { ...spec, home: { ...core.pen } }, { isBalcony: false, floor: v0, room: [u0 + 0.12, u1 - 0.12], see: hall });
     if (b.detailed && street && seed < 0.45) {
       core.set({ ...face.piece('railing', [...hole, 0, 0.05], 12), color: style.rail, kind: KIND.metal, shade: 1 });

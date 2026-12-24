@@ -135,6 +135,33 @@ describe('city pieces', () => {
     }
   });
 
+  // Checked on every triangle, because one gable wound the wrong way round floated in the flood as a black hole.
+  it('has faces that look where their light says, and a back on every wall that can come loose', () => {
+    const { pieces, kits } = cityOnce();
+    const areas = new Map();
+    for (const kit of kits) for (const name of ['core', 'trim', 'printed']) {
+      if (!kit[name].corners) continue;
+      const geometry = kit[name].geometry();
+      const [at, normal, piece] = ['position', 'normal', 'piece'].map((one) => geometry.getAttribute(one).array);
+      const { array: index } = geometry.index;
+      for (let k = 0; k < index.length; k += 3) {
+        const [a, b, c] = [index[k], index[k + 1], index[k + 2]];
+        const [ux, uy, uz, vx, vy, vz] = [b, c].flatMap((p) => [0, 1, 2].map((i) => at[p * 3 + i] - at[a * 3 + i]));
+        const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+        const size = Math.hypot(x, y, z);
+        const towards = [0, 1, 2].map((i) => (normal[a * 4 + i] + normal[b * 4 + i] + normal[c * 4 + i]) / 381);
+        const { kind, building } = pieces.list[piece[a]];
+        if (size > 1e-7 && x * towards[0] + y * towards[1] + z * towards[2] < -0.05 * size) throw new Error(`A face of the ${kind} of building ${building} looks away from its own normal, so it is black from one side and missing from the other: write it with quad() of src/city/writer.js, which turns it by the normal it gets.`);
+        if (name !== 'core' || !['gable', 'wall', 'infill'].includes(kind)) continue;
+        const sum = areas.get(piece[a]) ?? areas.set(piece[a], [0, 0, 0, 0]).get(piece[a]);
+        [x, y, z, size].forEach((v, i) => { sum[i] += v; });
+      }
+    }
+    const loose = [...areas].filter(([id]) => buildings[pieces.list[id].building].weak);
+    expect(loose.length).toBeGreaterThan(50);
+    for (const [id, [x, y, z, all]] of loose) expect(Math.hypot(x, y, z) / all, `the ${pieces.list[id].kind} of building ${pieces.list[id].building} has no back: it floats with either side up, so give it one as in roofs.js or with "back" of face.panel()`).toBeLessThan(0.2);
+  });
+
   it('puts a piece somewhere, takes it away and brings it back', () => {
     const pieces = createPieces();
     const id = pieces.add({ kind: 'car', at: [1, 2, 3], size: [1, 1, 1], yaw: 0.5 });

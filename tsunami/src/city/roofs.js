@@ -1,6 +1,7 @@
 import { noise2, randomFrom, smooth } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
 import { slab } from './pieces.js';
+import { unit } from './writer.js';
 
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 const TILE_PAINT = [[0.36, 0.15, 0.085], [0.3, 0.13, 0.08], [0.4, 0.19, 0.11], [0.27, 0.15, 0.11]];
@@ -95,8 +96,14 @@ function pitched({ pieces, core }, b, style, home, cover) {
     const l = (end * long) / 2;
     core.set(loose('gable', at(0, y0 + rise / 2, l), alongX ? [0.12, rise, w * 0.7] : [w * 0.7, rise, 0.12], w * rise * 14));
     const n = alongX ? [end, 0, 0] : [0, 0, end];
-    const ring = [at(-w / 2, y0 - 0.01, l), at(w / 2, y0 - 0.01, l), at(0, y0 + rise - 0.03, l)].map((p) => core.point(p, n));
-    core.triangle(...ring);
+    const ring = (l1) => [at(-w / 2, y0 - 0.01, l1), at(w / 2, y0 - 0.01, l1), at(0, y0 + rise - 0.03, l1)];
+    const [outer, inner] = [ring(l), ring(l - end * 0.09)];
+    core.quad(outer, n);
+    if (!b.weak) continue;
+    // With a back and edges, because it comes off with the roof and floats with either side up.
+    core.set({ color: [0.27, 0.2, 0.13], kind: KIND.planks, shade: 0.75 });
+    core.quad(inner, n.map((v) => -v));
+    [[0, 1, at(0, -1, 0)], [1, 2, at(rise, w / 2, 0)], [2, 0, at(-rise, w / 2, 0)]].forEach(([i, j, to]) => core.quad([outer[i], outer[j], inner[j], inner[i]], unit(to.map((v, k) => v - at(0, 0, 0)[k]))));
   }
   core.set(home);
 }

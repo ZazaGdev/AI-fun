@@ -62,8 +62,7 @@ export function createWriter({ extra = 0, instanced = false } = {}) {
     quad(ring, out, shades = null, values = null) {
       const flip = dotted(crossed(minus(ring[1], ring[0]), minus(ring[2], ring[0])), out) < 0;
       const at = ring.map((p, i) => point(p, out, shades ? shades[i] : pen.shade, values?.[i]));
-      if (flip) index.push(at[0], at[2], at[1], at[0], at[3], at[2]);
-      else index.push(at[0], at[1], at[2], at[0], at[2], at[3]);
+      for (let k = 1; k < ring.length - 1; k++) index.push(at[0], at[flip ? k + 1 : k], at[flip ? k : k + 1]);
     },
     box([x0, y0, z0], [x1, y1, z1], faces = 'xXyYzZ') {
       for (const face of faces) {
