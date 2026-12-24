@@ -188,6 +188,7 @@ async function start() {
     fly(amount) { camera.position.x += amount; },
     stats: () => ({ time: clock.time, paused: clock.paused, scale: scale.value, size: [canvas.width, canvas.height] }),
     covered: async () => new Float32Array(await renderer.getArrayBufferAsync(picture.covered))[0] > 0.5,
+    fromWalls: async () => new Float32Array(await renderer.getArrayBufferAsync(spray.attributes.places)).subarray(spray.heldFrom * 4),
     drawn, hanging, measure: sim.measure, roadDepth: sim.roadDepth,
     async buffers() {
       const { places, motions } = spray.attributes;
