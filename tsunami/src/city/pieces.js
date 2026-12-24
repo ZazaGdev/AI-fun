@@ -4,6 +4,14 @@ import { Fn, attribute, cross, normalize, positionGeometry, positionPrevious, se
 export const MOST_PIECES = 32768;
 export const [GONE, BROKEN, WHOLE] = [0, 0.5, 1];
 
+export function slab([nx, nz], slope, long, across, thick) {
+  const angle = Math.atan(slope);
+  const [s, c] = [Math.sin(angle / 2), Math.cos(angle / 2)];
+  const deep = across * Math.hypot(1, slope);
+  const up = [nx * Math.sin(angle), Math.cos(angle), nz * Math.sin(angle)];
+  return { turn: [nz * s, 0, -nx * s, c], size: nx ? [deep, thick, long] : [long, thick, deep], by: up.map((v) => v * -thick / 2) };
+}
+
 const turned = (v, q) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2));
 
 // Vertices read their place from a buffer by piece id, because thousands of separate meshes would cost a draw call each.
@@ -29,11 +37,12 @@ export function createPieces() {
 
   return {
     list,
-    add({ kind, at, size, mass = 0, building = -1, yaw = 0, turn = null, state = WHOLE }) {
+    // `lay` is the slab a sloping piece really is, because its upright box is up to 3 m high and would float it far over the water.
+    add({ kind, at, size, mass = 0, building = -1, yaw = 0, turn = null, state = WHOLE, lay = null }) {
       const id = list.length;
       if (id >= MOST_PIECES) throw new Error(`More than ${MOST_PIECES} pieces: raise MOST_PIECES in pieces.js.`);
       const quaternion = turn ?? [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
-      list.push({ id, kind, at, size, mass, building, turn: quaternion, state, group: null });
+      list.push({ id, kind, at, size, mass, building, turn: quaternion, state, lay, group: null });
       for (const buffer of [now, before]) buffer.array.set([...at, state, ...quaternion], id * 8);
       rest.array.set([...at, state, 1, 1, 1, 0], id * 8);
       drawn.set([...at, state, ...quaternion], id * 8);

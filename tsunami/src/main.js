@@ -7,6 +7,7 @@ import { createLayout } from './city/layout.js';
 import { createCity } from './city/city.js';
 import { createClock } from './event/clock.js';
 import { createDamage } from './damage/damage.js';
+import { createHangCheck } from './damage/hang-check.js';
 import { createRubbish } from './damage/rubbish.js';
 import { createStir } from './damage/stir.js';
 import { GRID, groundHeight } from './ground/height.js';
@@ -92,6 +93,7 @@ async function start() {
   const damage = createDamage(RAPIER, { sim, city, buildings, rubbish, stir, spray });
 
   const drawn = createDrawnCheck(renderer, { shape, sim });
+  const hanging = createHangCheck({ scene, damage, sim });
 
   const clock = createClock({
     mayStep: sim.copies.ready,
@@ -173,7 +175,7 @@ async function start() {
     view: flight.view,
     fly(amount) { camera.position.x += amount; },
     stats: () => ({ time: clock.time, paused: clock.paused, scale: scale.value, size: [canvas.width, canvas.height] }),
-    drawn, measure: sim.measure, roadDepth: sim.roadDepth,
+    drawn, hanging, measure: sim.measure, roadDepth: sim.roadDepth,
     async buffers() {
       const { places, motions } = spray.attributes;
       const small = {};

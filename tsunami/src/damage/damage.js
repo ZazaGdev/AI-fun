@@ -103,11 +103,13 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
     const high = [-Infinity, -Infinity, -Infinity];
     for (const p of list) for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], p.at[k] - p.size[k] / 2); high[k] = Math.max(high[k], p.at[k] + p.size[k] / 2); }
     const base = list.length === 1 ? pieces.where(list[0].id) : null;
-    const at = base ? base.at : [0, 1, 2].map((k) => (low[k] + high[k]) / 2);
-    const turn = base ? base.turn : [0, 0, 0, 1];
+    const lay = base && list[0].lay;
+    const by = lay ? spun(base.turn, lay.by) : [0, 0, 0];
+    const at = base ? base.at.map((v, k) => v + by[k]) : [0, 1, 2].map((k) => (low[k] + high[k]) / 2);
+    const turn = lay ? times(base.turn, lay.turn) : base ? base.turn : [0, 0, 0, 1];
     const back = [-turn[0], -turn[1], -turn[2], turn[3]];
     return bodies.add({
-      kind, id: list[0].id, at, turn, size: size ?? (base ? list[0].size : high.map((v, k) => v - low[k])), mass: all.reduce((sum, p) => sum + p.mass, 0), speed, spin,
+      kind, id: list[0].id, at, turn, size: size ?? (base ? lay?.size ?? list[0].size : high.map((v, k) => v - low[k])), mass: all.reduce((sum, p) => sum + p.mass, 0), speed, spin,
       parts: offsets(all, at).map((o) => ({ id: o.id, by: spun(back, o.by), turn: times(back, o.turn) })),
     });
   }
@@ -291,7 +293,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
 
   restart();
   return {
-    bodies, restart, hanging: bodies.hanging,
+    bodies, restart,
     get log() { return log; },
     step(time, number) {
       for (const p of watched) {

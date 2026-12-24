@@ -48,7 +48,7 @@ export function addBuilding(kit, b) {
     const bays = baysOf(face.long, style.wish);
     const [first, last] = [bays[0][0], bays.at(-1)[1]];
     for (const [u0, u1] of [[0, first], [last, face.long]]) face.flat(core.set(partOf(face, 'post', [u0, u1, 0, b.height, -0.1, 0], 70)), u0, u1, -0.6, b.height, 0);
-    face.flat(core.set({ color: style.base }), first, last, -0.6, 0.12, 0);
+    face.flat(core.set({ ...home, color: style.base }), first, last, -0.6, 0.12, 0);
     core.set(home);
     if (hall) for (const [i, [u0]] of [...bays, [last]].entries()) {
       core.set({ color: style.base, kind: KIND.concrete, shade: 0.3 });
@@ -86,12 +86,14 @@ export function addBuilding(kit, b) {
     }
     if (b.detailed && style.timber) {
       core.set({ ...home, color: style.trim, kind: KIND.smooth, shade: 0.95 });
-      core.set(partOf(face, 'post', [0, 0.13, 0, b.height, 0, 0.04], 20)).set({ color: style.trim, kind: KIND.smooth });
-      for (const u of [0, face.long - 0.13]) face.box(core, u, u + 0.13, 0, b.height, 0, 0.036, 'lrf');
       if (b.floors > 1) face.box(core, 0, face.long, floorAt(1) - 0.12, floorAt(1) + 0.08, 0, 0.05);
+      for (const u of [0, face.long - 0.13]) {
+        core.set({ ...partOf(face, 'post', [u, u + 0.13, 0, b.height, 0, 0.04], 20), color: style.trim, kind: KIND.smooth });
+        face.box(core, u, u + 0.13, 0, b.height, 0, 0.036, 'lrf');
+      }
       core.set(home);
     }
-    if (b.detailed) pipes(kit, face, b, style, partOf(face, 'post', [0, 0.3, 0, b.height, 0, 0.1], 12));
+    if (b.detailed) pipes(kit, face, b, style, home, (u) => partOf(face, 'post', [u - 0.15, u + 0.15, 0, b.height, 0, 0.1], 12));
   }
   if (hall) rooms(kit, b, style, faces);
   roofOf(kit, b, style, home, faces);
@@ -180,13 +182,14 @@ function cooler({ core, trim }, face, u, v, w, b) {
   if (b.id % 2) trim.set({ color: [0.45, 0.43, 0.38] }).tube([face.at(u + 0.75, v + 0.1, w + 0.1), face.at(u + 0.9, v - 0.05, 0.05), face.at(u + 0.92, v - 1.3, 0.04)], 0.017, 5);
 }
 
-function pipes({ trim }, face, b, style, home) {
+function pipes({ trim }, face, b, style, home, own) {
   const { random } = style;
-  trim.set({ ...home, color: random() < 0.5 ? [0.3, 0.29, 0.27] : style.wall.map((v) => v * 0.8), kind: KIND.metal, shade: 0.95 });
+  const color = random() < 0.5 ? [0.3, 0.29, 0.27] : style.wall.map((v) => v * 0.8);
   const u = random() < 0.5 ? 0.16 : face.long - 0.16;
+  trim.set({ ...own(u), color, kind: KIND.metal, shade: 0.95 });
   trim.tube([[u, b.height - 0.5, 0.08], [u, 0.35, 0.08], [u + 0.02, 0.18, 0.2]].map((p) => face.at(...p)), 0.05, 7);
   for (let v = 1.2; v < b.height - 0.6; v += 2.4) face.box(trim, u - 0.08, u + 0.08, v, v + 0.03, 0, 0.13);
-  trim.set({ color: [0.035, 0.035, 0.035], kind: KIND.rubber });
+  trim.set({ ...home, color: [0.035, 0.035, 0.035], kind: KIND.rubber });
   const v = floorAt(1) - 0.35 - random() * 0.2;
   const line = (h, sag, w) => trim.tube(Array.from({ length: Math.ceil(face.long / 0.8) + 1 }, (_, k) => {
     const s = Math.min(face.long, k * 0.8);

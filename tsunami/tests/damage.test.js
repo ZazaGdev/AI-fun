@@ -71,6 +71,19 @@ describe('bodies in water', () => {
     expect(Math.min(...cars.map((c) => c.at[1] - cityHeight(c.at[0])))).toBeLessThan(high - 0.3);
   });
 
+  it('takes nothing away from a body when a shell is dropped a second time', () => {
+    const buildings = createLayout();
+    const hall = buildings.find((b) => b.hall);
+    const bodies = createBodies(R, { buildings, water: () => null, cell: 8 });
+    bodies.openHall(hall.id);
+    const box = bodies.add({ kind: 'furniture', id: 5, at: [-100, 6, 0], size: [1, 1, 1], mass: 40 });
+    bodies.dropShell(hall.id);
+    bodies.step(0);
+    expect(box.body.numColliders()).toBe(1);
+    expect(box.body.mass()).toBeCloseTo(40, 3);
+    expect(box.speed[1]).toBeLessThan(-0.1);
+  });
+
   it('works with a copy of the water that is always six or seven steps old', () => {
     for (let step = 6; step < 60; step++) expect([6, 7]).toContain(step - copyFor(step));
     expect(copyFor(5)).toBe(null);

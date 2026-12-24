@@ -14,7 +14,7 @@ const boxes = {
   car: ([w, , l]) => [[0, -0.01, 0, w / 2, 0.36, l / 2], [0, 0.55, 0.15, w * 0.4, 0.24, l * 0.27], [0, -0.46, 0, w * 0.42, 0.12, l * 0.33]],
   fishingBoat: () => [[0, -0.75, 0, 1.2, 0.75, 3.7], [0, 0.7, 0.4, 0.8, 0.9, 1]], rowboat: () => [[0, -0.1, 0, 0.62, 0.28, 1.8]],
   lamp: ([, h]) => [[0, 0, 0, 0.09, h / 2, 0.09]], pole: ([, h]) => [[0, 0, 0, 0.13, h / 2, 0.13], [0, h * 0.43, 0, 0.85, 0.06, 0.06]], tree: ([, h]) => [[0, -h * 0.1, 0, 0.15, h * 0.4, 0.15], [0, h * 0.25, 0, h * 0.17, h * 0.15, h * 0.17]],
-  parasol: () => [[0, 0, 0, 0.05, 1.15, 0.05], [0, 0.95, 0, 0.9, 0.12, 0.9]], roof: ([x, , z]) => [[0, 0, 0, x * 0.46, 0.1, z * 0.46]], 'road sign': () => [[0, 0, 0, 0.05, 1.3, 0.05], [0, 1.1, 0, 0.05, 0.28, 0.28]],
+  parasol: () => [[0, 0, 0, 0.05, 1.15, 0.05], [0, 0.95, 0, 0.9, 0.12, 0.9]], 'road sign': () => [[0, 0, 0, 0.05, 1.3, 0.05], [0, 1.1, 0, 0.05, 0.28, 0.28]],
 };
 const middleOf = { car: [0, -0.24, -0.34], rowboat: [0, -0.22, 0.1], fishingBoat: [0, -1.05, 0.2], lamp: [0, -0.8, 0], tree: [0, 0.2, 0], bin: [0, -0.2, 0], 'road sign': [0, 0, 0] };
 const floorOf = { car: 0.36, bin: 0.1, fishingBoat: 0.2 };
@@ -52,7 +52,14 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
   const v = { x: 0, y: 0, z: 0 };
   const q = { x: 0, y: 0, z: 0, w: 1 };
   let tick = 0;
-  const drop = (handle) => { const c = world.getCollider(handle); if (c) world.removeCollider(c, true); };
+  const dropped = new Set();
+  // Each only once, because Rapier gives the slot to the next collider: an old handle then takes away the collider of some
+  // other body, which has no weight from then on and hangs in the air until the end.
+  const drop = (handle) => {
+    if (dropped.has(handle)) return;
+    dropped.add(handle);
+    world.removeCollider(world.getCollider(handle), true);
+  };
 
   function read(b) {
     const { body } = b;
@@ -154,7 +161,8 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
           b.body.setLinvel({ x: b.speed[0], y: 0, z: b.speed[2] }, true);
         }
         // Parts are set free inside walls, and the push out of them would otherwise throw them over the roofs.
-        const highest = HEAVIES.has(b.kind) && b.wet > 0.08 ? 7 : 2;
+        // Boats and cars rise with the front only while they sit deep in it, because otherwise they jump a metre out of the water.
+        const highest = HEAVIES.has(b.kind) && b.wet > 0.08 ? 2 + 5 * Math.min(1, Math.max(0, b.wet - 0.35) / 0.4) : 2;
         if (b.speed[1] > highest) { b.speed[1] = highest; b.body.setLinvel({ x: b.speed[0], y: highest, z: b.speed[2] }, true); }
         const pace = Math.hypot(...b.speed);
         if (pace > FASTEST) {
@@ -165,19 +173,19 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
         if (whirl > 4) b.body.setAngvel({ x: b.spin[0] * 4 / whirl, y: b.spin[1] * 4 / whirl, z: b.spin[2] * 4 / whirl }, true);
       }
     },
-    hanging() {
-      const free = list.filter((b) => {
-        if (b.retired || b.wet > 0.02) return false;
-        let touches = 0;
-        for (let k = 0; k < b.body.numColliders(); k++) world.contactPairsWith(b.body.collider(k), () => { touches++; });
-        return !touches;
-      });
-      return free.map((b) => `${b.kind} ${b.id} at ${b.at.map((n) => n.toFixed(1))}`);
+    touches({ body }) {
+      let count = 0;
+      for (let k = 0; k < body.numColliders(); k++) {
+        const mine = body.collider(k);
+        world.contactPairsWith(mine, (other) => world.contactPair(mine, other, (manifold) => { count += manifold.numContacts(); }));
+      }
+      return count > 0;
     },
     restart() {
       world.free();
       world = R.World.restoreSnapshot(first.saved);
       list.length = 0;
+      dropped.clear();
       tick = 0;
     },
     dump() {

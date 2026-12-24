@@ -24,10 +24,10 @@ export function createFace(kit, b, side) {
   letters.r = other(letters.l);
   letters.b = other(letters.f);
 
-  const piece = (kind, [u0, u1, v0, v1, w0, w1], mass) => {
+  const piece = (kind, [u0, u1, v0, v1, w0, w1], mass, lay = null) => {
     const middle = at((u0 + u1) / 2, (v0 + v1) / 2, (w0 + w1) / 2);
     const size = [Math.abs(u1 - u0), Math.abs(v1 - v0), Math.abs(w1 - w0)];
-    const id = pieces.add({ kind, at: middle, size: nx ? [size[2], size[1], size[0]] : size, mass, building: b.id });
+    const id = pieces.add({ kind, at: middle, size: nx ? [size[2], size[1], size[0]] : size, mass, building: b.id, lay });
     return { piece: id, middle };
   };
   const box = (writer, u0, u1, v0, v1, w0, w1, faces = 'lrtdf') => {

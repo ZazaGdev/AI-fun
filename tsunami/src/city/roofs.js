@@ -1,5 +1,6 @@
 import { noise2, randomFrom, smooth } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
+import { slab } from './pieces.js';
 
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 const TILE_PAINT = [[0.36, 0.15, 0.085], [0.3, 0.13, 0.08], [0.4, 0.19, 0.11], [0.27, 0.15, 0.11]];
@@ -54,7 +55,8 @@ function pitched({ pieces, core }, b, style, home, cover) {
     const low = y0 - eaves * slope;
     const middle = at(side * edge / 2, (low + y0 + rise) / 2, (l0 + l1) / 2);
     const size = alongX ? [l1 - l0, rise + 0.3, edge] : [edge, rise + 0.3, l1 - l0];
-    core.set({ piece: pieces.add({ kind: 'roof', at: middle, size, mass: edge * (l1 - l0) * (cover === 'tiles' ? 55 : 14), building: b.id }), middle, color: paint.map((v) => v * (0.9 + random() * 0.2)), kind, shade: 1 });
+    const lay = slab(alongX ? [0, side] : [side, 0], slope, l1 - l0, edge, cover === 'tiles' ? 0.25 : 0.17);
+    core.set({ piece: pieces.add({ kind: 'roof', at: middle, size, mass: edge * (l1 - l0) * (cover === 'tiles' ? 55 : 14), building: b.id, lay }), middle, color: paint.map((v) => v * (0.9 + random() * 0.2)), kind, shade: 1 });
     const out = alongX ? [0, 1, side * slope] : [side * slope, 1, 0];
     const thick = cover === 'tiles' ? 0.13 : 0.05;
     const rows = b.detailed && cover === 'tiles' ? Math.round(edge / 0.33) : 1;

@@ -1,6 +1,7 @@
 import { KIND } from '../materials/solid.js';
 import { DEEP } from './facade.js';
 import { FLOOR } from './layout.js';
+import { slab } from './pieces.js';
 
 const AWNINGS = [[0.42, 0.07, 0.05], [0.07, 0.2, 0.15], [0.09, 0.17, 0.3], [0.55, 0.33, 0.09], [0.5, 0.47, 0.4], [0.3, 0.12, 0.1]];
 const pick = (list, random) => list[Math.floor(random() * list.length)];
@@ -71,7 +72,7 @@ export function shopFront(kit, face, { box: [u0, u1, v0, v1], seed, home, style,
 function awning(core, trim, face, [a, c, v], color, random) {
   const out = 1.15 + random() * 0.5;
   const drop = 0.5 + random() * 0.15;
-  const pen = { ...face.piece('awning', [a, c, v - drop, v, 0, out], 22), kind: KIND.cloth };
+  const pen = { ...face.piece('awning', [a, c, v - drop, v, 0, out], 22, slab([face.nx, face.nz], (drop - 0.18) / out, c - a, out, 0.16)), kind: KIND.cloth };
   const count = Math.max(4, Math.round((c - a) / 0.28));
   const striped = random() < 0.65;
   const sag = (s) => 0.03 * Math.sin(s * Math.PI);

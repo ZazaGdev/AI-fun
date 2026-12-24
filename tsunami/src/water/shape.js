@@ -103,7 +103,8 @@ export function createShape({ dress, chop, sea }) {
     const fields = texture(dress.fields, uv, 0).toVar();
     const at = carried(xz);
     const lod = (tile, pixels) => log2(cell.mul(pixels / tile)).max(0);
-    const eta = flow.x.toVar();
+    // Held near the plain reading, because the smooth one lifts the foot of a 5 m high front 1 m over the water before it.
+    const eta = mix(flow.x, min(flow.x, texture(dress.flow, uv, 0).x.add(0.6)), smoothstep(5, 45, xz.x)).toVar();
 
     const calm = calmOf(flow.y, fields).toVar();
     sea.textures.forEach((tile, k) => {
