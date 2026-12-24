@@ -19,12 +19,13 @@ function rollerShutter(core, face, [a, c, d, e], color, open) {
 }
 
 export function shopFront(kit, face, { box: [u0, u1, v0, v1], seed, home, style, b, index }) {
-  const { core, trim, printed, signs } = kit;
+  const { core, trim, printed, signs, pieces } = kit;
   const { random } = style;
   const [a, c, d, e] = [u0, u1, v0 - 0.02, v0 + 2.42];
   core.set({ ...home, color: style.base, shade: 1 });
   face.panel(core, [u0, u1, v0 - 0.02, v1], [a + 0.001, c - 0.001, d + 0.001, e], { back: true });
   const closed = seed < 0.28;
+  let leftPane = null;
   if (closed) rollerShutter(core, face, [a, c, d, e], pick([[0.32, 0.33, 0.33], [0.13, 0.2, 0.24], [0.35, 0.3, 0.22], [0.2, 0.24, 0.2]], random), 0);
   else {
     const low = seed < 0.62 ? d + 0.42 : d + 0.08;
@@ -38,13 +39,15 @@ export function shopFront(kit, face, { box: [u0, u1, v0, v1], seed, home, style,
     face.frame(core, [...front, low, e], { bars: parts - 1, w: -0.17, thick: 0.07, wide: 0.06, cross: 0.82 });
     for (let k = 0; k < parts; k++) {
       const wide = (front[1] - front[0]) / parts;
-      face.pane([front[0] + k * wide + 0.03, front[0] + (k + 1) * wide - 0.03, low + 0.03, e - 0.03], -0.14, { roomAt: [u0, u1, v0], see: true, seed: random(), mass: 25 });
+      const id = face.pane([front[0] + k * wide + 0.03, front[0] + (k + 1) * wide - 0.03, low + 0.03, e - 0.03], -0.14, { roomAt: [u0, u1, v0], see: true, seed: random(), mass: 25 });
+      if (!k && front[0] === a) leftPane = id;
     }
     if (split !== null) {
       const door = doorSide ? [split, c] : [a, split];
       core.set(pen);
       face.frame(core, [...door, d + 0.02, e], { bars: 0, w: -0.17, thick: 0.06, wide: 0.09, cross: 0.86 });
-      face.pane([door[0] + 0.08, door[1] - 0.08, d + 0.2, e - 0.05], -0.14, { roomAt: [u0, u1, v0], see: true, seed: random(), mass: 25 });
+      const id = face.pane([door[0] + 0.08, door[1] - 0.08, d + 0.2, e - 0.05], -0.14, { roomAt: [u0, u1, v0], see: true, seed: random(), mass: 25 });
+      if (door[0] === a) leftPane = id;
       core.set({ ...pen, kind: KIND.chrome, color: [0.5, 0.5, 0.48] });
       const hu = doorSide ? door[0] + 0.14 : door[1] - 0.14;
       core.tube([face.at(hu, d + 0.85, -0.05), face.at(hu, d + 1.3, -0.05)], 0.014, 6);
@@ -64,6 +67,7 @@ export function shopFront(kit, face, { box: [u0, u1, v0, v1], seed, home, style,
   printed.quad([[s0, e + 0.05], [s1, e + 0.05], [s1, e + 0.03 + tall], [s0, e + 0.03 + tall]].map(([u, v]) => face.at(u, v, 0.094)), [face.nx, 0, face.nz], null, signs.corners(name));
   if (random() < 0.5 && !closed) {
     const poster = signs.posters[Math.floor(random() * 8)];
+    printed.set({ piece: leftPane, middle: pieces.list[leftPane].at });
     printed.quad([[a + 0.12, d + 0.8], [a + 0.5, d + 0.8], [a + 0.5, d + 1.37], [a + 0.12, d + 1.37]].map(([u, v]) => face.at(u, v, -0.136)), [face.nx, 0, face.nz], null, signs.corners(poster));
   }
   if (random() < 0.62) awning(core, trim, face, [a - 0.1, c + 0.1, e - 0.02], pick(AWNINGS, random), random);

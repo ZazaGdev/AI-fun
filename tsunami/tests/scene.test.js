@@ -91,6 +91,50 @@ describe('city pieces', () => {
     }
   });
 
+  const cornersOf = (writer) => {
+    if (!writer.corners) return [];
+    const geometry = writer.geometry();
+    const [at, piece] = ['position', 'piece'].map((name) => geometry.getAttribute(name).array);
+    return Array.from(piece, (id, k) => ({ id, at: [at[k * 3], at[k * 3 + 1], at[k * 3 + 2]] }));
+  };
+  const cityOnce = () => {
+    const pieces = createPieces();
+    const { made, work } = writeBuildings(pieces, buildings, signs);
+    for (const one of work) one();
+    return { pieces, kits: made.map(({ kit }) => kit) };
+  };
+
+  it('has every flat roof on the frame of its building', () => {
+    const { pieces, kits } = cityOnce();
+    const roofs = new Map(buildings.map((b) => [b.id, new Set()]));
+    for (const kit of kits) {
+      for (const { id, at } of cornersOf(kit.core)) {
+        const piece = pieces.list[id];
+        const b = buildings[piece.building];
+        const [x, y, z] = at.map((v, k) => v + piece.at[k]);
+        const deck = b.ground + b.height - (b.family === 'block' ? 0.85 : 0.5);
+        const corner = [[b.x0, x], [b.x1, x], [b.z0, z], [b.z1, z]].filter(([edge, v]) => Math.abs(Math.abs(edge - v) - 0.2) < 1e-3).length === 2;
+        if (Math.abs(y - deck) < 1e-3 && corner) roofs.get(b.id).add(piece.kind);
+      }
+    }
+    const flat = buildings.filter((b) => b.family === 'block');
+    expect(flat.length).toBeGreaterThan(10);
+    for (const b of flat) expect(roofs.get(b.id).has('frame'), `building ${b.id} has no roof surface on its frame`).toBe(true);
+    for (const [id, kinds] of roofs) {
+      for (const kind of kinds) expect(kind, `the roof surface of building ${id} hangs on a ${kind} and goes with it: write it after core.set({ ...home, ... }) in flatRoof of src/city/roofs.js, because the pen keeps the piece that was set last`).toBe('frame');
+    }
+  });
+
+  it('writes nothing far outside the piece it belongs to', () => {
+    const { pieces, kits } = cityOnce();
+    const small = new Set(['furniture', 'sign', 'glass', 'shopfront', 'awning', 'tank', 'dish', 'door', 'railing']);
+    for (const kit of kits) for (const name of ['core', 'trim', 'glass', 'clear', 'printed']) for (const { id, at } of cornersOf(kit[name])) {
+      const { kind, size, building } = pieces.list[id];
+      const out = Math.max(...at.map((v, k) => Math.abs(v) - size[k] / 2));
+      if (small.has(kind) && out > 1) throw new Error(`Part of building ${building} is written ${out.toFixed(1)} m outside the ${kind} it belongs to and goes with it: set the piece again before writing it, because the pen in src/city keeps the piece that was set last.`);
+    }
+  });
+
   it('puts a piece somewhere, takes it away and brings it back', () => {
     const pieces = createPieces();
     const id = pieces.add({ kind: 'car', at: [1, 2, 3], size: [1, 1, 1], yaw: 0.5 });

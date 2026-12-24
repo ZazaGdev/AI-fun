@@ -106,7 +106,7 @@ function flatRoof(kit, b, style, home, faces) {
   const { random } = style;
   const top = b.ground + b.height;
   const deck = top - (b.family === 'block' ? 0.85 : 0.5);
-  core.set({ color: [0.4, 0.38, 0.35], kind: KIND.concrete, shade: 0.9 });
+  core.set({ ...home, color: [0.4, 0.38, 0.35], kind: KIND.concrete, shade: 0.9 });
   core.quad([[b.x0 + 0.2, deck, b.z0 + 0.2], [b.x1 - 0.2, deck, b.z0 + 0.2], [b.x1 - 0.2, deck, b.z1 - 0.2], [b.x0 + 0.2, deck, b.z1 - 0.2]], [0, 1, 0]);
   for (const { face } of faces) {
     core.set({ ...home, shade: 0.8 });
