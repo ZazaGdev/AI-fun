@@ -308,7 +308,7 @@ Interfaces for chunk 3:
   undoes it. The rubble is flat in the solver, and it has no visible geometry yet. (`src/water/fall.js`)
 - `city.pieces`: `list`, `of(building, kind)`, `place(id, at, turn, state)`, `where(id)`, `setState(id, GONE | BROKEN | WHOLE)`,
   `tint(id, color)`, `restart()`. Each entry has `size`, `mass`, `building` and `at` in the middle of the piece.
-- Kinds of a building: `frame`, `infill`, `glass`, `door`, `shopfront`, `shutter`, `railing`, `cooler`, `sign`, `cloth`, `roof`, `tank`,
+- Kinds of a building: `frame`, `infill`, `glass`, `door`, `shopfront`, `shutter`, `railing`, `cooler`, `sign`, `awning`, `cloth`, `roof`, `tank`,
   `dish`, `rooms`, `furniture`. A flat roof belongs to `frame`. Upper walls belong to `frame` too, also in timber houses.
 - Kinds of the street: `car`, `lamp`, `pole`, `wire`, `bin`, `bench`, `planter`, `bollard`, `fence`, `parasol`, `sunbed`, `scooter`, `rowboat`,
   `fishingBoat`, `road sign`, `sea wall`, `tree`, `palm`, `bush`, `plant`, `grass`. `BROKEN` changes only glass so far.
