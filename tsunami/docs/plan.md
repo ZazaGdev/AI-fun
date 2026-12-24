@@ -434,3 +434,30 @@ The owner asked for three things: the wall of the incoming wave flickers, parked
 4. Owed: `--start` passes but for its large window of 2560 x 1440. Other work kept the processor at 40 to 97 %, and there the picture
    scale fell to 0.85 or 0.72 in some runs and stayed 1 in others, on 556bbeb just as with the new drawing (45 to 72 and 76 pictures a
    second). Run it again on a quiet PC, with `--speed` and `--pace`.
+
+### The owner's second round (to build)
+
+The owner's words: "move up would be better, tumbling wall sounds good as well."
+
+5. Camera that moves up. When the flood is about to cover a ready viewpoint (keys 1 to 5, the buttons, the start) and the viewer
+   has not taken the camera, it rises smoothly to the view `above`, before the screen turns brown.
+   - "Taken" means a drag, a locked mouse that turned, or a flight key since the viewpoint was chosen. Then it never moves by itself.
+     Taking it in the middle of the rise hands it over at once, without a jump.
+   - It has to know before the water is there: look at the 2 m copy of the water around the viewpoint and on its sea side, not only
+     under the camera. No table of times per view, because the next change of the wave would break it.
+   - Straight up first, then over to `above`, through no house. About 3 to 4 s, soft at both ends.
+   - A viewpoint chosen while it is under water starts above the water there and rises from there, so the key does something and
+     nothing is brown. Pause stops no rise that has begun. Restart goes back to the viewpoint that the viewer chose.
+   - Viewpoints given by scripts as `{ from, to, fov }` never move by themselves.
+6. The front in the streets becomes a tumbling wall: steep, foaming, brown, pushing dirt, planks and rubbish ahead of it. It still
+   follows the water model and the houses, and it must not flicker.
+   - First in the solver: a front full of rubbish is held back at its foot, so it stands steeper than clean water. More friction
+     where a cell became wet a moment ago is honest and makes the front blunt.
+   - Then the drawing: what works in the bay (pattern laid on the wall, softened level, normals over a wider step, speed of the
+     front) ends at x = 32 m and has to go on in the streets, where the front runs in any direction and not only along x. Laying
+     the pattern along a turning direction jumps, so blend the two axes by the direction squared.
+   - No lip over dry ground: the foot of the wall touches the street.
+   - Rubbish travels in and just before the wall, spread over the width of the street, not as one box-shaped heap as now at the
+     promenade.
+   - Measured: height of the drawn water within 2 m behind its leading edge, in three streets, before and after; the share of
+     points that flicker, with a street camera of its own in `--flicker`.
