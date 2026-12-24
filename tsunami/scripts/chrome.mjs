@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { build, preview } from 'vite';
 
-export const PORT = 5200;
+export const PORT = Number(process.env.TSUNAMI_PORT ?? 5200);
 const PATIENCE = 90000;
 const CARD_FLAGS = ['--enable-unsafe-webgpu', '--force-high-performance-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--enable-webgpu-developer-features'];
 

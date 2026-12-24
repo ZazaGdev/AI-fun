@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-const address = { host: 'localhost', port: 5200, strictPort: true };
+const address = { host: 'localhost', port: Number(process.env.TSUNAMI_PORT ?? 5200), strictPort: true };
 
 export default defineConfig({
   server: address,

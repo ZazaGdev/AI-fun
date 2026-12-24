@@ -40,7 +40,7 @@ takes 10 to 18 seconds, then the event starts by itself.
     npm run check -- --speed=street
     npm run look -- <folder>      stills at fixed times and places, --only=flood,above for some of them
 
-The checks want an NVIDIA card and port 5200. Measure speed only while nothing else uses the card.
+The checks want an NVIDIA card and port 5200, or another one named in `TSUNAMI_PORT`. Measure speed only while nothing else uses the card.
 
 ## Sources
 
