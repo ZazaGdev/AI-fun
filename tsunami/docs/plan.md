@@ -478,6 +478,10 @@ The owner's words: "move up would be better, tumbling wall sounds good as well."
    - At 49 s from above, a straight line runs across the whole flood parallel to the shore, just on the sea side of the palms (sea wall).
    - At 79 s the wet mark on a pale house has a stair-stepped upper edge, in steps of a solver cell.
    - At the front some rubbish seems to hang in the air beside a lamp post (with 6b).
+   - Seen by the lead in the frames of the palms, 46.5 to 48.7 s: where the water hits a hut on the promenade, the spray stands for two
+     seconds as a box with straight upright sides and looks like a fire of straw. Wanted: a burst that opens like a fan, uneven, thrown
+     inland by the current, that falls back and leaves mist.
+   - Left from point 7: the crown of a palm in fast water stays a full round rosette. Its leaves have to stream out with the current.
 9. The front seen from the side and close by, in the sun, has to read as water. Now it looks like fur, straw or a heap of dry earth
    (`front-side`, and the owner's angle 3). From ahead and from above it is right and has to stay so.
    - Seen in the stills: fine hairs of light and dark run down the whole wall with the same strength everywhere, there is no calm wet
@@ -485,6 +489,9 @@ The owner's words: "move up would be better, tumbling wall sounds good as well."
    - Wanted: large and small beside each other. Smooth, wet, brown water with a clear shine in areas of half a metre to two metres, foam
      in round clumps and torn patches at the crest and the foot, wide streaks along the current on top. Contrast at the scale of
      centimetres only inside foam, and weak.
+   - The same for the wide flood behind the front, over beach and promenade from 46 to 50 s: it is one even light tan with small dark
+     dents everywhere and looks like a field of dry sand. Wanted: dark grey-brown water with long swells and a wet shine, and foam in
+     streaks, bands and torn nets with open water between them, more of it near things in the way and less further back.
    - Judged on stills from the side, from ahead, from above and at angle 3 (from [78, 4.9, 40] to [76, 4.6, 80], fov 58, at 46.9 s), each
      at full size and as a crop, and on six frames in a row. `--flicker` stays under its limits.
 
