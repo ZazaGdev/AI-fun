@@ -478,6 +478,17 @@ The owner's words: "move up would be better, tumbling wall sounds good as well."
    - At 49 s from above, a straight line runs across the whole flood parallel to the shore, just on the sea side of the palms (sea wall).
    - At 79 s the wet mark on a pale house has a stair-stepped upper edge, in steps of a solver cell.
    - At the front some rubbish seems to hang in the air beside a lamp post (with 6b).
+9. The front seen from the side and close by, in the sun, has to read as water. Now it looks like fur, straw or a heap of dry earth
+   (`front-side`, and the owner's angle 3). From ahead and from above it is right and has to stay so.
+   - Seen in the stills: fine hairs of light and dark run down the whole wall with the same strength everywhere, there is no calm wet
+     area for the eye to rest on, and nothing mirrors the sky.
+   - Wanted: large and small beside each other. Smooth, wet, brown water with a clear shine in areas of half a metre to two metres, foam
+     in round clumps and torn patches at the crest and the foot, wide streaks along the current on top. Contrast at the scale of
+     centimetres only inside foam, and weak.
+   - Judged on stills from the side, from ahead, from above and at angle 3 (from [78, 4.9, 40] to [76, 4.6, 80], fov 58, at 46.9 s), each
+     at full size and as a crop, and on six frames in a row. `--flicker` stays under its limits.
+
+Order: 7, then 8, then 9, each with its own commits and its state written below.
 
 State of the second round:
 
