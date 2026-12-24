@@ -692,3 +692,27 @@ State of the second round:
     softening gives the street front its shape and no longer keeps it from flickering.
   - On this code: `npm test` 52 of 52, `--event`, `--flicker`, `--camera` and `--pause` pass. `--trees`, `--fall` and `--solver` passed on
     6a9e031 and nothing that they look at has changed since.
+
+### Final numbers and look (786502b)
+
+- Speed, RTX 5070 Ti, on the evening of 2026-12-24 with other projects' heavy runs held back:
+  - `--speed=street`, 1920 x 1080, no frame limit: 145.8 pictures a second (calm 149, wave 147, flood 143, drain 146), 99 % under 20.0 ms,
+    picture scale 1. Pictures with a step of water, bodies and damage: 14.6 ms on average. 19 of 148,898 took over 33 ms, the longest 95 ms at 49.3 s.
+  - Without a frame limit the page draws so many pictures that the event runs at a fifth of its speed, so one viewpoint takes 17 minutes.
+    `--speed` was therefore not run at `beach` and `above`. Sampled there for 1.6 s each at 4, 38, 46 and 66 s: beach 145 to 185 a second,
+    99 % under 13.6 ms; above 132 to 170, 99 % under 15.1 ms. The drain was not sampled there.
+  - `--pace` at 60 pictures a second: 210 s of the event took 210.3 s, the slowest 10 s took 10.12 s. Another project drew on the card meanwhile.
+  - `--start` passes with its large window: 2560 x 1440, 70 a second in the flood, 12.0 s of the event in 12 s, picture scale 1.
+- Played on over 210 s to 214 s and started again with R: the clock runs, and after a restart all 17 buffers equal the first start.
+- Realism list, from 18 of the 42 stills, seen on contact sheets at half size:
+  1. Yes. Dark brown and opaque, foam in streaks and nets, boards and roofs in it. From high above it is nearly free of rubbish.
+  2. Yes: a breaking wall in the bay, a wall as high as the ground floor in the streets, with cars on it and wreckage before its foot.
+  3. Yes.
+  4. Mostly. At walls in calm flood the foam margin is thin.
+  5. Mostly. Side walls without windows are plain up close, and the last water after the drain is smooth over tens of metres.
+  6. Yes.
+  7. Yes at the front and at houses. In the standing flood boards lie rather evenly.
+  8. Yes, water mirrors houses and sky.
+  9. Tide marks, open ground floors, leaning palms and wreckage yes. The lower town still stands under shallow brown water at 210 s.
+  10. The bay wave, the front in a street, the shore after the drain and the flooded streets could pass at half size. What gives the
+      others away: clean car paint in the front, plain walls, and the soft middle of the wall from 2 to 5 m.
