@@ -461,3 +461,34 @@ The owner's words: "move up would be better, tumbling wall sounds good as well."
      promenade.
    - Measured: height of the drawn water within 2 m behind its leading edge, in three streets, before and after; the share of
      points that flicker, with a street camera of its own in `--flicker`.
+
+State of the second round:
+
+- Point 5: done. The deciding part is `src/camera/rise.js` (pure, `tests/camera.test.js`), `--camera` checks it on the page.
+  - The camera watches the edge of the water that is as high as itself, in four directions up to 28 m, and leaves when that edge
+    will be there within 1.2 s. By the speed of the edge and not of the water, because at x = 92 m water heaps up over the street
+    camera's height and stays there: judged by its speed, the camera left before the front came through the street.
+  - Untouched: beach leaves at 45.2 s (under water from 46.9 s), sea wall at 46.2 s (46.9 s), street at 50.5 s (57.5 s), after the
+    front has passed below it. Above and rooftop stay. These times are from before the friction of point 6.
+  - `--speed` and `--pace` give the viewpoints by their place, so their camera stays in the flood and old numbers compare.
+- Roofs: flat roofs of 11 buildings hung on a piece of ground floor furniture and vanished with it; posters hung on the shop
+  sign. Both fixed, two tests in `scene.test.js` name the building and the cause.
+- Point 6, the solver: done. Cells from x = 42 to 62 m on that became wet less than 0.4 s ago get up to 0.09 more friction
+  (`HELD` in `sim.js`, `held` in `solver.js`; the proof page does not use it).
+  - Drawn water within 2 m behind the leading edge, x = 88 to 130 m, before and after: street z = 0: 1.10 and 3.49 m; z = 60: 1.37
+    and 3.68 m; z = -60: 1.27 and 3.76 m (`t.drawn.frontIn`, mean over about 300 readings each).
+  - The front at z = 0 reaches x = 78, 100, 130 and 180 m at 47.1, 48.4, 50.1 and 53.5 s, before at 46.8, 47.8, 49.1 and 51.6 s.
+  - Shore road at its highest 7.23 m at 65 s (7.15 m before), 0.19 m left at 210 s (0.20 m). 12 houses fall, 8 lose their ground
+    floor. Drawn water at most 0.89 m over the solver.
+- Point 6, open: everything that is drawn. What the stills show with the new friction and without rubbish:
+  - The front is a real wall over the whole street, but its sides end like a block, with a gap between the water and the house walls
+    (in `drawn.js` the level is lowered near walls, `held` in `showFlow`, and `findJump` fades the front by `walls`).
+  - Its face is smooth with soft white patches, and from 5 m the mesh shows as pleats. Next: `wallOf` along both axes, blended by the
+    direction squared, running down the face as it rolls (in the bay it rises), lumps of 0.5 to 1.5 m, `soften` and wide normals
+    and the speed of the front (`paceOf`, `onFront`) also on land, darker brown and less white there.
+  - The overhang (`push` in `surface`, up to 1.5 m) still passes over dry ground: from 1 m beside it one looks under it.
+  - Rubbish piles up at the very edge as one dry heap of planks up to the height of a floor, because pieces run up to 1.3 times as fast
+    as the water. Idea: give each piece its own place 0 to 14 m behind the edge and hold it back there, let it roll in the wall, and
+    make it wet and dark.
+  - `front-street`, `front-side`, `front-rubbish`, `cars-float` and `shop-burst` in `spots.mjs` come 0.3 to 1 s later now.
+  - A street camera in `--flicker`, frame times, stills for the owner.
