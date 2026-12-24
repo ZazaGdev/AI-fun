@@ -518,6 +518,28 @@ State of the second round:
   - Frame times could not be judged: other work kept the processor at 82 to 89 %. Time on the card with a solver step, medians of two
     runs each, before and now: front 14.1 and 14.5, 14.0 and 16.1 ms; street 14.2 and 16.1, 15.3 and 17.0 ms; flood 14.9 and 16.0,
     14.8 and 15.5 ms. Measure again on a quiet PC against 14 ms.
-- Point 6b, open. With rubbish the wall is hidden behind one dry heap of planks up to the height of a floor.
-  - It piles up at the very edge, because pieces run up to 1.3 times as fast as the water. Idea: give each piece its own place 0 to 14 m
-    behind the edge and hold it back there, let it roll in the wall, and make it wet and dark.
+- Point 6b, the rubbish: built (`rubbish.js`).
+  - Each piece has a place of its own 0 to 14 m behind the edge (`LOAD`), most of them near the front. It looks up to 18 m ahead along the
+    current for the dry edge and runs a little slower or faster than the water until it is there. Before, all ran up to 1.3 times as fast.
+  - In the wall it rolls under and comes up again, pushed in against the normal of the drawn surface, so its middle is never over the
+    water. The old heap lay up to 0.75 m over it: that was the rubbish that hung in the air beside the lamp post.
+  - Pieces of the first places are drawn up to 2.6 m further ahead (`FOOT`), because the drawn foot runs ahead of the water of the solver.
+  - Wet and dark, fewer broken pieces of furniture, some of it starts on the beach and the promenade, less in the middle street.
+- Cars in the front: fixed (`float.js`, `bodies.js`).
+  - Cause: the current pushed 0.42 m above the centre of mass, as high as the air in the car lifts it, and rolled it over. Now it pushes
+    on the middle of the whole side (`sideOf`). Water faster than the limit of 13 m/s kept pulling at bodies held at that limit.
+  - Water thrown up at a house front, up to 15 m over the street, bore cars up to the roofs. Water that stands higher than on both sides
+    within 15 m lifts heavy things no more, from 5 m over the ground on (`HEAP`).
+  - From 46 to 60 s, before and after, 57 cars: over 60 degrees 16.3 and 4.5 % of the readings, cars that were ever so 44 and 12,
+    underside over the water at most 10.3 and 6.2 m (on a low roof; 1 of 100 readings over 6.2 and over 3.2 m). All 57 are carried off
+    in both. The slope of the water, the 2 m copy and the damping hardly mattered. `--event` allows 8 %.
+- Still open after 6b:
+  - `--event` fails in one part since these changes: "no body flung", a parasol at (64.8, 5.1, 36.8) reached 31.7 m/s at 50.9 s before
+    the cut to 13 (30 allowed). Cause not looked for, and the value before the changes was not measured. All its other parts pass, the
+    cars at 5.2 %, and so does `--pause`.
+  - The wall still looks like wet mud or rock in the shade, also with the rubbish. Not started: `shape.js`, `surface.js`.
+  - The hollow inside of the wall is seen from eye height, also at the promenade and for longer than 0.2 s, under a ceiling of water.
+    Idea, not tried: a small compute pass that walks from the camera back along the direction of the front, asks `shape.surface` for
+    the points drawn over the camera and writes one number that the last pass of `pipeline.js` reads in the same picture, instead of
+    `covered` from the late copy in `main.js`.
+  - Not run since: `--flicker`, frame times at the street and the flood, stills in full size of all six views.
