@@ -3,6 +3,8 @@ import { STEP } from '../event/script.js';
 import { GRID, RUBBLE } from '../ground/height.js';
 
 export const FALL_SECONDS = 1;
+// Between open ground at 0 and a wall at 255, so that one texture tells the friction and the drawing apart.
+export const HALL = 60;
 const WORK = 8;
 
 const cellsOf = (b, { dx, x0, z0 } = GRID) => [Math.round((b.x0 - x0) / dx), Math.round((b.x1 - x0) / dx), Math.round((b.z0 - z0) / dx), Math.round((b.z1 - z0) / dx)];
@@ -33,14 +35,19 @@ export function createFalls(renderer, { solver, buildings, ground, solid, solidA
     }
   };
 
+  function drop(id, to = null, seconds = FALL_SECONDS, left = 0) {
+    const b = buildings[id];
+    if (!b) throw new Error(`There is no building ${id}: use an id from __tsunami.buildings, which has ${buildings.length} entries.`);
+    const goal = to ?? b.ground + RUBBLE;
+    if (!Number.isFinite(goal) || goal > b.ground + b.height) throw new Error(`Building ${id} cannot fall to ${goal} m: give a height under its roof at ${(b.ground + b.height).toFixed(1)} m.`);
+    const before = falls.get(id);
+    if (!before || (before.left && !left)) falls.set(id, { b, from: before ? before.to : b.ground + b.height, to: goal, left,steps: Math.max(1, Math.round(seconds / STEP)), done: 0 });
+  }
+
   return {
-    drop(id, to = null, seconds = FALL_SECONDS) {
-      const b = buildings[id];
-      if (!b) throw new Error(`There is no building ${id}: use an id from __tsunami.buildings, which has ${buildings.length} entries.`);
-      const goal = to ?? b.ground + RUBBLE;
-      if (!Number.isFinite(goal) || goal > b.ground + b.height) throw new Error(`Building ${id} cannot fall to ${goal} m: give a height under its roof at ${(b.ground + b.height).toFixed(1)} m.`);
-      if (!falls.has(id)) falls.set(id, { b, from: b.ground + b.height, to: goal, steps: Math.max(1, Math.round(seconds / STEP)), done: 0 });
-    },
+    drop,
+    // The walls above stay drawn while the solver sees only the floor, because water runs through a torn-out ground floor.
+    open: (id) => drop(id, buildings[id].ground + 0.12, 2, HALL),
     fallen: (id) => { const f = falls.get(id); return f ? f.done / f.steps : 0; },
     step() {
       for (const f of falls.values()) {
@@ -52,7 +59,7 @@ export function createFalls(renderer, { solver, buildings, ground, solid, solidA
         renderer.compute(lower);
         if (f.done < f.steps) continue;
         // Only now, because a half fallen wall that no longer counts as solid reads as a step of the water.
-        write(f.b, f.to, 0);
+        write(f.b, f.to, f.left);
         solidAt.needsUpdate = true;
       }
     },

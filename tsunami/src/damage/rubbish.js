@@ -19,13 +19,23 @@ const plate = (points, thick) => (w) => {
   for (let k = 1; k < points.length - 1; k++) { w.triangle(top[0], top[k + 1], top[k]); w.triangle(low[0], low[k], low[k + 1]); }
   points.forEach(([x, z], k) => { const [a, b] = points[(k + 1) % points.length]; w.quad([[x, -thick, z], [a, -thick, b], [a, thick, b], [x, thick, z]], [x + a, 0, z + b]); });
 };
+function brokenFurniture(w) {
+  w.box([-0.5, -0.16, -0.2], [0.42, -0.135, 0.2]);
+  w.box([-0.5, -0.135, -0.2], [-0.475, 0.2, 0.17]);
+  w.box([0.02, -0.135, -0.2], [0.045, 0.13, 0.2]);
+  w.quad([[-0.475, -0.135, -0.2], [0.42, -0.135, -0.2], [0.26, 0.17, -0.2], [-0.475, 0.2, -0.2]], [0, 0, -1]);
+  w.quad([[-0.475, -0.135, -0.19], [0.42, -0.135, -0.19], [0.26, 0.17, -0.19], [-0.475, 0.2, -0.19]], [0, 0, 1]);
+  for (const [x, z] of [[-0.46, -0.17], [0.36, 0.16]]) w.box([x, -0.34, z], [x + 0.03, -0.16, z + 0.03]);
+}
+
 const SHAPES = [
-  { count: 8500, size: [0.22, 1.05], write: plate([[-0.5, -0.05], [0.44, -0.062], [0.5, 0.01], [0.41, 0.06], [-0.46, 0.056]], 0.014) },
-  { count: 5000, size: [0.12, 0.5], write: plate([[-0.5, -0.09], [0.1, -0.16], [0.5, -0.03], [0.2, 0.12], [-0.38, 0.15]], 0.02) },
-  { count: 8500, size: [0.25, 1.1], write: (w) => w.tube([[-0.5, 0, 0], [-0.1, 0.02, 0.03], [0.5, 0, -0.02]], [0.007, 0.011, 0.005], 4) },
-  { count: 6500, size: [0.05, 0.17], write: plate([[-0.5, 0], [-0.2, -0.3], [0.3, -0.24], [0.5, 0.05], [0.1, 0.32], [-0.3, 0.2]], 0.012) },
-  { count: 1500, size: [0.15, 0.6], write: plate([[-0.5, -0.3], [0.35, -0.34], [0.5, 0.2], [0.05, 0.36], [-0.42, 0.25]], 0.075) },
-  { count: 1500, size: [0.2, 0.3], write: (w) => w.lathe([0, -0.5, 0], [[0, 0], [0.13, 0.01], [0.14, 0.1], [0.14, 0.62], [0.05, 0.85], [0.05, 1], [0, 1]], 7) },
+  { count: 17000, size: [0.25, 2.3], write: plate([[-0.5, -0.05], [0.44, -0.062], [0.5, 0.01], [0.41, 0.06], [-0.46, 0.056]], 0.012) },
+  { count: 12000, size: [0.12, 0.75], write: plate([[-0.5, -0.09], [0.1, -0.16], [0.5, -0.03], [0.2, 0.12], [-0.38, 0.15]], 0.02) },
+  { count: 13000, size: [0.3, 1.5], write: (w) => w.tube([[-0.5, 0, 0], [-0.1, 0.02, 0.03], [0.5, 0, -0.02]], [0.007, 0.011, 0.005], 4) },
+  { count: 11000, size: [0.05, 0.22], write: plate([[-0.5, 0], [-0.2, -0.3], [0.3, -0.24], [0.5, 0.05], [0.1, 0.32], [-0.3, 0.2]], 0.012) },
+  { count: 3200, size: [0.12, 0.75], write: plate([[-0.5, -0.3], [0.35, -0.34], [0.5, 0.2], [0.05, 0.36], [-0.42, 0.25]], 0.06) },
+  { count: 1800, size: [0.2, 0.3], write: (w) => w.lathe([0, -0.5, 0], [[0, 0], [0.13, 0.01], [0.14, 0.1], [0.14, 0.62], [0.05, 0.85], [0.05, 1], [0, 1]], 7) },
+  { count: 1600, size: [0.5, 1.5], write: brokenFurniture },
   { count: 7000, size: [0.05, 0.26], write: plate([[-0.5, -0.2], [0.2, -0.42], [0.5, 0.1], [-0.1, 0.45]], 0.035), shard: true },
 ];
 const LOOSE = SHAPES.filter((s) => !s.shard).reduce((n, s) => n + s.count, 0);
@@ -36,9 +46,11 @@ export function rubbishHomes(buildings, count, seed = 71) {
   const out = new Float32Array(count * 4);
   const inWall = (x, z) => buildings.some((b) => x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3);
   for (let k = 0; k < count;) {
-    const x = 46 - 110 * Math.log(1 - random() * 0.86);
-    const near = random() < 0.4;
-    const z = near ? (Math.floor(random() * 5) - 2) * STREET_STEP + (random() - 0.5) * 9 : (random() - 0.5) * 300;
+    const x = 48 - 75 * Math.log(1 - random() * 0.93);
+    const near = random() < 0.68;
+    // Most of it starts in the streets and the more so in the middle one, because the front gathers what lies on its way.
+    const street = random() < 0.45 ? 0 : Math.floor(random() * 5) - 2;
+    const z = near ? street * STREET_STEP + (random() - 0.5) * 11 : (random() - 0.5) * 290;
     if (x > 280 || inWall(x, z)) continue;
     out.set([x, groundHeight(x, z), z, random()], k * 4);
     k++;
@@ -106,7 +118,7 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
         If(isShard.not().and(here.x.greaterThan(0.12)).and(fast.greaterThan(0.7)), () => { p.w.assign(AFLOAT); });
       }).Else(() => {
         const wander = vec2(sin(now.mul(1.7).add(base.w.mul(90))), cos(now.mul(1.3).add(base.w.mul(70)))).mul(fast.mul(0.09).add(0.03));
-        const goal = water.mul(seedOf(3).mul(0.14).add(0.97)).add(wander);
+        const goal = water.mul(seedOf(3).mul(0.3).add(1)).add(wander);
         v.xz.assign(mix(v.xz, goal, 0.12));
         const reach = v.xz.mul(STEP);
         const open = (xz) => cellAt(xz).w.lessThan(level.add(0.4));
@@ -142,8 +154,11 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
       const [a, b] = [shape.surface(p.xz.add(vec2(0.6, 0)), float(0.5)), shape.surface(p.xz.add(vec2(0, 0.6)), float(0.5))];
       up.assign(normalize(cross(b.sub(s), a.sub(s))));
       const ground = cellAt(p.xz).w;
-      at.assign(vec3(s.x, mix(max(s.y, ground), ground, sunk), s.z));
-      loose.assign(min(1, texture(sim.dress.fields, gridUv(p.xz), 0).w.mul(0.9).add(0.12)));
+      const churned = texture(sim.dress.fields, gridUv(p.xz), 0).toVar();
+      // The front carries its load in a layer several pieces deep, and on one surface they would all lie side by side.
+      const heap = smoothstep(0.05, 0.6, churned.w).mul(seedOf(8).pow(1.6)).mul(0.75).add(churned.z.mul(seedOf(9)).mul(0.1));
+      at.assign(vec3(s.x, mix(max(s.y, ground).add(heap), ground, sunk), s.z));
+      loose.assign(min(1, churned.w.mul(1.1).add(churned.z.mul(0.2)).add(0.1)));
     });
     const flying = p.w.greaterThan(2.5);
     const spin = select(flying, now.mul(seedOf(5).sub(0.5).mul(22)), p.x.mul(0.31).add(p.z.mul(0.23)).mul(one.sub(0.5).mul(2.4)));
@@ -187,11 +202,13 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
     if (k === 3) color = mix(mix(vec3(0.07, 0.085, 0.03), vec3(0.17, 0.11, 0.05), a), mix(vec3(0.42, 0.4, 0.35), vec3(0.12, 0.17, 0.22), a.mul(3).fract()), b.greaterThan(0.72).select(1, 0));
     if (k === 4) color = mix(vec3(0.5, 0.48, 0.42), vec3(0.24, 0.16, 0.11), b.greaterThan(0.4).select(1, 0)).mul(a.mul(0.5).add(0.6));
     if (k === 5) color = mix(vec3(0.42, 0.44, 0.42), mix(vec3(0.06, 0.16, 0.08), vec3(0.4, 0.1, 0.06), a.mul(5).fract()), b.greaterThan(0.6).select(1, 0));
+    if (k === 6) color = mix(vec3(0.24, 0.15, 0.09), mix(vec3(0.42, 0.4, 0.36), vec3(0.16, 0.24, 0.27), a.mul(4).fract()), b.greaterThan(0.55).select(1, 0));
     if (shard) {
       const is = (kind) => c.sub(kind * 4 + 1.5).abs().lessThan(1.2);
       color = select(is(0), vec3(0.2, 0.27, 0.25), select(is(1), wood, select(is(2), mix(vec3(0.27, 0.12, 0.07), vec3(0.35, 0.3, 0.24), b), vec3(0.4, 0.37, 0.32)))).mul(a.mul(0.5).add(0.7));
     }
-    material.colorNode = color.mul(0.72);
+    const muddy = varying(seed(9)).mul(0.6).add(0.15);
+    material.colorNode = mix(color, vec3(0.16, 0.125, 0.085), muddy).mul(0.66);
     material.roughnessNode = float(k === 5 || shard ? 0.25 : 0.55).add(a.mul(0.2));
     material.metalnessNode = float(0);
     const mesh = new Mesh(geometry, material);

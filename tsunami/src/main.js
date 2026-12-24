@@ -89,7 +89,7 @@ async function start() {
   const spray = createSpray(renderer, { sim, sky, environment: sky.environment, picture });
 
   const rubbish = createRubbish(renderer, { sim, shape, buildings, scene });
-  const damage = createDamage(RAPIER, { sim, city, buildings, rubbish, stir });
+  const damage = createDamage(RAPIER, { sim, city, buildings, rubbish, stir, spray });
 
   const drawn = createDrawnCheck(renderer, { shape, sim });
 

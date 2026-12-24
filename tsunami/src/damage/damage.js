@@ -11,6 +11,9 @@ const FREE = ['car', 'bin', 'bench', 'planter', 'parasol', 'sunbed', 'scooter', 
 const STANDS = ['lamp', 'pole', 'tree', 'palm'];
 const WALLS = ['infill', 'shopfront', 'door', 'glass'];
 const EVERY = 3;
+// More than one torn wall, because a ground floor with a single broken window still holds the water back.
+const TORN = 2;
+const SINKS = 2.2;
 
 const times = (q, p) => [q[3] * p[0] + q[0] * p[3] + q[1] * p[2] - q[2] * p[1], q[3] * p[1] - q[0] * p[2] + q[1] * p[3] + q[2] * p[0], q[3] * p[2] + q[0] * p[1] - q[1] * p[0] + q[2] * p[3], q[3] * p[3] - q[0] * p[0] - q[1] * p[1] - q[2] * p[2]];
 const spun = ([x, y, z, w], v) => {
@@ -19,16 +22,18 @@ const spun = ([x, y, z, w], v) => {
 };
 const about = ([x, y, z], angle) => [x * Math.sin(angle / 2), y * Math.sin(angle / 2), z * Math.sin(angle / 2), Math.cos(angle / 2)];
 
-export function createDamage(R, { sim, city, buildings, rubbish, stir }) {
+export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) {
   const { pieces, loose, indoor } = city;
   const water = createSampler(() => sim.copies.data);
   const { riders, front, parts } = sortParts(pieces, buildings);
-  const fixed = pieces.list.filter((p) => ((p.kind === 'infill' || p.kind === 'shopfront') && buildings[p.building]?.hall) || p.kind === 'sea wall' || p.kind === 'ramp wall')
+  const fixed = pieces.list.filter((p) => ((p.kind === 'infill' || p.kind === 'shopfront') && buildings[p.building]?.hall) || p.kind === 'sea wall' || p.kind === 'ramp wall' || p.kind === 'bollard')
     .concat(pieces.list.filter((p) => STANDS.includes(p.kind)).map((p) => ({ ...p, size: [0.3, p.size[1], 0.3] })));
   const bodies = createBodies(R, { buildings, fixed, water });
   const carried = new Set([...riders.values()].flat());
-  const watched = pieces.list.filter((p) => STRENGTH[p.kind] && (p.building < 0 || (buildings[p.building].detailed && p.at[1] < buildings[p.building].ground + 7)));
+  const watched = pieces.list.filter((p) => STRENGTH[p.kind] && (p.kind !== 'sea wall' || Math.abs(p.at[2]) < 150) && (p.building < 0 || (buildings[p.building].detailed && p.at[1] < buildings[p.building].ground + 7)));
   const wires = pieces.list.filter((p) => p.kind === 'wire');
+  // They come to lie while brown water stands over them, because nobody can then see them appear.
+  const heaps = pieces.list.filter((p) => p.kind === 'heap');
   const plants = pieces.list.filter((p) => p.kind === 'plant');
   const free = pieces.list.filter((p) => FREE.includes(p.kind));
 
@@ -113,7 +118,15 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir }) {
     release([pieces.list[id]], { kind, speed });
   }
 
-  function open(id) { const room = rooms.get(id); if (room) room.open++; }
+  function open(id, torn = 1) {
+    const room = rooms.get(id);
+    if (!room) return;
+    room.open += torn;
+    if (room.open < TORN || room.through) return;
+    room.through = true;
+    sim.openHall(id);
+    bodies.openHall(id);
+  }
 
   function breakPart(p, load) {
     const spot = front.get(p.id) ?? { x: p.at[0], z: p.at[2], nx: 0, nz: 0 };
@@ -124,7 +137,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir }) {
       pieces.setState(p.id, BROKEN);
       fate.set(p.id, 'broken');
       burstGlass(p, [u * 0.5 + inward[0] * 1.4, w * 0.5 + inward[1] * 1.4]);
-      open(p.building);
+      open(p.building, 0.34);
       return;
     }
     if (p.kind === 'lamp' || p.kind === 'pole') { lean(p, load, [u, w]); return; }
@@ -144,6 +157,18 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir }) {
         if (q.kind === 'glass') { burstGlass(q, [push[0], push[2]]); pieces.setState(id, GONE); fate.set(id, 'shards'); } else release([q], { kind: q.kind, speed: push });
       }
       bodies.dropWall(p.id);
+      pieces.setState(p.id, GONE);
+      fate.set(p.id, 'shards');
+      return;
+    }
+    if (p.kind === 'sea wall') {
+      spray.blast([p.at[0], 3, p.at[2]], [1, 1, p.size[2]], [Math.min(4, u), w], 0);
+      dust(DUST.pale, p.at, p.size, [u * 0.6, w * 0.6], 60, 2);
+      release([p], { kind: p.kind, speed: [Math.min(3.5, 1.2 + u * 0.35), 0.6, w * 0.3], spin: [0, 0, -0.9] });
+      return;
+    }
+    if (p.kind === 'furniture' && seeded(p.id, 11) < 0.55) {
+      dust(DUST.wood, p.at, p.size, [u, w], 12);
       pieces.setState(p.id, GONE);
       fate.set(p.id, 'shards');
       return;
@@ -179,14 +204,13 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir }) {
     const mine = parts.get(b.id).filter((p) => fate.get(p.id) !== 'body' && p.state !== GONE && stateOf(p.id) !== GONE);
     const flow = [u * 0.3, w * 0.3];
     const roofs = mine.filter((p) => p.kind === 'roof');
-    const alongX = b.x1 - b.x0 > b.z1 - b.z0;
     const middle = [(b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2];
-    const key = (p) => { const [side, along] = alongX ? [p.at[2] - middle[2], p.at[0] - b.x0] : [p.at[0] - middle[0], p.at[2] - b.z0]; return `${side > 0} ${Math.floor(along / Math.max(6, (alongX ? b.x1 - b.x0 : b.z1 - b.z0) / 2 + 0.2))}`; };
-    const halves = Map.groupBy(roofs, key);
     let k = 0;
-    for (const list of halves.values()) release(list, { kind: 'roof', speed: [flow[0], -0.4, flow[1]], spin: [(seeded(b.id, k++) - 0.5) * 0.7, 0, (seeded(b.id, k++) - 0.5) * 0.7] });
+    for (const p of roofs) release([p], { kind: 'roof', speed: [flow[0] * (0.6 + seeded(p.id, 12)), -0.4, flow[1] * (0.6 + seeded(p.id, 13))], spin: [(seeded(b.id, k++) - 0.5) * 0.9, 0, (seeded(b.id, k++) - 0.5) * 0.9] });
     for (const p of mine) {
       if (p.kind === 'roof' || carried.has(p.id) || fate.get(p.id) === 'body') continue;
+      if (p.kind === 'cover') { dust(DUST.brick, p.at, p.size, flow, 9); pieces.setState(p.id, GONE); fate.set(p.id, 'shards'); continue; }
+      if (p.kind === 'glass') { burstGlass(p, flow); pieces.setState(p.id, GONE); fate.set(p.id, 'shards'); continue; }
       const spot = front.get(p.id);
       if (p.kind === 'frame') { pieces.setState(p.id, GONE); fate.set(p.id, 'rubble'); continue; }
       if (p.kind === 'post' && seeded(p.id, 10) < 0.6) { dust(DUST.wood, p.at, p.size, flow, 14); pieces.setState(p.id, GONE); fate.set(p.id, 'shards'); continue; }
@@ -202,6 +226,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir }) {
       fromPool(['beam', 'plank', 'plank', 'sheet', 'wall'][n % 5], [b.x0 + r * spread[0], b.ground + 1.2 + t * (b.height - 1), b.z0 + s * spread[2]], t * 6.28, [flow[0], 0, flow[1]]);
     }
     const heart = [middle[0], b.ground + b.height * 0.6, middle[2]];
+    spray.blast(heart, [spread[0] + 2, b.height, spread[2] + 2], [u * 0.45, w * 0.45], 1);
     for (const kind of [DUST.wood, DUST.pale, DUST.brick]) dust(kind, heart, spread.map((v) => v * 0.95), [u * 0.4, w * 0.4], 300, 1.5);
   }
 
@@ -216,7 +241,10 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir }) {
     const foot = [(b.x0 + b.x1) / 2, b.ground, (b.z0 + b.z1) / 2];
     const rest = parts.get(b.id).filter((p) => !['body', 'shards'].includes(fate.get(p.id)) && stateOf(p.id) !== GONE);
     for (const p of rest) fate.set(p.id, fate.get(p.id) ?? 'settled');
-    moving.push({ foot, axis: [w / pace, 0, -u / pace], angle: 0, goal: 0.05 + 0.06 * seeded(b.id, 8), pace: 0.06, drop: 2.2 + 0.4 * seeded(b.id, 7), fallen: 0, list: offsets(rest, foot) });
+    bodies.dropShell(b.id);
+    bodies.addShell([b.x0, b.x1, b.ground - 1, b.ground + b.height - SINKS, b.z0, b.z1]);
+    spray.blast([foot[0], b.ground + 2.5, foot[2]], [b.x1 - b.x0 + 2, 3, b.z1 - b.z0 + 2], [u * 0.4, w * 0.4], 1);
+    moving.push({ foot, axis: [w / pace, 0, -u / pace], angle: 0, goal: 0.05 + 0.06 * seeded(b.id, 8), pace: 0.06, drop: SINKS + 0.4 * seeded(b.id, 7), fallen: 0, list: offsets(rest, foot) });
     dust(DUST.brick, [foot[0], b.ground + 3, foot[2]], [b.x1 - b.x0 + 1, 3, b.z1 - b.z0 + 1], [u * 0.3, w * 0.3], 380, 1);
   }
 
@@ -239,6 +267,17 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir }) {
     for (const b of buildings) {
       const room = rooms.get(b.id);
       if (!room?.open || (number + b.id) % 4) continue;
+      if (room.through) {
+        const here = water((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+        const floor = b.ground + 0.13;
+        room.level = Math.max(floor, Math.min(here ? here.level : floor, b.ground + 2.8));
+        const [plane, things] = indoor.of.get(b.id) ?? [];
+        if (plane === undefined) continue;
+        if (stateOf(plane) !== GONE) pieces.setState(plane, GONE);
+        const middle = [(b.x0 + b.x1) / 2, room.level, (b.z0 + b.z1) / 2];
+        if (stateOf(things) === GONE || Math.abs(pieces.where(things).at[1] - room.level) > 0.004) pieces.place(things, middle, [0, 0, 0, 1], WHOLE);
+        continue;
+      }
       let [sum, count] = [0, 0];
       for (const [x, z] of [[b.x0 - 1.5, (b.z0 + b.z1) / 2], [b.x1 + 1.5, (b.z0 + b.z1) / 2], [(b.x0 + b.x1) / 2, b.z0 - 1.5], [(b.x0 + b.x1) / 2, b.z1 + 1.5]]) { const w = water(x, z); if (w && w.depth > 0.1) { sum += w.level; count++; } }
       const goal = count ? sum / count : b.ground;
@@ -278,11 +317,23 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir }) {
         if (b.weak) collapse(b, time, flow);
         else settle(b, time, flow);
       }
+      if (number % EVERY === 0) for (const p of heaps) {
+        if (fate.has(p.id)) continue;
+        const here = water(p.at[0], p.at[2]);
+        if (!here || here.level < p.at[1] + p.size[1] / 2 + 0.45) continue;
+        pieces.setState(p.id, WHOLE);
+        fate.set(p.id, 'left behind');
+      }
       animate();
       fillRooms(number);
       bodies.step(time);
       for (const b of bodies.list) if (b.awake) for (const o of b.parts) {
         const by = spun(b.turn, o.by);
+        if (b.touched && b.wet > 0.25 && (b.muddy ?? 0) < 1) {
+          b.muddy = Math.min(1, (b.muddy ?? 0) + STEP / 9);
+          pieces.soil(o.id, b.muddy);
+          if (b.kind === 'car' && b.muddy > 0.2 && seeded(o.id, 31) < 0.6) pieces.setState(o.id, BROKEN);
+        }
         pieces.place(o.id, [b.at[0] + by[0], b.at[1] + by[1], b.at[2] + by[2]], times(b.turn, o.turn));
       }
       stir.next(bodies.list, water, number);

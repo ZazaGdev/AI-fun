@@ -54,12 +54,12 @@ export function createGlassMaterial(fields, pieces, sky, { clear = false, dark =
   const lean = hash(extra.w.add(0.05)).sub(0.5).mul(0.03);
   const bent = normalize(n.add(vec3(wobble.x.add(lean), wobble.y, wobble.x.add(lean)))).toVar();
   const smear = texture(fields.chop, vec2(extra.x.div(1.7), extra.y.div(3)).add(extra.w)).r.mul(0.5).add(0.5).saturate();
-  const got = weathered(fields, { p, n, color: vec3(0.32, 0.3, 0.26), rough: float(0.035).add(smear.mul(0.05)) });
+  const got = weathered(fields, { p, n, color: vec3(0.32, 0.3, 0.26), rough: float(0.035).add(smear.mul(0.05)), own: nodes });
   const cover = got.dirt.mul(smoothstep(0.1, 0.9, smear)).add(smear.mul(0.035)).saturate();
   const daylight = float(sky.skyLight * 0.6 + sky.sunLight * 0.03).mul(tint.b.mul(tint.b)).toVar();
   const eye = normalize(p.sub(cameraPosition)).toVar();
   const broken = nodes.state.lessThan(0.75);
-  const shards = Fn(() => {
+  const shards = dark ? texture(fields.chop, vec2(nodes.rest.z.add(nodes.rest.x), nodes.rest.y).div(4.7)).r.greaterThan(0.18) : Fn(() => {
     const spokes = abs(fract(extra.x.mul(3.1).add(sin(extra.y.mul(7)).mul(0.6))).sub(0.5)).mul(2);
     const edge = min(min(extra.x, extra.z.sub(extra.x)), min(extra.y.sub(0.9), float(2.3).sub(extra.y)));
     return edge.lessThan(spokes.mul(0.28));

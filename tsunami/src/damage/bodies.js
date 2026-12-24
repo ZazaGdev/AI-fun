@@ -73,6 +73,8 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
       return gone;
     },
     dropShell(id) { first.shells.get(id)?.forEach(drop); },
+    openHall(id) { first.shells.get(id)?.slice(1).forEach(drop); },
+    addShell([x0, x1, y0, y1, z0, z1]) { world.createCollider(R.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2).setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).setCollisionGroups(GROUPS.fixed).setFriction(0.6)); },
     dropWall(id) { if (first.walls.has(id)) drop(first.walls.get(id)); },
     add({ kind, id, at, turn = [0, 0, 0, 1], size, mass, parts = null, speed = [0, 0, 0], spin = [0, 0, 0], asleep = false, seed = id }) {
       const weight = Math.max(2, mass);
@@ -88,7 +90,7 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
         world.createCollider(desc, body);
       });
       const made = {
-        kind, id, body, parts, size: waterBox[kind] ?? size.map((s) => Math.max(0.05, s)), mass: weight, full: FULL[kind] ?? 0.4, low: floorOf[kind] ?? 0, middle,
+        kind, id, body, parts, size: waterBox[kind] ?? size.map((s) => Math.max(0.05, s)), mass: weight, full: kind === 'parasol' && seeded(seed, 6) < 0.8 ? 0.001 : FULL[kind] ?? 0.4, low: floorOf[kind] ?? 0, middle,
         at: [...at], turn: [...turn], speed: [...speed], spin: [...spin], fill: 0, fillTime: 20 + 40 * seeded(seed, 2), sinks: seeded(seed, 3) < 0.35, awake: !asleep, touched: false, born: list.length, soaked: 0,
       };
       list.push(made);

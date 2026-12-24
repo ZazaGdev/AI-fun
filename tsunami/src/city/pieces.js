@@ -16,6 +16,7 @@ export function createPieces() {
   const drawn = new Float32Array(MOST_PIECES * 8);
   let touched = new Set();
   let moving = new Set();
+  const soiled = new Set();
 
   const write = (id, [x, y, z], [a, b, c, d], state) => {
     now.array.set([x, y, z, state, a, b, c, d], id * 8);
@@ -34,13 +35,22 @@ export function createPieces() {
       const quaternion = turn ?? [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
       list.push({ id, kind, at, size, mass, building, turn: quaternion, state, group: null });
       for (const buffer of [now, before]) buffer.array.set([...at, state, ...quaternion], id * 8);
-      rest.array.set([...at, state, 1, 1, 1, 1], id * 8);
+      rest.array.set([...at, state, 1, 1, 1, 0], id * 8);
       drawn.set([...at, state, ...quaternion], id * 8);
       return id;
     },
     tint(id, color) {
       known(id).tint = color;
       rest.array.set(color, id * 8 + 4);
+    },
+    // Kept with the piece, because a car that drifts off takes its mud along and leaves the tide mark of its street behind.
+    soil(id, amount) {
+      const k = id * 8 + 7;
+      if (Math.abs(rest.array[k] - amount) < 0.02) return;
+      rest.array[k] = amount;
+      rest.addUpdateRange(k, 1);
+      rest.needsUpdate = true;
+      if (amount) soiled.add(id);
     },
     of: (building, kind) => list.filter((p) => p.building === building && (!kind || p.kind === kind)),
     place(id, at, turn, state = now.array[id * 8 + 3]) {
@@ -54,6 +64,8 @@ export function createPieces() {
       touched.add(id);
     },
     restart() {
+      for (const id of soiled) this.soil(id, 0);
+      soiled.clear();
       for (const p of list) {
         const k = p.id * 8;
         if ([...p.at, p.state, ...p.turn].every((v, i) => Math.fround(v) === now.array[k + i])) continue;
@@ -83,6 +95,7 @@ export function createPieces() {
       return {
         state: varying(from.w), root: from.xyz, rest: varying(positionGeometry.add(base.xyz)),
         seed: varying(base.xyz.dot(vec3(0.371, 0.713, 0.527)).fract()),
+        soil: varying(restAt.element(id.add(1)).w),
         tint: varying(restAt.element(id.add(1)).xyz), turned: (v) => turned(v, turn),
         normal: varying(turned(normalize(attribute('normal', 'vec4').xyz), turn)),
         shade: varying(attribute('normal', 'vec4').w),

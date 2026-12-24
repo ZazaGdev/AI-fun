@@ -30,6 +30,7 @@ export function propPlaces(buildings, seed = 21) {
       else if (draw < 0.85 && free(x, z)) put('planter', x, z - side * 0.55, 0);
     }
     for (const side of [-1, 1]) for (const x of [82.2, 83.6]) put('bollard', x, street + side * (STREET_HALF + 0.35));
+    for (const z of [-3, -1.5, 0, 1.5, 3]) put('bollard', 67.5, street + z);
   }
   for (let z = -120; z < 120; z += 3) if (Math.abs(((z + 1.5 + 30) % 60) - 30) > 5.4) put('fence', WALL_X + 0.17, z + 1.5, 0, { up: 0.17 });
   for (let z = -108; z < 112; z += 13) if (free(66, z + 5)) put('bench', 61.9, z + 5, Math.PI / 2 * 3 + Math.PI);

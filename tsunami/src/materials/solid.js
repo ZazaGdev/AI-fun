@@ -96,7 +96,7 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   const dusty = smoothstep(0.55, 1, n.y).mul(isGloss.mul(0.1).add(b.w.mul(0.1)));
   color = mix(color, vec3(0.3, 0.27, 0.22), dusty.min(0.3)).toVar();
 
-  const got = weathered(fields, { p, n, color, rough, hold: 1 });
+  const got = weathered(fields, { p, n, color, rough, hold: 1, own: nodes });
   const upright = mix(vec3(slope.x, slope.y.negate(), 0), vec3(0, slope.y.negate(), slope.x), sideX);
   const bump = mix(upright, mix(vec3(slope.x, 0, slope.y), vec3(slope.y, 0, slope.x), swap), level);
   const away = p.sub(cameraPosition).length();

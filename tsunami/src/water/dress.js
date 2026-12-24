@@ -78,9 +78,9 @@ export function createDress(renderer, solver, solid, bodies) {
     textureStore(carryNext, cellAt, kept(select(vec4(fresh.xx, fresh.yy).greaterThan(0.5), moved, vec4(0)))).toWriteOnly();
 
     const was = textureLoad(marks, ivec2(i, j)).toVar();
-    // Rises over about half a second, because a splash of one moment leaves no tide mark.
+    // Rises over about two seconds, because a splash of one moment leaves no tide mark.
     const reached = max(was.x, level.sub(1.2));
-    const highest = select(h.greaterThan(0.08).and(level.greaterThan(was.x)), mix(reached, level, STEP / 0.5), was.x);
+    const highest = select(h.greaterThan(0.08).and(level.greaterThan(was.x)), mix(reached, level, STEP / 2), was.x);
     const wetness = select(h.greaterThan(0.015), 1, was.y.mul(Math.exp(-STEP / 38)));
     const silt = was.z.add(select(wet, old.y.mul(STEP).mul(0.035).mul(smoothstep(4, 0.5, speed)), 0)).min(1);
     const scum = max(was.w.mul(Math.exp(-STEP / 25)), select(h.lessThan(0.12).and(wet), old.x, 0));

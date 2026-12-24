@@ -67,19 +67,25 @@ export function createGroundMaterial(library, dress, chop) {
     all = blend(all, mud, land);
     all.color = mix(all.color, mix(mix(vec3(0.12, 0.125, 0.055), vec3(0.2, 0.175, 0.095), wide), vec3(0.052, 0.066, 0.028).mul(fine.mul(0.35).add(1)), kind.z), land.mul(0.9));
     const silt = flooded.mul(smoothstep(0, 1, p.x.div(20))).mul(smoothstep(0.02, 0.3, marks.z.add(fine.mul(0.06)))).toVar();
-    all = blend(all, mud, silt.mul(0.85));
-    all.color = mix(all.color, MUD_COLOR.mul(1.5), silt.mul(0.5));
+    const lines = texture(chop, vec2(uv.x.div(17), uv.y.add(sin(uv.x.div(6)).mul(0.5)).div(1.35))).r.toVar();
+    const drift = smoothstep(-0.35, 0.65, lines.mul(0.6).add(texture(chop, uv.div(6.7).add(0.17)).a.mul(0.7))).toVar();
+    all = blend(all, mud, silt.mul(mix(0.68, 0.97, drift)));
+    all.color = mix(all.color, MUD_COLOR.mul(mix(1.25, 2.1, drift)).mul(lines.mul(0.16).add(1)), silt.mul(mix(0.5, 0.85, drift)));
 
-    const puddle = wetNow.mul(smoothstep(0.35, 0.95, wide.mul(0.7).add(wetNow.mul(0.75)).sub(fine.mul(0.1)))).mul(city)
+    const puddle = smoothstep(0.3, 0.8, wetNow).mul(smoothstep(0.62, 0.7, wide.add(fine.mul(0.05)).sub(drift.mul(0.12)))).mul(city)
       .add(seaBed.mul(smoothstep(0.15, 0.7, wide.sub(fine.mul(0.25)).add(cos(groove.mul(6.283)).mul(0.03)).sub(sin(comb.mul(6.283)).mul(ribs).mul(0.09)))).mul(0.85)).saturate().toVar();
     const flat = puddle.mul(0.85);
-    const rough = mix(mix(all.rough, all.rough.mul(0.5).min(0.42), wet), 0.07, puddle);
-    const normal = normalize(varying(normalLocal).add(vec3(all.slope.x, 0, all.slope.y).mul(float(1).sub(flat)).mul(0.9)));
+    const film = wet.mul(city).mul(float(1).sub(puddle)).toVar();
+    const rough = mix(mix(all.rough, mix(all.rough.mul(0.5).min(0.42), float(0.62), city), wet), 0.07, puddle);
+    const normal = normalize(varying(normalLocal).add(vec3(all.slope.x, 0, all.slope.y).mul(float(1).sub(flat)).mul(mix(0.9, 0.4, film))));
     return {
       color: soak(all.color, wet).mul(mix(1, all.ao, 0.7)), rough, normal,
+      // Because at flat angles every bump mirrors the bright sky, while in real silt the grains behind it stand in the way.
+      shade: mix(1, 0.3, film),
     };
   };
-  const { color, rough, normal } = parts();
+  const { color, rough, normal, shade } = parts();
+  material.aoNode = shade;
   material.colorNode = color;
   material.roughnessNode = rough;
   material.metalnessNode = float(0);

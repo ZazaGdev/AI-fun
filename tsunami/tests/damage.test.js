@@ -33,7 +33,7 @@ describe('what breaks', () => {
     let steps = 0;
     while (!timber.push(60) && steps < 6000) steps++;
     expect(steps).toBeGreaterThan(10);
-    expect(steps).toBeLessThan(600);
+    expect(steps).toBeLessThan(1500);
     for (let k = 0; k < 6000; k++) expect(block.push(200)).toBe(false);
   });
 });

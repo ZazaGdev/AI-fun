@@ -8,7 +8,7 @@ import { CHOP_TILE, brokenAt, gridUv } from './shape.js';
 
 const CLEAR = vec3(0.44, 0.1, 0.08);
 const CLEAR_BODY = vec3(0.021, 0.064, 0.061);
-const FLOOD_BODY = vec3(0.138, 0.11, 0.078);
+const FLOOD_BODY = vec3(0.074, 0.057, 0.039);
 const FLOOD_DIM = vec3(52, 60, 72);
 const FOAM_CLEAN = vec3(0.62, 0.645, 0.65);
 const FOAM_DIRTY = vec3(0.41, 0.35, 0.268);
@@ -64,7 +64,10 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   let slope = vec2(0);
   sea.textures.forEach((tile, k) => { slope = slope.add(texture(tile, here.div(sea.sizes[k])).yz.mul(calm).mul(k ? 1 : 0.6)); });
   const ripple = texture(sea.textures[1], here.div(4.9).add(0.37)).yz.mul(calm.mul(0.4).add(0.12).add(land.mul(0.13)).add(rough.mul(0.9))).mul(smoothstep(70, 8, away));
-  slope = slope.add(ripple);
+  slope = slope.add(ripple).mul(mix(1, smoothstep(0, 0.45, flow.y).mul(0.9).add(0.1), land));
+  // A film of a few millimetres is wet ground and not water: drawn as water it mirrors the sky like foil.
+  const film = mix(1, smoothstep(0.015, 0.06, flow.y), land).toVar();
+  const resting = land.mul(max(smoothstep(1.9, 0.4, speed), smoothstep(1.3, 0.5, flow.y).mul(float(1).sub(fields.w)))).toVar();
   const chopSlope = (tile, height, shift) => shape.along(chop, at, tile, null, shift).yz.mul(height / tile).mul(at.trust);
   const wild = rough.add(breaking.mul(brokenAt(here).mul(0.3).add(0.05))).toVar();
   slope = slope.add(chopSlope(CHOP_TILE, 1, vec2(0)).mul(wild).mul(0.5));
@@ -86,7 +89,8 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const whole = max(mix(lying.add(spotted.mul(lying)), min(lying, 0.5).add(spotted.mul(1.35).mul(lying.mul(1.3).min(1))), land), touching.mul(0.56).add(touching.mul(spotted))).saturate().toVar();
   const holes = float(1).sub(land).mul(smoothstep(12, 60, away)).mul(breaking).toVar();
   const heaps = clumps.mul(0.45).add(tufts.mul(0.55)).add(shape.along(chop, at, 3.1, null, climb).a.mul(0.35)).toVar();
-  const amount = whole.mul(mix(1, smoothstep(-0.55, 0.35, heaps), holes.mul(0.8))).toVar();
+  const seam = smoothstep(0.09, 0, clumps.add(tufts.mul(0.35)).abs()).mul(resting).mul(smoothstep(0.1, 0.3, flow.y));
+  const amount = whole.mul(mix(1, smoothstep(-0.55, 0.35, heaps), holes.mul(0.8))).max(seam.mul(0.42)).toVar();
   const close = smoothstep(45, 4, away).mul(0.42).toVar();
   const pattern = mix(spotted.add(0.5), mix(lace.x, laceFine.x, close), at.trust.mul(0.8).add(0.2)).toVar();
   const line = float(1).sub(amount).mul(0.86).add(0.05);
@@ -104,7 +108,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
 
   const speckle = mix(0.5, grain, smoothstep(60, 8, away));
   const hollow = mix(0.66, 1.05, smoothstep(0.15, 0.85, pattern.mul(0.55).add(laceFine.y.mul(0.2)).add(speckle.mul(0.35)))).mul(mix(1, smoothstep(-0.8, 0.6, heaps).mul(0.62).add(0.38), holes)).toVar();
-  const extinctionOf = () => mix(CLEAR, FLOOD_DIM, mud).add(fields.z.mul(1.2));
+  const extinctionOf = () => mix(CLEAR, FLOOD_DIM.mul(mix(1, 0.35, resting)), mud).add(fields.z.mul(1.2));
 
   const lit = Fn(() => {
     const cosine = max(0.03, dot(eye, normal)).toVar();
@@ -148,7 +152,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     });
 
     const around = pmremTexture(environment, normal, float(1)).mul(AMBIENT).toVar();
-    const body = mix(CLEAR_BODY, FLOOD_BODY.mul(mix(0.72, 1.12, clumps.mul(0.5).add(0.5).saturate())), mud).toVar();
+    const body = mix(CLEAR_BODY, FLOOD_BODY.mul(mix(mix(0.72, 0.5, resting), 1.12, clumps.mul(0.42).add(tufts.mul(0.2)).add(0.5).saturate())), mud).toVar();
     const froth = mix(FOAM_CLEAN, FOAM_DIRTY, mud.mul(0.85)).mul(hollow);
     const covered = cover.mul(edge).toVar();
     const albedo = mix(body.mul(float(1).sub(passing)), froth, covered);
@@ -173,6 +177,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   material.emissiveNode = lit();
   material.roughnessNode = max(roughness, 0.09);
   material.metalnessNode = float(0);
+  material.opacityNode = film;
   material.normalNode = transformNormalToView(normal);
 
   const drift = vec3(flow.z, 0, flow.w).mul(passed).mul(smoothstep(0.05, 0.3, wild));

@@ -1,6 +1,6 @@
-import { InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, StorageBufferAttribute } from 'three/webgpu';
+import { InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, StorageBufferAttribute, Vector4 } from 'three/webgpu';
 import {
-  Discard, Fn, If, atomicAdd, atomicLoad, atomicStore, cameraPosition, cross, dot, exp, float, globalId, hash, instanceIndex, int, length, max, mix, normalize, pmremTexture, screenUV, select, sin, smoothstep, sqrt, storage, texture, textureLoad, uint, uniform, uv, varying, vec2, vec3, vec4,
+  Discard, Fn, If, atomicAdd, atomicLoad, atomicStore, cameraPosition, cross, dot, exp, float, globalId, hash, instanceIndex, int, ivec2, length, max, mix, normalize, pmremTexture, screenUV, select, sin, smoothstep, sqrt, storage, texture, textureLoad, uint, uniform, uniformArray, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { STEP } from '../event/script.js';
 import { GRID } from '../ground/height.js';
@@ -12,9 +12,15 @@ const SOURCES = 8192;
 const WIND = [2.6, 0, 0.7];
 // Every fourth drop is a soft puff, because thrown water is seen as mist from further off and as drops from near.
 const PUFF = 4;
+const BLASTS = 8;
+const BLAST_SECONDS = 1.3;
 
 export function createSpray(renderer, { sim, sky, environment, picture }) {
   const { jump, fields, flow } = sim.dress;
+  const { state } = sim.solver;
+  const blasts = [0, 1].map(() => uniformArray(Array.from({ length: BLASTS }, () => new Vector4()), 'vec4'));
+  const blowing = uniform(0, 'uint');
+  let going = [];
   const values = (count) => new StorageBufferAttribute(new Float32Array(count * 4), 4);
   const [places, motions] = [values(COUNT), values(COUNT)];
   const place = storage(places, 'vec4', COUNT);
@@ -46,6 +52,28 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
         source.element(k.mul(2).add(1)).assign(vec4(here.zw.div(amount), wild.y, amount));
       });
     });
+    const heading = moving.zw.div(max(length(moving.zw), 0.01)).toVar();
+    const pace = length(moving.zw).toVar();
+    If(pace.greaterThan(2.6).and(moving.y.greaterThan(0.35)), () => {
+      const cellAt = (metres) => {
+        const [a, b] = [0, 1].map((k) => [i, j][k].mul(2).add([heading.x, heading.y][k].mul(metres / GRID.dx).round().toInt()));
+        return state.element(b.clamp(0, GRID.nz - 1).mul(GRID.nx).add(a.clamp(0, GRID.nx - 1)));
+      };
+      const ahead = cellAt(1.5).toVar();
+      const own = moving.x.sub(moving.y);
+      const wall = textureLoad(sim.solidAt, ivec2(i.mul(2).add(heading.x.mul(3).round().toInt()), j.mul(2).add(heading.y.mul(3).round().toInt()))).x.toVar();
+      // Walls above a torn-out ground floor count too, because the solver knows nothing of them and water still hits them.
+      const strikes = wall.greaterThan(0.5).or(wall.greaterThan(0.1).and(moving.y.greaterThan(1.3)));
+      // Only while the step stands out of the water, because the sea wall throws it up at the first blow and never again.
+      const hits = ahead.w.sub(own).greaterThan(0.75).and(ahead.x.add(ahead.w).greaterThan(moving.x.sub(0.35))).and(ahead.x.lessThan(0.7));
+      If(hits.or(strikes).and(chance.lessThan(pace.sub(2.4).mul(0.16))), () => {
+        const k = atomicAdd(found.element(0), uint(1));
+        If(k.lessThan(uint(SOURCES)), () => {
+          source.element(k.mul(2)).assign(vec4(vec3(x, moving.x, z).add(vec3(heading.x, 0, heading.y).mul(0.7)), pace.negate()));
+          source.element(k.mul(2).add(1)).assign(vec4(heading, wild.y, 1));
+        });
+      });
+    });
   })().compute([Math.ceil(nx / 8), Math.ceil(nz / 8)], [8, 8]);
 
   const move = Fn(() => {
@@ -66,10 +94,26 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
       motion.element(instanceIndex).assign(v);
     }).Else(() => {
       const pick = uint(random(1).mul(SOURCES));
-      If(pick.lessThan(atomicLoad(found.element(0))).and(random(2).lessThan(0.5)), () => {
+      const mine = uint(random(11).mul(BLASTS));
+      If(mine.lessThan(blowing).and(random(12).lessThan(0.05)), () => {
+        const a = blasts[0].element(mine).toVar();
+        const b = blasts[1].element(mine).toVar();
+        const r = (k) => random(k).sub(0.5);
+        place.element(instanceIndex).assign(vec4(a.x.add(r(13).mul(a.w)), a.y.add(r(14).mul(b.w)), a.z.add(r(15).mul(b.z)), 1));
+        motion.element(instanceIndex).assign(vec4(b.x.add(r(16).mul(5)), random(17).pow(2).mul(select(soft, float(4), 9)).add(0.5), b.y.add(r(18).mul(5)), select(soft, random(19).mul(3).add(2.2), random(19).mul(1.2).add(0.6))));
+      }).ElseIf(pick.lessThan(atomicLoad(found.element(0))).and(random(2).lessThan(0.5)), () => {
         const a = source.element(pick.mul(2)).toVar();
         const b = source.element(pick.mul(2).add(1)).toVar();
-        const tall = a.w;
+        const tall = a.w.abs();
+        If(a.w.lessThan(0), () => {
+          const side = vec2(b.y.negate(), b.x);
+          const at = a.xz.add(side.mul(random(4).sub(0.5).mul(1.3)));
+          const up = tall.mul(random(6).pow(1.7).mul(1.35).add(0.35)).min(15);
+          const back = random(7).mul(1.9).add(0.3).negate();
+          const wild = random(8).sub(0.5).mul(tall.mul(0.85));
+          place.element(instanceIndex).assign(vec4(at.x, a.y.add(random(5).sub(0.3).mul(0.7)), at.y, 1));
+          motion.element(instanceIndex).assign(vec4(b.x.mul(back).add(side.x.mul(wild)), up, b.y.mul(back).add(side.y.mul(wild)), select(soft, random(9).mul(1.2).add(1.1), random(9).mul(1).add(0.8))));
+        }).Else(() => {
         // In the bay the wave outruns the spray torn from its crest, so the spray trails behind it as a curtain.
         const torn = smoothstep(25, -15, a.x).mul(random(10).lessThan(0.7).select(1, 0)).toVar();
         const run = sqrt(tall.mul(9.81)).mul(mix(1.15, 0.5, torn)).add(1);
@@ -81,6 +125,7 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
         const wild = random(8).sub(0.5).mul(3.2);
         place.element(instanceIndex).assign(vec4(at.x, a.y.add(random(5).sub(0.45).mul(tall).mul(0.35).mul(float(1).sub(torn.mul(0.7)))), at.y, 1));
         motion.element(instanceIndex).assign(vec4(b.x.mul(run).mul(burst).add(side.x.mul(wild)), throwUp, b.y.mul(run).mul(burst).add(side.y.mul(wild)), select(soft, random(9).mul(1.8).add(1), random(9).mul(0.9).add(0.45))));
+        });
       });
     });
   })().compute(COUNT);
@@ -142,10 +187,21 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
 
   return {
     attributes: { places, motions },
+    blast(at, spread, [u, w]) {
+      going.push({ left: BLAST_SECONDS, values: [[...at, spread[0]], [u, w, spread[2], spread[1]]] });
+      if (going.length > BLASTS) going.shift();
+    },
     step(_, steps) {
       step.value = steps % 100000;
+      going.forEach(({ values: both }, i) => both.forEach((v, k) => blasts[k].array[i].set(...v)));
+      blowing.value = going.length;
+      for (const one of going) one.left -= STEP;
+      going = going.filter((one) => one.left > 0);
       renderer.compute([clear, gather, move]);
     },
-    restart: () => renderer.compute(wipe),
+    restart() {
+      going = [];
+      renderer.compute(wipe);
+    },
   };
 }

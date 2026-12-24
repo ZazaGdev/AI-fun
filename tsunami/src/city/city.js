@@ -9,7 +9,7 @@ import { createFar } from './far.js';
 import { createPlants } from './plants.js';
 import { createStreet } from './street.js';
 import { createIndoor } from './indoor.js';
-import { createLoose } from './rubble.js';
+import { addHeaps, createLoose } from './rubble.js';
 import { createSignMaterial, createSigns } from './signs.js';
 import { createWriter, pieceList } from './writer.js';
 
@@ -100,6 +100,7 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
   const { places } = createStreet(tools);
   const plants = createPlants(tools, { sky, places });
   const loose = createLoose(tools);
+  show(addHeaps(pieces, buildings), materials.solid);
   const indoor = createIndoor(tools);
   await createFar(tools, say);
   for (const herd of herds) {
