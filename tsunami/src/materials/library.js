@@ -2,8 +2,9 @@ import { DataArrayTexture, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, R
 import { Fn, int, mix, smoothstep, texture, vec2, vec3 } from 'three/tsl';
 
 // All sets sit in three texture arrays, because one shader may hold only 16 samplers and the ground alone needs six sets.
-export const LAYERS = ['coast_sand_01', 'damp_beach_sand', 'low_tide_rocks', 'worn_asphalt', 'concrete_pavement', 'plastered_wall', 'concrete_wall_004', 'brown_mud_02'];
-export const [SAND, DAMP, ROCKS, ASPHALT, PAVING, PLASTER, CONCRETE, MUD] = LAYERS.map((_, i) => i);
+export const LAYERS = ['coast_sand_01', 'damp_beach_sand', 'low_tide_rocks', 'worn_asphalt', 'concrete_pavement', 'plastered_wall', 'concrete_wall_004', 'brown_mud_02',
+  'clay_roof_tiles_02', 'corrugated_iron_02', 'rusty_painted_metal', 'red_brick_plaster_patch_02', 'weathered_planks', 'damaged_plaster'];
+export const [SAND, DAMP, ROCKS, ASPHALT, PAVING, PLASTER, CONCRETE, MUD, TILES, SHEET, RUST, BRICK, PLANKS, WORN] = LAYERS.map((_, i) => i);
 const SIZE = 1024;
 
 async function pixels(url) {
@@ -22,6 +23,11 @@ async function stack(kind, colorSpace) {
   await Promise.all(LAYERS.map(async (name, i) => data.set(await pixels(`/textures/${name}_${kind}.jpg`), i * SIZE * SIZE * 4)));
   const made = new DataArrayTexture(data, SIZE, SIZE, LAYERS.length);
   Object.assign(made, { format: RGBAFormat, colorSpace, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
+  made.userData.means = LAYERS.map((_, i) => {
+    const sum = [0, 0, 0];
+    for (let k = 0; k < SIZE * SIZE; k += 97) for (let c = 0; c < 3; c++) sum[c] += (data[(i * SIZE * SIZE + k) * 4 + c] / 255) ** 2.2;
+    return sum.map((v) => (v * 97) / (SIZE * SIZE));
+  });
   made.magFilter = 1006;
   return made;
 }
@@ -34,7 +40,7 @@ export async function loadLibrary() {
     const surface = texture(arm, at).depth(int(index));
     return { color: texture(color, at).depth(int(index)).rgb, slope: vec2(bump.x, bump.y.negate()).negate(), ao: surface.r, rough: surface.g };
   };
-  return { layer };
+  return { layer, means: color.userData.means };
 }
 
 export const blend = (a, b, t) => ({ color: mix(a.color, b.color, t), slope: mix(a.slope, b.slope, t), ao: mix(a.ao, b.ao, t), rough: mix(a.rough, b.rough, t) });

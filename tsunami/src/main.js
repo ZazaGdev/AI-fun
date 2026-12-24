@@ -3,7 +3,7 @@ import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { uniform } from 'three/tsl';
 import { createFlight } from './camera/flight.js';
 import { createLayout } from './city/layout.js';
-import { createPlainBuildings } from './city/plain-buildings.js';
+import { createCity } from './city/city.js';
 import { createClock } from './event/clock.js';
 import { GRID, groundHeight } from './ground/height.js';
 import { createGround } from './ground/mesh.js';
@@ -76,7 +76,7 @@ async function start() {
   const sea = createSeaTiles(renderer);
   const shape = createShape({ dress, chop, sea });
   for (const mesh of createGround(createGroundMaterial(library, dress, chop))) scene.add(mesh);
-  scene.add(createPlainBuildings(buildings, library, dress, chop));
+  const city = await createCity({ scene, buildings, library, fields: { dress, chop }, sky, say });
 
   const picture = createPicture(renderer, scene, camera, 14.5 / (sky.skyLight + sky.sunLight * 0.75));
   const water = createWaterSurface({ shape, dress, chop, foam, sea, sky, environment: sky.environment, depthBefore: picture.depthBefore, camera });
@@ -93,6 +93,7 @@ async function start() {
     onRestart() {
       sim.restart();
       spray.restart();
+      city.restart();
     },
   });
   const flight = createFlight(camera, canvas, groundHeight);
@@ -114,6 +115,7 @@ async function start() {
       shown = clock.steps;
     }
     water.update(time);
+    city.update(camera, time);
     const { x, y, z } = camera.position;
     const covered = sim.waterAt(x, z);
     picture.render(pictures++, covered && covered.level > y ? sky.skyLight * 0.9 : 0);
@@ -151,7 +153,7 @@ async function start() {
   };
 
   window.__tsunami = {
-    ready: true, renderer, scene, camera, sim, runTo, restart, loaded: performance.now(),
+    ready: true, renderer, scene, camera, sim, city, buildings, runTo, restart, loaded: performance.now(),
     get time() { return clock.time; },
     pause: clock.pause, play: clock.play,
     view: flight.view,
