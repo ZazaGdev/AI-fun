@@ -505,7 +505,15 @@ The owner's words: "move up would be better, tumbling wall sounds good as well."
    - Judged on stills from the side, from ahead, from above and at angle 3 (from [78, 4.9, 40] to [76, 4.6, 80], fov 58, at 46.9 s), each
      at full size and as a crop, and on six frames in a row. `--flicker` stays under its limits.
 
-Order: 7, then 8, then 9, each with its own commits and its state written below.
+10. What the lead still sees in the stills after point 9, in this order:
+   - A black hole in the water: `street-flood` at 74 s, a long black wedge beside the fallen house, with a ragged edge of single pixels.
+   - Rubbish in the air (left from point 8): angle 3 at 46.9 s, boards and beams stand or float up to a metre over the crest behind the
+     green bin. First find out whether they are rubbish or bodies. With a cheap check, because `--event` looks only from 50 s on.
+   - The sandy strip: brown water before x = 4 m keeps the old light, matt look, on the beach at 44 to 46 s and behind the flood from
+     above at 47 s. How it is drawn has to follow the mud in the water and not the place. The clear green sea and the wave of the bay stay.
+   - Foam on the water piled up at house fronts is a net of thin hard lines, like veins. Wanted: torn, softer, of uneven width.
+
+Order: 7, then 8, then 9, then 10, each with its own commits and its state written below.
 
 State of the second round:
 
