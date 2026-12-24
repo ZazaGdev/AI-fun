@@ -224,7 +224,12 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
     const lean = vec3(three.sub(0.5), 0, seedOf(6).sub(0.5)).mul(select(flying, 9, loose.mul(2)));
     const axis = normalize(up.add(lean).add(sway).add(vec3(0, 1e-3, 0)));
     const tip = normalize(vec4(axis.z, 0, axis.x.negate(), axis.y.add(1.001))).toVar();
-    const flat = vec4(0, sin(yaw.mul(0.5)), 0, cos(yaw.mul(0.5))).toVar();
+    // In the front they lie across the way it runs and roll like logs, because laid at random half of them stood up over its crest.
+    const run = v.xz.length().toVar();
+    const across = vec2(v.z.negate(), v.x.negate()).div(max(run, 0.5)).mul(select(two.greaterThan(0.5), 1, -1));
+    const heading = mix(vec2(cos(yaw), sin(yaw)), across, inFront.mul(0.85).mul(smoothstep(1, 4, run))).toVar();
+    const half = heading.x.div(max(heading.length(), 1e-3)).clamp(-1, 1).mul(0.5).toVar();
+    const flat = vec4(0, sqrt(float(0.5).sub(half)).mul(select(heading.y.lessThan(0), -1, 1)), 0, sqrt(half.add(0.5))).toVar();
     turn.element(instanceIndex).assign(vec4(tip.xyz.mul(flat.w).add(flat.xyz.mul(tip.w)).add(cross(tip.xyz, flat.xyz)), tip.w.mul(flat.w).sub(tip.xyz.dot(flat.xyz))));
     const kind = v.w;
     pose.element(instanceIndex).assign(vec4(at.add(vec3(0, 0.012, 0)), select(p.w.greaterThan(0.5), select(int(instanceIndex).greaterThanEqual(LOOSE), kind.mul(4).add(1.5), 1), 0)));
