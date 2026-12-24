@@ -34,7 +34,7 @@ export const SPOTS = {
   'shop-burst': { at: 63, from: [96, 9.6, 0.5], to: [90, 6.6, 8], fov: 62 },
   'house-falls': { at: 63.9, from: [78, 13.5, 14], to: [95, 6, 31], fov: 62, frames: 6, apart: 24 },
   'house-sinks': { at: 69, from: [110, 13, 3], to: [92, 7, -9], fov: 60, frames: 3, apart: 40 },
-  'wall-splash': { at: 49.3, frames: 3, apart: 10, from: [74.5, 9, -24], to: [86, 5.5, -8], fov: 62 },
+  'wall-splash': { at: 50.8, frames: 8, apart: 12, from: [74.5, 9, -24], to: [86, 5.5, -8], fov: 62 },
   'over-wall': { at: 48.9, frames: 3, apart: 14, from: [71, 6.4, 22], to: [58, 3, 12], fov: 62 },
   'street-drained': { at: 205, from: [121, 6.2, 1.5], to: [70, 2.4, -1], fov: 60 },
   'shore-drained': { at: 206, from: [76, 5.2, -34], to: [78, 2.6, 10], fov: 62 },

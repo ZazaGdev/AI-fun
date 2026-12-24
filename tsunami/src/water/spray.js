@@ -108,11 +108,13 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
         If(a.w.lessThan(0), () => {
           const side = vec2(b.y.negate(), b.x);
           const at = a.xz.add(side.mul(random(4).sub(0.5).mul(1.3)));
-          const up = tall.mul(random(6).pow(1.6).mul(1.6).add(0.4)).min(16);
+          // One height for every metre of wall and tenth of a second, because thrown water rises in ragged tongues and not as a haze.
+          const tongue = hash(uint(a.x.add(a.z).add(900).floor()).add(step.div(uint(6)).mul(uint(131))));
+          const up = tall.mul(random(6).pow(1.6).mul(1.5).add(0.55)).mul(tongue.mul(1.1).add(0.55)).min(15);
           const back = random(7).mul(1.9).add(0.3).negate();
-          const wild = random(8).sub(0.5).mul(tall.mul(0.85));
+          const wild = random(8).sub(0.5).mul(tall.mul(0.4));
           place.element(instanceIndex).assign(vec4(at.x, a.y.add(random(5).sub(0.3).mul(0.7)), at.y, 1));
-          motion.element(instanceIndex).assign(vec4(b.x.mul(back).add(side.x.mul(wild)), up, b.y.mul(back).add(side.y.mul(wild)), select(soft, random(9).mul(1.2).add(1.1), random(9).mul(1).add(0.8))));
+          motion.element(instanceIndex).assign(vec4(b.x.mul(back).add(side.x.mul(wild)), up, b.y.mul(back).add(side.y.mul(wild)), select(soft, random(9).mul(1.2).add(1.1), random(9).mul(0.9).add(1.1))));
         }).Else(() => {
         // In the bay the wave outruns the spray torn from its crest, so the spray trails behind it as a curtain.
         const torn = smoothstep(25, -15, a.x).mul(random(10).lessThan(0.7).select(1, 0)).toVar();
@@ -174,7 +176,7 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
     const puff = exp(r.mul(r).mul(-3.2)).sub(0.04).max(0).mul(mix(0.55, 1, ragged)).mul(smoothstep(0, 0.12, float(1).sub(shared.y))).mul(shared.y).mul(0.24);
     const bead = smoothstep(1, 0.2, r).mul(0.75);
     const alpha = mix(bead, puff, shared.x).mul(gap.div(mix(0.15, 1.1, shared.x)).saturate()).mul(smoothstep(0.3, 1.3, seen));
-    const mud = smoothstep(0.05, 0.8, shared.w).mul(0.75);
+    const mud = smoothstep(0.05, 0.8, shared.w).mul(smoothstep(0.45, 0.95, shared.y).mul(0.45).add(0.55));
     const tint = mix(vec3(0.92, 0.95, 0.96), vec3(0.66, 0.57, 0.45), mud);
     const view = normalize(world.sub(cameraPosition));
     const forward = max(0, dot(view, sky.sunNode)).pow(4).mul(0.55);

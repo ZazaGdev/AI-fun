@@ -8,6 +8,7 @@ import { brokenAt } from './shape.js';
 
 /** Seconds after which the coordinates carried by the flow start again, so that they never stretch without end. */
 export const CARRY = 1.4;
+const BEAT = 8;
 
 export function createDress(renderer, solver, solid, bodies) {
   const { nx, nz, dx, x0, z0, state } = solver;
@@ -20,6 +21,7 @@ export function createDress(renderer, solver, solid, bodies) {
   const whole = [groups(nx), groups(nz)];
   const clear = uniform(0);
   const fresh = uniform(vec2(1, 1));
+  const beat = uniform(0);
   const cell = (i, j) => state.element(j.clamp(0, nz - 1).mul(nx).add(i.clamp(0, nx - 1)));
 
   const dress = Fn(() => {
@@ -78,12 +80,15 @@ export function createDress(renderer, solver, solid, bodies) {
     textureStore(carryNext, cellAt, kept(select(vec4(fresh.xx, fresh.yy).greaterThan(0.5), moved, vec4(0)))).toWriteOnly();
 
     const was = textureLoad(marks, ivec2(i, j)).toVar();
+    // Slow changes come in one larger step out of BEAT, because the change of a single step is below the last digit of a
+    // half float: the mark stopped up to half a metre under the water in the upper town, and streets never dried.
+    const slow = (seconds) => mix(1, Math.exp((-STEP * BEAT) / seconds), beat);
     // Rises over about two seconds, because a splash of one moment leaves no tide mark.
     const reached = max(was.x, level.sub(1.2));
-    const highest = select(h.greaterThan(0.08).and(level.greaterThan(was.x)), mix(reached, level, STEP / 2), was.x);
-    const wetness = select(h.greaterThan(0.015), 1, was.y.mul(Math.exp(-STEP / 38)));
-    const silt = was.z.add(select(wet, old.y.mul(STEP).mul(0.09).mul(smoothstep(5, 0.8, speed)), 0)).min(1);
-    const scum = max(was.w.mul(Math.exp(-STEP / 25)), select(h.lessThan(0.12).and(wet), old.x, 0));
+    const highest = select(h.greaterThan(0.08).and(level.greaterThan(was.x)), mix(reached, level, beat.mul((STEP * BEAT) / 2)), was.x);
+    const wetness = select(h.greaterThan(0.015), 1, was.y.mul(slow(38)));
+    const silt = was.z.add(select(wet, old.y.mul(beat).mul(STEP * BEAT).mul(0.09).mul(smoothstep(6, 0.8, speed).mul(0.8).add(0.2)), 0)).min(1);
+    const scum = max(was.w.mul(slow(25)), select(h.lessThan(0.12).and(wet), old.x, 0));
     textureStore(marksNext, cellAt, mix(vec4(highest, wetness, silt, scum), vec4(NOTHING, select(h.greaterThan(0.015), 1, 0), 0, 0), clear)).toWriteOnly();
   })().compute(whole, [8, 8]);
 
@@ -108,7 +113,9 @@ export function createDress(renderer, solver, solid, bodies) {
     for (let a = 0; a < 4; a++) {
       for (let b = 0; b < 4; b++) {
         const c = cell(i.mul(4).add(a), j.mul(4).add(b)).toVar();
-        If(c.x.greaterThan(0.02), () => {
+        // Without the films on roofs, because averaged with the street they gave bodies beside a house a level high in the air.
+        const roof = textureLoad(solid, ivec2(i.mul(4).add(a).clamp(0, nx - 1), j.mul(4).add(b).clamp(0, nz - 1))).x.greaterThan(0.5);
+        If(c.x.greaterThan(0.02).and(roof.not()), () => {
           sum.addAssign(vec4(c.x.add(c.w), c.x, c.yz.div(max(c.x, 0.05))));
           count.addAssign(1);
         });
@@ -131,6 +138,7 @@ export function createDress(renderer, solver, solid, bodies) {
       const period = Math.round(CARRY / STEP);
       const steps = Math.round(time / STEP) + 100 * period;
       fresh.value.set(steps % period === 0 ? 0 : 1, (steps + period / 2) % period === 0 ? 0 : 1);
+      beat.value = steps % BEAT ? 0 : 1;
       setPhase(time);
       renderer.compute([dress, keep]);
     },

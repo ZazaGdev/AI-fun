@@ -162,7 +162,9 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     const toSun = max(0, dot(eye.negate(), sky.sunNode)).pow(2);
     const thin = breaking.mul(smoothstep(0.35, 0.95, part)).mul(1.6).mul(float(1).sub(mud)).add(calm.mul(0.12).mul(float(1).sub(base.y).mul(6).saturate()));
     const glow = vec3(0.05, 0.34, 0.26).mul(toSun.mul(0.75).add(0.25).mul(thin)).mul(float(1).sub(covered)).mul(sky.sunLight * 0.12);
-    const light = ground.mul(passing).mul(float(1).sub(covered)).mul(float(1).sub(fresnel.mul(edge)))
+    // Silt sends light from the whole sky back out from below the surface, so muddy water in the shade is dull brown and never black.
+    const murky = around.mul(body).mul(vec3(1.18, 1, 0.76)).mul(mud.mul(silty.mul(0.8).add(0.7))).mul(float(1).sub(passing)).mul(float(1).sub(covered));
+    const light = murky.add(ground.mul(passing).mul(float(1).sub(covered)).mul(float(1).sub(fresnel.mul(edge))))
       .add(mirrored.mul(fresnel).mul(edge).mul(float(1).sub(covered.mul(0.85)))).add(around.mul(albedo)).add(glow)
       .add(froth.mul(covered).mul(sky.sunLight / Math.PI * 0.42).mul(dot(normal, sky.sunNode).mul(0.5).add(0.5)).mul(smoothstep(85, 55, p.x).mul(0.8).add(0.12)));
     return light;

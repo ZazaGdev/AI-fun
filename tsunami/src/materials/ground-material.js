@@ -22,7 +22,9 @@ export function createGroundMaterial(library, dress, chop) {
     const wetNow = marks.y.mul(inGrid);
     const seaBed = smoothstep(0.35, -0.5, p.y.add(fine.mul(0.06)));
     const wet = max(wetNow, seaBed.mul(0.92)).toVar();
-    const flooded = smoothstep(0, 0.15, marks.x.sub(p.y)).mul(inGrid);
+    // The highest of five places, because beside a house the smooth reading mixes in its dry cells and left a clean strip there.
+    const highest = [[0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].reduce((most, [a, b]) => max(most, texture(dress.marks, gridUv(uv.add(vec2(a, b))), 0).x), marks.x);
+    const flooded = smoothstep(-0.02, 0.1, highest.sub(p.y)).mul(inGrid);
 
     const dry = broken(library, SAND, uv, 4.2, patchy);
     const damp = broken(library, DAMP, uv, 2.6, patchy);
@@ -68,20 +70,23 @@ export function createGroundMaterial(library, dress, chop) {
     all.color = mix(all.color, mix(mix(vec3(0.12, 0.125, 0.055), vec3(0.2, 0.175, 0.095), wide), vec3(0.052, 0.066, 0.028).mul(fine.mul(0.35).add(1)), kind.z), land.mul(0.9));
     const silt = flooded.mul(smoothstep(0, 1, p.x.div(20))).mul(smoothstep(0.02, 0.3, marks.z.add(fine.mul(0.06)))).toVar();
     const lines = texture(chop, vec2(uv.x.div(17), uv.y.add(sin(uv.x.div(6)).mul(0.5)).div(1.35))).r.toVar();
-    const drift = smoothstep(-0.35, 0.65, lines.mul(0.6).add(texture(chop, uv.div(6.7).add(0.17)).a.mul(0.7))).toVar();
+    const lee = worn.gutter.mul(road).add(float(1).sub(road).mul(0.35)).mul(city);
+    const drift = smoothstep(-0.35, 0.65, lines.mul(0.38).add(texture(chop, uv.div(6.7).add(0.17)).a.mul(0.7)).add(lee.mul(0.5))).toVar();
     all = blend(all, mud, silt.mul(mix(0.68, 0.97, drift)));
-    all.color = mix(all.color, MUD_COLOR.mul(mix(1.25, 2.1, drift)).mul(lines.mul(0.16).add(1)), silt.mul(mix(0.5, 0.85, drift)));
+    const pale = mix(1.5, 1, smoothstep(0.1, 0.55, wetNow));
+    all.color = mix(all.color, MUD_COLOR.mul(mix(1.35, 2.2, drift)).mul(pale).mul(lines.mul(0.1).add(1)), silt.mul(mix(0.62, 0.92, drift)));
+    all.slope = all.slope.add(texture(chop, uv.div(6.7).add(0.17)).yz.mul(silt).mul(0.012));
 
     const puddle = smoothstep(0.3, 0.8, wetNow).mul(smoothstep(0.62, 0.7, wide.add(fine.mul(0.05)).sub(drift.mul(0.12)))).mul(city)
       .add(seaBed.mul(smoothstep(0.15, 0.7, wide.sub(fine.mul(0.25)).add(cos(groove.mul(6.283)).mul(0.03)).sub(sin(comb.mul(6.283)).mul(ribs).mul(0.09)))).mul(0.85)).saturate().toVar();
     const flat = puddle.mul(0.85);
     const film = wet.mul(city).mul(float(1).sub(puddle)).toVar();
-    const rough = mix(mix(all.rough, mix(all.rough.mul(0.5).min(0.42), float(0.62), city), wet), 0.07, puddle);
+    const rough = mix(mix(all.rough, mix(all.rough.mul(0.5).min(0.42), mix(0.62, 0.85, silt), city), wet), 0.07, puddle);
     const normal = normalize(varying(normalLocal).add(vec3(all.slope.x, 0, all.slope.y).mul(float(1).sub(flat)).mul(mix(0.9, 0.4, film))));
     return {
       color: soak(all.color, wet).mul(mix(1, all.ao, 0.7)), rough, normal,
       // Because at flat angles every bump mirrors the bright sky, while in real silt the grains behind it stand in the way.
-      shade: mix(1, 0.3, film),
+      shade: mix(1, mix(0.3, 0.9, silt), film),
     };
   };
   const { color, rough, normal, shade } = parts();
@@ -143,7 +148,7 @@ function roadWear(uv, chop, fine) {
   const litter = texture(chop, uv.div(0.83)).a;
   return {
     tone: mix(float(1), 0.74, tyres).mul(mix(float(1), shade, patch)).mul(float(1).sub(cracks.mul(0.6))),
-    seal, oil, rub: tyres.mul(-0.5), dust: gutter.mul(fine.mul(0.3).add(0.5)).saturate().mul(0.75),
+    seal, oil, gutter, rub: tyres.mul(-0.5), dust: gutter.mul(fine.mul(0.3).add(0.5)).saturate().mul(0.75),
     leaves: smoothstep(0.62, 0.7, litter.add(gutter.mul(0.25))).mul(gutter).mul(0.9),
   };
 }
