@@ -6,6 +6,7 @@ import { waterForce } from '../src/damage/float.js';
 import { createLayout } from '../src/city/layout.js';
 import { cityHeight, groundHeight } from '../src/ground/height.js';
 import { copyFor } from '../src/water/copies.js';
+import { churnOf } from '../src/damage/stir.js';
 import { heldBy, spun, times } from '../src/damage/parts.js';
 
 beforeAll(() => R.init());
@@ -151,6 +152,12 @@ describe('bodies in water', () => {
     expect(box.body.numColliders()).toBe(1);
     expect(box.body.mass()).toBeCloseTo(40, 3);
     expect(box.speed[1]).toBeLessThan(-0.1);
+  });
+
+  it('makes hardly any foam around light things, or rows of parasols become white rectangles in the flood', () => {
+    for (const pace of [3, 17]) for (const mass of [7, 9]) expect(churnOf(mass, pace)).toBeLessThan(0.08);
+    expect(churnOf(1200, 5)).toBe(1);
+    expect(churnOf(1200, 0.6)).toBeCloseTo(0.2, 5);
   });
 
   it('works with a copy of the water that is always six or seven steps old', () => {

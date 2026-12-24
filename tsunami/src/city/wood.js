@@ -1,7 +1,9 @@
+export const STREAMING = 0.75;
+
 export const WOOD = {
   palm: (tall) => ({
     tall, radius: 0.16, mass: 420, carries: 24, stiff: 4e9,
-    crown: { from: tall - 1.2, wide: 3, closed: 0.15, holds: 6000, most: 0.75, swing: 3, lags: 0.7 },
+    crown: { from: tall - 1.2, wide: 3, closed: 0.15, holds: 6000, most: STREAMING, swing: 1.9, lags: 0.7, hangs: 2.4 },
     root: { gives: 0.4, most: 0.22 },
   }),
   street: (tall) => ({

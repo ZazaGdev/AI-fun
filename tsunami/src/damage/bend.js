@@ -60,14 +60,17 @@ export function stepBend(bend, plant, flow, free = false) {
   const over = free ? 0 : Math.min(1.6, Math.max(0, (spring * bent) / (holds * roots.gives) - 1));
   const loose = over * LOOSENS.pace * (size(root) < roots.most ? 1 : 0);
   const swing = leaves.swing;
-  const pulled = Math.min(leaves.most, (0.5 * RHO * DRAG * leaves.closed * under * (speed[0] ** 2 + speed[1] ** 2)) / leaves.holds);
+  // Long leaves hang far below the top, so the current has hold of them while the top of a leaning palm is still in the air.
+  const dipped = flow && leaves.hangs ? Math.min(1, Math.max(0, (flow.depth - tall * upright) / leaves.hangs + 1)) : 0;
+  const held = Math.max(under, dipped);
+  const pulled = Math.min(leaves.most, (0.5 * RHO * DRAG * leaves.closed * held * (speed[0] ** 2 + speed[1] ** 2)) / leaves.holds);
   for (const k of [0, 1]) {
     // The brake of the water is taken at the end of the step, because a light crown in fast water would otherwise swing up without end.
     stemPace[k] = (stemPace[k] + (STEP * (grip * speed[k] - spring * stem[k] - moved * rootPace[k])) / inertia) / (1 + (STEP * (damping + moved)) / inertia);
     rootPace[k] += ((bent ? stem[k] / bent : 0) * loose - rootPace[k]) * (STEP / LOOSENS.soft);
     const jerk = stemPace[k] + rootPace[k] - before[k];
     const goal = pulled * (speed[k] / Math.max(size(speed), 0.1));
-    crownPace[k] = (crownPace[k] + STEP * swing * swing * (goal - crown[k]) - jerk * leaves.lags) / (1 + 2 * STEP * swing * (0.16 + 0.5 * under));
+    crownPace[k] = (crownPace[k] + STEP * swing * swing * (goal - crown[k]) - jerk * leaves.lags) / (1 + 2 * STEP * swing * (0.16 + 0.5 * held));
     stem[k] += STEP * stemPace[k];
     root[k] += STEP * rootPace[k];
     crown[k] += STEP * crownPace[k];

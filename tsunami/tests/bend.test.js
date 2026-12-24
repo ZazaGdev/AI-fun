@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WOOD } from '../src/city/wood.js';
+import { STREAMING, WOOD } from '../src/city/wood.js';
 import { createBend, createPlant, leanOf, stepBend, stepLimp } from '../src/damage/bend.js';
 
 const DEGREES = 180 / Math.PI;
@@ -35,6 +35,19 @@ describe('a tree in the flood', () => {
       expect(Math.max(...end) - Math.min(...end)).toBeLessThan(0.05);
     });
   }
+
+  it('palm: its leaves stream out once they hang into fast water, slower than the water, and come back when it is gone', () => {
+    const plant = createPlant(WOOD.palm(7.3));
+    const { bend } = run(plant, () => ({ depth: 2.2, u: 9, w: 0 }), 3);
+    expect(Math.hypot(...bend.crown)).toBeLessThan(0.15);
+    const crown = [];
+    for (let k = 0; k < 120; k++) { stepBend(bend, plant, { depth: 5.6, u: 16, w: 0 }); crown.push(Math.hypot(...bend.crown)); }
+    const full = crown.findIndex((v) => v > STREAMING * 0.7) / 60;
+    expect(full).toBeGreaterThan(0.35);
+    expect(full).toBeLessThan(1.5);
+    for (let k = 0; k < 900; k++) stepBend(bend, plant, null);
+    expect(Math.hypot(...bend.crown)).toBeLessThan(0.05);
+  });
 
   it('leans down the current', () => {
     const { bend } = run(createPlant(WOOD.palm(7.3)), () => ({ depth: 4, u: -3, w: 6 }), 3);

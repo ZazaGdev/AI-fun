@@ -1,9 +1,9 @@
 import { CanvasTexture, DoubleSide, LinearMipmapLinearFilter, MeshPhysicalNodeMaterial, SRGBColorSpace } from 'three/webgpu';
-import { attribute, cameraPosition, cos, float, fract, max, mix, normalize, positionWorld, sin, step, texture, transformNormalToView, uniform, varying, vec2, vec3, dot } from 'three/tsl';
+import { attribute, cameraPosition, cos, float, fract, max, mix, normalize, positionWorld, sin, step, texture, transformNormalToView, varying, vec2, vec3, dot } from 'three/tsl';
 import { STREET_HALF, STREET_STEP, groundHeight, isMouth } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
 import { weathered } from '../materials/weather.js';
-import { createBending } from './bending.js';
+import { LEAF_TURN, LEAVES, createBending } from './bending.js';
 import { WOOD } from './wood.js';
 import { createWriter, unit } from './writer.js';
 
@@ -54,7 +54,7 @@ export function createLeafMaterial(fields, pieces, sky, bending) {
   // With the full gloss of a hard surface, leaves between the eye and the sun flash white.
   material.specularIntensity = 0.12;
   material.side = DoubleSide;
-  const [now, before] = [uniform(0), uniform(0)];
+  const { now, before } = bending;
   const nodes = pieces.nodes();
   const extra = attribute('extra', 'vec4');
   material.positionNode = nodes.position((p, was) => {
@@ -140,7 +140,7 @@ function palm(random, tall, bend) {
     leaves.quad(ring, unit([d[0], -0.4, d[1]]), [0.4, 0.4, 0.9, 0.9], Array(4).fill(v));
   }
   const crown = at(1);
-  const fronds = 24;
+  const fronds = LEAVES;
   for (let k = 0; k < fronds; k++) {
     const a = k * 2.399 + random() * 0.3;
     const age = k / fronds;
@@ -159,7 +159,8 @@ function palm(random, tall, bend) {
     }
     const side = [-Math.sin(a), 0, Math.cos(a)];
     leaves.set({ color: green, shade: 0.85 });
-    const value = (t) => [-1, 0, 0.5 + t * 1.6, tall];
+    const heading = k + (((a % 6.2832) + 6.2832) % 6.2832) / LEAF_TURN;
+    const value = (t, foot = t) => [-1 - foot, heading, 0.5 + t * 1.6, tall];
     for (let i = 0; i < steps; i++) {
       const [p, q] = [rib[i], rib[i + 1]];
       const w = 0.02 * (1 - i / steps) + 0.004;
@@ -175,7 +176,7 @@ function palm(random, tall, bend) {
         const tip = [0, 1, 2].map((c) => from[c] + way[c] * size - (c === 1 ? size * size * droop * 0.7 : 0));
         const mid = [0, 1, 2].map((c) => from[c] + way[c] * size * 0.5 - (c === 1 ? size * 0.03 : 0));
         const [h, normal] = [0.02, unit([-way[0] * 0.3, 1, -way[2] * 0.3])];
-        const [v0, v1, v2] = [value(t), value(t + 0.25), value(t + 0.6)];
+        const [v0, v1, v2] = [value(t), value(t + 0.25, t), value(t + 0.6, t)];
         const ids = [[from, -h, v0], [from, h, v0], [mid, h * 1.15, v1], [mid, -h * 1.15, v1], [tip, 0, v2]].map(([m, d, v]) => leaves.point([m[0] + along[0] * d, m[1] + along[1] * d, m[2] + along[2] * d], normal, 0.6 + 0.4 * t, v));
         leaves.triangle(ids[0], ids[1], ids[2]);
         leaves.triangle(ids[0], ids[2], ids[3]);
