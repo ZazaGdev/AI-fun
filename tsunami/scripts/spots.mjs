@@ -1,7 +1,7 @@
 export const SPOTS = {
   calm: { at: 5, from: [50, 4.4, 4], to: [-40, 1.4, 26], fov: 58 },
   'calm-edge': { at: 8, from: [10, 1.5, 12], to: [-8, -0.4, 2], fov: 55 },
-  'eye-street': { at: 6, from: [118.5, 4.65, -5.2], to: [70, 4.1, 2.2], fov: 58 },
+  'eye-street': { at: 6, from: [110.5, 4.6, -5.3], to: [66, 4.1, 0.4], fov: 58 },
   'eye-shore': { at: 6, from: [70.5, 4.1, 48], to: [84, 5.2, 0], fov: 60 },
   shop: { at: 6, from: [88, 4.2, 1.5], to: [92.6, 4.05, 6.4], fov: 60 },
   balconies: { at: 6, from: [97, 5.2, -4.8], to: [89, 11.5, 7], fov: 55 },
@@ -14,6 +14,7 @@ export const SPOTS = {
   palms: { at: 6, from: [62.6, 4.1, -28], to: [68.5, 5.4, 20], fov: 60 },
   high: { at: 6, from: [190, 62, -96], to: [62, 2, 26], fov: 52 },
   far: { at: 6, from: [40, 9, -60], to: [300, 26, 60], fov: 50 },
+  headland: { at: 6, from: [-60, 12, -150], to: [-330, 14, -470], fov: 45 },
   boat: { at: 35, from: [-17, 0.75, 15], to: [-30, 0.1, 26], fov: 55 },
   drained: { at: 34, from: [46, 4.4, 4], to: [-60, -2, 26], fov: 58 },
   'drained-bed': { at: 36, from: [-22, 0.4, 6], to: [-60, -2.6, 22], fov: 55 },
@@ -26,5 +27,8 @@ export const SPOTS = {
   flood: { at: 66, from: [122, 13, 3], to: [70, 6, -1], fov: 60 },
   above: { at: 70, from: [215, 74, -128], to: [52, 0, 18], fov: 52 },
   'wall-line': { at: 72, from: [92, 12.4, 3], to: [101, 7.4, -7], fov: 50 },
+  'street-flood': { at: 74, from: [110.5, 9.4, -4.6], to: [66, 5.4, 0.4], fov: 58 },
+  'street-after': { at: 205, from: [110.5, 5.2, -5.3], to: [66, 3.6, 0.4], fov: 58 },
+  'car-after': { at: 206, from: [98.6, 5, 0.6], to: [95.4, 3.45, 3], fov: 58 },
   after: { at: 168, from: [122, 6.4, 1.5], to: [66, 2.6, -1], fov: 60 },
 };

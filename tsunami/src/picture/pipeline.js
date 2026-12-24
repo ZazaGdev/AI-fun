@@ -56,7 +56,7 @@ export function createPicture(renderer, scene, camera, exposure) {
     const lit = light.add(glow.rgb).toVar();
     const shown = renderOutput(vec4(lit.mul(exposure), 1), AgXToneMapping, renderer.outputColorSpace).rgb.toVar();
     const l = luminance(shown).toVar();
-    shown.assign(mix(vec3(l), shown, 1.17));
+    shown.assign(mix(vec3(l), shown, 1.11));
     shown.assign(mix(shown, shown.mul(shown).mul(float(3).sub(shown.mul(2))), 0.32));
     const corner = screenUV.sub(0.5).length();
     shown.mulAssign(float(1).sub(smoothstep(0.35, 0.85, corner).mul(0.2)));

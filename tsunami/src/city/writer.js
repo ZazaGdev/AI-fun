@@ -133,7 +133,11 @@ export function createWriter({ extra = 0, instanced = false } = {}) {
         const first = position.used / 3;
         for (let j = 0; j <= along; j++) for (let i = 0; i <= across; i++) {
           const [s, t] = [i / across, j / along];
-          const n = unit(crossed(minus(at(s, Math.min(1, t + e)), at(s, Math.max(0, t - e))), minus(at(Math.min(1, s + e), t), at(Math.max(0, s - e), t)))).map((v) => v * side);
+          const across1 = (row) => crossed(minus(at(s, Math.min(1, t + e)), at(s, Math.max(0, t - e))), minus(at(Math.min(1, s + e), row), at(Math.max(0, s - e), row)));
+          let n = across1(t);
+          // At a pole all columns meet in one point and give no direction, which would show as a black spot.
+          if (Math.hypot(...n) < 1e-9) n = across1(t < 0.5 ? t + 0.02 : t - 0.02);
+          n = unit(n).map((v) => v * side);
           point(at(s, t), n, shade ? shade(s, t) : pen.shade, values?.(s, t));
         }
         for (let j = 0; j < along; j++) for (let i = 0; i < across; i++) {

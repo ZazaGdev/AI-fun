@@ -123,13 +123,13 @@ function fishingBoat(w) {
   w.set({ color: [0.3, 0.24, 0.1], kind: KIND.chrome, shade: 0.8 });
   for (let k = 0; k < 4; k++) { const a = k * 1.571; w.quad([[0, 0.32, 4.13], [Math.cos(a - 0.3) * 0.2, 0.32 + Math.sin(a - 0.3) * 0.2, 4.1], [Math.cos(a) * 0.23, 0.32 + Math.sin(a) * 0.23, 4.13], [Math.cos(a + 0.3) * 0.2, 0.32 + Math.sin(a + 0.3) * 0.2, 4.16]], [0, 0, 1]); }
   const dice = randomFrom(4);
-  for (let k = 0; k < 260; k++) {
+  for (let k = 0; k < 520; k++) {
     const s = k % 2 ? 1 : -1;
     const [t, a, size] = [0.1 + dice() * 0.88, 0.05 + dice() ** 0.7 * 0.36, 0.03 + dice() * 0.09];
-    const [p, q] = [skin(s, t, a, 0.012), skin(s, Math.min(1, t + size / long * 1.6), a, 0.012)];
-    const drop = size * (0.8 + dice() * 1.6);
+    const [p, q] = [skin(s, t, a, 0.008), skin(s, Math.min(1, t + size / long * 0.5), a + dice() * 0.02, 0.008)];
+    const drop = size * (0.8 + dice() * 1.4);
     w.set(k % 3 ? { color: [0.055, 0.066, 0.022], kind: KIND.cloth, shade: 0.8 } : { color: [0.3, 0.28, 0.22], kind: KIND.leafy, shade: 0.9 });
-    w.quad([[p[0], p[1], p[2]], [q[0], q[1], q[2]], [q[0] + s * 0.03, q[1] - drop, q[2] + 0.01], [p[0] + s * 0.03, p[1] - drop * 0.8, p[2]]], unit([s, -0.4, 0]));
+    w.quad([[p[0], p[1], p[2]], [q[0], q[1], q[2]], [q[0], q[1] - drop, q[2] - size * 0.2], [p[0], p[1] - drop * 0.8, p[2] + size * 0.1]], unit([s, -0.4, 0]));
   }
   w.set({ color: [0.33, 0.27, 0.19], kind: KIND.planks, shade: 0.8 });
   w.sheet((s, t) => { const p = skin(1, 0.1 + t * 0.895, 0.7); return [(p[0] - 0.05) * (1 - s * 2), deep * 0.78 + 0.5 * Math.max(0, 0.4 - t) ** 2, p[2]]; }, 2, 14);

@@ -35,7 +35,7 @@ export function createFace(kit, b, side) {
     writer.box(p.map((v, i) => Math.min(v, q[i])), p.map((v, i) => Math.max(v, q[i])), [...faces].map((c) => letters[c]).join(''));
   };
   const flat = (writer, u0, u1, v0, v1, w, out = 1, shades = null) => {
-    if (b.detailed && writer.pen.kind === KIND.planks && w === 0 && out > 0) {
+    if (b.detailed && writer.pen.kind === KIND.siding && w === 0 && out > 0) {
       for (let k = Math.floor(v0 / BOARD); k * BOARD < v1 - 1e-3; k++) {
         const [low, high] = [Math.max(v0, k * BOARD), Math.min(v1, (k + 1) * BOARD)];
         const lap = (v) => 0.026 * (1 - (v / BOARD - k)) + 0.002;

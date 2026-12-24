@@ -134,8 +134,9 @@ export function writeEnd(end, spec, shape, { solid, glass, printed, corners, fin
       solid.set({ color: share > 0.42 ? RED : upper ? AMBER : PALE, kind: KIND.lamp, shade: 1 });
       cell(solid, i, r, 0.005, fine ? 0.5 : 0);
     } else {
-      solid.set({ color: DARK, kind: KIND.rubber, shade: 0.16 });
-      cell(solid, i, r, deep);
+      const outer = name === 'lamp' && (Math.abs(middle) - lampIn) / (lampOut - lampIn) > 0.7;
+      solid.set(outer ? { color: [0.42, 0.4, 0.36], kind: KIND.chrome, shade: 0.9 } : name === 'lamp' ? { color: [0.07, 0.072, 0.075], kind: KIND.smooth, shade: 0.6 } : { color: DARK, kind: KIND.rubber, shade: 0.16 });
+      cell(solid, i, r, outer ? 0.03 : deep, outer && fine ? 0.7 : 0);
       if (name === 'lamp') { glass.set({ color: [0, 1, 0.8], kind: KIND.gloss, shade: 1 }); cell(glass, i, r, 0.001, 0, extra); }
     }
     solid.set({ color: name === 'lamp' ? PLASTIC : DARK, kind: KIND.smooth });
@@ -160,7 +161,7 @@ export function writeEnd(end, spec, shape, { solid, glass, printed, corners, fin
     for (let k = 0; k < bars; k++) strip(-mouth, mouth, (u) => mix(lampLow(u), lampTop(u), (k + 0.62) / (bars + 0.4)), 0.009, 0.012, 0.03);
     solid.set({ color: PLASTIC, kind: KIND.smooth, shade: 0.6 });
     for (let k = 0; k < 2; k++) strip(-0.42, 0.42, () => floor + 0.055 + k * 0.03, 0.008, 0.02, 0.04);
-    for (const s of [-1, 1]) for (const [share, scale] of fine ? [[0.24, 1], [0.6, 0.86]] : [[0.4, 1.1]]) {
+    for (const s of [-1, 1]) for (const [share, scale] of fine ? [[0.19, 1], [0.5, 0.86]] : [[0.35, 1.1]]) {
       const u = s * mix(lampIn, lampOut, share);
       const [a, b] = [lampLow(u), lampTop(u)];
       const r = (b - a) * 0.41 * scale;

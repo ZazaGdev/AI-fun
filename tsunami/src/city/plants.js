@@ -23,7 +23,7 @@ function leafPicture() {
     c.rotate(turn);
     c.fillStyle = `rgb(${Math.round((70 + random() * 26) * g)},${Math.round(98 * g)},${Math.round(36 * g)})`;
     c.beginPath();
-    c.ellipse(long * 0.5, 0, long * 0.5, long * 0.23, 0, 0, 7);
+    c.ellipse(long * 0.5, 0, long * 0.5, long * 0.24, 0, 0, 7);
     c.fill();
     c.strokeStyle = `rgba(150,165,90,${0.35 * g})`;
     c.lineWidth = 1.5;
@@ -33,14 +33,14 @@ function leafPicture() {
     c.stroke();
     c.restore();
   };
-  for (let twig = 0; twig < 7; twig++) {
+  for (let twig = 0; twig < 9; twig++) {
     const a = twig * 0.9 + random() * 0.5;
     const long = SIZE * (0.3 + random() * 0.13);
     const bend = (random() - 0.5) * 0.9;
-    for (let k = 1; k <= 11; k++) {
-      const t = k / 11;
+    for (let k = 1; k <= 14; k++) {
+      const t = k / 14;
       const [x, y] = [SIZE / 2 + Math.cos(a + bend * t) * long * t, SIZE / 2 + Math.sin(a + bend * t) * long * t];
-      for (const s of [-1, 1]) leaf(x, y, a + bend * t + s * (0.5 + random() * 0.7), 40 + random() * 22);
+      for (const s of [-1, 1]) leaf(x, y, a + bend * t + s * (0.5 + random() * 0.7), 27 + random() * 15);
     }
   }
   const made = new CanvasTexture(canvas);
@@ -74,14 +74,17 @@ export function createLeafMaterial(fields, pieces, sky) {
   const n0 = normalize(nodes.normal);
   const p = positionWorld;
   const eye = normalize(cameraPosition.sub(p));
-  const n = n0.mul(step(0, dot(n0, eye)).mul(2).sub(1)).toVar();
+  const turned = n0.mul(step(0, dot(n0, eye)).mul(2).sub(1)).toVar();
+  // A leaf card is lit as part of its crown, and seen along that surface it would mirror the whole sky and turn white.
+  const n = normalize(turned.add(eye.mul(max(0, float(0.55).sub(dot(turned, eye)))))).toVar();
   const paint = look.rgb.mul(look.rgb);
   const seen = mix(picture.rgb.mul(paint).mul(2.1), paint, plain).mul(nodes.seed.mul(0.35).add(0.8));
   const got = weathered(fields, { p, n: vec3(0), color: seen, rough: float(0.55), reach: 0 });
   const through = max(0, dot(n, sky.sunNode).negate()).mul(max(0, dot(eye.negate(), sky.sunNode)).mul(0.7).add(0.3));
   material.colorNode = got.color;
-  material.emissiveNode = got.color.mul(vec3(1.25, 1.25, 0.5)).mul(through.mul(sky.sunLight * 0.13)).mul(nodes.shade);
-  material.roughnessNode = got.rough;
+  material.emissiveNode = got.color.mul(vec3(0.95, 1.2, 0.3)).mul(through.min(0.5).mul(sky.sunLight * 0.1)).mul(nodes.shade);
+  material.roughnessNode = got.rough.max(0.62);
+  material.metalnessNode = float(0);
   material.aoNode = nodes.shade;
   material.normalNode = transformNormalToView(normalize(n.add(vec3(0, 0.35, 0))));
   return { material, update(time) { before.value = now.value; now.value = time; } };
@@ -216,13 +219,14 @@ function tree(random, tall, count) {
       limb(knee, tip, 0.034, 0.012, 5);
       tips.push(tip);
     }
+    if (k % 2) tips.push([knee[0] * 1.1, knee[1] + tall * 0.05, knee[2] * 1.1]);
   }
   const clumps = tips.filter(() => random() < 0.87);
   for (const [x, y, z] of clumps) {
-    const size = tall * (0.075 + random() * 0.05);
+    const size = tall * (0.085 + random() * 0.055);
     const tone = 0.8 + random() * 0.4;
     const color = [0.47 * tone + random() * 0.07, 0.52 * tone, 0.36 * tone];
-    cards(w, random, Math.round(count / clumps.length), [x, y + size * 0.2, z], [size * 1.25, size * 0.85, size * 1.25], 0.2, color, tall);
+    cards(w, random, Math.round(count / clumps.length), [x, y + size * 0.2, z], [size * 1.25, size * 0.95, size * 1.25], 0.165, color, tall);
   }
   return w.geometry();
 }
@@ -258,7 +262,7 @@ export function createPlants({ pieces, fields, herd, buildings }, { sky, places 
   const free = (x, z, room) => !buildings.some((b) => x > b.x0 - room && x < b.x1 + room && z > b.z0 - room && z < b.z1 + room);
   const palms = [[6.8, 0.9], [8, 1.5], [7.3, -0.5]].map(([tall, bend]) => plant(palm(random, tall, bend), [1.2, tall, 1.2], 420));
   for (let z = -116, k = 0; z < 120; z += 9.5, k++) if (free(64.3, z, 1.2)) palms[k % 3](64.3 + (random() - 0.5) * 0.3, z, 0, 'palm');
-  const trees = [[5.4, 720], [6.6, 900], [6, 820]].map(([tall, count]) => plant(tree(random, tall, count), [1, tall, 1], 380));
+  const trees = [[5.4, 1150], [6.6, 1500], [6, 1300]].map(([tall, count]) => plant(tree(random, tall, count), [1, tall, 1], 380));
   for (let k = -2; k <= 2; k++) for (const [x, side] of [[95, -1], [121, -1], [106, 1], [141, 1], [158, -1], [176, 1]]) if (free(x, k * STREET_STEP + side * (STREET_HALF + 0.9), 0.4)) trees[(k + 5 + side + Math.round(x)) % 3](x + random() * 2, k * STREET_STEP + side * (STREET_HALF + 0.9));
   const yard = [plant(bush(random, [1.9, 1.5, 1.9], 150, 0.2, [0.42, 0.5, 0.34]), [1.8, 1.5, 1.8], 40, { reach: 260 }), plant(tree(random, 4.2, 330), [1, 4.2, 1], 160)];
   for (let k = 0; k < 420; k++) {

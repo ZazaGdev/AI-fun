@@ -131,7 +131,7 @@ export function writeCar(spec, { solid, glass, printed, corners, fine }) {
   const leaned = (z, v) => {
     const up = clamp((v - 0.52) / 0.21, 0, 1) * (1 - smooth(0.75, 0.79, v));
     if (up <= 0) return z;
-    return z + up * (0.546 * hat(z, windowFrom - 0.5, windowFrom, firstPost - 0.05) - leanBack * hat(z, lastPost, windowTo, windowTo + 0.42));
+    return z + up * (0.546 * hat(z, windowFrom - 0.5, windowFrom, firstPost - 0.05) - leanBack * hat(z, lastPost, windowTo, Math.min(windowTo + 0.42, half - CORNER)));
   };
   const sideGlass = (z, v) => v >= 0.52 && v <= 0.73 && z > windowFrom && z < windowTo && !posts.some((p) => Math.abs(z - p) < 0.045);
   const slope = (z) => (shape.top(z + 0.03) - shape.top(z - 0.03)) / 0.06;

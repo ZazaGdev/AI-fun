@@ -6,7 +6,7 @@ import { createPatches } from './patches.js';
 import { AMBIENT } from '../picture/sky.js';
 import { CHOP_TILE, brokenAt, gridUv } from './shape.js';
 
-const CLEAR = vec3(0.34, 0.085, 0.07);
+const CLEAR = vec3(0.44, 0.1, 0.08);
 const CLEAR_BODY = vec3(0.021, 0.064, 0.061);
 const FLOOD_BODY = vec3(0.138, 0.11, 0.078);
 const FLOOD_DIM = vec3(52, 60, 72);

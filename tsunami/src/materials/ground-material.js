@@ -29,7 +29,7 @@ export function createGroundMaterial(library, dress, chop) {
     const rocks = broken(library, ROCKS, uv, 2.9, patchy);
     let all = blend(dry, damp, smoothstep(0.75, 0.05, p.y.add(wide.mul(0.5))));
     const grey = all.color.dot(vec3(0.3, 0.59, 0.11));
-    all.color = mix(vec3(grey), all.color, 0.62).mul(mix(vec3(1.25, 1.16, 1.02), vec3(1.6, 1.5, 1.32), wide));
+    all.color = mix(vec3(grey), all.color, 0.53).mul(mix(vec3(1.25, 1.16, 1.02), vec3(1.6, 1.5, 1.32), wide));
     const reef = smoothstep(0.35, 0.75, kind.x.add(fine.mul(0.12))).toVar();
     all = blend(all, rocks, reef);
     const weed = smoothstep(0.35, 0.8, fine.add(wide)).mul(reef).mul(smoothstep(0, -1, p.y));
@@ -49,12 +49,12 @@ export function createGroundMaterial(library, dress, chop) {
     const paving = library.layer(PAVING, uv, 2.2);
     paving.color = paving.color.mul(mix(0.62, 0.9, patchy));
     all = blend(all, paving, city);
-    const asphalt = broken(library, ASPHALT, uv, 3.1, patchy);
+    const asphalt = broken(library, ASPHALT, uv, 1.7, patchy);
     const worn = roadWear(uv, chop, fine);
     const tar = vec3(0.021, 0.021, 0.022);
-    asphalt.color = vec3(asphalt.color.dot(vec3(0.3, 0.59, 0.11))).mul(mix(1.05, 1.5, wide)).mul(vec3(1.02, 1, 0.96)).mul(worn.tone);
+    asphalt.color = vec3(mix(float(0.062), asphalt.color.dot(vec3(0.3, 0.59, 0.11)), 0.55)).mul(mix(1.15, 1.6, wide)).mul(vec3(1.02, 1, 0.96)).mul(worn.tone);
     asphalt.color = mix(asphalt.color, vec3(0.5, 0.49, 0.45), markings(uv).mul(smoothstep(-0.45, 0.35, fine.add(worn.rub)).mul(0.82)));
-    asphalt.color = mix(asphalt.color, tar, worn.seal.mul(0.85));
+    asphalt.color = mix(asphalt.color, tar, worn.seal.mul(0.68));
     asphalt.color = mix(asphalt.color, tar, worn.oil);
     asphalt.color = mix(asphalt.color, vec3(0.17, 0.145, 0.11), worn.dust);
     asphalt.color = mix(asphalt.color, mix(vec3(0.16, 0.09, 0.03), vec3(0.09, 0.1, 0.03), wide), worn.leaves);
@@ -119,7 +119,7 @@ function roadWear(uv, chop, fine) {
   const box = max(abs(along.sub(center.x)).sub(size.x), abs(a.sub(center.y)).sub(size.y)).add(fine.mul(0.012)).toVar();
   const has = step(hash(id.add(0.45)), 0.34);
   const patch = smoothstep(0.01, -0.01, box).mul(has).toVar();
-  const rim = smoothstep(0.045, 0.025, abs(box)).mul(has);
+  const rim = smoothstep(0.03, 0.014, abs(box)).mul(has).mul(smoothstep(-0.5, 0.2, wave.a.add(fine)));
   const shade = mix(0.68, 1.22, hash(id.add(0.77)));
 
   const lengthwise = abs(across.sub(hash(along.div(31).floor()).mul(4).sub(2)).add(wave.r.mul(0.5)).add(fine.mul(0.09)));

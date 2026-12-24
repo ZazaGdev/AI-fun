@@ -16,12 +16,12 @@ export function parkedCars(buildings, seed = 5) {
     out.push({ body, x: x + (random() - 0.5) * 0.1, z: z + (random() - 0.5) * 0.1, yaw: yaw + (random() - 0.5) * 0.05, paint: Math.floor(random() * PAINTS.length), plate: out.length });
   };
   for (const z0 of [-120, -60, 0, 60, 120]) {
-    for (const side of [-1, 1]) for (let x = 88; x < 128; x += 5.6) if (random() < 0.45) put(x, z0 + side * (STREET_HALF - 1.02), side > 0 ? Math.PI / 2 : -Math.PI / 2, 5.6);
+    for (const side of [-1, 1]) for (let x = 88; x < 128; x += 5.6) if (random() < 0.37) put(x, z0 + side * (STREET_HALF - 1.02), side > 0 ? Math.PI / 2 : -Math.PI / 2, 5.6);
   }
   for (let z = -112; z < 114; z += 5.9) {
     if (Math.abs(z - Math.round(z / STREET_STEP) * STREET_STEP) < 9) continue;
-    if (random() < 0.45) put(SHORE_ROAD.to - 1.35, z, 0, 5.9);
-    if (random() < 0.3) put(CROSS_STREETS[0].from + 1.05, z, Math.PI, 5.9);
+    if (random() < 0.36) put(SHORE_ROAD.to - 1.35, z, 0, 5.9);
+    if (random() < 0.24) put(CROSS_STREETS[0].from + 1.05, z, Math.PI, 5.9);
   }
   return out;
 }

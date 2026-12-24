@@ -18,7 +18,7 @@ export function styleOf(b) {
   const wall = pick(timber ? BOARDS : WALLS, random).map((v) => v * (0.86 + random() * 0.2));
   return {
     random, wall, timber, trim: pick(TRIMS, random), rail: pick(RAILS, random), shutter: pick(TRIMS, random),
-    kind: timber ? KIND.planks : KIND.plaster,
+    kind: timber ? KIND.siding : KIND.plaster,
     wish: 2.8 + random() * 1.1, window: [1.05 + random() * 0.45, 0.8 + random() * 0.2, 2.2 + random() * 0.22],
     shutters: random() < (b.family === 'block' ? 0.35 : 0.65), balconies: b.family === 'block' ? 0.35 + random() * 0.65 : random() * 0.35,
     railing: pick(['bars', 'bars', 'wide', 'solid'], random), base: wall.map((v) => v * (random() < 0.5 ? 0.62 : 0.8)), strip: random(),
@@ -26,7 +26,7 @@ export function styleOf(b) {
   };
 }
 
-const streetSide = ({ from, t, n, long }) => [0.25, 0.5, 0.75].some((k) => isRoad(from[0] + t[0] * long * k + n[0] * 4.2, from[1] + t[1] * long * k + n[1] * 4.2));
+const streetSide = ({ from, t, n, long }) => [0.25, 0.5, 0.75].some((k) => [4.2, 5.4, 6.4].some((out) => isRoad(from[0] + t[0] * long * k + n[0] * out, from[1] + t[1] * long * k + n[1] * out)));
 
 export function addBuilding(kit, b) {
   const { pieces, core } = kit;

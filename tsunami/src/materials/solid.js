@@ -10,6 +10,7 @@ const TABLE = {
   concrete: [CONCRETE, 2.6, 0.8, 0, 1, 0, 1, 0.5],
   brick: [BRICK, 1.9, 1, 0, 1, 0.1, 1, 0],
   planks: [PLANKS, 2, 1, 0, 1, 0.05, 1, 0.5],
+  siding: [PLANKS, 2.3, 0.6, 0, 1, 0.1, 0.42, 0.5],
   tilesX: [TILES, 2.5, 1.2, 0, 1, 0, 1, 0],
   tilesZ: [TILES, 2.5, 1.2, 0, 1, 0, 1, 0],
   sheetX: [SHEET, 2.7, 1.3, 0.35, 0.9, 0, 1, 0],
@@ -56,7 +57,9 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   const swap = step(0.5, kind.equal(KIND.tilesX).or(kind.equal(KIND.sheetX)).select(1, 0)).toVar();
   const lying = mix(q.xz, q.zx, swap);
   const flat = mix(wall, lying, level).toVar();
-  const base = library.layer(int(a.x), flat.add(nodes.seed.mul(3)), a.y);
+  // The boards of the picture stand upright, those of a timber house lie.
+  const isSiding = step(abs(float(kind).sub(KIND.siding)), 0.5).toVar();
+  const base = library.layer(int(a.x), mix(flat, flat.yx, isSiding).add(nodes.seed.mul(3)), a.y);
   const pure = look.rgb.mul(look.rgb);
   const isGloss = step(abs(float(kind).sub(KIND.gloss)), 0.5).toVar();
   const painted = mix(vec3(1), nodes.tint, step(0.99, look.r.min(look.g).min(look.b))).mul(mix(vec3(pure.dot(vec3(0.3, 0.59, 0.11))), pure, 0.74).mul(vec3(0.9, 0.87, 0.82))).toVar();
@@ -83,9 +86,9 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   color = mix(color, vec3(0.13, 0.055, 0.026).mul(fine.mul(0.35).add(1)), rust).toVar();
   rough = mix(rough, 0.9, rust).toVar();
 
-  const isPlanks = step(abs(float(kind).sub(KIND.planks)), 0.5);
+  const isPlanks = step(abs(float(kind).sub(KIND.planks)), 0.5).mul(0.4).add(isSiding).toVar();
   const board = texture(chop, vec2(flat.x.div(2.7), flat.y.div(0.17).floor().mul(0.37).add(nodes.seed))).a;
-  const peeled = smoothstep(0.66, 0.72, large.mul(0.75).add(fine.mul(0.16)).add(board.mul(0.2)).add(smoothstep(1.6, 0, q.y.sub(2.8)).mul(0.1))).mul(isPlanks).toVar();
+  const peeled = smoothstep(isSiding.mul(-0.12).add(0.86), isSiding.mul(-0.12).add(0.92), large.mul(0.75).add(fine.mul(0.16)).add(board.mul(0.2)).add(smoothstep(1.6, 0, q.y.sub(2.8)).mul(0.1))).mul(isPlanks).toVar();
   color = mix(color.mul(board.mul(isPlanks).mul(0.12).add(1)), vec3(0.17, 0.145, 0.12).mul(grain), peeled.mul(0.85)).toVar();
   rough = mix(rough, 0.92, peeled).toVar();
 
