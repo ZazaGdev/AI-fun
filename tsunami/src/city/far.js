@@ -79,7 +79,7 @@ export async function createFar({ pieces, show, materials }, say) {
       const dark = 1 + hash2(k, part) * 0.5;
       blob(scrub, [x, y + (tree ? size * 0.75 : 0), z], [size, size * (tree ? 1.15 : 0.5), size * (0.7 + random() * 0.7)], k * 1.7, [0.052 * dark, 0.066 * dark, 0.026 * dark], 0.3);
     }
-    show(scrub, materials.solid, { shadow: part === 0 });
+    show(scrub, materials.solid, { shadow: false });
   }
   const rocks = createWriter();
   rocks.set({ ...fixed, kind: KIND.rock });

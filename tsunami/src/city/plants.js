@@ -258,7 +258,7 @@ export function createPlants({ pieces, fields, herd, buildings }, { sky, places 
   const random = randomFrom(33);
   const { material, update } = createLeafMaterial(fields, pieces, sky);
   const plant = (geometry, size, mass, options) => {
-    const flock = herd({ near: [geometry], materials: [material], change: 1e9, reach: 520, ...options });
+    const flock = herd({ near: [geometry], materials: [material], change: 1e9, reach: 330, ...options });
     return (x, z, up = 0, kind = 'tree') => flock.add({ kind, at: [x, groundHeight(x, z) + size[1] / 2 + up, z], size, mass, yaw: random() * 6.283 });
   };
   const free = (x, z, room) => !buildings.some((b) => x > b.x0 - room && x < b.x1 + room && z > b.z0 - room && z < b.z1 + room);
@@ -266,7 +266,7 @@ export function createPlants({ pieces, fields, herd, buildings }, { sky, places 
   for (let z = -116, k = 0; z < 120; z += 9.5, k++) if (free(64.3, z, 1.2)) palms[k % 3](64.3 + (random() - 0.5) * 0.3, z, 0, 'palm');
   const trees = [[5.4, 1150], [6.6, 1500], [6, 1300]].map(([tall, count]) => plant(tree(random, tall, count), [1, tall, 1], 380));
   for (let k = -2; k <= 2; k++) for (const [x, side] of [[95, -1], [121, -1], [106, 1], [141, 1], [158, -1], [176, 1]]) if (free(x, k * STREET_STEP + side * (STREET_HALF + 0.9), 0.4)) trees[(k + 5 + side + Math.round(x)) % 3](x + random() * 2, k * STREET_STEP + side * (STREET_HALF + 0.9));
-  const yard = [plant(bush(random, [1.9, 1.5, 1.9], 150, 0.2, [0.42, 0.5, 0.34]), [1.8, 1.5, 1.8], 40, { reach: 260 }), plant(tree(random, 4.2, 330), [1, 4.2, 1], 160)];
+  const yard = [plant(bush(random, [1.9, 1.5, 1.9], 150, 0.2, [0.42, 0.5, 0.34]), [1.8, 1.5, 1.8], 40, { reach: 170, shadow: false }), plant(tree(random, 4.2, 330), [1, 4.2, 1], 160)];
   for (let k = 0; k < 420; k++) {
     const [x, z] = [84 + random() * 300, -280 + random() * 560];
     if (free(x, z, 0.9) && groundHeight(x, z) > groundHeight(x, z + 0.01) - 1 && Math.abs(z - Math.round(z / STREET_STEP) * STREET_STEP) > 7 && ![134, 194, 254, 314, 374].some((c) => Math.abs(x - c) < 6.5)) yard[k % 3 ? 0 : 1](x, z, 0, 'bush');

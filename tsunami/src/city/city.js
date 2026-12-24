@@ -11,7 +11,8 @@ import { createStreet } from './street.js';
 import { createSignMaterial, createSigns } from './signs.js';
 import { createWriter, pieceList } from './writer.js';
 
-const TRIM_REACH = 170;
+const TRIM_REACH = 140;
+const SMALL_SHADOWS = 45;
 
 export function writeBuildings(pieces, buildings, signs, onGroup = () => {}) {
   const groups = new Map();
@@ -56,6 +57,7 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
     const mesh = new Mesh(writer.geometry(), material);
     Object.assign(mesh, { castShadow: shadow, receiveShadow: true, renderOrder: order });
     scene.add(mesh);
+    mesh.userData.casts = shadow;
     if (reach < Infinity) nearOnly.push([mesh, reach]);
     return mesh;
   };
@@ -102,7 +104,10 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
       camera.getWorldDirection(forward);
       for (const [mesh, reach] of nearOnly) {
         const { center, radius } = mesh.geometry.boundingSphere;
-        mesh.visible = center.distanceTo(camera.position) - radius < reach;
+        const away = center.distanceTo(camera.position) - radius;
+        mesh.visible = away < reach;
+        // Bars and slats throw shadows thinner than a shadow pixel from further off, and each caster is drawn three times.
+        if (mesh.userData.casts) mesh.castShadow = away < SMALL_SHADOWS;
       }
       for (const herd of herds) if (herd.ids.length) herd.update(camera, forward);
       plants.update(time);

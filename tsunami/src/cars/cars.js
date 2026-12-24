@@ -40,7 +40,7 @@ export function createCars({ pieces, materials, signs, library, fields, herd }, 
       writeCar({ ...spec, dark: variant === 1 && name !== 'saloon' }, { ...parts, fine, corners: signs.corners(signs.plates[(places.indexOf(mine[0]) * 5) % 24]) });
       return Object.values(parts).map((w) => w.geometry());
     };
-    const flock = herd({ near: write(true), far: write(false), materials: [paint, glass, materials.printed], change: 38, order: 1 });
+    const flock = herd({ near: write(true), far: write(false), materials: [paint, glass, materials.printed], change: 26, reach: 420, order: 1 });
     for (const car of mine) {
       const at = [car.x, cityHeight(car.x) - KERB + spec.long * 0.14, car.z];
       const id = flock.add({ kind: 'car', at, size: [spec.wide, 1.45, spec.long], mass: spec.mass, yaw: car.yaw });

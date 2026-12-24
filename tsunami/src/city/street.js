@@ -61,7 +61,7 @@ export function createStreet({ pieces, herd, show, materials, buildings, signs }
     const middle = [0, size[1] / 2, 0];
     writer.set({ middle, shade: 1 });
     write(writer);
-    const flock = herd({ near: [writer.geometry()], change: 1e9, reach: size[1] > 3 ? 420 : 170 });
+    const flock = herd({ near: [writer.geometry()], change: 1e9, reach: size[1] > 3 ? 300 : 130, shadow: kind !== 'bollard' && kind !== 'sunbed' });
     for (const p of places.filter((one) => one.kind === kind)) {
       const lean = p.roll ? Math.abs(Math.sin(p.roll)) * size[0] * 0.2 : 0;
       const at = [p.x, groundHeight(p.x, p.z) + size[1] / 2 * Math.cos(p.roll ?? 0) + (p.up ?? 0) - lean * 0.4 - (p.roll ? 0.06 : 0), p.z];
