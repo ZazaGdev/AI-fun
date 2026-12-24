@@ -608,7 +608,7 @@ State of the second round:
   - Time on the card, medians of two runs each in turn, processor at 33 to 65 %, with a solver step, before and after: street 20.4, 22.3 and 18.1,
     20.9 ms; flood 21.5, 18.5 and 17.4, 21.1 ms. No extra cost is seen in that noise. Measure again on a quiet PC against 14 ms.
   - Open: the pose of a standing tree's collider stays upright. A yard tree still vanishes once water stands 0.3 m over its top.
-- Point 8, the flaws in the pictures: five of six lines built, the rubbish in the air is open.
+- Point 8, the flaws in the pictures: built, the rubbish in the air with point 10.
   - Foam in patches: fixed (`stir.js`, `dress.js`). Not the huts made them but the parasols and sunbeds, 48 light things in rows that
     each churned like a car. What a body churns now goes by its mass (`churnOf`, test in `damage.test.js`), and eddies that travel with
     the water tear foam apart, so a patch does not keep the edges of what made it.
@@ -626,14 +626,11 @@ State of the second round:
   - Palm crown: built (`bending.js`, `bend.js`, `plants.js`). Every leaf knows its own heading, swings round to the current or folds over or
     under the crown by its shorter way, is pressed narrow and flutters. The crown is pulled as soon as its hanging leaves reach
     the water (`hangs`), about 0.6 s from round to streaming. `--trees`: largest step 1.9 degrees of 3, a test in `bend.test.js`.
-  - Open, rubbish in the air: beside the lamp post itself nothing hangs any more, but from angle 3 at 46.9 s one long board floats about a metre
-    over the crest, far behind the green bin. Not looked into: find out first whether it is rubbish (`rubbish.js`) or a body (`t.hanging`
-    looks only every 5 s from 50 s on).
   - Seen on the way and left: parasols drift in their rows, open, for seconds; thin grey mist lies on parts of the front where the sea wall breaks.
   - Time of a step with a picture, two runs each in turn, processor at 64 to 86 %, before and after: front 24.5, 25.4 and 27.6, 26.9 ms; flood
     24.3, 25.2 and 25.9, 25.1 ms. Measure again on a quiet PC.
-- Point 9, the look of the water on land: built. The water before x = 4 m is drawn by `src/water/bay.js` with the old code, the flood by
-  `src/water/flood.js`, both blended over the first metres of beach along an uneven line. `surface.js` keeps the coordinates and the light.
+- Point 9, the look of the water on land: built. The clear sea is drawn by `src/water/bay.js` with the old code, the flood by
+  `src/water/flood.js` (where one ends and the other begins: point 10). `surface.js` keeps the coordinates and the light.
   - Causes, each switched off alone and then all together at 47.1 s (hut) and 49.2 s (`front-side`). All four are true, none is enough alone:
     - Foam and the ridges of `chop` do most of it. Without foam the wall is wet brown at once, without ridges the clods are gone.
     - The matt surface (`silty`) shows only when the foam is gone, because foam lay over nearly all of the water.
@@ -657,10 +654,31 @@ State of the second round:
     glass), mirrored houses in the front itself (dots at its edge).
   - no check: whether water looks like water is judged on stills. `--flicker` covers the motion of the wall.
   - Open, what still gives it away:
-    - Brown water before x = 4 m keeps the old light, matt look. From high above at 47 s it is a sandy strip behind the dark flood.
     - Close to fast water the glints are soft and a little hatched, because the smoothing over pictures smears what runs at 15 m/s.
     - Foam on the piled up water is a net of thin lines with hard edges, a little like veins.
     - The middle of the wall is soft from 2 to 5 m: large round folds with little that is small on them.
 - Still open after 6b:
   - `--flicker` follows only 4 m of front in the street, so its 1.1 % says less than the numbers of the bay.
-  - Some torn sheets look like small leaves when they fly close by, and a few boards still stand up.
+  - Some torn sheets look like small leaves when they fly close by.
+- Point 10: the first three of four lines are built, the foam at house fronts is open.
+  - Black hole: fixed (`roofs.js`, `writer.js`, `buildings.js`). It was no water but the gable of a fallen timber house. `triangle` does not
+    turn a face by its normal as `quad` does, so the gable at one end of every pitched roof was wound the wrong way round: black from
+    inside, missing from outside. Five such holes were in the stills of six fallen houses, and standing houses were open under the roof
+    at that end. The gable goes through `quad` now, and the gables and walls of houses that can fall have a back. A test in
+    `scene.test.js` looks at every triangle of the houses: 155 faced the wrong way (2560 square metres), now none.
+  - Rubbish in the air: fixed (`rubbish.js`). It was rubbish and no body. Where the crest leans over its foot, the surface faces the ground:
+    a piece pushed in against that came out up to a metre over the water, and boards that lay on it stood on end. The direction never
+    points down now and is never quite level (`STEEPEST`). Second cause, from 48 s on: water thrown up at a house front stood over the
+    sinking floor of its hall, and pieces went in there up to 21 m high. They climb 4 m at most now (`CLIMB`).
+    `rubbish-check.js` measures every floating piece against the drawn water. From 46 to 60 s, before and after: 0.32 and 0.06 % over 0.4 m
+    above it, boards with an end 1 m over it 238 and 35, the highest 21.1 and 2.6 m. `--event` allows 0.15 % and 4 m.
+  - Sandy strip: fixed (`surface.js`, `brown`). What decides is the mud in the water and no longer the place: from 0.37 to 0.48 on, where
+    it is over 2 to 3 m deep or full of mud (the calm bay has muddy patches too), and not where a wave breaks. The flood on land is as it
+    was. The wave at 40.4 s differs from point 9 by 2.60 of 255, two runs of the old code by 2.51; calm sea 0.21, drained bay 0.45.
+    no check: whether brown water looks like sand is judged on stills.
+  - Open:
+    - Foam on the water piled up at house fronts is a net of thin hard lines, like veins. Not begun.
+    - At 120 s from high above, small light patches stay in the bay where waves break in the brown water.
+    - The glitter of the sun on brown water now reaches out into the bay, seen from high above on the right.
+    - Time on the card was not measured. A pixel pays for both shaders only in the band where the water turns brown.
+    - `--event`, `--flicker`, `--pause` and `--trees` have not run on this code yet.
