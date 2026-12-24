@@ -25,12 +25,12 @@ function patch(xs, zs, material) {
   const [nx, nz] = [xs.length, zs.length];
   const position = new Float32Array(nx * nz * 3);
   const normal = new Float32Array(nx * nz * 3);
-  const kind = new Float32Array(nx * nz * 2);
+  const kind = new Float32Array(nx * nz * 3);
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
       const k = (j * nx + i) * 3;
       position.set([xs[i], groundHeight(xs[i], zs[j]), zs[j]], k);
-      kind.set(groundKind(xs[i], zs[j]), (j * nx + i) * 2);
+      kind.set(groundKind(xs[i], zs[j]), k);
       const e = 0.6;
       const flat = xs[i] >= WALL_X && xs[i] <= CITY_END;
       const sx = flat ? 0.01 : (groundHeight(Math.min(xs[i] + e, xs[i] < WALL_X ? WALL_X - 0.02 : Infinity), zs[j]) - groundHeight(xs[i] - e, zs[j])) / (2 * e);
@@ -51,7 +51,7 @@ function patch(xs, zs, material) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(position, 3));
   geometry.setAttribute('normal', new BufferAttribute(normal, 3));
-  geometry.setAttribute('kind', new BufferAttribute(kind, 2));
+  geometry.setAttribute('kind', new BufferAttribute(kind, 3));
   geometry.setIndex(new BufferAttribute(index, 1));
   const mesh = new Mesh(geometry, material);
   mesh.receiveShadow = true;

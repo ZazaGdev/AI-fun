@@ -1,4 +1,4 @@
-import { CITY_END, groundHeight } from '../ground/height.js';
+import { CITY_END, groundHeight, scrubAt } from '../ground/height.js';
 import { hash2, noise2, randomFrom } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
 import { createWriter } from './writer.js';
@@ -68,27 +68,27 @@ export async function createFar({ pieces, show, materials }, say) {
   for (const part of [0, 1, 2]) {
     const scrub = createWriter();
     scrub.set({ ...fixed, kind: KIND.leafy });
-    for (let k = 0; k < 9000 && scrub.corners < 175000; k++) {
+    for (let k = 0; k < 30000 && scrub.corners < 175000; k++) {
       const [x, z] = part === 0 ? [CITY_END + 6 + random() ** 1.3 * 700, -900 + random() * 1800] : [-760 + random() * 1150, (part === 1 ? -1 : 1) * (330 + random() ** 1.3 * 700)];
       const y = groundHeight(x, z);
-      const wild = noise2(x * 0.011, z * 0.011) * 0.6 + noise2(x * 0.034 + 9, z * 0.034) * 0.5;
-      if (y < 3.5 || wild + random() * 0.5 < 0.12) continue;
+      const wild = scrubAt(x, z);
+      if (y < 5 || random() > wild ** 1.5 + 0.02) continue;
       if (part === 0 && homes.some((h) => Math.abs(h.x - x) < h.w * 0.5 + 1.5 && Math.abs(h.z - z) < h.d * 0.5 + 1.5)) continue;
-      const tree = random() < (part === 0 ? 0.6 : 0.3);
-      const size = tree ? 2 + random() * 2.4 : 0.9 + random() * 1.5;
-      const dark = 0.75 + hash2(k, part) * 0.5;
-      blob(scrub, [x, y + (tree ? size * 0.75 : 0), z], [size, size * (tree ? 1.15 : 0.7), size], k * 1.7, [0.052 * dark, 0.066 * dark, 0.026 * dark], 0.3);
+      const tree = random() < (part === 0 ? 0.5 : 0.1) * wild;
+      const size = tree ? 1.8 + random() * 2.4 : 0.8 + random() ** 2 * 3.4;
+      const dark = 1 + hash2(k, part) * 0.5;
+      blob(scrub, [x, y + (tree ? size * 0.75 : 0), z], [size, size * (tree ? 1.15 : 0.5), size * (0.7 + random() * 0.7)], k * 1.7, [0.052 * dark, 0.066 * dark, 0.026 * dark], 0.3);
     }
     show(scrub, materials.solid, { shadow: part === 0 });
   }
   const rocks = createWriter();
   rocks.set({ ...fixed, kind: KIND.rock });
-  for (let k = 0; k < 1500; k++) {
+  for (let k = 0; k < 2600; k++) {
     const side = k % 2 ? 1 : -1;
     const [x, z] = [-740 + random() * 780, side * (315 + random() * 330)];
     const y = groundHeight(x, z);
-    if (y < -3.5 || y > 7 || (y > 4 && random() < 0.6)) continue;
-    const size = 0.8 + random() ** 3 * 5;
+    if (y < -3.5 || y > 13 || (y > 5 && random() < 0.5)) continue;
+    const size = 0.8 + random() ** 3 * 7;
     blob(rocks, [x, y - size * 0.15, z], [size, size * (0.55 + random() * 0.4), size * (0.7 + random() * 0.5)], k * 3.1, [0.17, 0.155, 0.135].map((v) => v * (0.7 + random() * 0.5)), 0.34);
   }
   show(rocks, materials.solid, { shadow: false });

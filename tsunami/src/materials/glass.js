@@ -70,7 +70,7 @@ export function createGlassMaterial(fields, pieces, sky, { clear = false, dark =
     material.depthWrite = false;
     material.opacityNode = Fn(() => {
       Discard(broken.and(shards.not()));
-      return face.mul(1.5).add(cover).add(dark ? 0.3 : 0.08).saturate();
+      return face.mul(1.5).add(cover).add(dark ? tint.r.mul(0.3) : 0.08).saturate();
     })();
     material.colorNode = mix(vec3(0.02, 0.025, 0.025), got.color, cover);
   } else {

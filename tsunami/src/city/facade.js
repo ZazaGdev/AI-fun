@@ -3,6 +3,7 @@ import { FLOOR } from './layout.js';
 
 export const DEEP = 0.2;
 const RAIL = 1.1;
+const BOARD = 0.17;
 
 export function sidesOf(b) {
   const [w, d] = [b.x1 - b.x0, b.z1 - b.z0];
@@ -34,6 +35,16 @@ export function createFace(kit, b, side) {
     writer.box(p.map((v, i) => Math.min(v, q[i])), p.map((v, i) => Math.max(v, q[i])), [...faces].map((c) => letters[c]).join(''));
   };
   const flat = (writer, u0, u1, v0, v1, w, out = 1, shades = null) => {
+    if (b.detailed && writer.pen.kind === KIND.planks && w === 0 && out > 0) {
+      for (let k = Math.floor(v0 / BOARD); k * BOARD < v1 - 1e-3; k++) {
+        const [low, high] = [Math.max(v0, k * BOARD), Math.min(v1, (k + 1) * BOARD)];
+        const lap = (v) => 0.026 * (1 - (v / BOARD - k)) + 0.002;
+        const { shade } = writer.pen;
+        writer.quad([at(u0, low, lap(low)), at(u1, low, lap(low)), at(u1, high, 0.002), at(u0, high, 0.002)], [nx * 0.988, 0.155, nz * 0.988], [shade, shade, shade * 0.72, shade * 0.72]);
+        if (low > v0) writer.quad([at(u0, low, 0), at(u1, low, 0), at(u1, low, lap(low)), at(u0, low, lap(low))], [0, -1, 0], [0.3, 0.3, 0.3, 0.3]);
+      }
+      return;
+    }
     if (u1 - u0 > 1e-3 && v1 - v0 > 1e-3) writer.quad([at(u0, v0, w), at(u1, v0, w), at(u1, v1, w), at(u0, v1, w)], [nx * out, 0, nz * out], shades);
   };
 
@@ -111,11 +122,11 @@ export function createFace(kit, b, side) {
     core.set(home);
   }
 
-  function railing(u0, u1, v, w, style, color, random) {
+  function railing(u0, u1, v, w, style, color, random, home) {
     const id = piece('railing', [u0, u1, v, v + RAIL, 0, w], 18 * (u1 - u0));
     const pen = { ...id, color, kind: KIND.metal, shade: 1 };
     if (style === 'solid') {
-      core.set({ ...pen, kind: KIND.plaster });
+      core.set({ ...pen, color: home.color, kind: KIND.plaster });
       box(core, u0, u1, v - 0.1, v + RAIL - 0.12, w - 0.1, w, 'lrtfb');
       box(core, u0, u0 + 0.1, v - 0.1, v + RAIL - 0.12, 0, w - 0.1, 'lrt');
       box(core, u1 - 0.1, u1, v - 0.1, v + RAIL - 0.12, 0, w - 0.1, 'lrt');
@@ -147,7 +158,7 @@ export function createFace(kit, b, side) {
     box(core, u0, u1, v - 0.16, v, 0, deep, 'lrtf');
     core.set({ shade: 0.5 });
     box(core, u0, u1, v - 0.16, v, 0, deep, 'd');
-    railing(u0 + 0.03, u1 - 0.03, v, deep - 0.03, style, color, random);
+    railing(u0 + 0.03, u1 - 0.03, v, deep - 0.03, style, color, random, home);
     core.set(home);
   }
 

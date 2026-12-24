@@ -16,18 +16,32 @@ function leafPicture() {
   const random = randomFrom(9);
   c.fillStyle = 'rgba(48,62,24,0)';
   c.fillRect(0, 0, SIZE, SIZE);
-  for (let k = 0; k < 620; k++) {
-    const [a, r] = [random() * 6.283, Math.sqrt(random()) * SIZE * 0.42];
-    const [x, y] = [SIZE / 2 + Math.cos(a) * r, SIZE / 2 + Math.sin(a) * r];
-    const g = 0.55 + random() * 0.6;
+  const leaf = (x, y, turn, long) => {
+    const g = 0.6 + random() * 0.55;
     c.save();
     c.translate(x, y);
-    c.rotate(random() * 6.283);
-    c.fillStyle = `rgb(${Math.round(74 * g)},${Math.round(96 * g)},${Math.round(38 * g)})`;
+    c.rotate(turn);
+    c.fillStyle = `rgb(${Math.round((70 + random() * 26) * g)},${Math.round(98 * g)},${Math.round(36 * g)})`;
     c.beginPath();
-    c.ellipse(0, 0, 13 + random() * 6, 5 + random() * 3, 0, 0, 7);
+    c.ellipse(long * 0.5, 0, long * 0.5, long * 0.23, 0, 0, 7);
     c.fill();
+    c.strokeStyle = `rgba(150,165,90,${0.35 * g})`;
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(2, 0);
+    c.lineTo(long * 0.9, 0);
+    c.stroke();
     c.restore();
+  };
+  for (let twig = 0; twig < 7; twig++) {
+    const a = twig * 0.9 + random() * 0.5;
+    const long = SIZE * (0.3 + random() * 0.13);
+    const bend = (random() - 0.5) * 0.9;
+    for (let k = 1; k <= 11; k++) {
+      const t = k / 11;
+      const [x, y] = [SIZE / 2 + Math.cos(a + bend * t) * long * t, SIZE / 2 + Math.sin(a + bend * t) * long * t];
+      for (const s of [-1, 1]) leaf(x, y, a + bend * t + s * (0.5 + random() * 0.7), 40 + random() * 22);
+    }
   }
   const made = new CanvasTexture(canvas);
   Object.assign(made, { colorSpace: SRGBColorSpace, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4 });
@@ -55,7 +69,8 @@ export function createLeafMaterial(fields, pieces, sky) {
   const picture = texture(leafPicture(), spot);
   const plain = step(spot.x, -0.5);
   material.alphaTest = 0.45;
-  material.opacityNode = max(picture.a, plain);
+  // Small pictures blend leaf and gap, so from afar a fixed limit would eat the crown away.
+  material.opacityNode = max(picture.a.mul(positionWorld.sub(cameraPosition).length().div(28).add(1).min(3.2)), plain);
   const n0 = normalize(nodes.normal);
   const p = positionWorld;
   const eye = normalize(cameraPosition.sub(p));
@@ -65,27 +80,52 @@ export function createLeafMaterial(fields, pieces, sky) {
   const got = weathered(fields, { p, n: vec3(0), color: seen, rough: float(0.55), reach: 0 });
   const through = max(0, dot(n, sky.sunNode).negate()).mul(max(0, dot(eye.negate(), sky.sunNode)).mul(0.7).add(0.3));
   material.colorNode = got.color;
-  material.emissiveNode = got.color.mul(vec3(1.25, 1.25, 0.5)).mul(through.mul(sky.sunLight * 0.11)).mul(nodes.shade);
+  material.emissiveNode = got.color.mul(vec3(1.25, 1.25, 0.5)).mul(through.mul(sky.sunLight * 0.13)).mul(nodes.shade);
   material.roughnessNode = got.rough;
   material.aoNode = nodes.shade;
   material.normalNode = transformNormalToView(normalize(n.add(vec3(0, 0.35, 0))));
   return { material, update(time) { before.value = now.value; now.value = time; } };
 }
 
+const mixed = (a, b, t) => a + (b - a) * t;
+
 function palm(random, tall, bend) {
   const leaves = createWriter({ instanced: true, extra: 4 });
   const middle = [0, tall / 2, 0];
   const at = (t) => [bend * t * t, tall * t, bend * 0.35 * Math.sin(t * 2)];
   leaves.set({ middle });
-  const rows = Math.round(tall * 9);
-  {
-    leaves.set({ color: [0.135, 0.108, 0.08], shade: 0.9 });
-    leaves.sheet((s, t) => {
+  const scars = [];
+  for (let y = 0; y < tall;) { scars.push(y / tall); y += 0.07 + random() * 0.13; }
+  scars.push(1);
+  leaves.set({ color: [0.15, 0.122, 0.095], shade: 0.9 });
+  for (let i = 0; i < scars.length - 1; i++) {
+    const [t0, t1] = [scars[i], scars[i + 1]];
+    const tone = 0.78 + random() * 0.5;
+    const warm = random() * 0.02;
+    leaves.set({ color: [(0.145 + warm) * tone, 0.12 * tone, (0.096 - warm * 0.5) * tone] });
+    const [tilt, turn] = [0.012 + random() * 0.02, random() * 6.283];
+    leaves.sheet((s, v) => {
+      const a = -s * 6.283;
+      const t = Math.min(1, Math.max(0, mixed(t0, t1, v) + (tilt * Math.sin(a + turn)) / tall * (i ? 1 : 0)));
       const c = at(t);
-      const step1 = (t * rows) % 1;
-      const r = (0.2 - 0.075 * t + 0.13 * Math.exp(-t * 16)) * (0.93 + 0.13 * step1);
-      return [c[0] + Math.cos(-s * 6.283) * r, c[1], c[2] + Math.sin(-s * 6.283) * r];
-    }, 11, rows * 2, { values: (s, t) => [-1, 0, t * t * 0.5, t * tall] });
+      const r = (0.185 - 0.065 * t + 0.13 * Math.exp(-t * 16)) * (1 + 0.035 * (1 - v) * (0.6 + 0.4 * Math.sin(a * 3 + i)) + 0.02 * Math.sin(a * 5 + i * 1.7));
+      return [c[0] + Math.cos(a) * r, c[1], c[2] + Math.sin(a) * r];
+    }, 11, 2, { shade: (s, v) => 0.62 + 0.35 * Math.min(1, v * 2.2), values: (s, v) => { const t = mixed(t0, t1, v); return [-1, 0, t * t * 0.5, t * tall]; } });
+  }
+  for (let k = 0; k < 34; k++) {
+    const a = k * 2.399;
+    const t = 1 - (0.95 * (1 - k / 34)) / tall;
+    const c = at(t);
+    const [r, long] = [0.12 + 0.05 * (k / 34), 0.14 + random() * 0.2];
+    const d = [Math.cos(a), Math.sin(a)];
+    const tone = 0.6 + random() * 0.7;
+    leaves.set({ color: k % 4 ? [0.17 * tone, 0.12 * tone, 0.07 * tone] : [0.13 * tone, 0.14 * tone, 0.06 * tone], shade: 0.8 });
+    const foot = [c[0] + d[0] * r, c[1], c[2] + d[1] * r];
+    const tip = [c[0] + d[0] * (r + long * 0.45), c[1] + long, c[2] + d[1] * (r + long * 0.45)];
+    const wide = (w) => [-d[1] * w, 0, d[0] * w];
+    const v = [-1, 0, 0.5, tall * t];
+    const ring = [[foot, -0.07], [foot, 0.07], [tip, 0.028], [tip, -0.028]].map(([p, w]) => p.map((q, i) => q + wide(w)[i]));
+    leaves.quad(ring, unit([d[0], -0.4, d[1]]), [0.4, 0.4, 0.9, 0.9], Array(4).fill(v));
   }
   const crown = at(1);
   const fronds = 24;
@@ -150,11 +190,40 @@ function cards(w, random, count, [cx, cy, cz], [rx, ry, rz], size, color, tall) 
 
 function tree(random, tall, count) {
   const w = createWriter({ instanced: true, extra: 4 });
-  w.set({ middle: [0, tall / 2, 0], color: [0.16, 0.125, 0.095], shade: 0.9 });
-  const limb = (a, b, r0, r1) => w.sheet((s, t) => [0, 1, 2].map((c) => a[c] + (b[c] - a[c]) * t + (c === 0 ? Math.cos(-s * 6.283) : c === 2 ? Math.sin(-s * 6.283) : 0) * (r0 + (r1 - r0) * t) + (c === 0 ? 0.08 * Math.sin(t * 4) : 0)), 7, 5, { values: (s, t) => [-1, 0, 0.1, a[1] + (b[1] - a[1]) * t] });
-  limb([0, -0.1, 0], [0.08, tall * 0.5, 0.05], 0.15, 0.1);
-  for (let k = 0; k < 5; k++) { const a = k * 1.3 + random(); limb([0.05, tall * (0.36 + k * 0.03), 0.03], [Math.cos(a) * tall * 0.22, tall * (0.62 + random() * 0.16), Math.sin(a) * tall * 0.22], 0.07, 0.025); }
-  cards(w, random, count, [0, tall * 0.7, 0], [tall * 0.33, tall * 0.3, tall * 0.33], tall * 0.085, [0.5, 0.52, 0.42], tall);
+  const bark = { middle: [0, tall / 2, 0], color: [0.15, 0.125, 0.1], shade: 0.85 };
+  w.set(bark);
+  const limb = (a, b, r0, r1, sides = 7) => {
+    const sway = [(random() - 0.5) * 0.24, (random() - 0.5) * 0.24];
+    w.sheet((s, t) => {
+      const bend = Math.sin(t * Math.PI);
+      const r = (r0 + (r1 - r0) * t) * (1 + 0.09 * Math.sin(s * 25 + t * 9));
+      return [a[0] + (b[0] - a[0]) * t + sway[0] * bend + Math.cos(-s * 6.283) * r, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t + sway[1] * bend + Math.sin(-s * 6.283) * r];
+    }, sides, 6, { values: (s, t) => [-1, 0, 0.1, Math.max(0, a[1] + (b[1] - a[1]) * t)] });
+  };
+  const fork = [0.05, tall * 0.42, 0.04];
+  limb([0, -0.1, 0], fork, 0.14, 0.1, 9);
+  const tips = [];
+  const main = 5;
+  for (let k = 0; k < main; k++) {
+    const a = (k / main) * 6.283 + random() * 0.7;
+    const reach = tall * (k === 0 ? 0.05 : 0.13 + random() * 0.07);
+    const knee = [Math.cos(a) * reach, tall * (k === 0 ? 0.72 : 0.56 + random() * 0.12), Math.sin(a) * reach];
+    limb(fork, knee, 0.065, 0.04);
+    for (let j = 0; j < 3; j++) {
+      const b = a + (j - 1) * 0.95 + (random() - 0.5) * 0.5;
+      const far = tall * (0.09 + random() * 0.1);
+      const tip = [knee[0] + Math.cos(b) * far, knee[1] + tall * (0.05 + random() * 0.17), knee[2] + Math.sin(b) * far];
+      limb(knee, tip, 0.034, 0.012, 5);
+      tips.push(tip);
+    }
+  }
+  const clumps = tips.filter(() => random() < 0.87);
+  for (const [x, y, z] of clumps) {
+    const size = tall * (0.075 + random() * 0.05);
+    const tone = 0.8 + random() * 0.4;
+    const color = [0.47 * tone + random() * 0.07, 0.52 * tone, 0.36 * tone];
+    cards(w, random, Math.round(count / clumps.length), [x, y + size * 0.2, z], [size * 1.25, size * 0.85, size * 1.25], 0.2, color, tall);
+  }
   return w.geometry();
 }
 
@@ -189,9 +258,9 @@ export function createPlants({ pieces, fields, herd, buildings }, { sky, places 
   const free = (x, z, room) => !buildings.some((b) => x > b.x0 - room && x < b.x1 + room && z > b.z0 - room && z < b.z1 + room);
   const palms = [[6.8, 0.9], [8, 1.5], [7.3, -0.5]].map(([tall, bend]) => plant(palm(random, tall, bend), [1.2, tall, 1.2], 420));
   for (let z = -116, k = 0; z < 120; z += 9.5, k++) if (free(64.3, z, 1.2)) palms[k % 3](64.3 + (random() - 0.5) * 0.3, z, 0, 'palm');
-  const trees = [[5.4, 420], [6.6, 520]].map(([tall, count]) => plant(tree(random, tall, count), [1, tall, 1], 380));
-  for (let k = -2; k <= 2; k++) for (const [x, side] of [[95, -1], [121, -1], [106, 1], [141, 1], [158, -1], [176, 1]]) if (free(x, k * STREET_STEP + side * (STREET_HALF + 0.9), 0.4)) trees[(k + 2 + side) & 1](x + random() * 2, k * STREET_STEP + side * (STREET_HALF + 0.9));
-  const yard = [plant(bush(random, [1.9, 1.5, 1.9], 110, 0.24, [0.42, 0.5, 0.34]), [1.8, 1.5, 1.8], 40, { reach: 260 }), plant(tree(random, 4.2, 260), [1, 4.2, 1], 160)];
+  const trees = [[5.4, 720], [6.6, 900], [6, 820]].map(([tall, count]) => plant(tree(random, tall, count), [1, tall, 1], 380));
+  for (let k = -2; k <= 2; k++) for (const [x, side] of [[95, -1], [121, -1], [106, 1], [141, 1], [158, -1], [176, 1]]) if (free(x, k * STREET_STEP + side * (STREET_HALF + 0.9), 0.4)) trees[(k + 5 + side + Math.round(x)) % 3](x + random() * 2, k * STREET_STEP + side * (STREET_HALF + 0.9));
+  const yard = [plant(bush(random, [1.9, 1.5, 1.9], 150, 0.2, [0.42, 0.5, 0.34]), [1.8, 1.5, 1.8], 40, { reach: 260 }), plant(tree(random, 4.2, 330), [1, 4.2, 1], 160)];
   for (let k = 0; k < 420; k++) {
     const [x, z] = [84 + random() * 300, -280 + random() * 560];
     if (free(x, z, 0.9) && groundHeight(x, z) > groundHeight(x, z + 0.01) - 1 && Math.abs(z - Math.round(z / STREET_STEP) * STREET_STEP) > 7 && ![134, 194, 254, 314, 374].some((c) => Math.abs(x - c) < 6.5)) yard[k % 3 ? 0 : 1](x, z, 0, 'bush');

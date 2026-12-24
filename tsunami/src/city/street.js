@@ -76,9 +76,10 @@ export function createStreet({ pieces, herd, show, materials, buildings, signs }
   const fixed = (kind, at, size) => ({ piece: pieces.add({ kind, at, size, mass: 0 }), middle: at });
   const kerbs = fixed('kerbs', [100, 3, 0], [90, 1, 250]);
   const random = randomFrom(3);
+  const grey = () => { const v = 0.8 + random() * 0.28; return [0.35 * v, 0.345 * v, 0.33 * v]; };
   const stone = (x0, z0, x1, z1) => {
     const y = cityHeight((x0 + x1) / 2);
-    still.set({ ...kerbs, color: [0.37, 0.36, 0.34].map((v) => v * (0.82 + random() * 0.3)), kind: KIND.concrete, shade: 1 });
+    still.set({ ...kerbs, color: grey(), kind: KIND.concrete, shade: 1 });
     still.box([Math.min(x0, x1), y - KERB - 0.05, Math.min(z0, z1)], [Math.max(x0, x1), y + 0.012 + random() * 0.006, Math.max(z0, z1)]);
   };
   const nearStreet = (z) => Math.abs(z - Math.round(z / STREET_STEP) * STREET_STEP);

@@ -28,7 +28,7 @@ export function isRoad(x, z) {
 function seaBed(x, z) {
   const base = 0.0215 * x - 2.4 * (1 - Math.exp(x / 55)) + 0.9 * smooth(-150, -330, x);
   const deep = smooth(0, -60, x);
-  const bars = 0.2 * noise2(x * 0.021 + 7, z * 0.006 + 3) + 0.12 * noise2(x * 0.06, z * 0.017 + 9);
+  const bars = 0.11 * noise2(x * 0.021 + 7, z * 0.006 + 3) + 0.06 * noise2(x * 0.06, z * 0.017 + 9);
   const channel = -0.55 * smooth(0.25, 0.7, noise2(x * 0.007 + 31, z * 0.024 + 5)) * smooth(-10, -70, x);
   return base + deep * (bars + channel) + reefAt(x, z) * (0.85 + 0.55 * noise2(x * 0.4, z * 0.4) + 0.2 * noise2(x * 1.1, z * 1.1));
 }
@@ -37,10 +37,14 @@ const reefAt = (x, z) => smooth(0.22, 0.6, noise2(x * 0.045 + 50, z * 0.038 + 80
 
 export function groundKind(x, z) {
   const land = x > CITY_END ? smooth(0, 6, x - CITY_END) : 0;
-  const cape = Math.abs(z) > 300 && headland(x, z) > -3 ? smooth(1.5, 7, headland(x, z)) : 0;
-  const shoreRock = Math.abs(z) > 300 && headland(x, z) > -14 ? 1 - cape : 0;
-  return [Math.max(x < 0 ? reefAt(x, z) : 0, shoreRock), Math.max(land, cape)];
+  const rise = Math.abs(z) > 300 ? headland(x, z) : -Infinity;
+  const crag = 9 * noise2(x * 0.021 + 3, z * 0.021) + 5 * noise2(x * 0.07, z * 0.07 + 8);
+  const cape = rise > -3 ? smooth(5, 11, rise + crag) : 0;
+  const shoreRock = rise > -14 ? 1 - cape : 0;
+  return [Math.max(x < 0 ? reefAt(x, z) : 0, shoreRock), Math.max(land, cape), land + cape > 0 ? scrubAt(x, z) : 0];
 }
+
+export const scrubAt = (x, z) => smooth(-0.12, 0.3, noise2(x * 0.011, z * 0.011) * 0.55 + noise2(x * 0.034 + 9, z * 0.034) * 0.5 + noise2(x * 0.09, z * 0.09 + 5) * 0.25);
 
 const beach = (x, z) => 1.45 * smooth(0, 1, x / 52) * 0.75 + 0.0068 * Math.min(x, 52)
   + (0.1 * noise2(x * 0.08 + 3, z * 0.05) + 0.05 * noise2(x * 0.3, z * 0.3 + 40)) * smooth(2, 16, x) * smooth(60, 54, x);

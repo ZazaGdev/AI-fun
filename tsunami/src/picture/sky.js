@@ -3,7 +3,7 @@ import { cameraPosition, equirectUV, float, fog, mix, normalWorldGeometry, norma
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 const SUN_AZIMUTH = Math.PI + 0.72;
-const SUN_TO_SKY = 4.6;
+const SUN_TO_SKY = 5.5;
 const SUN_CAP = 24;
 const GROUND_BOUNCE = [0.3, 0.27, 0.225];
 /** The sky picture's own light leaves shadow sides darker than a camera shows them on a bright day. */
@@ -77,7 +77,7 @@ export async function createSky(url) {
   const hazeAmount = float(1).sub(away.div(3600).pow(1.25).negate().exp()).mul(0.94);
 
   return {
-    environment, sun, sunLight, skyLight: bright, sunColor: new Color(1, 0.94, 0.85), haze, skyAt, hazeAmount,
+    environment, sun, sunLight, skyLight: bright, sunColor: new Color(1, 0.925, 0.8), haze, skyAt, hazeAmount,
     background: vec4(softer(skyAt(normalWorldGeometry.normalize())), 1),
     fog: fog(haze, hazeAmount),
   };

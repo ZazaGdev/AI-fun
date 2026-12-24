@@ -83,8 +83,14 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   color = mix(color, vec3(0.13, 0.055, 0.026).mul(fine.mul(0.35).add(1)), rust).toVar();
   rough = mix(rough, 0.9, rust).toVar();
 
+  const isPlanks = step(abs(float(kind).sub(KIND.planks)), 0.5);
+  const board = texture(chop, vec2(flat.x.div(2.7), flat.y.div(0.17).floor().mul(0.37).add(nodes.seed))).a;
+  const peeled = smoothstep(0.66, 0.72, large.mul(0.75).add(fine.mul(0.16)).add(board.mul(0.2)).add(smoothstep(1.6, 0, q.y.sub(2.8)).mul(0.1))).mul(isPlanks).toVar();
+  color = mix(color.mul(board.mul(isPlanks).mul(0.12).add(1)), vec3(0.17, 0.145, 0.12).mul(grain), peeled.mul(0.85)).toVar();
+  rough = mix(rough, 0.92, peeled).toVar();
+
   const inside = smoothstep(0.35, 0.1, nodes.shade);
-  const dusty = smoothstep(0.55, 1, n.y).mul(isGloss.mul(0.22).add(b.w.mul(0.1)));
+  const dusty = smoothstep(0.55, 1, n.y).mul(isGloss.mul(0.1).add(b.w.mul(0.1)));
   color = mix(color, vec3(0.3, 0.27, 0.22), dusty.min(0.3)).toVar();
 
   const got = weathered(fields, { p, n, color, rough, hold: 1 });
@@ -100,8 +106,10 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   if (paint) {
     material.clearcoatNode = isGloss.mul(float(1).sub(got.dirt)).mul(0.9).mul(float(1).sub(inside));
     material.clearcoatNormalNode = transformNormalToView(n);
-    material.clearcoatRoughnessNode = float(0.05).add(wide.mul(0.05));
-    material.roughnessNode = mix(got.rough, max(got.rough, 0.42), isGloss).clamp(0.06, 1);
+    material.clearcoatRoughnessNode = float(0.03).add(wide.mul(0.04));
+    material.roughnessNode = mix(got.rough, max(got.rough, 0.5), isGloss).clamp(0.06, 1);
+    // Without this the rough layer under the clear coat mirrors the whole sky and turns red paint pink at flat angles.
+    material.specularIntensityNode = mix(1, 0.2, isGloss);
   }
   return material;
 }

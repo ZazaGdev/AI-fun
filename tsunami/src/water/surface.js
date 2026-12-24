@@ -116,6 +116,8 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     const thickBent = distanceAt(bentUv).sub(ahead).toVar();
     const readUv = select(thickBent.greaterThan(0), bentUv, screenUV);
     const through = max(0, select(thickBent.greaterThan(0), thickBent, thick)).toVar();
+    // Water bends the view down, so the way through it is never longer than 1.5 times its depth: a flat look over a pool stays clear.
+    through.assign(min(through, flow.y.max(0).mul(1.52).add(0.02)));
     const extinction = extinctionOf();
     const passing = exp(extinction.mul(through).negate()).toVar();
     const edge = smoothstep(0.005, 0.09, thick).toVar();
@@ -161,7 +163,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const albedoOut = Fn(() => {
     const behind = distanceAt(screenUV);
     const ahead = dot(p.sub(cameraPosition), cameraForward);
-    const thick = max(0, behind.sub(ahead));
+    const thick = min(max(0, behind.sub(ahead)), flow.y.max(0).mul(1.52).add(0.02));
     const extinction = extinctionOf();
     const body = mix(CLEAR_BODY, FLOOD_BODY, mud).mul(float(1).sub(exp(extinction.mul(thick).negate())));
     return mix(body, mix(FOAM_CLEAN, FOAM_DIRTY, mud.mul(0.85)).mul(hollow), cover.mul(smoothstep(0.005, 0.09, thick)));

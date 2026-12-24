@@ -1,4 +1,6 @@
+import { randomFrom } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
+import { unit } from './writer.js';
 
 const DARK = [0.03, 0.035, 0.035];
 const ring = (r, n, at) => Array.from({ length: n }, (_, k) => at(Math.cos((k / n) * Math.PI * 2) * r, Math.sin((k / n) * Math.PI * 2) * r));
@@ -78,12 +80,68 @@ function scooter(w) {
 
 function fishingBoat(w) {
   const [long, wide, deep] = [8.4, 2.9, 1.5];
-  w.set({ kind: KIND.planks });
-  const side = hull(w, long, wide, deep, [1, 1, 1], [0.38, 0.36, 0.3]);
-  w.set({ color: [0.09, 0.13, 0.2], kind: KIND.planks, shade: 1 });
-  for (const s of [-1, 1]) w.tube(Array.from({ length: 21 }, (_, k) => { const p = side(s * 0.8, 0.02 + k * 0.049, -0.01); return p; }), 0.05, 6);
-  w.set({ color: [0.33, 0.27, 0.19] });
-  w.sheet((s, t) => { const p = side(1, 0.05 + t * 0.94, 0.06); return [p[0] * (1 - s * 2), deep * 0.82 + 0.25 * Math.max(0, 0.5 - t) ** 2, p[2]]; }, 2, 14);
+  const line = (t) => {
+    const u = Math.max(0, (0.52 - t) / 0.52);
+    const v = Math.max(0, (t - 0.52) / 0.48);
+    return { u, v, top: deep * (0.8 + 0.62 * u ** 2.1 + 0.16 * v ** 2), keel: 0.2 + 0.62 * u ** 5 + 0.16 * v ** 3, beam: (wide / 2) * Math.max(0.012, (1 - u ** 2.5) ** 0.72) * (1 - 0.2 * v ** 2) };
+  };
+  const skin = (s, t, a, out = 0) => {
+    const { u, v, top, keel, beam } = line(t);
+    const h = a;
+    const full = 0.62 - 0.12 * v + 0.75 * u;
+    const x = (beam + out) * Math.min(1, h * 1.02) ** (full * (1 - 0.3 * h)) * (0.93 + 0.07 * h + 0.16 * u * h * h);
+    return [s * x, keel + (top - keel) * h, (t - 0.5) * long - 0.75 * h * u ** 4];
+  };
+  const band = (a0, a1, look, columns = 34, rows = 6, out = 0) => {
+    w.set(look);
+    for (const s of [1, -1]) w.sheet((p, q) => skin(s, s > 0 ? 1 - p : p, a0 + (a1 - a0) * q, out), columns, rows);
+  };
+  band(0, 0.4, { color: [0.17, 0.055, 0.04], kind: KIND.concrete, shade: 0.9 });
+  band(0.4, 0.44, { color: [0.5, 0.49, 0.45], kind: KIND.planks, shade: 1 }, 34, 1, 0.004);
+  band(0.44, 0.93, { color: [1, 1, 1], kind: KIND.planks, shade: 1 });
+  band(0.93, 1, { color: [0.5, 0.49, 0.44], kind: KIND.planks, shade: 1 }, 34, 1, 0.012);
+  w.set({ color: [0.34, 0.31, 0.26], kind: KIND.planks, shade: 0.7 });
+  for (const s of [1, -1]) w.sheet((p, q) => { const a = skin(s, s > 0 ? p : 1 - p, 0.6 + 0.4 * q); return [a[0] - s * Math.min(Math.abs(a[0]), 0.06), a[1], a[2]]; }, 30, 2);
+  const lines = (a, out, r, look) => { w.set(look); for (const s of [1, -1]) w.tube(Array.from({ length: 31 }, (_, k) => skin(s, k / 30, a, out)), r, 7); };
+  lines(1, 0, 0.045, { color: [0.24, 0.16, 0.09], kind: KIND.planks, shade: 1 });
+  lines(0.72, 0.03, 0.042, { color: [0.2, 0.14, 0.09], kind: KIND.planks, shade: 0.95 });
+  for (let k = 0; k < 6; k++) for (const s of [1, -1]) {
+    const t = 0.3 + k * 0.11;
+    w.set({ color: [0.02, 0.02, 0.021], kind: KIND.rubber, shade: 0.9 });
+    if (k % 2) { const p = skin(s, t, 0.8, 0.09); w.tube(ring(0.2, 14, (a, b) => [p[0], p[1] + a - 0.12, p[2] + b]), 0.065, 7, { closed: true }); }
+  }
+  const [stern] = [line(1)];
+  w.set({ color: [1, 1, 1], kind: KIND.planks, shade: 0.95 });
+  for (let k = 0; k < 8; k++) {
+    const [a, b] = [skin(1, 1, k / 8), skin(1, 1, (k + 1) / 8)];
+    w.set({ color: k < 3 ? [0.17, 0.055, 0.04] : [1, 1, 1] });
+    w.quad([[-a[0], a[1], a[2]], [a[0], a[1], a[2]], [b[0], b[1], b[2]], [-b[0], b[1], b[2]]], [0, 0, 1]);
+  }
+  w.set({ color: [0.11, 0.05, 0.04], kind: KIND.concrete, shade: 0.75 });
+  w.box([-0.06, 0, -long * 0.36], [0.06, 0.26, long * 0.5]);
+  w.box([-0.035, 0.05, long * 0.5], [0.035, stern.top * 0.75, long * 0.5 + 0.32]);
+  w.set({ color: [0.3, 0.24, 0.1], kind: KIND.chrome, shade: 0.8 });
+  for (let k = 0; k < 4; k++) { const a = k * 1.571; w.quad([[0, 0.32, 4.13], [Math.cos(a - 0.3) * 0.2, 0.32 + Math.sin(a - 0.3) * 0.2, 4.1], [Math.cos(a) * 0.23, 0.32 + Math.sin(a) * 0.23, 4.13], [Math.cos(a + 0.3) * 0.2, 0.32 + Math.sin(a + 0.3) * 0.2, 4.16]], [0, 0, 1]); }
+  const dice = randomFrom(4);
+  for (let k = 0; k < 260; k++) {
+    const s = k % 2 ? 1 : -1;
+    const [t, a, size] = [0.1 + dice() * 0.88, 0.05 + dice() ** 0.7 * 0.36, 0.03 + dice() * 0.09];
+    const [p, q] = [skin(s, t, a, 0.012), skin(s, Math.min(1, t + size / long * 1.6), a, 0.012)];
+    const drop = size * (0.8 + dice() * 1.6);
+    w.set(k % 3 ? { color: [0.055, 0.066, 0.022], kind: KIND.cloth, shade: 0.8 } : { color: [0.3, 0.28, 0.22], kind: KIND.leafy, shade: 0.9 });
+    w.quad([[p[0], p[1], p[2]], [q[0], q[1], q[2]], [q[0] + s * 0.03, q[1] - drop, q[2] + 0.01], [p[0] + s * 0.03, p[1] - drop * 0.8, p[2]]], unit([s, -0.4, 0]));
+  }
+  w.set({ color: [0.33, 0.27, 0.19], kind: KIND.planks, shade: 0.8 });
+  w.sheet((s, t) => { const p = skin(1, 0.1 + t * 0.895, 0.7); return [(p[0] - 0.05) * (1 - s * 2), deep * 0.78 + 0.5 * Math.max(0, 0.4 - t) ** 2, p[2]]; }, 2, 14);
+  for (let k = 0; k < 22; k++) {
+    const a = k * 2.4;
+    const r = 0.18 + (k % 5) * 0.09;
+    w.set({ color: [[0.5, 0.17, 0.03], [0.5, 0.36, 0.05], [0.42, 0.42, 0.4]][k % 3], kind: KIND.smooth, shade: 0.9 });
+    w.lathe([Math.cos(a) * r, deep * 0.8 + 0.34 - r * 0.25 + (k % 3) * 0.03, 2.5 + Math.sin(a) * r * 1.1], [[0, 0], [0.05, 0.02], [0.062, 0.06], [0.05, 0.1], [0, 0.12]], 8);
+  }
+  w.set({ color: [0.28, 0.24, 0.17], kind: KIND.cloth, shade: 0.9 });
+  for (let k = 0; k < 4; k++) w.tube(ring(0.2 + k * 0.012, 16, (a, b) => [0.5 + a, deep * 0.82 + 0.03 + k * 0.035, -2.1 + b]), 0.018, 5, { closed: true });
+  for (const x of [-0.55, 0.05]) { w.set({ color: [0.12, 0.2, 0.28], kind: KIND.smooth, shade: 0.85 }); w.box([x, deep * 0.79, 1.55], [x + 0.5, deep * 0.79 + 0.26, 1.9]); }
   const [y, z0, z1] = [deep * 0.8, -0.6, 1.3];
   w.set({ color: [0.6, 0.6, 0.56], kind: KIND.planks });
   for (const [a, b] of [[[-0.8, y, z0], [-0.76, y + 1.05, z1]], [[0.76, y, z0], [0.8, y + 1.05, z1]], [[-0.8, y, z1 - 0.04], [0.8, y + 1.9, z1]], [[-0.8, y, z0], [0.8, y + 1.05, z0 + 0.04]]]) w.box(a, b);

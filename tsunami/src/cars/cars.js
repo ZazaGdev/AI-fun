@@ -5,7 +5,7 @@ import { createSolidMaterial } from '../materials/solid.js';
 import { createWriter } from '../city/writer.js';
 import { BODIES, writeCar } from './body.js';
 
-export const PAINTS = [[0.62, 0.62, 0.6], [0.34, 0.35, 0.36], [0.025, 0.027, 0.03], [0.3, 0.025, 0.02], [0.03, 0.07, 0.17], [0.5, 0.45, 0.34], [0.05, 0.12, 0.1], [0.14, 0.15, 0.16], [0.18, 0.28, 0.34], [0.45, 0.3, 0.06]];
+export const PAINTS = [[0.55, 0.55, 0.53], [0.27, 0.28, 0.29], [0.02, 0.021, 0.023], [0.2, 0.012, 0.01], [0.018, 0.045, 0.12], [0.36, 0.32, 0.24], [0.03, 0.075, 0.06], [0.09, 0.096, 0.104], [0.1, 0.17, 0.215], [0.5, 0.5, 0.49]];
 
 export function parkedCars(buildings, seed = 5) {
   const random = randomFrom(seed);
@@ -16,12 +16,12 @@ export function parkedCars(buildings, seed = 5) {
     out.push({ body, x: x + (random() - 0.5) * 0.1, z: z + (random() - 0.5) * 0.1, yaw: yaw + (random() - 0.5) * 0.05, paint: Math.floor(random() * PAINTS.length), plate: out.length });
   };
   for (const z0 of [-120, -60, 0, 60, 120]) {
-    for (const side of [-1, 1]) for (let x = 88; x < 128; x += 5.6) if (random() < 0.62) put(x, z0 + side * (STREET_HALF - 1.02), side > 0 ? Math.PI / 2 : -Math.PI / 2, 5.6);
+    for (const side of [-1, 1]) for (let x = 88; x < 128; x += 5.6) if (random() < 0.45) put(x, z0 + side * (STREET_HALF - 1.02), side > 0 ? Math.PI / 2 : -Math.PI / 2, 5.6);
   }
   for (let z = -112; z < 114; z += 5.9) {
     if (Math.abs(z - Math.round(z / STREET_STEP) * STREET_STEP) < 9) continue;
-    if (random() < 0.6) put(SHORE_ROAD.to - 1.35, z, 0, 5.9);
-    if (random() < 0.35) put(CROSS_STREETS[0].from + 1.05, z, Math.PI, 5.9);
+    if (random() < 0.45) put(SHORE_ROAD.to - 1.35, z, 0, 5.9);
+    if (random() < 0.3) put(CROSS_STREETS[0].from + 1.05, z, Math.PI, 5.9);
   }
   return out;
 }

@@ -79,6 +79,12 @@ export function addBuilding(kit, b) {
         core.set(home);
       }
     }
+    if (b.detailed && style.timber) {
+      core.set({ ...home, color: style.trim, kind: KIND.smooth, shade: 0.95 });
+      for (const u of [0, face.long - 0.13]) face.box(core, u, u + 0.13, 0, b.height, 0, 0.036, 'lrf');
+      if (b.floors > 1) face.box(core, 0, face.long, floorAt(1) - 0.12, floorAt(1) + 0.08, 0, 0.05);
+      core.set(home);
+    }
     if (b.detailed) pipes(kit, face, b, style, home);
   }
   if (hall) rooms(kit, b, style, faces);
@@ -94,6 +100,10 @@ function opening({ core }, face, hole, { seed, home, style, b }, { isBalcony, fl
   if (!isBalcony) {
     core.set({ ...home, color: style.slab, kind: KIND.concrete, shade: 0.95 });
     face.box(core, a - 0.07, c + 0.07, d - 0.06, d, -0.12, 0.07);
+  }
+  if (style.timber && b.detailed) {
+    core.set({ ...home, color: style.trim, kind: KIND.smooth, shade: 0.95 });
+    for (const [p, q, r, s] of [[a - 0.11, a, d, e], [c, c + 0.11, d, e], [a - 0.15, c + 0.15, e, e + 0.14]]) face.box(core, p, q, r, s, 0, 0.045);
   }
   core.set(home);
   if (style.shutters && b.detailed && !isBalcony) face.shutters(hole, style.shutter, style.random, home);
