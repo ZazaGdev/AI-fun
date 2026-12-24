@@ -323,3 +323,30 @@ What still gives the picture away:
 - Trees have few clumps and one shape of leaf. The scrub on the headlands is still made of separate dark blobs.
 - The sealed edge of a road patch can look like a painted mark. Close up, the vans have a lumpy bonnet.
 - Offshore sand bars show through the calm sea as brown bands from above.
+
+### Chunk 3 (in progress: it plays from start to end, the last checks and the final stills are open)
+
+Built: up to 600 rigid bodies that float on the simulated water, breaking by depth times speed squared, 12 collapsing houses
+and others that lose their ground floor, water through torn-out ground floors in the solver, about 60,000 loose pieces, mud,
+silt and tide marks, a second surge at 70 to 80 s, a steeper town with ramps to the beach so that the flood drains by itself.
+No water is taken away anywhere: an early version let it seep into the ground, and that was removed.
+
+State at f97e4c9:
+
+- Pass: `npm test` (19), `--solver`, `--fall`, `--pause`, `--start`. Shore road 5.04 m at 74 s, 0.12 m at 210 s, balance 0.00 %.
+- FAIL in `--event`: `beam 24865` at 102.6, 7.6, 54.1 hangs 0.40 m over ground and water at 56 s, cause unknown.
+- `--pause` compares the second run without the two spray buffers, because the card collects spray sources in thread order.
+- Speed was measured only at f0bfce1, street: 138 pictures a second on average, 99 % under 20.6 ms (22 allowed), longest
+  74 ms at 61.3 s, 46 of 58,164 over 33 ms. That run took 421.6 s for 210 s of the event, while `--start` kept real time in
+  short stretches (9.9 s in 10.0 s). Not explained: check that the page keeps real time over the whole event.
+
+Open, in this order:
+
+1. The beam at 56 s, and the half pace in the speed run.
+2. `--speed=beach`, `--speed=street`, `--speed=above` on an idle card: the last commit reads more textures.
+3. A visible burst of water at the house fronts at about 50.9 to 51.5 s (`src/water/spray.js`); none shows in the stills yet.
+4. Shaded silt after the drain is still too dark.
+5. Lower streets and promenade are still under a thin brown sheet at 205 s: only if a small change of the ground helps.
+6. All checks on the last commit, the full set of stills, the ten answers of the realism list, this note finished, the
+   loading time in the README (10 to 18 s measured, it says about ten).
+7. One fresh review of the whole range against this plan.
