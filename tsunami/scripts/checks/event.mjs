@@ -21,11 +21,17 @@ export async function checkEvent() {
         await t.runTo(time);
         if (time % 5 === 0 && time >= 50) {
           const before = t.hanging();
-          await t.runTo(time + 0.1);
+          // At every step, because a thing that rides on a floating tree bounces and touches it for moments only.
+          const always = new Set(before.map((one) => one.id));
+          for (let k = 1; k <= 6; k++) {
+            await t.runTo(time + k / 60);
+            const now = new Set(t.hanging().map((one) => one.id));
+            for (const id of always) if (!now.has(id)) always.delete(id);
+          }
           // Thrown off a wave it falls, and gravity then takes 0.98 m/s off its rise in this tenth of a second. What hangs keeps its speed.
           for (const { id, text, rising } of t.hanging()) {
             const was = before.find((one) => one.id === id);
-            if (was && !(was.rising - rising > 0.5)) hanging.push(`${time} s: ${text}`);
+            if (always.has(id) && !(was.rising - rising > 0.5)) hanging.push(`${time} s: ${text}`);
           }
         }
         road.push([time, await t.roadDepth()]);
