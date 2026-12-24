@@ -1,4 +1,4 @@
-import { CROSS_STREETS, KERB, SHORE_ROAD, STREET_HALF, STREET_STEP, WALL_TOP, WALL_X, cityHeight, groundHeight, isMouth } from '../ground/height.js';
+import { MOUTH, CROSS_STREETS, KERB, SHORE_ROAD, STREET_HALF, STREET_STEP, WALL_TOP, WALL_X, cityHeight, groundHeight, isMouth } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
 import { inside } from './layout.js';
@@ -85,7 +85,7 @@ export function createStreet({ pieces, herd, show, materials, buildings, signs }
   };
   const nearStreet = (z) => Math.abs(z - Math.round(z / STREET_STEP) * STREET_STEP);
   for (let z = -EDGE; z < EDGE; z += 1) {
-    stone(SHORE_ROAD.from - 0.13, z + 0.006, SHORE_ROAD.from + 0.02, z + 0.994);
+    if (nearStreet(z + 0.5) > MOUTH.half) stone(SHORE_ROAD.from - 0.13, z + 0.006, SHORE_ROAD.from + 0.02, z + 0.994);
     if (nearStreet(z + 0.5) < STREET_HALF) continue;
     stone(SHORE_ROAD.to - 0.02, z + 0.006, SHORE_ROAD.to + 0.13, z + 0.994);
     for (const { from, to } of CROSS_STREETS.slice(0, 2)) {

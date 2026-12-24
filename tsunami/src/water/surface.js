@@ -8,9 +8,9 @@ import { CHOP_TILE, brokenAt, gridUv } from './shape.js';
 
 const CLEAR = vec3(0.44, 0.1, 0.08);
 const CLEAR_BODY = vec3(0.021, 0.064, 0.061);
-const FLOOD_BODY = vec3(0.074, 0.057, 0.039);
+const FLOOD_BODY = vec3(0.122, 0.096, 0.067);
 const FLOOD_DIM = vec3(52, 60, 72);
-const FOAM_CLEAN = vec3(0.62, 0.645, 0.65);
+const FOAM_CLEAN = vec3(0.52, 0.55, 0.555);
 const FOAM_DIRTY = vec3(0.41, 0.35, 0.268);
 
 export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environment, depthBefore, camera }) {
@@ -98,12 +98,15 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const grain = shape.along(foam, at, 0.62, null, climb).y.toVar();
   slope = slope.add(lace.zw.mul(0.03 / 7.5).add(laceFine.zw.mul(0.016 / 2.1)).mul(cover).mul(at.trust).mul(smoothstep(45, 5, away)).mul(2));
 
+  // Silt scatters the light below the surface, so muddy chop looks soft and dull where clear water would glitter.
+  const silty = mud.mul(smoothstep(0.1, 0.45, rough.add(land.mul(0.12)))).toVar();
+  slope = slope.mul(silty.mul(-0.42).add(1));
   const base = normalize(bent).toVar();
   // Light scatters inside foam and fills its hollows, so foam takes much less of the bumps than bare water.
   const tilted = normalize(base.add(vec3(0, cover.mul(0.5), 0)).sub(vec3(slope.x, 0, slope.y).mul(max(0.25, base.y.abs())).mul(float(1).sub(cover.mul(0.55))))).toVar();
   const normal = normalize(tilted.add(eye.mul(max(0, float(0.04).sub(dot(tilted, eye))).mul(1.02)))).toVar();
 
-  const shine = mix(float(0.045), 0.3, rough.mul(1.9).add(mud.mul(0.1)).saturate()).add(smoothstep(20, 900, away).mul(0.17)).toVar();
+  const shine = mix(float(0.045), 0.3, rough.mul(1.9).add(mud.mul(0.1)).saturate()).add(smoothstep(20, 900, away).mul(0.17)).add(silty.mul(0.24)).toVar();
   const roughness = mix(shine, 0.85, cover).toVar();
 
   const speckle = mix(0.5, grain, smoothstep(60, 8, away));
@@ -127,7 +130,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     const edge = smoothstep(0.005, 0.09, thick).toVar();
     const ground = viewportSharedTexture(readUv).rgb;
 
-    const fresnel = pow(float(1).sub(cosine), 5).mul(0.98).add(0.02).mul(float(1).sub(roughness.mul(0.7))).toVar();
+    const fresnel = pow(float(1).sub(cosine), 5).mul(0.98).add(0.02).mul(float(1).sub(roughness.mul(0.7))).mul(silty.mul(-0.5).add(1)).toVar();
     const bounce = reflect(eye.negate(), normal).toVar();
     bounce.y.assign(bounce.y.abs().max(0.02));
     bounce.assign(normalize(bounce));
@@ -151,7 +154,7 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
       });
     });
 
-    const around = pmremTexture(environment, normal, float(1)).mul(AMBIENT).toVar();
+    const around = pmremTexture(environment, normalize(mix(normal, vec3(0, 1, 0), silty.mul(0.6))), float(1)).mul(AMBIENT).toVar();
     const body = mix(CLEAR_BODY, FLOOD_BODY.mul(mix(mix(0.72, 0.5, resting), 1.12, clumps.mul(0.42).add(tufts.mul(0.2)).add(0.5).saturate())), mud).toVar();
     const froth = mix(FOAM_CLEAN, FOAM_DIRTY, mud.mul(0.85)).mul(hollow);
     const covered = cover.mul(edge).toVar();

@@ -1,12 +1,13 @@
 import { DoubleSide, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, StorageBufferAttribute, Vector4 } from 'three/webgpu';
 import {
-  Fn, If, Loop, cos, cross, float, hash, instanceIndex, int, max, mix, min, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, sqrt, storage, texture, transformNormalToView, uint, uniform, uniformArray, varying, vec2, vec3, vec4, normalGeometry,
+  Fn, If, Loop, cos, cross, float, hash, instanceIndex, int, max, mix, min, mx_noise_float, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, sqrt, storage, texture, transformNormalToView, uint, uniform, uniformArray, varying, vec2, vec3, vec4, normalGeometry,
 } from 'three/tsl';
 import { STEP } from '../event/script.js';
 import { GRID, STREET_STEP, groundHeight } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
 import { gridUv } from '../water/shape.js';
 import { createWriter } from '../city/writer.js';
+import { torn } from '../city/rubble.js';
 
 const { nx, nz, dx, x0, z0 } = GRID;
 const BURSTS = 24;
@@ -19,6 +20,15 @@ const plate = (points, thick) => (w) => {
   for (let k = 1; k < points.length - 1; k++) { w.triangle(top[0], top[k + 1], top[k]); w.triangle(low[0], low[k], low[k + 1]); }
   points.forEach(([x, z], k) => { const [a, b] = points[(k + 1) % points.length]; w.quad([[x, -thick, z], [a, -thick, b], [a, thick, b], [x, thick, z]], [x + a, 0, z + b]); });
 };
+// All boards are one long unit and get their size from the card, so nails and teeth are drawn at their share of it.
+const board = (seed, wide, thick, nails = 0) => (w) => {
+  const random = randomFrom(seed);
+  torn(w, random, 1, wide, thick);
+  for (let k = 0; k < nails; k++) {
+    const [x, z] = [(random() - 0.5) * 0.7, (random() - 0.5) * wide * 0.6];
+    w.box([x - 0.0016, thick / 2, z - 0.0016], [x + 0.0016, thick / 2 + 0.02 + random() * 0.02, z + 0.0016]);
+  }
+};
 function brokenFurniture(w) {
   w.box([-0.5, -0.16, -0.2], [0.42, -0.135, 0.2]);
   w.box([-0.5, -0.135, -0.2], [-0.475, 0.2, 0.17]);
@@ -29,14 +39,16 @@ function brokenFurniture(w) {
 }
 
 const SHAPES = [
-  { count: 17000, size: [0.25, 2.3], write: plate([[-0.5, -0.05], [0.44, -0.062], [0.5, 0.01], [0.41, 0.06], [-0.46, 0.056]], 0.012) },
-  { count: 12000, size: [0.12, 0.75], write: plate([[-0.5, -0.09], [0.1, -0.16], [0.5, -0.03], [0.2, 0.12], [-0.38, 0.15]], 0.02) },
-  { count: 13000, size: [0.3, 1.5], write: (w) => w.tube([[-0.5, 0, 0], [-0.1, 0.02, 0.03], [0.5, 0, -0.02]], [0.007, 0.011, 0.005], 4) },
-  { count: 11000, size: [0.05, 0.22], write: plate([[-0.5, 0], [-0.2, -0.3], [0.3, -0.24], [0.5, 0.05], [0.1, 0.32], [-0.3, 0.2]], 0.012) },
-  { count: 3200, size: [0.12, 0.75], write: plate([[-0.5, -0.3], [0.35, -0.34], [0.5, 0.2], [0.05, 0.36], [-0.42, 0.25]], 0.06) },
-  { count: 1800, size: [0.2, 0.3], write: (w) => w.lathe([0, -0.5, 0], [[0, 0], [0.13, 0.01], [0.14, 0.1], [0.14, 0.62], [0.05, 0.85], [0.05, 1], [0, 1]], 7) },
-  { count: 1600, size: [0.5, 1.5], write: brokenFurniture },
-  { count: 7000, size: [0.05, 0.26], write: plate([[-0.5, -0.2], [0.2, -0.42], [0.5, 0.1], [-0.1, 0.45]], 0.035), shard: true },
+  { count: 7000, size: [0.3, 2.6], look: 0, write: board(3, 0.085, 0.017) },
+  { count: 6000, size: [0.25, 2.1], look: 0, write: board(5, 0.032, 0.024, 3) },
+  { count: 4000, size: [0.4, 1.7], look: 0, write: board(9, 0.15, 0.014, 2) },
+  { count: 12000, size: [0.12, 0.75], look: 1, write: plate([[-0.5, -0.09], [0.1, -0.16], [0.5, -0.03], [0.2, 0.12], [-0.38, 0.15]], 0.02) },
+  { count: 13000, size: [0.3, 1.5], look: 2, write: (w) => w.tube([[-0.5, 0, 0], [-0.1, 0.02, 0.03], [0.5, 0, -0.02]], [0.007, 0.011, 0.005], 4) },
+  { count: 11000, size: [0.05, 0.22], look: 3, write: plate([[-0.5, 0], [-0.2, -0.3], [0.3, -0.24], [0.5, 0.05], [0.1, 0.32], [-0.3, 0.2]], 0.012) },
+  { count: 3200, size: [0.12, 0.75], look: 4, write: plate([[-0.5, -0.3], [0.35, -0.34], [0.5, 0.2], [0.05, 0.36], [-0.42, 0.25]], 0.06) },
+  { count: 1800, size: [0.2, 0.3], look: 5, write: (w) => w.lathe([0, -0.5, 0], [[0, 0], [0.13, 0.01], [0.14, 0.1], [0.14, 0.62], [0.05, 0.85], [0.05, 1], [0, 1]], 7) },
+  { count: 1600, size: [0.5, 1.5], look: 6, write: brokenFurniture },
+  { count: 7000, size: [0.04, 0.2], look: 7, write: plate([[-0.5, -0.2], [0.2, -0.42], [0.5, 0.1], [-0.1, 0.45]], 0.035), shard: true },
 ];
 const LOOSE = SHAPES.filter((s) => !s.shard).reduce((n, s) => n + s.count, 0);
 const TOTAL = SHAPES.reduce((n, s) => n + s.count, 0);
@@ -98,9 +110,14 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
       });
     }).Else(() => {
       If(p.w.lessThan(0.5), () => {
+        // Half of it comes up later, because timber is torn loose under water for as long as the flood runs.
+        const late = base.w.mul(7).fract().sub(0.5).max(0).mul(90);
         If(cellAt(base.xz).x.greaterThan(0.14), () => {
-          p.assign(vec4(base.xyz, AFLOAT));
-          v.assign(vec4(0));
+          p.y.addAssign(STEP);
+          If(p.y.greaterThan(late), () => {
+            p.assign(vec4(base.xyz, AFLOAT));
+            v.assign(vec4(0, select(late.greaterThan(0), -1.5, 0), 0, 0));
+          });
         });
       });
     });
@@ -110,7 +127,10 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
       v.y.subAssign(9.81 * STEP);
       v.xyz.mulAssign(1 - 0.5 * STEP);
       p.xyz.addAssign(v.xyz.mul(STEP));
-      If(here.w.lessThan(p.y.add(3)).and(p.y.lessThan(level)), () => { p.w.assign(select(here.x.greaterThan(0.1), select(v.w.greaterThan(0.5).and(v.w.lessThan(1.5)), AFLOAT, LYING), LYING)); p.y.assign(max(level, here.w)); });
+      // Inside a falling house the ground still stands high for a moment, and splinters must not come to lie on top of it.
+      const inWreck = here.w.greaterThan(p.y.add(0.5));
+      If(inWreck, () => { v.y.assign(max(v.y, -1.2)); });
+      If(inWreck.not().and(p.y.lessThan(level)), () => { p.w.assign(select(here.x.greaterThan(0.1), select(v.w.greaterThan(0.5).and(v.w.lessThan(1.5)), AFLOAT, LYING), LYING)); p.y.assign(max(level, here.w)); });
     }).ElseIf(p.w.greaterThan(0.5), () => {
       const water = here.yz.div(max(here.x, 0.06)).toVar();
       const fast = water.length().toVar();
@@ -118,7 +138,11 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
         If(isShard.not().and(here.x.greaterThan(0.12)).and(fast.greaterThan(0.7)), () => { p.w.assign(AFLOAT); });
       }).Else(() => {
         const wander = vec2(sin(now.mul(1.7).add(base.w.mul(90))), cos(now.mul(1.3).add(base.w.mul(70)))).mul(fast.mul(0.09).add(0.03));
-        const goal = water.mul(seedOf(3).mul(0.3).add(1)).add(wander);
+        // Drawn together in lines along the current, because slowly rolling water does that to all real flotsam.
+        const way = water.div(max(fast, 0.05)).toVar();
+        const across = p.x.mul(way.y.negate()).add(p.z.mul(way.x));
+        const rolls = sin(across.mul(1.15).add(sin(p.x.mul(0.11).add(p.z.mul(0.07))).mul(2.2))).mul(smoothstep(0.3, 1.6, fast)).mul(0.42);
+        const goal = water.mul(seedOf(3).mul(0.3).add(1)).add(wander).add(vec2(way.y.negate(), way.x).mul(rolls));
         v.xz.assign(mix(v.xz, goal, 0.12));
         const reach = v.xz.mul(STEP);
         const open = (xz) => cellAt(xz).w.lessThan(level.add(0.4));
@@ -148,7 +172,7 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
     const up = vec3(0, 1, 0).toVar();
     const loose = float(0.1).toVar();
     // A third of it is soaked and goes under after a while, so that the ground is not bare once the water has gone.
-    const sunk = smoothstep(0, 1, v.y.sub(one.mul(110).add(6)).div(5)).mul(select(two.lessThan(0.33), 1, 0)).toVar();
+    const sunk = smoothstep(0, 1, v.y.sub(one.mul(110).add(6)).div(5)).mul(select(two.lessThan(0.33), 1, 0)).max(smoothstep(0, -1.5, v.y)).toVar();
     If(afloat, () => {
       const s = shape.surface(p.xz, float(0.5)).toVar();
       const [a, b] = [shape.surface(p.xz.add(vec2(0.6, 0)), float(0.5)), shape.surface(p.xz.add(vec2(0, 0.6)), float(0.5))];
@@ -174,7 +198,7 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
 
   const turned = (v, q) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2));
   let from = 0;
-  const meshes = SHAPES.map(({ count, size, write, shard }, k) => {
+  const meshes = SHAPES.map(({ count, size, write, shard, look: k }) => {
     const w = createWriter({ instanced: true });
     w.set({ middle: [0, 0, 0] });
     write(w);
@@ -185,8 +209,8 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
     from += count;
     const seed = (n) => hash(id.mul(uint(17)).add(uint(n)));
     const scale = mix(size[0], size[1], seed(1).pow(2)).toVar();
-    const wide = shard ? vec3(1) : vec3(1, seed(2).add(0.6), seed(3).mul(1.1).add(0.55));
     const [p, q] = [poseSeen.element(id), turnSeen.element(id)];
+    const wide = shard ? select(p.w.sub(5.5).abs().lessThan(1.2), vec3(2.6, 1, 0.4), vec3(1)) : vec3(1, seed(2).add(0.6), seed(3).mul(1.1).add(0.55));
     material.positionNode = Fn((_, builder) => {
       const local = positionGeometry.mul(wide).mul(scale);
       if (builder.needsPreviousData()) positionPrevious.assign(turned(local, turnWas.element(id)).add(poseWas.element(id).xyz));
@@ -196,8 +220,14 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
     material.normalNode = transformNormalToView(normalize(n));
     const [a, b, c] = [varying(seed(5)), varying(seed(6)), varying(p.w)];
     const wood = mix(mix(vec3(0.13, 0.1, 0.07), vec3(0.3, 0.26, 0.2), a), mix(vec3(0.2, 0.13, 0.075), vec3(0.33, 0.31, 0.28), a), b);
-    const grain = sin(varying(positionGeometry.z).mul(130).add(a.mul(40))).mul(0.12).add(0.95);
-    let color = wood.mul(grain);
+    const spot = varying(positionGeometry.mul(wide).mul(scale));
+    const fibre = mx_noise_float(vec3(spot.x.mul(2.2), spot.z.mul(75), a.mul(90)));
+    const blot = mx_noise_float(vec3(spot.x.mul(3.1), spot.z.mul(9), b.mul(70)));
+    const grain = fibre.mul(0.34).add(blot.mul(0.4)).add(0.92);
+    const paint = mix(vec3(0.33, 0.35, 0.34), mix(vec3(0.1, 0.2, 0.25), vec3(0.3, 0.09, 0.055), a.greaterThan(0.6).select(1, 0)), a.greaterThan(0.3).select(1, 0));
+    let color = mix(wood, paint, smoothstep(0.02, 0.2, blot.add(fibre.mul(0.4)).add(0.1)).mul(b.greaterThan(0.72).select(0.85, 0))).mul(grain);
+    // Paler at the ends, because those are fresh breaks and the faces are weathered.
+    if (k === 0) color = color.mul(smoothstep(0.36, 0.5, varying(positionGeometry.x).abs()).mul(fibre.add(0.6)).mul(0.6).add(1));
     if (k === 2) color = mix(vec3(0.2, 0.16, 0.08), vec3(0.11, 0.1, 0.045), a);
     if (k === 3) color = mix(mix(vec3(0.07, 0.085, 0.03), vec3(0.17, 0.11, 0.05), a), mix(vec3(0.42, 0.4, 0.35), vec3(0.12, 0.17, 0.22), a.mul(3).fract()), b.greaterThan(0.72).select(1, 0));
     if (k === 4) color = mix(vec3(0.5, 0.48, 0.42), vec3(0.24, 0.16, 0.11), b.greaterThan(0.4).select(1, 0)).mul(a.mul(0.5).add(0.6));
@@ -205,7 +235,7 @@ export function createRubbish(renderer, { sim, shape, buildings, scene }) {
     if (k === 6) color = mix(vec3(0.24, 0.15, 0.09), mix(vec3(0.42, 0.4, 0.36), vec3(0.16, 0.24, 0.27), a.mul(4).fract()), b.greaterThan(0.55).select(1, 0));
     if (shard) {
       const is = (kind) => c.sub(kind * 4 + 1.5).abs().lessThan(1.2);
-      color = select(is(0), vec3(0.2, 0.27, 0.25), select(is(1), wood, select(is(2), mix(vec3(0.27, 0.12, 0.07), vec3(0.35, 0.3, 0.24), b), vec3(0.4, 0.37, 0.32)))).mul(a.mul(0.5).add(0.7));
+      color = select(is(0), vec3(0.34, 0.42, 0.4), select(is(1), wood, select(is(2), mix(vec3(0.27, 0.12, 0.07), vec3(0.35, 0.3, 0.24), b), vec3(0.4, 0.37, 0.32)))).mul(a.mul(0.5).add(0.7));
     }
     const muddy = varying(seed(9)).mul(0.6).add(0.15);
     material.colorNode = mix(color, vec3(0.16, 0.125, 0.085), muddy).mul(0.66);

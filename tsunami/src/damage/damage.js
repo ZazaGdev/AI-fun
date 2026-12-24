@@ -10,6 +10,7 @@ const MOST_BODIES = 600;
 const FREE = ['car', 'bin', 'bench', 'planter', 'parasol', 'sunbed', 'scooter', 'rowboat', 'fishingBoat'];
 const STANDS = ['lamp', 'pole', 'tree', 'palm'];
 const WALLS = ['infill', 'shopfront', 'door', 'glass'];
+const KNOCKED = new Set(['infill', 'wall', 'gable', 'post', 'roof']);
 const EVERY = 3;
 // More than one torn wall, because a ground floor with a single broken window still holds the water back.
 const TORN = 2;
@@ -88,7 +89,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
         if (q.kind === 'glass') { if (stateOf(id) === WHOLE) burstGlass(q, [speed[0], speed[2]]); pieces.setState(id, GONE); fate.set(id, 'shards'); } else all.push(q);
       }
     }
-    for (const p of all) { fate.set(p.id, 'body'); bodies.dropWall(p.id); }
+    for (const p of all) { fate.set(p.id, 'body'); bodies.dropWall(p.id); if (KNOCKED.has(p.kind)) pieces.soil(p.id, 0.3); }
     if (full()) {
       for (const p of all) {
         const { at } = pieces.where(p.id);
@@ -331,7 +332,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
         const by = spun(b.turn, o.by);
         if (b.touched && b.wet > 0.25 && (b.muddy ?? 0) < 1) {
           b.muddy = Math.min(1, (b.muddy ?? 0) + STEP / 9);
-          pieces.soil(o.id, b.muddy);
+          pieces.soil(o.id, Math.max(b.muddy, KNOCKED.has(pieces.list[o.id].kind) ? 0.3 : 0));
           if (b.kind === 'car' && b.muddy > 0.2 && seeded(o.id, 31) < 0.6) pieces.setState(o.id, BROKEN);
         }
         pieces.place(o.id, [b.at[0] + by[0], b.at[1] + by[1], b.at[2] + by[2]], times(b.turn, o.turn));

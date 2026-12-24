@@ -62,6 +62,16 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
     body.angvel(v); b.spin[0] = v.x; b.spin[1] = v.y; b.spin[2] = v.z;
   }
 
+  // Without this push a board can stand on its edge for ever, because the lift on its corners is the same on both sides.
+  function lieDown({ body, turn, flat, mass, size }) {
+    const [x, y, z, w] = turn;
+    const axis = [[1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)], [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)], [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)]][flat];
+    const up = Math.abs(axis[1]);
+    if (up > 0.93) return;
+    const push = (axis[1] < 0 ? 1 : -1) * mass * GRAVITY * Math.max(...size) * 0.09;
+    body.addTorque({ x: axis[2] * push, y: 0, z: -axis[0] * push }, true);
+  }
+
   return {
     list,
     get world() { return world; },
@@ -89,7 +99,9 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
         else desc.setMassProperties(weight, { x: middle[0] - x, y: middle[1] - y, z: middle[2] - z }, { x: weight * (b + c) / 12, y: weight * (a + c) / 12, z: weight * (a + b) / 12 }, { x: 0, y: 0, z: 0, w: 1 });
         world.createCollider(desc, body);
       });
+      const thin = size.indexOf(Math.min(...size));
       const made = {
+        flat: HEAVIES.has(kind) || size[thin] > 0.35 * Math.min(...size.filter((_, k) => k !== thin)) ? -1 : thin,
         kind, id, body, parts, size: waterBox[kind] ?? size.map((s) => Math.max(0.05, s)), mass: weight, full: kind === 'parasol' && seeded(seed, 6) < 0.8 ? 0.001 : FULL[kind] ?? 0.4, low: floorOf[kind] ?? 0, middle,
         at: [...at], turn: [...turn], speed: [...speed], spin: [...spin], fill: 0, fillTime: 20 + 40 * seeded(seed, 2), sinks: seeded(seed, 3) < 0.35, awake: !asleep, touched: false, born: list.length, soaked: 0,
       };
@@ -122,6 +134,7 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
           body.setAngularDamping(0.3 + 1.6 * out.wet);
           b.touched = true;
         } else body.setAngularDamping(0.5);
+        if (b.flat >= 0) lieDown(b);
         b.wet = out.wet;
         b.awake = true;
         if (b.kind === 'car' && !body.isCcdEnabled()) body.enableCcd(true);
@@ -131,14 +144,22 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
       for (const b of list) {
         if (!b.awake || b.retired) continue;
         read(b);
-        if ((tick + b.born) % 12 === 0) {
-          const ground = groundHeight(b.at[0], b.at[2]);
-          // Fast flat things can slip through the thin surface of the ground, and would then fall for ever.
-          if (b.at[1] < ground - 0.15) { b.body.setTranslation({ x: b.at[0], y: ground + 0.25, z: b.at[2] }, true); b.body.setLinvel({ x: b.speed[0], y: 0, z: b.speed[2] }, true); }
-          b.soaked = b.wet > 0.97 ? b.soaked + 1 : 0;
+        if ((tick + b.born) % 12 === 0) b.soaked = b.wet > 0.97 ? b.soaked + 1 : 0;
+        const ground = groundHeight(b.at[0], b.at[2]);
+        // Fast flat things can slip through the thin surface of the ground, and would then fall for ever.
+        if (b.at[1] < ground - 0.05) {
+          b.at[1] = ground + 0.1;
+          b.speed[1] = 0;
+          b.body.setTranslation({ x: b.at[0], y: b.at[1], z: b.at[2] }, true);
+          b.body.setLinvel({ x: b.speed[0], y: 0, z: b.speed[2] }, true);
         }
+        // Parts are set free inside walls, and the push out of them would otherwise throw them over the roofs.
+        if (b.speed[1] > 2 && !HEAVIES.has(b.kind)) { b.speed[1] = 2; b.body.setLinvel({ x: b.speed[0], y: 2, z: b.speed[2] }, true); }
         const pace = Math.hypot(...b.speed);
-        if (pace > FASTEST) b.body.setLinvel({ x: b.speed[0] * FASTEST / pace, y: b.speed[1] * FASTEST / pace, z: b.speed[2] * FASTEST / pace }, true);
+        if (pace > FASTEST) {
+          for (let k = 0; k < 3; k++) b.speed[k] *= FASTEST / pace;
+          b.body.setLinvel({ x: b.speed[0], y: b.speed[1], z: b.speed[2] }, true);
+        }
         const whirl = Math.hypot(...b.spin);
         if (whirl > 4) b.body.setAngvel({ x: b.spin[0] * 4 / whirl, y: b.spin[1] * 4 / whirl, z: b.spin[2] * 4 / whirl }, true);
       }

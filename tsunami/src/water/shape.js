@@ -41,7 +41,7 @@ export const unevenAt = (xz) => sin(xz.y.div(12.7).add(xz.x.div(47)).add(1)).mul
   .add(sin(xz.y.div(27).sub(xz.x.div(66)).add(4)).mul(0.5)).add(sin(xz.y.div(5.9).add(xz.x.div(31))).mul(0.2));
 export const brokenAt = (xz) => smoothstep(-0.2, 0.35, unevenAt(xz).add(smoothstep(-125, -45, xz.x).mul(1.1)));
 /** In metres, because without a limit chop, crest and lumps add up to towers of water that the solver does not have. */
-export const RISE = 0.95;
+export const RISE = 0.9;
 
 export const gridUv = (xz) => xz.sub(vec2(GRID.x0, GRID.z0)).div(vec2(SIZE[0] * GRID.dx, SIZE[1] * GRID.dx)).saturate();
 

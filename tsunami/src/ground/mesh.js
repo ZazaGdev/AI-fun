@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three/webgpu';
-import { CITY_END, CROSS_STREETS, SHORE_ROAD, STREET_HALF, STREET_STEP, WALL_X, groundHeight, groundKind } from './height.js';
+import { CITY_END, CROSS_STREETS, SHORE_ROAD, MOUTH, STREET_HALF, STREET_STEP, WALL_X, groundHeight, groundKind } from './height.js';
 
 const EDGE = 0.012;
 
@@ -60,7 +60,7 @@ function patch(xs, zs, material) {
 }
 
 export function createGround(material) {
-  const streets = Array.from({ length: 11 }, (_, k) => (k - 5) * STREET_STEP).flatMap((z) => [z - STREET_HALF, z + STREET_HALF]);
+  const streets = Array.from({ length: 11 }, (_, k) => (k - 5) * STREET_STEP).flatMap((z) => [z - MOUTH.half, z - STREET_HALF, z + STREET_HALF, z + MOUTH.half]);
   const sharpX = [WALL_X, SHORE_ROAD.from, SHORE_ROAD.to, ...CROSS_STREETS.flatMap(({ from, to }) => [from, to]), CITY_END];
   const outward = fading(300, 5200, 4, 1.07);
   const wide = [...outward.slice(1).reverse().map((v) => -v), ...lines(-300, 300, 1.5, streets), ...outward.slice(1)];

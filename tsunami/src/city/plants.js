@@ -1,5 +1,5 @@
 import { CanvasTexture, DoubleSide, LinearMipmapLinearFilter, MeshPhysicalNodeMaterial, SRGBColorSpace } from 'three/webgpu';
-import { attribute, cameraPosition, float, max, mix, normalize, positionWorld, sin, smoothstep, step, texture, transformNormalToView, uniform, varying, vec3, dot } from 'three/tsl';
+import { attribute, cameraPosition, float, fract, max, mix, normalize, positionWorld, sin, smoothstep, step, texture, transformNormalToView, uniform, varying, vec3, dot } from 'three/tsl';
 import { STREET_HALF, STREET_STEP, groundHeight, isMouth } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
 import { gridUv } from '../materials/ground-material.js';
@@ -72,7 +72,9 @@ export function createLeafMaterial(fields, pieces, sky) {
   const plain = step(spot.x, -0.5);
   material.alphaTest = 0.45;
   // Small pictures blend leaf and gap, so from afar a fixed limit would eat the crown away.
-  material.opacityNode = max(picture.a.mul(positionWorld.sub(cameraPosition).length().div(28).add(1).min(3.2)), plain);
+  // Torn-out plants lose their leaves one by one, because a round green crown adrift in a flood looks freshly planted.
+  const holds = step(nodes.soil.mul(0.93), fract(look.x.mul(255).round().mul(0.618).add(look.y.mul(255).round().mul(0.377))));
+  material.opacityNode = max(picture.a.mul(positionWorld.sub(cameraPosition).length().div(28).add(1).min(3.2)).mul(holds), plain);
   const n0 = normalize(nodes.normal);
   const p = positionWorld;
   const eye = normalize(cameraPosition.sub(p));
@@ -81,7 +83,7 @@ export function createLeafMaterial(fields, pieces, sky) {
   const n = normalize(turned.add(eye.mul(max(0, float(0.55).sub(dot(turned, eye)))))).toVar();
   const paint = look.rgb.mul(look.rgb);
   const seen = mix(picture.rgb.mul(paint).mul(2.1), paint, plain).mul(nodes.seed.mul(0.35).add(0.8));
-  const got = weathered(fields, { p, n: vec3(0), color: seen, rough: float(0.55), reach: 0 });
+  const got = weathered(fields, { p, n: vec3(0), color: mix(seen, vec3(0.12, 0.092, 0.062), nodes.soil.mul(0.8)), rough: float(0.55), reach: 0 });
   const through = max(0, dot(n, sky.sunNode).negate()).mul(max(0, dot(eye.negate(), sky.sunNode)).mul(0.7).add(0.3));
   material.colorNode = got.color;
   material.emissiveNode = got.color.mul(vec3(0.95, 1.2, 0.3)).mul(through.min(0.5).mul(sky.sunLight * 0.1)).mul(nodes.shade);

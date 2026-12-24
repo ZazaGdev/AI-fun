@@ -20,7 +20,7 @@ export const cityHeight = (x) => mix(WALL_TOP, CITY_TOP, clamp((x - WALL_X) / (C
 const nearestStreet = (z) => z - Math.round(z / STREET_STEP) * STREET_STEP;
 
 // Openings with ramps at the street ends, because behind a closed wall the flood stood in the streets until the end.
-export const MOUTH = { from: 50, to: SHORE_ROAD.from, half: STREET_HALF, low: 1.38 };
+export const MOUTH = { from: 50, to: SHORE_ROAD.from, half: 7.5, low: 1.36 };
 export const isMouth = (x, z, more = 0) => x > MOUTH.from && x < MOUTH.to && Math.abs(nearestStreet(z)) < MOUTH.half + more;
 
 export function isRoad(x, z) {

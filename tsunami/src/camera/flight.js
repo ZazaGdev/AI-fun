@@ -3,7 +3,7 @@ import { clamp } from '../ground/noise.js';
 
 export const VIEWS = {
   beach: { key: '1', name: 'Beach', from: [50, 4.4, 4], to: [-40, 1.4, 26], fov: 58 },
-  street: { key: '2', name: 'Street', from: [122, 9.2, 1.5], to: [66, 3.6, -1], fov: 60 },
+  street: { key: '2', name: 'Street', from: [122, 10.8, 1.5], to: [66, 4, -1], fov: 60 },
   above: { key: '3', name: 'Above', from: [215, 74, -128], to: [52, 0, 18], fov: 52 },
   wall: { key: '4', name: 'Sea wall', from: [70, 4.1, 34], to: [40, 2.9, -10], fov: 60 },
   roof: { key: '5', name: 'Rooftop', from: [104, 27, 44], to: [20, 2, 6], fov: 60 },

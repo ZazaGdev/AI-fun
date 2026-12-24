@@ -78,9 +78,12 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   color = mix(color, color.mul(vec3(0.42, 0.39, 0.34)), grime.mul(0.42)).toVar();
   color = mix(color, color.mul(vec3(0.5, 0.48, 0.44)), level.mul(smoothstep(0.35, 0.75, wide.add(fine.mul(0.2)))).mul(b.w.min(1)).mul(0.8)).toVar();
   const large = texture(chop, flat.div(21).add(nodes.seed.mul(5))).a.mul(0.5).add(0.5);
-  const torn = smoothstep(0.78, 0.81, large.add(fine.mul(0.09)).add(smoothstep(2.2, 0, q.y.sub(2.8)).mul(0.09))).mul(isPlaster).mul(float(1).sub(level)).toVar();
+  // Walls that came loose show what is behind their plaster, because the fall knocks it off.
+  const knocked = nodes.soil.min(0.55).toVar();
+  const torn = smoothstep(0.78, 0.81, large.add(fine.mul(0.09)).add(knocked.mul(0.42)).add(smoothstep(2.2, 0, q.y.sub(2.8)).mul(0.09))).mul(isPlaster).mul(float(1).sub(level)).toVar();
   const under = library.layer(WORN, flat, 1.85);
-  color = mix(color, under.color.mul(0.75), torn).toVar();
+  const bricks = library.layer(BRICK, flat, 1.9);
+  color = mix(color, mix(under.color.mul(0.75), bricks.color.mul(0.8), smoothstep(0.05, 0.3, knocked)), torn).toVar();
   slope = mix(slope, under.slope.mul(1.2), torn).toVar();
   const rust = smoothstep(0.62, 0.8, wide.mul(0.6).add(fine.mul(0.3)).add(drips.mul(0.35))).mul(isMetal).toVar();
   color = mix(color, vec3(0.13, 0.055, 0.026).mul(fine.mul(0.35).add(1)), rust).toVar();
@@ -88,7 +91,7 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
 
   const isPlanks = step(abs(float(kind).sub(KIND.planks)), 0.5).mul(0.4).add(isSiding).toVar();
   const board = texture(chop, vec2(flat.x.div(2.7), flat.y.div(0.17).floor().mul(0.37).add(nodes.seed))).a;
-  const peeled = smoothstep(isSiding.mul(-0.12).add(0.86), isSiding.mul(-0.12).add(0.92), large.mul(0.75).add(fine.mul(0.16)).add(board.mul(0.2)).add(smoothstep(1.6, 0, q.y.sub(2.8)).mul(0.1))).mul(isPlanks).toVar();
+  const peeled = smoothstep(isSiding.mul(-0.12).add(0.86), isSiding.mul(-0.12).add(0.92), large.mul(0.75).add(fine.mul(0.16)).add(board.mul(0.2)).add(knocked.mul(0.3)).add(smoothstep(1.6, 0, q.y.sub(2.8)).mul(0.1))).mul(isPlanks).toVar();
   color = mix(color.mul(board.mul(isPlanks).mul(0.12).add(1)), vec3(0.17, 0.145, 0.12).mul(grain), peeled.mul(0.85)).toVar();
   rough = mix(rough, 0.92, peeled).toVar();
 

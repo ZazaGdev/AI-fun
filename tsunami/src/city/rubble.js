@@ -8,18 +8,22 @@ import { createWriter } from './writer.js';
 const WOOD = [[0.3, 0.24, 0.17], [0.2, 0.16, 0.12], [0.36, 0.31, 0.24], [0.26, 0.22, 0.18]];
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 
-function torn(w, random, long, wide, thick) {
-  const cut = () => (random() - 0.5) * wide * 1.6;
-  const [a, b] = [long / 2 + cut(), long / 2 + cut()];
-  const [c, d] = [long / 2 + cut(), long / 2 + cut()];
-  const ring = (y) => [[-a, y, -wide / 2], [b, y, -wide / 2], [c, y, wide / 2], [-d, y, wide / 2]];
-  const [low, top] = [ring(-thick / 2), ring(thick / 2)];
-  w.quad(top, [0, 1, 0]);
-  w.quad(low, [0, -1, 0]);
-  for (let k = 0; k < 4; k++) {
-    const n = (k + 1) % 4;
-    w.quad([low[k], low[n], top[n], top[k]], [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]][k]);
+export function torn(w, random, long, wide, thick) {
+  const teeth = 6;
+  const reach = Math.min(0.42, wide * 1.5, long * 0.3);
+  const cut = (broken) => Array.from({ length: teeth + 1 }, () => long / 2 - (broken ? random() ** 1.6 * reach : random() * 0.012));
+  const [left, right] = [cut(random() < 0.8), cut(random() < 0.8)];
+  const across = (k) => (k / teeth - 0.5) * wide;
+  const side = (x, k, y) => [x, y, across(k)];
+  const h = thick / 2;
+  for (let k = 0; k < teeth; k++) {
+    const [a, b, c, d] = [-left[k], right[k], right[k + 1], -left[k + 1]];
+    w.quad([side(a, k, h), side(b, k, h), side(c, k + 1, h), side(d, k + 1, h)], [0, 1, 0]);
+    w.quad([side(a, k, -h), side(b, k, -h), side(c, k + 1, -h), side(d, k + 1, -h)], [0, -1, 0]);
+    w.quad([side(b, k, -h), side(c, k + 1, -h), side(c, k + 1, h), side(b, k, h)], [1, 0, 0]);
+    w.quad([side(a, k, -h), side(d, k + 1, -h), side(d, k + 1, h), side(a, k, h)], [-1, 0, 0]);
   }
+  for (const k of [0, teeth]) w.quad([side(-left[k], k, -h), side(right[k], k, -h), side(right[k], k, h), side(-left[k], k, h)], [0, 0, k ? 1 : -1]);
 }
 
 const bentSheet = (w, long, wide, bend) => w.sheet((s, t) => [(s - 0.5) * long, bend * Math.sin(s * 3) + 0.02 * Math.sin(t * wide * 38), (t - 0.5) * wide], 5, Math.round(wide * 14), { both: true });
