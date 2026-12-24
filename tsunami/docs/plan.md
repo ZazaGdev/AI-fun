@@ -461,6 +461,23 @@ The owner's words: "move up would be better, tumbling wall sounds good as well."
      promenade.
    - Measured: height of the drawn water within 2 m behind its leading edge, in three streets, before and after; the share of
      points that flicker, with a street camera of its own in `--flicker`.
+   - Built in two parts: 6a the water (`drawn.js`, `shape.js`, `surface.js`, `spray.js`, the street camera of `--flicker`), 6b the
+     rubbish (`rubbish.js`), together with 7 and 8.
+7. Trees that bend over slowly. The owner: "trees does not have proper physics. They just get bended right away once the heat wave
+   hits, instead of like slowly bending over."
+   - Cause, from the code: the leaf material in `plants.js` moves every point by the speed of the water at the root in this very step
+     (`push`), so a tree has no weight and no memory and is bent fully in the picture in which the front arrives.
+   - Each palm and tree (yard trees too) gets a bend with a speed of its own, kept over time: pushed by depth times speed squared on the
+     part of trunk and crown that is under water, held by a stiffness and a damping from its height and thickness. The trunk gives way
+     slowly from the root, the crown lags behind it and swings after. When the push ends it comes back slowly and not fully.
+   - A tree that is torn out goes over from the bend it has, without a jump. Pause, restart and two equal runs stay as they are.
+   - Measured: the angle over time around the hit for a palm, a street tree and a yard tree; no step between two pictures above a
+     limit that the builder names, in `npm test` for the pure part and in a check on the page.
+8. Flaws in the owner's own pictures, each looked at, its cause found and fixed at the source:
+   - At 46 s from above, white foam lies in patches with nearly straight edges around the huts on the promenade.
+   - At 49 s from above, a straight line runs across the whole flood parallel to the shore, just on the sea side of the palms (sea wall).
+   - At 79 s the wet mark on a pale house has a stair-stepped upper edge, in steps of a solver cell.
+   - At the front some rubbish seems to hang in the air beside a lamp post (with 6b).
 
 State of the second round:
 
