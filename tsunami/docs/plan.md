@@ -435,7 +435,7 @@ The owner asked for three things: the wall of the incoming wave flickers, parked
    scale fell to 0.85 or 0.72 in some runs and stayed 1 in others, on 556bbeb just as with the new drawing (45 to 72 and 76 pictures a
    second). Run it again on a quiet PC, with `--speed` and `--pace`.
 
-### The owner's second round (to build)
+### The owner's second round (built)
 
 The owner's words: "move up would be better, tumbling wall sounds good as well."
 
@@ -682,4 +682,13 @@ State of the second round:
     - At 120 s from high above, small light patches stay in the bay where waves break in the brown water.
     - The glitter of the sun on brown water now reaches out into the bay, seen from high above on the right.
     - Time on the card was not measured. A pixel pays for both shaders only in the band where the water turns brown.
-    - `--event`, `--flicker`, `--pause` and `--trees` have not run on this code yet.
+- Fresh review of the second round: ship, three findings of medium and three of low weight, all fixed.
+  - Under the curl of the bay wave the picture was brown in clear air (paused at 38 to 41 s). `cover.js` counts the sheets of water over
+    the camera with a sign now: facing up 1, facing down -1. `--event` looks for places at 38.2 s that are dry at y = -1 m under water at
+    y = 1 m: 3 of 29 now. When every sheet counted as water there could be none.
+  - `--camera` asks the picture itself too, ten times a second from 44 to 54 s, whether it is brown: never, in 67 to 120 pictures per viewpoint.
+  - `--flicker` allows 2.2 % in the street and not 4.5 %. It is 1.10 % now and 8.73 % with a pattern that jumps by 0.25 m. The review wanted
+    it to fail without the softening on land: it does not, the front stays at 1.1 % then, at any threshold from 4 to 14 of 255. So the
+    softening gives the street front its shape and no longer keeps it from flickering.
+  - On this code: `npm test` 52 of 52, `--event`, `--flicker`, `--camera` and `--pause` pass. `--trees`, `--fall` and `--solver` passed on
+    6a9e031 and nothing that they look at has changed since.

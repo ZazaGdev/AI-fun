@@ -15,7 +15,7 @@ async function untouched([names, end]) {
     const camera = t.camera.clone();
     const flight = t.anotherFlight(camera, document.createElement('div'));
     flight.view(name);
-    return { name, camera, flight, least: Infinity, leastAt: 0, left: null, from: camera.position.toArray(), sea: null };
+    return { name, camera, flight, least: Infinity, leastAt: 0, left: null, brown: null, looks: 0, from: camera.position.toArray(), sea: null };
   });
   const watch = (seconds) => {
     for (const one of seen) {
@@ -29,8 +29,22 @@ async function untouched([names, end]) {
     }
   };
   // In larger steps before and after the flood, because every look waits for the card.
-  for (const [until, steps] of [[42, 20], [80, 6], [end, 20]]) await t.runTo(until, watch, steps);
-  return seen.map(({ name, camera, flight, least, leastAt, left, sea }) => ({ name, least, leastAt, left, sea, mode: flight.mode, at: camera.position.toArray() }));
+  await t.runTo(42, watch, 20);
+  // The picture itself is asked too while the water comes, because the front is drawn higher and further on than the copy that `waterAt` reads.
+  while (t.time < 54 - 1e-6) {
+    await t.runTo(t.time + 0.1, watch, 6);
+    for (const one of seen) {
+      if (one.flight.mode === 'risen') continue;
+      const from = one.camera.position.toArray();
+      t.view({ from, to: [from[0] - 10, from[1], from[2]], fov: 60 });
+      await t.byHand(0);
+      one.looks++;
+      if (await t.covered()) one.brown ??= t.time;
+    }
+  }
+  await t.runTo(80, watch, 6);
+  await t.runTo(end, watch, 20);
+  return seen.map(({ name, camera, flight, least, leastAt, left, sea, brown, looks }) => ({ name, least, leastAt, left, sea, brown, looks, mode: flight.mode, at: camera.position.toArray() }));
 }
 
 const look = (page) => page.evaluate(async () => {
@@ -53,12 +67,6 @@ const far = (a, b) => Math.hypot(...a.at.map((v, k) => v - b.at[k]));
 export async function checkCamera() {
   const names = Object.keys(VIEWS);
   const problems = await withPage(async (page) => {
-    for (const { name, least, leastAt, left, sea, mode } of await page.evaluate(untouched, [names, END])) {
-      const never = sea === null ? 'the water never comes that high' : `the water stands over the viewpoint from ${sea.toFixed(1)} s on`;
-      const words = left === null ? `it stayed, ${never}` : `it left at ${left.toFixed(1)} s, ${never}`;
-      report(`untouched camera at ${name} stays dry`, least > 0.3 && (sea === null || left < sea) && mode !== 'rising', `${words}; at least ${least > 900 ? 'no water under it' : `${least.toFixed(2)} m over the water, at ${leastAt.toFixed(1)} s`} (0.3 m and more wanted; ${HELP})`);
-    }
-
     await page.evaluate(async (at) => { const t = window.__tsunami; t.restart(); await t.runTo(at); }, FLOODED);
     const dry = [];
     for (const name of names) {
@@ -106,6 +114,13 @@ export async function checkCamera() {
     const again = await look(page);
     const [x, y, z] = VIEWS.street.from;
     report('restart goes back to the chosen viewpoint', up.mode === 'risen' && far(up, { at: VIEWS.above.from }) < 0.5 && again.mode === 'watching' && far(again, { at: [x, y, z] }) < 0.01, `risen to ${up.at.map((v) => v.toFixed(0)).join(', ')} while paused, after R at ${again.at.map((v) => v.toFixed(1)).join(', ')}`);
+
+    // Last, because pictures drawn by hand stop the page from drawing by itself.
+    for (const { name, least, leastAt, left, sea, brown, looks, mode } of await page.evaluate(untouched, [names, END])) {
+      const never = sea === null ? 'the water never comes that high' : `the water stands over the viewpoint from ${sea.toFixed(1)} s on`;
+      const words = left === null ? `it stayed, ${never}` : `it left at ${left.toFixed(1)} s, ${never}`;
+      report(`untouched camera at ${name} stays dry`, least > 0.3 && brown === null && looks > 0 && (sea === null || left < sea) && mode !== 'rising', `${words}; at least ${least > 900 ? 'no water under it' : `${least.toFixed(2)} m over the water, at ${leastAt.toFixed(1)} s`} and ${brown === null ? `never brown in ${looks} pictures` : `brown at ${brown.toFixed(1)} s`} (0.3 m and more wanted, and no brown; ${HELP})`);
+    }
   }, { ready: () => window.__tsunami?.ready });
   clean('console while the camera moves', problems);
 }

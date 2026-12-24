@@ -16,6 +16,7 @@ export async function checkEvent() {
       const hanging = [];
       const drawn = [];
       const eye = { x: 117.5, z: 1.5, past: -99, early: null, covered: false };
+      const curl = { inside: 0, air: 0 };
       const hut = { young: 0, fell: null };
       const marks = [];
       const cars = { seen: 0, over: 0, worst: '' };
@@ -56,6 +57,20 @@ export async function checkEvent() {
         if (time % 5 === 0) seen.push({ time, ...(await t.measure()) });
         // Every second while the wave comes in, because the drawn front stands highest over the water for moments only.
         if (time % 5 === 0 || (time >= 34 && time <= 50)) drawn.push({ time, ...(await t.drawn()) });
+        if (time === 38) {
+          await t.runTo(38.2);
+          for (let x = -134; x <= -127; x += 0.25) {
+            const wet = [];
+            for (const y of [1, -1]) {
+              t.view({ from: [x, y, 0.25], to: [x + 10, y, 0.25], fov: 60 });
+              await t.byHand(0);
+              wet.push(await t.covered());
+            }
+            if (wet[1]) curl.inside++;
+            if (wet[0] && !wet[1]) curl.air++;
+          }
+          t.view('beach');
+        }
         if (time === 49) {
           t.view({ from: [eye.x, t.groundAt(eye.x, eye.z) + 1.6, eye.z], to: [eye.x - 20, 5, 0], fov: 60 });
           while (t.time < 49.9 && !(eye.past > 1.5)) {
@@ -68,7 +83,7 @@ export async function checkEvent() {
           t.view('beach');
         }
       }
-      return { seen, drawn, cars, floating, eye, hut, marks, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
+      return { seen, drawn, cars, floating, eye, curl, hut, marks, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
     });
     const { seen, drawn, road, bodies, log, hanging, marks } = result;
     const lowest = Math.min(...seen.map((s) => s.lowest));
@@ -89,8 +104,9 @@ export async function checkEvent() {
     report('no line over the sea wall', step.line <= 0.45, `one metre further in over the edge of the promenade the drawn water stands at most ${step.line.toFixed(2)} m higher, mean along the shore after ${step.time} s (0.45 allowed; it was a straight line across the flood at 0.6 to 0.9 m; if more, look at bank in drawn.js)`);
     const marked = most(marks, (m) => m.over / Math.max(1, m.seen));
     report('no stairs in the wet mark', marks.every((m) => m.seen > 2000) && marked.over / marked.seen <= 0.005, `${percent(marked.over / marked.seen)} of ${marked.seen} places along the walls have a step over 0.15 m in 0.1 m after ${marked.time} s (0.5 % allowed), the largest ${marked.step.toFixed(2)} m at ${marked.at?.map((v) => v.toFixed(1)).join(', ')}; if more, look at UNEVEN in dress.js and highestAt in weather.js`);
-    const { strain, cars, eye, hut } = result;
+    const { strain, cars, eye, curl, hut } = result;
     report('the front is not hollow', eye.past > 1.5 && eye.covered && eye.early > -0.6, `with the front ${eye.past.toFixed(1)} m past an eye in the street the picture is ${eye.covered ? 'brown' : 'still that of dry air'}, and it turned with the front at ${eye.early?.toFixed(1)} m (brown wanted, and not from more than 0.6 m before the front; if not, look at REACH in src/water/cover.js)`);
+    report('air under the curl of the wave', curl.inside >= 4 && curl.air >= 2, `at 38.2 s ${curl.air} of 29 places lie under the crest of the wave in the bay and show dry air, ${curl.inside} lie in its foot and are brown (2 and 4 wanted; none lay in air when every sheet of water over the camera counted as water around it; if none, look at the sign in over in src/water/cover.js)`);
     report('no spray from a hut under water', hut.fell !== null && hut.fell < 46.7 && hut.young <= 100, `${hut.young} new drops at 47 s where the hut at x = 40, z = -14.5 stood, which fell at ${hut.fell?.toFixed(1)} s (100 allowed, and it has to fall before 46.7 s or this says nothing; if more, look at throws in src/water/spray.js, which stood there as a box of spray)`);
     // Not 0, because some cars do roll in a real front: it is 4 % now and was 16 % when nearly all of them were tipped over.
     report('cars are not stood on end', cars.seen > 300 && cars.over / cars.seen <= 0.08, `${percent(cars.over / cars.seen)} of ${cars.seen} looks at a car in the water from 47 to 60 s find it over 60 degrees (8 % allowed); ${cars.worst || 'none'}. If more, look at where the current pushes it (sideOf) and at what lifts it (carrying) in bodies.js`);

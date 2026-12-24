@@ -163,7 +163,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
       return;
     }
     if (p.kind === 'sea wall') {
-      spray.blast([p.at[0], 3, p.at[2]], [1, 1, p.size[2]], [Math.min(4, u), w], 0);
+      spray.blast([p.at[0], 3, p.at[2]], [1, 1, p.size[2]], [Math.min(4, u), w]);
       dust(DUST.pale, p.at, p.size, [u * 0.6, w * 0.6], 60, 2);
       release([p], { kind: p.kind, speed: [Math.min(3.5, 1.2 + u * 0.35), 0.6, w * 0.3], spin: [0, 0, -0.9] });
       return;
@@ -227,7 +227,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
       fromPool(['beam', 'plank', 'plank', 'sheet', 'wall'][n % 5], [b.x0 + r * spread[0], b.ground + 1.2 + t * (b.height - 1), b.z0 + s * spread[2]], t * 6.28, [flow[0], 0, flow[1]]);
     }
     const heart = [middle[0], b.ground + b.height * 0.6, middle[2]];
-    spray.blast(heart, [spread[0] + 2, b.height, spread[2] + 2], [u * 0.45, w * 0.45], 1);
+    spray.blast(heart, [spread[0] + 2, b.height, spread[2] + 2], [u * 0.45, w * 0.45]);
     for (const kind of [DUST.wood, DUST.pale, DUST.brick]) dust(kind, heart, spread.map((v) => v * 0.95), [u * 0.4, w * 0.4], 300, 1.5);
   }
 
@@ -244,7 +244,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
     for (const p of rest) { fate.set(p.id, fate.get(p.id) ?? 'settled'); if (p.kind === 'roof') pieces.soil(p.id, 0.3); }
     bodies.dropShell(b.id);
     bodies.addShell([b.x0, b.x1, b.ground - 1, b.ground + b.height - SINKS, b.z0, b.z1]);
-    spray.blast([foot[0], b.ground + 2.5, foot[2]], [b.x1 - b.x0 + 2, 3, b.z1 - b.z0 + 2], [u * 0.4, w * 0.4], 1);
+    spray.blast([foot[0], b.ground + 2.5, foot[2]], [b.x1 - b.x0 + 2, 3, b.z1 - b.z0 + 2], [u * 0.4, w * 0.4]);
     moving.push({ foot, axis: [w / pace, 0, -u / pace], angle: 0, goal: 0.05 + 0.06 * seeded(b.id, 8), pace: 0.06, drop: SINKS + 0.4 * seeded(b.id, 7), fallen: 0, list: offsets(rest, foot) });
     dust(DUST.brick, [foot[0], b.ground + 3, foot[2]], [b.x1 - b.x0 + 1, 3, b.z1 - b.z0 + 1], [u * 0.3, w * 0.3], 380, 1);
   }

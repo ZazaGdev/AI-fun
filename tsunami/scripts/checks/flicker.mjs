@@ -2,7 +2,8 @@ import { withPage } from '../chrome.mjs';
 import { clean, percent, report } from './report.mjs';
 
 // `most` lies about twice over what is drawn now (1.0, 0.4 and 2.5 %), because foam that tears also changes, and well under
-// the 5.8, 3.7 and 9.4 % of the drawing that was seen to flicker. In the town it is 2.8 % now and was 5.3 %.
+// the 5.8, 3.7 and 9.4 % of the drawing that was seen to flicker. In the town it is 1.1 % now, and 8.7 % if the pattern on the
+// wall jumps up and down by 0.25 m. Without the softening it stays at 1.1 % there, so that alone does not make this front flicker.
 const SHORE = { z: [-170, 170], x: [-190, 40], perMetre: 4, back: 6, ends: [-1, 2.5], least: 40 };
 // Only the middle of the street, because parked cars stand before the wall on both sides and would count as flicker.
 const STREET = { z: [-4, 1], x: [80, 130], perMetre: 24, back: 3, ends: [0, 1.5], least: 3 };
@@ -10,7 +11,7 @@ const CAMERAS = {
   above: { at: 38.2, view: { from: [-25, 34, -62], to: [-92, 0, -2], fov: 50 }, crop: [200, 200, 1500, 700], most: 0.02 },
   beach: { at: 39.4, view: { from: [50, 4.4, 4], to: [-40, 1.4, 26], fov: 58 }, crop: [200, 380, 1500, 260], most: 0.012 },
   street: { at: 40.6, view: { from: [84, 7.2, 1.5], to: [-60, 2, 4], fov: 26 }, crop: [200, 360, 1500, 330], most: 0.045 },
-  town: { at: 48.5, view: { from: [128, 6.5, -1], to: [104, 5, -1.5], fov: 40 }, crop: [200, 150, 1500, 800], most: 0.045, front: STREET },
+  town: { at: 48.5, view: { from: [128, 6.5, -1], to: [104, 5, -1.5], fov: 40 }, crop: [200, 150, 1500, 800], most: 0.022, front: STREET },
 };
 const PICTURES = 24;
 const HELP = 'if more, look at what is fixed to the water and not to the front: wallOf and paceOf in src/water/shape.js, soften in src/water/drawn.js, the normals and the drift in src/water/surface.js, SPLIT in src/water/patches.js';
