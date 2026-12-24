@@ -87,8 +87,11 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     const spot = tracked(here);
     const shared = { jump, skin, shape, chop, foam, sea, at, wall, flow, fields, speed, away, part, base, touching };
     const parts = [0, 1, 2, 3].map(() => vec4(0).toVar());
-    // Both only on the first metres of the beach, so that the sea and the town each pay for their own water alone.
-    const inland = smoothstep(3, 22, here.x.add(unevenAt(here).mul(6))).mul(smoothstep(4, 12, here.x)).toVar();
+    // By the mud before the beach, because by the place alone the brown water there stayed light and matt like sand. Deep or full of
+    // mud, because the calm bay has muddy patches too, and not where a wave breaks, because the wave of the bay has a look of its own.
+    const brown = smoothstep(0.37, 0.48, fields.y.add(unevenAt(here).mul(0.03))).mul(max(smoothstep(2, 3, flow.y), smoothstep(0.88, 0.97, fields.y))).mul(breaking.oneMinus());
+    // Both only in a narrow band, so that the sea and the town each pay for their own water alone.
+    const inland = max(smoothstep(3, 22, here.x.add(unevenAt(here).mul(6))).mul(smoothstep(4, 12, here.x)), brown).toVar();
     const add = ({ tilted, cover, froth, body, plain, rough: shine, shade, silty }, share) => {
       [vec4(tilted, cover), vec4(froth, shade), vec4(body, shine), vec4(plain, silty)].forEach((value, k) => parts[k].addAssign(value.mul(share)));
     };
