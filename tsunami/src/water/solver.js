@@ -76,18 +76,19 @@ fn settle(s: vec3f, z: f32, dt: f32, rough: f32) -> vec4f {
  * Shallow water on the graphics card.
  * `sea`: the left edge follows the script, otherwise it is closed. `open`: water leaves through the edges along x.
  */
-export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea = false, open = false, rough = () => float(0), substeps = SUBSTEPS }) {
+export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea = false, open = false, rough = () => float(0), seep = null, substeps = SUBSTEPS }) {
   const cells = nx * nz;
   if (start.length !== cells * 4) throw new Error(`The solver got ${start.length} start values for ${cells} cells: pass depth, two momenta and ground height for each cell.`);
   const buffer = (array) => new StorageBufferAttribute(array, 4);
   const attributes = {
     state: buffer(start), half: buffer(new Float32Array(cells * 4)), first: buffer(start.slice()),
     faceX: buffer(new Float32Array((nx + 1) * nz * 4)), faceZ: buffer(new Float32Array(nx * (nz + 1) * 4)),
+    seeped: new StorageBufferAttribute(new Float32Array(seep ? cells : 1), 1),
     edge: new StorageBufferAttribute(new Float32Array(2 * (nx + nz)), 1),
   };
   const node = (key, type = 'vec4') => storage(attributes[key], type, attributes[key].count);
   const [state, half, first, faceX, faceZ] = ['state', 'half', 'first', 'faceX', 'faceZ'].map((key) => node(key));
-  const edge = node('edge', 'float');
+  const [edge, seeped] = [node('edge', 'float'), node('seeped', 'float')];
 
   const dt = uniform(STEP / substeps);
   const wave = uniform(0);
@@ -162,7 +163,13 @@ export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea 
       const roughness = rough(float(i).add(0.5).mul(dx).add(x0), float(j).add(0.5).mul(dx).add(z0));
       if (last) {
         const middle = half.element(index);
-        state.element(index).assign(settle(old.xyz.add(middle.xyz).add(change).mul(0.5), old.w, dt, roughness));
+        const next = settle(old.xyz.add(middle.xyz).add(change).mul(0.5), old.w, dt, roughness).toVar();
+        if (seep) {
+          const lost = next.x.min(seep(float(i).add(0.5).mul(dx).add(x0), next.x).mul(dt)).toVar();
+          next.xyz.mulAssign(float(1).sub(lost.div(next.x.max(1e-6))));
+          seeped.element(index).addAssign(lost);
+        }
+        state.element(index).assign(next);
       } else half.element(index).assign(settle(old.xyz.add(change), old.w, dt, roughness));
     });
   })().compute([Math.ceil(nx / WORK), Math.ceil(nz / WORK)], [WORK, WORK]);
@@ -184,6 +191,7 @@ export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea 
   const keepFirst = copy(state, first);
   const backToFirst = copy(first, state);
   const clearEdge = Fn(() => { edge.element(instanceIndex).assign(0); })().compute(2 * (nx + nz));
+  const clearSeeped = Fn(() => { seeped.element(instanceIndex).assign(0); })().compute(attributes.seeped.count);
 
   return {
     nx, nz, dx, x0, z0, state, attributes,
@@ -195,7 +203,7 @@ export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea 
         renderer.compute(substep);
       }
     },
-    keepFirst: () => renderer.compute([keepFirst, clearEdge]),
-    restart: () => renderer.compute([backToFirst, clearEdge]),
+    keepFirst: () => renderer.compute([keepFirst, clearEdge, clearSeeped]),
+    restart: () => renderer.compute([backToFirst, clearEdge, clearSeeped]),
   };
 }

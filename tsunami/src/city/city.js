@@ -1,5 +1,5 @@
 import { Mesh, Vector3 } from 'three/webgpu';
-import { STREET_STEP, WALL_TOP, WALL_X } from '../ground/height.js';
+import { MOUTH, STREET_STEP, WALL_TOP, WALL_X } from '../ground/height.js';
 import { createGlassMaterial } from '../materials/glass.js';
 import { KIND, createSolidMaterial } from '../materials/solid.js';
 import { addBuilding } from './buildings.js';
@@ -8,6 +8,8 @@ import { createCars } from '../cars/cars.js';
 import { createFar } from './far.js';
 import { createPlants } from './plants.js';
 import { createStreet } from './street.js';
+import { createIndoor } from './indoor.js';
+import { createLoose } from './rubble.js';
 import { createSignMaterial, createSigns } from './signs.js';
 import { createWriter, pieceList } from './writer.js';
 
@@ -34,12 +36,20 @@ export function writeBuildings(pieces, buildings, signs, onGroup = () => {}) {
 
 function seaWall(pieces) {
   const writer = createWriter();
-  for (let z = -300; z < 300; z += 6) {
-    const middle = [WALL_X + 0.17, 1.7, z + 3];
-    writer.set({ piece: pieces.add({ kind: 'sea wall', at: middle, size: [0.5, 2.2, 6], mass: 9000 }), middle, color: [0.36, 0.35, 0.32], kind: KIND.concrete, shade: 1 });
-    writer.box([WALL_X - 0.02, 0.6, z + 0.01], [WALL_X + 0.36, WALL_TOP + 0.02, z + 5.99]);
+  const long = (STREET_STEP - 2 * MOUTH.half) / 8;
+  for (let k = -5; k < 5; k++) for (let i = 0; i < 8; i++) {
+    const z = k * STREET_STEP + MOUTH.half + i * long;
+    const middle = [WALL_X + 0.17, 1.7, z + long / 2];
+    writer.set({ piece: pieces.add({ kind: 'sea wall', at: middle, size: [0.5, 2.2, long], mass: 9000 }), middle, color: [0.36, 0.35, 0.32], kind: KIND.concrete, shade: 1 });
+    writer.box([WALL_X - 0.02, 0.6, z + 0.01], [WALL_X + 0.36, WALL_TOP + 0.02, z + long - 0.01]);
     writer.set({ color: [0.45, 0.44, 0.4] });
-    writer.box([WALL_X - 0.09, WALL_TOP + 0.02, z + 0.01], [WALL_X + 0.42, WALL_TOP + 0.17, z + 5.99]);
+    writer.box([WALL_X - 0.09, WALL_TOP + 0.02, z + 0.01], [WALL_X + 0.42, WALL_TOP + 0.17, z + long - 0.01]);
+  }
+  for (let k = -4; k < 5; k++) for (const side of [-1, 1]) {
+    const [x0, z0] = [WALL_X + 0.42, k * STREET_STEP + side * MOUTH.half];
+    const middle = [66, 2, z0];
+    writer.set({ piece: pieces.add({ kind: 'ramp wall', at: middle, size: [12, 1.6, 0.3] }), middle, color: [0.38, 0.37, 0.34], kind: KIND.concrete, shade: 1 });
+    writer.box([x0, 0.9, Math.min(z0, z0 + side * 0.3)], [MOUTH.to - 0.6, WALL_TOP + 0.09, Math.max(z0, z0 + side * 0.3)]);
   }
   return writer;
 }
@@ -89,6 +99,8 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
   await say('Loading: furnishing the streets');
   const { places } = createStreet(tools);
   const plants = createPlants(tools, { sky, places });
+  const loose = createLoose(tools);
+  const indoor = createIndoor(tools);
   await createFar(tools, say);
   for (const herd of herds) {
     if (!herd.ids.length) continue;
@@ -98,7 +110,7 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
 
   const forward = new Vector3();
   return {
-    pieces, herds, signs, materials, cars,
+    pieces, herds, signs, materials, cars, loose, indoor,
     update(camera, time) {
       camera.updateMatrixWorld();
       camera.getWorldDirection(forward);
@@ -111,6 +123,7 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
       }
       for (const herd of herds) if (herd.ids.length) herd.update(camera, forward);
       plants.update(time);
+      indoor.update(time);
       pieces.show();
     },
     restart: () => pieces.restart(),

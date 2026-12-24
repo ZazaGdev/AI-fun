@@ -14,9 +14,14 @@ export const STREET_STEP = 60;
 export const STREET_HALF = 4;
 export const CROSS_STREETS = [134, 194, 254, 314, 374].map((x) => ({ from: x - 3.5, to: x + 3.5 }));
 
-export const cityHeight = (x) => mix(WALL_TOP, 6, clamp((x - WALL_X) / (CITY_END - WALL_X), 0, 1));
+export const CITY_TOP = 11.5;
+export const cityHeight = (x) => mix(WALL_TOP, CITY_TOP, clamp((x - WALL_X) / (CITY_END - WALL_X), 0, 1));
 
 const nearestStreet = (z) => z - Math.round(z / STREET_STEP) * STREET_STEP;
+
+// Openings with ramps at the street ends, because behind a closed wall the flood stood in the streets until the end.
+export const MOUTH = { from: 50, to: SHORE_ROAD.from, half: STREET_HALF, low: 1.38 };
+export const isMouth = (x, z, more = 0) => x > MOUTH.from && x < MOUTH.to && Math.abs(nearestStreet(z)) < MOUTH.half + more;
 
 export function isRoad(x, z) {
   if (x < WALL_X || x > CITY_END) return false;
@@ -51,7 +56,7 @@ const beach = (x, z) => 1.45 * smooth(0, 1, x / 52) * 0.75 + 0.0068 * Math.min(x
 
 function hill(x, z) {
   const up = x - CITY_END;
-  return 6 + 46 * smooth(0, 260, up) + (up > 40 ? 9 * noise2(x * 0.012, z * 0.012) * smooth(40, 160, up) : 0) + 0.02 * up;
+  return CITY_TOP + 46 * smooth(0, 260, up) + (up > 40 ? 9 * noise2(x * 0.012, z * 0.012) * smooth(40, 160, up) : 0) + 0.02 * up;
 }
 
 function headland(x, z) {
@@ -64,7 +69,8 @@ function headland(x, z) {
 
 export function groundHeight(x, z) {
   let y;
-  if (x < 0) y = seaBed(x, z);
+  if (isMouth(x, z)) y = x < WALL_X ? mix(beach(x, z), MOUTH.low, smooth(MOUTH.from, WALL_X, x)) : mix(MOUTH.low, cityHeight(MOUTH.to) - KERB, (x - WALL_X) / (MOUTH.to - WALL_X));
+  else if (x < 0) y = seaBed(x, z);
   else if (x < WALL_X) y = beach(x, z);
   else if (x <= CITY_END) y = cityHeight(x) - (isRoad(x, z) ? KERB : 0);
   else y = hill(x, z);

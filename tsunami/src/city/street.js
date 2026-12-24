@@ -1,4 +1,4 @@
-import { CROSS_STREETS, KERB, SHORE_ROAD, STREET_HALF, STREET_STEP, WALL_TOP, WALL_X, cityHeight, groundHeight } from '../ground/height.js';
+import { CROSS_STREETS, KERB, SHORE_ROAD, STREET_HALF, STREET_STEP, WALL_TOP, WALL_X, cityHeight, groundHeight, isMouth } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
 import { inside } from './layout.js';
@@ -15,8 +15,8 @@ export function propPlaces(buildings, seed = 21) {
   const random = randomFrom(seed);
   const out = [];
   const put = (kind, x, z, yaw = 0, more = {}) => out.push({ kind, x, z, yaw, ...more });
-  const free = (x, z) => !buildings.some((b) => inside({ x0: b.x0 - 0.6, x1: b.x1 + 0.6, z0: b.z0 - 0.6, z1: b.z1 + 0.6 }, x, z));
-  for (let z = -112; z <= 114; z += 25) put('lamp', SHORE_ROAD.from - 0.55, z, Math.PI / 2 * 3);
+  const free = (x, z) => !isMouth(x, z, 0.8) && !buildings.some((b) => inside({ x0: b.x0 - 0.6, x1: b.x1 + 0.6, z0: b.z0 - 0.6, z1: b.z1 + 0.6 }, x, z));
+  for (let z = -112; z <= 114; z += 25) if (!isMouth(SHORE_ROAD.from - 0.55, z, 0.4)) put('lamp', SHORE_ROAD.from - 0.55, z, Math.PI / 2 * 3);
   for (let k = -2; k <= 2; k++) {
     const street = k * STREET_STEP;
     for (let x = 90; x < 128; x += 18) put('pole', x, street + STREET_HALF + 0.45, 0, { line: k });
@@ -31,7 +31,7 @@ export function propPlaces(buildings, seed = 21) {
     }
     for (const side of [-1, 1]) for (const x of [82.2, 83.6]) put('bollard', x, street + side * (STREET_HALF + 0.35));
   }
-  for (let z = -120; z < 120; z += 3) if (Math.abs(((z + 1.5 + 30) % 60) - 30) > 3.1) put('fence', WALL_X + 0.17, z + 1.5, 0, { up: 0.17 });
+  for (let z = -120; z < 120; z += 3) if (Math.abs(((z + 1.5 + 30) % 60) - 30) > 5.4) put('fence', WALL_X + 0.17, z + 1.5, 0, { up: 0.17 });
   for (let z = -108; z < 112; z += 13) if (free(66, z + 5)) put('bench', 61.9, z + 5, Math.PI / 2 * 3 + Math.PI);
   for (let z = -106; z < 112; z += 26) if (free(68, z)) put('bin', 70.9, z, Math.PI / 2, { tint: BIN[0] });
   for (const [x0, z0, rows, count] of [[31, -52, 3, 7], [28, 18, 3, 8]]) for (let i = 0; i < rows; i++) for (let j = 0; j < count; j++) {

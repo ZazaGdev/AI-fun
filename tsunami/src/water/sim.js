@@ -1,32 +1,37 @@
-import { DataTexture, ReadbackBuffer, RedFormat, StorageBufferAttribute } from 'three/webgpu';
-import { Fn, float, globalId, int, ivec2, mix, smoothstep, storage, textureLoad } from 'three/tsl';
+import { DataTexture, RedFormat, StorageBufferAttribute } from 'three/webgpu';
+import { Fn, float, globalId, int, ivec2, mix, smoothstep, storage, textureLoad, vec2 } from 'three/tsl';
 import { STEP } from '../event/script.js';
 import { GRID, SHORE_ROAD } from '../ground/height.js';
 import { SETTLE, groundWithBuildings, startState } from './begin.js';
+import { asphaltMask } from '../materials/ground-material.js';
 import { createDress } from './dress.js';
+import { createCopies } from './copies.js';
 import { createFalls } from './fall.js';
 import { createSolver } from './solver.js';
 
 const SEA_ROUGH = 0.022;
-const CITY_ROUGH = 0.042;
+// Two values, because with one for the whole town the smooth streets drained as slowly as the yards.
+const STREET_ROUGH = 0.016;
+const YARD_ROUGH = 0.04;
+// Metres a second into storm drains and sandy yards. Faster than real ones, because the owner should see the streets bare
+// within the event, and counted in the water balance.
+const SEEP = 0.0075;
 
-export function createSim(renderer, buildings) {
+export function createSim(renderer, buildings, stir) {
   const { ground, solid } = groundWithBuildings(buildings);
   const solidAt = new DataTexture(solid, GRID.nx, GRID.nz, RedFormat);
   solidAt.needsUpdate = true;
   const start = startState(ground);
   const solver = createSolver(renderer, {
-    ...GRID, start, sea: true, open: true, rough: (x) => mix(float(SEA_ROUGH), CITY_ROUGH, smoothstep(40, 90, x)),
+    ...GRID, start, sea: true, open: true, rough: (x, z) => mix(float(SEA_ROUGH), mix(float(YARD_ROUGH), STREET_ROUGH, asphaltMask(vec2(x, z))), smoothstep(40, 90, x)),
+    seep: (x, h) => smoothstep(62, 70, x).mul(smoothstep(1.3, 0.7, h)).mul(SEEP),
   });
-  const dress = createDress(renderer, solver, solidAt);
+  const dress = createDress(renderer, solver, solidAt, stir);
   const falls = createFalls(renderer, { solver, buildings, ground, solid, solidAt });
   const device = renderer.backend.device;
   const settled = () => device.queue.onSubmittedWorkDone();
 
-  const back = new ReadbackBuffer(dress.coarseAttribute.array.byteLength);
-  const copy = { data: new Float32Array(dress.coarseAttribute.array.length), time: -Infinity };
-  let reading = false;
-  let round = 0;
+  const copies = createCopies(renderer, dress.coarseAttribute, dress.thinOut);
 
   const spare = storage(new StorageBufferAttribute(new Float32Array(GRID.nx * GRID.nz * 4), 4), 'vec4', GRID.nx * GRID.nz);
   const readers = ['fields', 'carry', 'marks', 'flow', 'jump'].map((name) => {
@@ -36,38 +41,24 @@ export function createSim(renderer, buildings) {
     })().compute([Math.ceil(width / 4), Math.ceil(height / 4)], [4, 4])];
   });
 
-  function step(time) {
+  function step(time, number) {
     falls.step();
     solver.step(time);
     dress.step(time + STEP);
-  }
-
-  async function readCopy(time) {
-    if (reading) return;
-    reading = true;
-    const mine = round;
-    try {
-      const { buffer } = await renderer.getArrayBufferAsync(dress.coarseAttribute, back);
-      if (mine === round) {
-        copy.data.set(new Float32Array(buffer));
-        copy.time = time;
-      }
-      back.release();
-    } finally {
-      reading = false;
-    }
+    copies.after(number);
   }
 
   function restart() {
-    round++;
+    copies.restart();
     falls.restart();
     solver.restart();
     dress.restart();
     dress.show();
+    dress.thinOut();
   }
 
   return {
-    ground, solver, dress, step, copy, restart, settled, dropBuilding: falls.drop, fallen: falls.fallen,
+    ground, solver, dress, step, copies, solidAt, restart, settled, dropBuilding: falls.drop, fallen: falls.fallen,
     async leadIn(onProgress) {
       const steps = Math.round(SETTLE / STEP);
       for (let s = 0; s < steps; s++) {
@@ -81,17 +72,15 @@ export function createSim(renderer, buildings) {
       restart();
       await settled();
     },
-    show(time) {
-      dress.show();
-      readCopy(time);
-    },
+    show: dress.show,
     waterAt(x, z) {
       const [nx, nz] = dress.coarseSize;
       const i = Math.floor((x - GRID.x0) / 2);
       const j = Math.floor((z - GRID.z0) / 2);
       if (i < 0 || j < 0 || i >= nx || j >= nz) return null;
       const k = (j * nx + i) * 4;
-      return copy.data[k + 1] > 0.02 ? { level: copy.data[k], depth: copy.data[k + 1], u: copy.data[k + 2], w: copy.data[k + 3] } : null;
+      const { data } = copies;
+      return data && data[k + 1] > 0.02 ? { level: data[k], depth: data[k + 1], u: data[k + 2], w: data[k + 3] } : null;
     },
     async buffers() {
       const { state, edge } = solver.attributes;
@@ -164,10 +153,12 @@ export function createSim(renderer, buildings) {
       }
       let through = 0;
       for (const v of edge) through += v;
+      let seeped = 0;
+      for (const v of new Float32Array(await renderer.getArrayBufferAsync(solver.attributes.seeped))) seeped += v * dx * dx;
       let first = 0;
       const begin = new Float32Array(await renderer.getArrayBufferAsync(solver.attributes.first));
       for (let k = 0; k < begin.length; k += 4) first += begin[k] * dx * dx;
-      return { ...out, road: out.road / roadCells, shore, balance: (out.volume - first - through) / out.volume };
+      return { ...out, seeped, road: out.road / roadCells, shore, balance: (out.volume + seeped - first - through) / out.volume };
     },
   };
 }

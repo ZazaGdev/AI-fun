@@ -1,14 +1,14 @@
 export const GRAVITY = 9.81;
 export const STEP = 1 / 60;
 export const LEAD_IN = 100;
-export const EVENT_END = 170;
+export const EVENT_END = 190;
 export const SEA_KEYS = [
-  [-100, 0], [-64, 0], [-42, -2.6], [0, -3.6], [18.5, -3.6], [22.8, 6.6], [25.6, 6.7], [32, 3.6], [44, 2.2], [53, 2.9], [61, 2.1],
-  [74, -0.6], [92, -2.4], [150, -3], [400, -2.8],
+  [-100, 0], [-64, 0], [-42, -2.6], [0, -3.6], [18.5, -3.6], [22.8, 6.6], [25.6, 6.7], [30, 4.4], [34, 2.6], [36.5, 2.4], [39.5, -0.4],
+  [45, -3], [56, -3.8], [150, -3.6], [400, -3.4],
 ];
 
 export const PHASES = [
-  [0, 'Calm sea'], [12, 'The sea draws back'], [33, 'The wave is coming'], [48, 'The flood'], [100, 'The water flows back'], [150, 'Afterwards'],
+  [0, 'Calm sea'], [12, 'The sea draws back'], [33, 'The wave is coming'], [48, 'The flood'], [88, 'The water flows back'], [145, 'Afterwards'],
 ];
 
 export const phaseAt = (time) => PHASES.findLast(([from]) => time >= from)?.[1] ?? PHASES[0][1];

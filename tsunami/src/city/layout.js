@@ -53,6 +53,8 @@ export function createLayout(seed = 11) {
     buildings.push({ id: buildings.length, family: 'kiosk', floors: 1, detailed: true, tint: random(), x0: x, x1: x + long, z0: z, z1: z + wide, height: 2.9 });
   }
   for (const b of buildings) {
+    b.hall = b.detailed && b.family !== 'timber' && b.family !== 'kiosk';
+    b.weak = b.detailed && !b.hall;
     b.ground = Math.min(...[[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].map(([x, z]) => (x < 60 ? groundHeight(x, z) : cityHeight(x))));
   }
   return buildings;

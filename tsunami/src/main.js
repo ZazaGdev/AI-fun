@@ -1,10 +1,14 @@
 import { DirectionalLight, PCFShadowMap, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { uniform } from 'three/tsl';
+import RAPIER from '@dimforge/rapier3d-compat';
 import { createFlight } from './camera/flight.js';
 import { createLayout } from './city/layout.js';
 import { createCity } from './city/city.js';
 import { createClock } from './event/clock.js';
+import { createDamage } from './damage/damage.js';
+import { createRubbish } from './damage/rubbish.js';
+import { createStir } from './damage/stir.js';
 import { GRID, groundHeight } from './ground/height.js';
 import { createGround } from './ground/mesh.js';
 import { createGroundMaterial } from './materials/ground-material.js';
@@ -46,10 +50,11 @@ async function start() {
   document.body.prepend(canvas);
 
   await say('Loading: sky and surfaces');
-  const [sky, library] = await Promise.all([createSky('/textures/kloofendal_48d_partly_cloudy_puresky_2k.hdr'), loadLibrary()]);
+  const [, sky, library] = await Promise.all([RAPIER.init(), createSky('/textures/kloofendal_48d_partly_cloudy_puresky_2k.hdr'), loadLibrary()]);
   await say('Loading: filling the sea');
   const buildings = createLayout();
-  const sim = createSim(renderer, buildings);
+  const stir = createStir(renderer);
+  const sim = createSim(renderer, buildings, stir);
   const { dress } = sim;
 
   const scene = new Scene();
@@ -83,17 +88,24 @@ async function start() {
   scene.add(water.mesh);
   const spray = createSpray(renderer, { sim, sky, environment: sky.environment, picture });
 
+  const rubbish = createRubbish(renderer, { sim, shape, buildings, scene });
+  const damage = createDamage(RAPIER, { sim, city, buildings, rubbish, stir });
+
   const drawn = createDrawnCheck(renderer, { shape, sim });
 
   const clock = createClock({
+    mayStep: sim.copies.ready,
     onStep(time, steps) {
-      sim.step(time);
+      damage.step(time, steps);
+      sim.step(time, steps);
       spray.step(time, steps);
     },
     onRestart() {
       sim.restart();
       spray.restart();
-      city.restart();
+      stir.restart();
+      rubbish.restart();
+      damage.restart();
     },
   });
   const flight = createFlight(camera, canvas, groundHeight);
@@ -104,6 +116,7 @@ async function start() {
 
   await sim.leadIn((part) => { message.textContent = `Loading: filling the sea, ${Math.round(part * 100)} %`; });
   spray.restart();
+  rubbish.restart();
   let pictures = 0;
   let shown = -1;
   const draw = () => {
@@ -114,6 +127,7 @@ async function start() {
       shape.update(time);
       shown = clock.steps;
     }
+    rubbish.show();
     water.update(time);
     city.update(camera, time);
     const { x, y, z } = camera.position;
@@ -147,13 +161,13 @@ async function start() {
     clock.pause();
     while (clock.time < goal - 1e-6) {
       clock.advance(Math.min(20, Math.round((goal - clock.time) * 60)));
-      await sim.settled();
+      await sim.copies.wait(clock.steps);
     }
     draw();
   };
 
   window.__tsunami = {
-    ready: true, renderer, scene, camera, sim, city, buildings, runTo, restart, loaded: performance.now(),
+    ready: true, renderer, scene, camera, sim, city, buildings, damage, rubbish, runTo, restart, loaded: performance.now(),
     get time() { return clock.time; },
     pause: clock.pause, play: clock.play,
     view: flight.view,
@@ -162,11 +176,16 @@ async function start() {
     drawn, measure: sim.measure, roadDepth: sim.roadDepth,
     async buffers() {
       const { places, motions } = spray.attributes;
-      return { ...(await sim.buffers()), places: await renderer.getArrayBufferAsync(places), motions: await renderer.getArrayBufferAsync(motions) };
+      const small = {};
+      for (const [name, one] of Object.entries(rubbish.attributes)) small[name] = await renderer.getArrayBufferAsync(one);
+      return { ...(await sim.buffers()), ...small, bodies: damage.bodies.dump(), pieces: city.pieces.dump(), places: await renderer.getArrayBufferAsync(places), motions: await renderer.getArrayBufferAsync(motions) };
     },
     async byHand(steps = 0, pause = 0) {
       byHand = true;
-      if (steps) clock.advance(steps);
+      for (let i = 0; i < steps; i++) {
+        await sim.copies.wait(clock.steps);
+        clock.advance(1);
+      }
       flight.update(0);
       draw();
       if (pause) await sim.settled();

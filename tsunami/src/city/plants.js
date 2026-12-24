@@ -1,6 +1,6 @@
 import { CanvasTexture, DoubleSide, LinearMipmapLinearFilter, MeshPhysicalNodeMaterial, SRGBColorSpace } from 'three/webgpu';
 import { attribute, cameraPosition, float, max, mix, normalize, positionWorld, sin, smoothstep, step, texture, transformNormalToView, uniform, varying, vec3, dot } from 'three/tsl';
-import { STREET_HALF, STREET_STEP, groundHeight } from '../ground/height.js';
+import { STREET_HALF, STREET_STEP, groundHeight, isMouth } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
 import { gridUv } from '../materials/ground-material.js';
 import { weathered } from '../materials/weather.js';
@@ -261,7 +261,7 @@ export function createPlants({ pieces, fields, herd, buildings }, { sky, places 
     const flock = herd({ near: [geometry], materials: [material], change: 1e9, reach: 330, ...options });
     return (x, z, up = 0, kind = 'tree') => flock.add({ kind, at: [x, groundHeight(x, z) + size[1] / 2 + up, z], size, mass, yaw: random() * 6.283 });
   };
-  const free = (x, z, room) => !buildings.some((b) => x > b.x0 - room && x < b.x1 + room && z > b.z0 - room && z < b.z1 + room);
+  const free = (x, z, room) => !isMouth(x, z, room) && !buildings.some((b) => x > b.x0 - room && x < b.x1 + room && z > b.z0 - room && z < b.z1 + room);
   const palms = [[6.8, 0.9], [8, 1.5], [7.3, -0.5]].map(([tall, bend]) => plant(palm(random, tall, bend), [1.2, tall, 1.2], 420));
   for (let z = -116, k = 0; z < 120; z += 9.5, k++) if (free(64.3, z, 1.2)) palms[k % 3](64.3 + (random() - 0.5) * 0.3, z, 0, 'palm');
   const trees = [[5.4, 1150], [6.6, 1500], [6, 1300]].map(([tall, count]) => plant(tree(random, tall, count), [1, tall, 1], 380));

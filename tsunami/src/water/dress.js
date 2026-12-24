@@ -9,7 +9,7 @@ import { brokenAt } from './shape.js';
 /** Seconds after which the coordinates carried by the flow start again, so that they never stretch without end. */
 export const CARRY = 1.4;
 
-export function createDress(renderer, solver, solid) {
+export function createDress(renderer, solver, solid, bodies) {
   const { nx, nz, dx, x0, z0, state } = solver;
   const make = (type) => [field(nx, nz, type), field(nx, nz, type)];
   const [fields, fieldsNext] = make(HalfFloatType);
@@ -56,11 +56,12 @@ export function createDress(renderer, solver, solid) {
     old.assign(mix(old, near, vec4(spread, spread.mul(2), spread.mul(2), 0)));
 
     const rough = smoothstep(2, 9, speed).mul(smoothstep(0.02, 0.3, h));
-    const churn = breaking.mul(9).add(smoothstep(0.5, 3, shear).mul(1.3)).add(atWall.mul(smoothstep(0.5, 5, speed)).mul(2.5)).add(rough.mul(0.35));
+    const stirred = bodies.at(j.clamp(0, nz - 1).mul(nx).add(i.clamp(0, nx - 1))).toVar();
+    const churn = breaking.mul(9).add(stirred.mul(4)).add(smoothstep(0.5, 3, shear).mul(1.3)).add(atWall.mul(smoothstep(0.5, 5, speed)).mul(2.5)).add(rough.mul(0.35));
     const turbulence = old.z.add(churn.mul(STEP).mul(float(1.15).sub(old.z).max(0))).mul(exp(float(-STEP).div(mix(1.6, 5, smoothstep(1, 5, speed)))));
     const x = float(i).add(0.5).mul(dx).add(x0);
     const z = float(j).add(0.5).mul(dx).add(z0);
-    const made = breaking.mul(brokenAt(vec2(x, z)).mul(4.6).add(0.15)).add(smoothstep(1, 5, shear).mul(0.5)).add(atWall.mul(smoothstep(0.6, 4, speed)).mul(1)).add(smoothstep(0.35, 0.9, old.z).mul(0.07));
+    const made = stirred.mul(3.2).add(breaking.mul(brokenAt(vec2(x, z)).mul(4.6).add(0.15))).add(smoothstep(1, 5, shear).mul(0.5)).add(atWall.mul(smoothstep(0.6, 4, speed)).mul(1)).add(smoothstep(0.35, 0.9, old.z).mul(0.07));
     const life = mix(4, 6.5, smoothstep(0.4, 3, speed));
     const foam = old.x.add(made.mul(STEP).mul(float(1).sub(old.x).max(0))).mul(exp(float(-STEP).div(life)));
     const stir = smoothstep(1.6, 6, speed).mul(smoothstep(-130, -15, x).mul(0.9).add(0.03)).mul(float(1.4).div(max(h, 0.7))).add(smoothstep(-20, 70, x).mul(smoothstep(0.7, 2, speed)).mul(0.6));
@@ -133,7 +134,8 @@ export function createDress(renderer, solver, solid) {
       setPhase(time);
       renderer.compute([dress, keep]);
     },
-    show: () => renderer.compute([...passes, thinOut]),
+    show: () => renderer.compute(passes),
+    thinOut: () => renderer.compute(thinOut),
     restart() {
       clear.value = 1;
       renderer.compute([dress, keep]);

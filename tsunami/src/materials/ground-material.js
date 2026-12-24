@@ -87,7 +87,7 @@ export function createGroundMaterial(library, dress, chop) {
   return material;
 }
 
-function asphaltMask(uv) {
+export function asphaltMask(uv) {
   const street = abs(fract(uv.y.div(STREET_STEP).add(0.5)).sub(0.5)).mul(STREET_STEP);
   let mask = max(between(uv.x, SHORE_ROAD.from, SHORE_ROAD.to), step(street, STREET_HALF).mul(step(SHORE_ROAD.to, uv.x)));
   for (const { from, to } of CROSS_STREETS) mask = max(mask, between(uv.x, from, to));

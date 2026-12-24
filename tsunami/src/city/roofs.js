@@ -49,15 +49,18 @@ function pitched({ pieces, core }, b, style, home, cover) {
       if (end) core.quad([at(0, y0 + rise + 0.02, l), at(side * edge, low + 0.02, l), at(side * edge, low - thick - 0.05, l), at(0, y0 + rise - thick - 0.05, l)], alongX ? [Math.sign(l), 0, 0] : [0, 0, Math.sign(l)]);
     }
   }
-  core.set({ ...home, color: paint.map((v) => v * 0.85), kind: cover === 'tiles' ? KIND.concrete : KIND.metal });
+  const loose = (kind, at0, size, mass) => (b.weak ? { ...home, piece: pieces.add({ kind, at: at0, size, mass, building: b.id }), middle: at0 } : home);
+  const top = [cx, y0 + rise, cz];
+  core.set({ ...loose('post', top, alongX ? [half * 2, 0.2, 0.2] : [0.2, 0.2, half * 2], 40), color: paint.map((v) => v * 0.85), kind: cover === 'tiles' ? KIND.concrete : KIND.metal });
   core.tube([at(0, y0 + rise + 0.02, -half), at(0, y0 + rise + 0.02, half)], cover === 'tiles' ? 0.11 : 0.06, 8, { capped: true });
-  core.set(home);
   for (const end of [-1, 1]) {
     const l = (end * long) / 2;
+    core.set(loose('gable', at(0, y0 + rise / 2, l), alongX ? [0.12, rise, w * 0.7] : [w * 0.7, rise, 0.12], w * rise * 14));
     const n = alongX ? [end, 0, 0] : [0, 0, end];
     const ring = [at(-w / 2, y0 - 0.01, l), at(w / 2, y0 - 0.01, l), at(0, y0 + rise - 0.03, l)].map((p) => core.point(p, n));
     core.triangle(...ring);
   }
+  core.set(home);
 }
 
 function flatRoof(kit, b, style, home, faces) {

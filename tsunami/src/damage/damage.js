@@ -1,0 +1,310 @@
+import { BROKEN, GONE, WHOLE } from '../city/pieces.js';
+import { STEP } from '../event/script.js';
+import { groundHeight } from '../ground/height.js';
+import { createBodies, createSampler } from './bodies.js';
+import { STRENGTH, breaks, createHouse, loadOn, seeded, strengthOf } from './breaking.js';
+import { sortParts } from './parts.js';
+import { DUST } from './rubbish.js';
+
+const MOST_BODIES = 600;
+const FREE = ['car', 'bin', 'bench', 'planter', 'parasol', 'sunbed', 'scooter', 'rowboat', 'fishingBoat'];
+const STANDS = ['lamp', 'pole', 'tree', 'palm'];
+const WALLS = ['infill', 'shopfront', 'door', 'glass'];
+const EVERY = 3;
+
+const times = (q, p) => [q[3] * p[0] + q[0] * p[3] + q[1] * p[2] - q[2] * p[1], q[3] * p[1] - q[0] * p[2] + q[1] * p[3] + q[2] * p[0], q[3] * p[2] + q[0] * p[1] - q[1] * p[0] + q[2] * p[3], q[3] * p[3] - q[0] * p[0] - q[1] * p[1] - q[2] * p[2]];
+const spun = ([x, y, z, w], v) => {
+  const t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])];
+  return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]];
+};
+const about = ([x, y, z], angle) => [x * Math.sin(angle / 2), y * Math.sin(angle / 2), z * Math.sin(angle / 2), Math.cos(angle / 2)];
+
+export function createDamage(R, { sim, city, buildings, rubbish, stir }) {
+  const { pieces, loose, indoor } = city;
+  const water = createSampler(() => sim.copies.data);
+  const { riders, front, parts } = sortParts(pieces, buildings);
+  const fixed = pieces.list.filter((p) => ((p.kind === 'infill' || p.kind === 'shopfront') && buildings[p.building]?.hall) || p.kind === 'sea wall' || p.kind === 'ramp wall')
+    .concat(pieces.list.filter((p) => STANDS.includes(p.kind)).map((p) => ({ ...p, size: [0.3, p.size[1], 0.3] })));
+  const bodies = createBodies(R, { buildings, fixed, water });
+  const carried = new Set([...riders.values()].flat());
+  const watched = pieces.list.filter((p) => STRENGTH[p.kind] && (p.building < 0 || (buildings[p.building].detailed && p.at[1] < buildings[p.building].ground + 7)));
+  const wires = pieces.list.filter((p) => p.kind === 'wire');
+  const plants = pieces.list.filter((p) => p.kind === 'plant');
+  const free = pieces.list.filter((p) => FREE.includes(p.kind));
+
+  let houses;
+  let rooms;
+  let moving;
+  let fate;
+  let log;
+  let pool;
+
+  function restart() {
+    bodies.restart();
+    pieces.restart();
+    houses = new Map(buildings.filter((b) => b.detailed && b.family !== 'block').map((b) => [b.id, createHouse(b)]));
+    rooms = new Map(buildings.filter((b) => b.hall).map((b) => [b.id, { open: 0, level: b.ground }]));
+    moving = [];
+    fate = new Map();
+    log = [];
+    pool = Object.fromEntries(Object.entries(loose).map(([kind, ids]) => [kind, [...ids]]));
+    for (const p of free) {
+      const plant = p.kind === 'planter' && plants.find((q) => Math.hypot(q.at[0] - p.at[0], q.at[2] - p.at[2]) < 0.3);
+      const carries = plant ? [p, plant] : [p];
+      if (plant) fate.set(plant.id, 'body');
+      fate.set(p.id, 'body');
+      bodies.add({ kind: p.kind, id: p.id, at: p.at, turn: p.turn, size: p.size, mass: p.mass, asleep: true, parts: offsets(carries, p.at) });
+    }
+  }
+
+  const offsets = (list, [x, y, z]) => list.map((p) => { const { at, turn } = pieces.where(p.id); return { id: p.id, by: [at[0] - x, at[1] - y, at[2] - z], turn }; });
+  const stateOf = (id) => pieces.where(id).state;
+  const flowAt = (spot) => { const w = water(spot.x, spot.z); return w ? [w.u, w.w, w.level, w.depth] : [0, 0, -99, 0]; };
+  const dust = (kind, at, spread, [u, w], count, up = 0) => rubbish.burst({ kind, at, spread, speed: [u, up, w], count });
+
+  function full() {
+    if (bodies.living < MOST_BODIES) return false;
+    for (const b of bodies.retire(12)) for (const o of b.parts) { pieces.setState(o.id, GONE); fate.set(o.id, 'under water'); }
+    return bodies.living >= MOST_BODIES;
+  }
+
+  function burstGlass(p, [u, w]) {
+    dust(DUST.glass, p.at, p.size, [u * 0.6, w * 0.6], 8 + p.size[1] * Math.max(p.size[0], p.size[2]) * 9);
+  }
+
+  function release(list, { kind, speed = [0, 0, 0], spin = [0, 0, 0], ride = true, size = null }) {
+    const all = [];
+    for (const p of list) {
+      all.push(p);
+      if (!ride) continue;
+      for (const id of riders.get(p.id) ?? []) {
+        const q = pieces.list[id];
+        if (fate.get(id) === 'body' || stateOf(id) === GONE) continue;
+        if (q.kind === 'glass') { if (stateOf(id) === WHOLE) burstGlass(q, [speed[0], speed[2]]); pieces.setState(id, GONE); fate.set(id, 'shards'); } else all.push(q);
+      }
+    }
+    for (const p of all) { fate.set(p.id, 'body'); bodies.dropWall(p.id); }
+    if (full()) {
+      for (const p of all) {
+        const { at } = pieces.where(p.id);
+        dust(DUST.wood, at, p.size, [speed[0], speed[2]], 26);
+        pieces.setState(p.id, GONE);
+        fate.set(p.id, 'shards');
+      }
+      return null;
+    }
+    const low = [Infinity, Infinity, Infinity];
+    const high = [-Infinity, -Infinity, -Infinity];
+    for (const p of list) for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], p.at[k] - p.size[k] / 2); high[k] = Math.max(high[k], p.at[k] + p.size[k] / 2); }
+    const base = list.length === 1 ? pieces.where(list[0].id) : null;
+    const at = base ? base.at : [0, 1, 2].map((k) => (low[k] + high[k]) / 2);
+    const turn = base ? base.turn : [0, 0, 0, 1];
+    const back = [-turn[0], -turn[1], -turn[2], turn[3]];
+    return bodies.add({
+      kind, id: list[0].id, at, turn, size: size ?? (base ? list[0].size : high.map((v, k) => v - low[k])), mass: all.reduce((sum, p) => sum + p.mass, 0), speed, spin,
+      parts: offsets(all, at).map((o) => ({ id: o.id, by: spun(back, o.by), turn: times(back, o.turn) })),
+    });
+  }
+
+  function fromPool(kind, at, yaw, speed) {
+    const id = pool[kind].pop();
+    if (id === undefined || full()) return;
+    pieces.place(id, at, about([0, 1, 0], yaw), WHOLE);
+    release([pieces.list[id]], { kind, speed });
+  }
+
+  function open(id) { const room = rooms.get(id); if (room) room.open++; }
+
+  function breakPart(p, load) {
+    const spot = front.get(p.id) ?? { x: p.at[0], z: p.at[2], nx: 0, nz: 0 };
+    const [u, w] = flowAt(spot);
+    const inward = [-spot.nx * 1.5, -spot.nz * 1.5];
+    const push = [u * 0.35 + inward[0], 0, w * 0.35 + inward[1]];
+    if (p.kind === 'glass') {
+      pieces.setState(p.id, BROKEN);
+      fate.set(p.id, 'broken');
+      burstGlass(p, [u * 0.5 + inward[0] * 1.4, w * 0.5 + inward[1] * 1.4]);
+      open(p.building);
+      return;
+    }
+    if (p.kind === 'lamp' || p.kind === 'pole') { lean(p, load, [u, w]); return; }
+    if (p.kind === 'bush' || p.kind === 'plant') {
+      const here = water(p.at[0], p.at[2]);
+      if (!here || here.level < p.at[1] + p.size[1] / 2 + 0.3) return;
+      pieces.setState(p.id, GONE);
+      fate.set(p.id, 'under water');
+      return;
+    }
+    if (WALLS.includes(p.kind)) open(p.building);
+    if (p.kind === 'infill' && seeded(p.id, 9) < 0.5) {
+      dust(DUST.brick, p.at, p.size, push.filter((_, k) => k !== 1), 130, 1);
+      for (const id of riders.get(p.id) ?? []) {
+        const q = pieces.list[id];
+        if (fate.get(id) === 'body' || stateOf(id) === GONE) continue;
+        if (q.kind === 'glass') { burstGlass(q, [push[0], push[2]]); pieces.setState(id, GONE); fate.set(id, 'shards'); } else release([q], { kind: q.kind, speed: push });
+      }
+      bodies.dropWall(p.id);
+      pieces.setState(p.id, GONE);
+      fate.set(p.id, 'shards');
+      return;
+    }
+    if (p.kind === 'shutter') dust(DUST.pale, p.at, p.size, [u, w], 8);
+    release([p], { kind: p.kind, speed: push, spin: [w * 0.12, 0, -u * 0.12] });
+  }
+
+  function lean(p, load, [u, w]) {
+    fate.set(p.id, 'leaning');
+    bodies.dropWall(p.id);
+    const pace = Math.hypot(u, w) || 1;
+    const over = load / strengthOf(p.kind, p.id);
+    const goal = p.kind === 'pole' ? 0.18 + 0.5 * seeded(p.id, 4) : 0.35 + 0.95 * seeded(p.id, 4);
+    moving.push({ foot: [p.at[0], p.at[1] - p.size[1] / 2, p.at[2]], axis: [w / pace, 0, -u / pace], angle: 0, goal: goal * Math.min(1.3, 0.7 + over * 0.3), pace: 0.45, list: offsets([p], [p.at[0], p.at[1] - p.size[1] / 2, p.at[2]]) });
+    if (p.kind !== 'pole') return;
+    for (const wire of wires) {
+      const dx = Math.max(0, Math.abs(wire.at[0] - p.at[0]) - wire.size[0] / 2);
+      const dz = Math.max(0, Math.abs(wire.at[2] - p.at[2]) - wire.size[2] / 2);
+      if (fate.has(wire.id) || dx > 0.4 || dz > 0.4) continue;
+      fate.set(wire.id, 'hanging');
+      const far = [2 * wire.at[0] - p.at[0], wire.at[1] + wire.size[1] / 2, 2 * wire.at[2] - p.at[2]];
+      const [lx, lz] = [p.at[0] - far[0], p.at[2] - far[2]];
+      const long = Math.hypot(lx, lz) || 1;
+      moving.push({ foot: far, axis: [lz / long, 0, -lx / long], angle: 0, goal: Math.asin(Math.min(0.98, (far[1] - groundHeight(p.at[0], p.at[2])) / long)), pace: 1.1, list: offsets([wire], far) });
+    }
+  }
+
+  function collapse(b, time, [u, w]) {
+    log.push({ time, id: b.id, family: b.family, how: 'collapse', at: [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2] });
+    sim.dropBuilding(b.id);
+    bodies.dropShell(b.id);
+    const mine = parts.get(b.id).filter((p) => fate.get(p.id) !== 'body' && p.state !== GONE && stateOf(p.id) !== GONE);
+    const flow = [u * 0.3, w * 0.3];
+    const roofs = mine.filter((p) => p.kind === 'roof');
+    const alongX = b.x1 - b.x0 > b.z1 - b.z0;
+    const middle = [(b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2];
+    const key = (p) => { const [side, along] = alongX ? [p.at[2] - middle[2], p.at[0] - b.x0] : [p.at[0] - middle[0], p.at[2] - b.z0]; return `${side > 0} ${Math.floor(along / Math.max(6, (alongX ? b.x1 - b.x0 : b.z1 - b.z0) / 2 + 0.2))}`; };
+    const halves = Map.groupBy(roofs, key);
+    let k = 0;
+    for (const list of halves.values()) release(list, { kind: 'roof', speed: [flow[0], -0.4, flow[1]], spin: [(seeded(b.id, k++) - 0.5) * 0.7, 0, (seeded(b.id, k++) - 0.5) * 0.7] });
+    for (const p of mine) {
+      if (p.kind === 'roof' || carried.has(p.id) || fate.get(p.id) === 'body') continue;
+      const spot = front.get(p.id);
+      if (p.kind === 'frame') { pieces.setState(p.id, GONE); fate.set(p.id, 'rubble'); continue; }
+      if (p.kind === 'post' && seeded(p.id, 10) < 0.6) { dust(DUST.wood, p.at, p.size, flow, 14); pieces.setState(p.id, GONE); fate.set(p.id, 'shards'); continue; }
+      const toSide = seeded(p.id, 6) * 0.9;
+      release([p], { kind: p.kind === 'post' ? 'beam' : p.kind, speed: [flow[0] + spot.nx * toSide, 0, flow[1] + spot.nz * toSide], spin: [spot.nz * 0.7 * toSide, 0, -spot.nx * 0.7 * toSide] });
+    }
+    for (const p of mine) if (!fate.has(p.id) || fate.get(p.id) === 'broken') { dust(DUST.wood, p.at, p.size, flow, 6); pieces.setState(p.id, GONE); fate.set(p.id, 'shards'); }
+    for (const p of parts.get(b.id)) if (p.kind === 'rubble') pieces.setState(p.id, WHOLE);
+    const spread = [b.x1 - b.x0, 2.5, b.z1 - b.z0];
+    const count = Math.round((spread[0] * spread[2]) / 14);
+    for (let n = 0; n < count; n++) {
+      const [r, s, t] = [seeded(b.id * 50 + n, 1), seeded(b.id * 50 + n, 2), seeded(b.id * 50 + n, 3)];
+      fromPool(['beam', 'plank', 'plank', 'sheet', 'wall'][n % 5], [b.x0 + r * spread[0], b.ground + 1.2 + t * (b.height - 1), b.z0 + s * spread[2]], t * 6.28, [flow[0], 0, flow[1]]);
+    }
+    const heart = [middle[0], b.ground + b.height * 0.6, middle[2]];
+    for (const kind of [DUST.wood, DUST.pale, DUST.brick]) dust(kind, heart, spread.map((v) => v * 0.95), [u * 0.4, w * 0.4], 300, 1.5);
+  }
+
+  function settle(b, time, [u, w]) {
+    log.push({ time, id: b.id, family: b.family, how: 'settles', at: [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2] });
+    for (const p of parts.get(b.id)) {
+      if (p.at[1] > b.ground + 3.1 || fate.has(p.id) || carried.has(p.id) || p.state === GONE || ['frame', 'rooms', 'roof'].includes(p.kind)) continue;
+      breakPart(p, 1e3);
+    }
+    for (const p of parts.get(b.id)) if (p.kind === 'furniture' && !fate.has(p.id)) { pieces.setState(p.id, GONE); fate.set(p.id, 'under water'); }
+    const pace = Math.hypot(u, w) || 1;
+    const foot = [(b.x0 + b.x1) / 2, b.ground, (b.z0 + b.z1) / 2];
+    const rest = parts.get(b.id).filter((p) => !['body', 'shards'].includes(fate.get(p.id)) && stateOf(p.id) !== GONE);
+    for (const p of rest) fate.set(p.id, fate.get(p.id) ?? 'settled');
+    moving.push({ foot, axis: [w / pace, 0, -u / pace], angle: 0, goal: 0.05 + 0.06 * seeded(b.id, 8), pace: 0.06, drop: 2.2 + 0.4 * seeded(b.id, 7), fallen: 0, list: offsets(rest, foot) });
+    dust(DUST.brick, [foot[0], b.ground + 3, foot[2]], [b.x1 - b.x0 + 1, 3, b.z1 - b.z0 + 1], [u * 0.3, w * 0.3], 380, 1);
+  }
+
+  function animate() {
+    for (const m of moving) {
+      if (m.done) continue;
+      m.angle = Math.min(m.goal, m.angle + m.pace * STEP * (0.35 + 2 * Math.min(1, m.angle / m.goal)));
+      if (m.drop) m.fallen = Math.min(m.drop, m.fallen + STEP * (0.4 + 2.4 * m.fallen));
+      m.done = m.angle >= m.goal && (!m.drop || m.fallen >= m.drop);
+      const turn = about(m.axis, m.angle);
+      for (const o of m.list) {
+        if (['body', 'shards'].includes(fate.get(o.id))) continue;
+        const by = spun(turn, o.by);
+        pieces.place(o.id, [m.foot[0] + by[0], m.foot[1] + by[1] - (m.fallen ?? 0), m.foot[2] + by[2]], times(turn, o.turn));
+      }
+    }
+  }
+
+  function fillRooms(number) {
+    for (const b of buildings) {
+      const room = rooms.get(b.id);
+      if (!room?.open || (number + b.id) % 4) continue;
+      let [sum, count] = [0, 0];
+      for (const [x, z] of [[b.x0 - 1.5, (b.z0 + b.z1) / 2], [b.x1 + 1.5, (b.z0 + b.z1) / 2], [(b.x0 + b.x1) / 2, b.z0 - 1.5], [(b.x0 + b.x1) / 2, b.z1 + 1.5]]) { const w = water(x, z); if (w && w.depth > 0.1) { sum += w.level; count++; } }
+      const goal = count ? sum / count : b.ground;
+      room.level += (goal - room.level) * (4 * STEP) / (goal > room.level ? 1.3 : 3.5);
+      const state = room.level > b.ground + 0.14 ? WHOLE : GONE;
+      const at = [(b.x0 + b.x1) / 2, Math.min(room.level - 0.03, b.ground + 2.9), (b.z0 + b.z1) / 2];
+      for (const id of indoor.of.get(b.id) ?? []) pieces.place(id, at, [0, 0, 0, 1], state);
+    }
+  }
+
+  restart();
+  return {
+    bodies, restart,
+    get log() { return log; },
+    step(time, number) {
+      for (const p of watched) {
+        if (p.id % EVERY !== number % EVERY) continue;
+        const was = fate.get(p.id);
+        if (was) continue;
+        const spot = front.get(p.id);
+        const here = spot && p.building >= 0 ? water(spot.x, spot.z) : water(p.at[0], p.at[2]);
+        const load = loadOn(here, p.at[1] - p.size[1] / 2, WALLS.includes(p.kind));
+        if (load && breaks(p.kind, p.id, load)) breakPart(p, load);
+      }
+      for (const [id, house] of houses) {
+        if (id % EVERY !== number % EVERY) continue;
+        const b = buildings[id];
+        let load = 0;
+        let flow = [0, 0];
+        for (const [x, z] of [[b.x0 - 1.2, (b.z0 + b.z1) / 2], [b.x1 + 1.2, (b.z0 + b.z1) / 2], [(b.x0 + b.x1) / 2, b.z0 - 1.2], [(b.x0 + b.x1) / 2, b.z1 + 1.2]]) {
+          const w = water(x, z);
+          const here = loadOn(w, b.ground, true);
+          if (here > load) { load = here; flow = [w.u, w.w]; }
+        }
+        if (!house.push(load, EVERY)) continue;
+        houses.delete(id);
+        if (b.weak) collapse(b, time, flow);
+        else settle(b, time, flow);
+      }
+      animate();
+      fillRooms(number);
+      bodies.step(time);
+      for (const b of bodies.list) if (b.awake) for (const o of b.parts) {
+        const by = spun(b.turn, o.by);
+        pieces.place(o.id, [b.at[0] + by[0], b.at[1] + by[1], b.at[2] + by[2]], times(b.turn, o.turn));
+      }
+      stir.next(bodies.list, water, number);
+      rubbish.step(time, number);
+    },
+    report() {
+      const out = { bodies: bodies.living, kinds: {}, awake: 0, fastest: 0, lowest: Infinity, lowestKind: '', broken: 0, lost: [], fates: {}, log };
+      for (const b of bodies.list) {
+        if (b.retired) continue;
+        out.kinds[b.kind] = (out.kinds[b.kind] ?? 0) + 1;
+        if (b.awake) out.awake++;
+        out.fastest = Math.max(out.fastest, Math.hypot(...b.speed));
+        if (!b.at.every(Number.isFinite)) out.broken++;
+        const over = b.at[1] - groundHeight(b.at[0], b.at[2]);
+        if (over < out.lowest) { out.lowest = over; out.lowestKind = `${b.kind} at ${b.at.map((v) => v.toFixed(1))}`; }
+      }
+      for (const p of pieces.list) {
+        const now = fate.get(p.id);
+        if (now) out.fates[now] = (out.fates[now] ?? 0) + 1;
+        if (!now && p.state !== GONE && stateOf(p.id) !== p.state) out.lost.push(`${p.kind} ${p.id}`);
+      }
+      return out;
+    },
+  };
+}

@@ -1,0 +1,78 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import R from '@dimforge/rapier3d-compat';
+import { createBodies } from '../src/damage/bodies.js';
+import { STRENGTH, breaks, createHouse, loadOn, strengthOf } from '../src/damage/breaking.js';
+import { waterForce } from '../src/damage/float.js';
+import { createLayout } from '../src/city/layout.js';
+import { cityHeight, groundHeight } from '../src/ground/height.js';
+import { copyFor } from '../src/water/copies.js';
+
+beforeAll(() => R.init());
+
+const pool = (level, u = 0) => (x, z) => {
+  const depth = level - groundHeight(x, z);
+  return depth > 0.02 ? { level, depth, u, w: 0, sx: 0, sz: 0 } : null;
+};
+
+describe('what breaks', () => {
+  const surge = { level: 8, depth: 4, u: -6, w: 0 };
+  it('breaks weak parts before strong ones, and nothing that the water has not reached', () => {
+    const load = loadOn(surge, 4);
+    expect(load).toBeCloseTo(144, 5);
+    expect(loadOn(surge, 9)).toBe(0);
+    expect(loadOn(null, 0)).toBe(0);
+    for (const kind of ['awning', 'glass', 'door', 'infill']) expect(breaks(kind, 7, load)).toBe(true);
+    expect(breaks('frame', 7, load)).toBe(false);
+    expect(STRENGTH.glass).toBeLessThan(STRENGTH.infill);
+    expect(strengthOf('glass', 5)).toBe(strengthOf('glass', 5));
+    expect(strengthOf('glass', 5)).not.toBe(strengthOf('glass', 6));
+  });
+
+  it('takes a timber house after a while and a concrete block never', () => {
+    const [timber, block] = [createHouse({ id: 3, family: 'timber' }), createHouse({ id: 3, family: 'block' })];
+    let steps = 0;
+    while (!timber.push(60) && steps < 6000) steps++;
+    expect(steps).toBeGreaterThan(10);
+    expect(steps).toBeLessThan(600);
+    for (let k = 0; k < 6000; k++) expect(block.push(200)).toBe(false);
+  });
+});
+
+describe('bodies in water', () => {
+  it('lifts a box by exactly the water it pushes away', () => {
+    const box = { at: [0, 0, 0], turn: [0, 0, 0, 1], speed: [0, 0, 0], spin: [0, 0, 0], size: [2, 1, 3], mass: 2400, full: 1 };
+    const got = waterForce(box, () => ({ level: -0.1, depth: 5, u: 0, w: 0 }), new Float64Array(6));
+    expect(got[1]).toBeCloseTo(1000 * 9.81 * 2 * 3 * 0.4, 0);
+    expect(Math.abs(got[3]) + Math.abs(got[5])).toBeLessThan(1e-6);
+  });
+
+  it('settles a wooden box at the exact draught', () => {
+    const [x, level] = [-100, 1];
+    const bodies = createBodies(R, { buildings: [], water: pool(level), cell: 8 });
+    const box = bodies.add({ kind: 'beam', id: 1, at: [x, 1.4, 0], size: [2, 1, 2], mass: 2400 });
+    for (let k = 0; k < 900; k++) bodies.step(k / 60);
+    expect(level - (box.at[1] - 0.5)).toBeCloseTo(0.6, 1);
+  });
+
+  it('floats a car in half a metre to a metre of water, lets it sink to the windows, and drops nothing out of the world', () => {
+    const [x, z] = [150, 0];
+    const y = cityHeight(x) - 0.15;
+    const bodies = createBodies(R, { buildings: createLayout(), water: pool(y + 2.2, 1), cell: 2 });
+    const cars = Array.from({ length: 6 }, (_, k) => bodies.add({ kind: 'car', id: 40 + k, at: [x + k * 5, y + 0.6 + k * 0.066, z], size: [1.75, 1.45, 4.2], mass: 1150, asleep: true }));
+    for (let k = 0; k < 240; k++) bodies.step(k / 60);
+    const high = cars[0].at[1] - cityHeight(cars[0].at[0]);
+    expect(high).toBeGreaterThan(1.2);
+    for (let k = 0; k < 3600; k++) bodies.step(4 + k / 60);
+    for (const car of cars) {
+      expect(car.at.every(Number.isFinite)).toBe(true);
+      expect(car.at[1]).toBeGreaterThan(groundHeight(car.at[0], car.at[2]) - 0.2);
+      expect(Math.hypot(...car.speed)).toBeLessThan(6);
+    }
+    expect(Math.min(...cars.map((c) => c.at[1] - cityHeight(c.at[0])))).toBeLessThan(high - 0.3);
+  });
+
+  it('works with a copy of the water that is always six or seven steps old', () => {
+    for (let step = 6; step < 60; step++) expect([6, 7]).toContain(step - copyFor(step));
+    expect(copyFor(5)).toBe(null);
+  });
+});

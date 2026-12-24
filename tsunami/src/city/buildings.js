@@ -4,6 +4,7 @@ import { KIND } from '../materials/solid.js';
 import { DEEP, baysOf, createFace, floorAt, sidesOf } from './facade.js';
 import { FLOOR } from './layout.js';
 import { shopFront, rooms } from './shops.js';
+import { addRubble } from './rubble.js';
 import { roofOf } from './roofs.js';
 
 const WALLS = [[0.62, 0.52, 0.36], [0.6, 0.36, 0.24], [0.66, 0.62, 0.53], [0.52, 0.57, 0.55], [0.63, 0.46, 0.3], [0.7, 0.68, 0.62], [0.42, 0.5, 0.54], [0.64, 0.42, 0.36], [0.55, 0.53, 0.42], [0.68, 0.6, 0.42]];
@@ -41,10 +42,12 @@ export function addBuilding(kit, b) {
   const hall = b.detailed && strong;
   const faces = sidesOf(b).map((side) => ({ face: createFace(kit, b, side), street: streetSide(side) }));
 
+  const partOf = (face, kind, box, mass) => (b.weak ? { ...home, ...face.piece(kind, box, mass) } : home);
+
   for (const { face, street } of faces) {
     const bays = baysOf(face.long, style.wish);
     const [first, last] = [bays[0][0], bays.at(-1)[1]];
-    for (const [u0, u1] of [[0, first], [last, face.long]]) face.flat(core.set(home), u0, u1, -0.6, b.height, 0);
+    for (const [u0, u1] of [[0, first], [last, face.long]]) face.flat(core.set(partOf(face, 'post', [u0, u1, 0, b.height, -0.1, 0], 70)), u0, u1, -0.6, b.height, 0);
     face.flat(core.set({ color: style.base }), first, last, -0.6, 0.12, 0);
     core.set(home);
     if (hall) for (const [i, [u0]] of [...bays, [last]].entries()) {
@@ -58,8 +61,10 @@ export function addBuilding(kit, b) {
       bays.forEach(([u0, u1], i) => {
         const seed = random();
         const middleU = (u0 + u1) / 2;
-        const spec = { u0, u1, v0, v1, seed, home, style, b, index: i, street };
-        if (level === 0) { groundBay(kit, face, spec, hall); return; }
+        if (level === 0) { groundBay(kit, face, { u0, u1, v0, v1, seed, home, style, b, index: i, street }, hall); return; }
+        const own = partOf(face, 'wall', [u0, u1, v0, v1, -0.1, 0], (u1 - u0) * 130);
+        const spec = { u0, u1, v0, v1, seed, home: own, style, b, index: i, street };
+        core.set(own);
         const wide = u1 - u0;
         const isBalcony = street && b.floors > 1 && strong && ((i + pattern) % 3 !== 0 || pattern === 2) && style.balconies > 0.3 + 0.25 * (i % 2);
         const blind = !street && random() < (i % 2 ? 0.6 : 0.2);
@@ -69,7 +74,7 @@ export function addBuilding(kit, b) {
         const hole = [middleU - half, middleU + half, v0 + sill, v0 + style.window[2]];
         face.panel(core, [u0, u1, v0, v1], hole);
         opening(kit, face, hole, spec, { isBalcony, floor: v0, room: [u0 + 0.12, u1 - 0.12] });
-        if (isBalcony) face.balcony(middleU - Math.min(wide / 2 - 0.08, half + 0.55), middleU + Math.min(wide / 2 - 0.08, half + 0.55), v0, { style: style.railing, color: style.rail, slab: style.slab, home, random });
+        if (isBalcony) face.balcony(middleU - Math.min(wide / 2 - 0.08, half + 0.55), middleU + Math.min(wide / 2 - 0.08, half + 0.55), v0, { style: style.railing, color: style.rail, slab: style.slab, home: own, random });
         if (b.detailed && random() < style.cooler) cooler(kit, face, isBalcony ? middleU + half + 0.05 : middleU + half * 0.2, isBalcony ? v0 + 0.05 : v0 + sill - 0.72, isBalcony ? 0.05 : 0.08, b);
         core.set(home);
       });
@@ -81,14 +86,16 @@ export function addBuilding(kit, b) {
     }
     if (b.detailed && style.timber) {
       core.set({ ...home, color: style.trim, kind: KIND.smooth, shade: 0.95 });
+      core.set(partOf(face, 'post', [0, 0.13, 0, b.height, 0, 0.04], 20)).set({ color: style.trim, kind: KIND.smooth });
       for (const u of [0, face.long - 0.13]) face.box(core, u, u + 0.13, 0, b.height, 0, 0.036, 'lrf');
       if (b.floors > 1) face.box(core, 0, face.long, floorAt(1) - 0.12, floorAt(1) + 0.08, 0, 0.05);
       core.set(home);
     }
-    if (b.detailed) pipes(kit, face, b, style, home);
+    if (b.detailed) pipes(kit, face, b, style, partOf(face, 'post', [0, 0.3, 0, b.height, 0, 0.1], 12));
   }
   if (hall) rooms(kit, b, style, faces);
   roofOf(kit, b, style, home, faces);
+  if (b.weak) addRubble(kit, b, style);
   return body;
 }
 

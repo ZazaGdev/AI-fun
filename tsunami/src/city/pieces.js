@@ -61,6 +61,7 @@ export function createPieces() {
         write(p.id, p.at, p.turn, p.state);
       }
     },
+    dump: () => now.array.slice(0, list.length * 8).buffer,
     show() {
       if (!touched.size && !moving.size) return;
       for (const id of new Set([...touched, ...moving])) {

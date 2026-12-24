@@ -22,7 +22,7 @@ describe('ground', () => {
     expect(mean(GRID.x0 + 1)).toBeLessThan(-SEA_DEPTH);
     expect(Math.abs(mean(0))).toBeLessThan(0.3);
     expect(mean(WALL_X - 1)).toBeLessThan(WALL_TOP - 0.8);
-    expect(groundHeight(WALL_X + 1, 5)).toBeCloseTo(WALL_TOP, 1);
+    expect(groundHeight(WALL_X + 1, 30)).toBeCloseTo(WALL_TOP, 1);
     expect(groundHeight(CITY_END + 95, 5)).toBeGreaterThan(15);
   });
 

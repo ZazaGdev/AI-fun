@@ -1,0 +1,227 @@
+import { DoubleSide, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, StorageBufferAttribute, Vector4 } from 'three/webgpu';
+import {
+  Fn, If, Loop, cos, cross, float, hash, instanceIndex, int, max, mix, min, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, sqrt, storage, texture, transformNormalToView, uint, uniform, uniformArray, varying, vec2, vec3, vec4, normalGeometry,
+} from 'three/tsl';
+import { STEP } from '../event/script.js';
+import { GRID, STREET_STEP, groundHeight } from '../ground/height.js';
+import { randomFrom } from '../ground/noise.js';
+import { gridUv } from '../water/shape.js';
+import { createWriter } from '../city/writer.js';
+
+const { nx, nz, dx, x0, z0 } = GRID;
+const BURSTS = 24;
+export const DUST = { glass: 0, wood: 1, brick: 2, pale: 3 };
+const [WAITING, AFLOAT, LYING, FLYING] = [0, 1, 2, 3];
+
+const plate = (points, thick) => (w) => {
+  const top = points.map(([x, z]) => w.point([x, thick, z], [0, 1, 0]));
+  const low = points.map(([x, z]) => w.point([x, -thick, z], [0, -1, 0]));
+  for (let k = 1; k < points.length - 1; k++) { w.triangle(top[0], top[k + 1], top[k]); w.triangle(low[0], low[k], low[k + 1]); }
+  points.forEach(([x, z], k) => { const [a, b] = points[(k + 1) % points.length]; w.quad([[x, -thick, z], [a, -thick, b], [a, thick, b], [x, thick, z]], [x + a, 0, z + b]); });
+};
+const SHAPES = [
+  { count: 8500, size: [0.22, 1.05], write: plate([[-0.5, -0.05], [0.44, -0.062], [0.5, 0.01], [0.41, 0.06], [-0.46, 0.056]], 0.014) },
+  { count: 5000, size: [0.12, 0.5], write: plate([[-0.5, -0.09], [0.1, -0.16], [0.5, -0.03], [0.2, 0.12], [-0.38, 0.15]], 0.02) },
+  { count: 8500, size: [0.25, 1.1], write: (w) => w.tube([[-0.5, 0, 0], [-0.1, 0.02, 0.03], [0.5, 0, -0.02]], [0.007, 0.011, 0.005], 4) },
+  { count: 6500, size: [0.05, 0.17], write: plate([[-0.5, 0], [-0.2, -0.3], [0.3, -0.24], [0.5, 0.05], [0.1, 0.32], [-0.3, 0.2]], 0.012) },
+  { count: 1500, size: [0.15, 0.6], write: plate([[-0.5, -0.3], [0.35, -0.34], [0.5, 0.2], [0.05, 0.36], [-0.42, 0.25]], 0.075) },
+  { count: 1500, size: [0.2, 0.3], write: (w) => w.lathe([0, -0.5, 0], [[0, 0], [0.13, 0.01], [0.14, 0.1], [0.14, 0.62], [0.05, 0.85], [0.05, 1], [0, 1]], 7) },
+  { count: 7000, size: [0.05, 0.26], write: plate([[-0.5, -0.2], [0.2, -0.42], [0.5, 0.1], [-0.1, 0.45]], 0.035), shard: true },
+];
+const LOOSE = SHAPES.filter((s) => !s.shard).reduce((n, s) => n + s.count, 0);
+const TOTAL = SHAPES.reduce((n, s) => n + s.count, 0);
+
+export function rubbishHomes(buildings, count, seed = 71) {
+  const random = randomFrom(seed);
+  const out = new Float32Array(count * 4);
+  const inWall = (x, z) => buildings.some((b) => x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3);
+  for (let k = 0; k < count;) {
+    const x = 46 - 110 * Math.log(1 - random() * 0.86);
+    const near = random() < 0.4;
+    const z = near ? (Math.floor(random() * 5) - 2) * STREET_STEP + (random() - 0.5) * 9 : (random() - 0.5) * 300;
+    if (x > 280 || inWall(x, z)) continue;
+    out.set([x, groundHeight(x, z), z, random()], k * 4);
+    k++;
+  }
+  return out;
+}
+
+export function createRubbish(renderer, { sim, shape, buildings, scene }) {
+  const buffer = (width = 4, data = new Float32Array(TOTAL * width)) => new StorageBufferAttribute(data, width);
+  const homes = new Float32Array(TOTAL * 4);
+  homes.set(rubbishHomes(buildings, LOOSE));
+  const attributes = { rubbish: buffer(), rubbishSpeed: buffer() };
+  const [home, place, speed] = [buffer(4, homes), attributes.rubbish, attributes.rubbishSpeed].map((a) => storage(a, 'vec4', TOTAL));
+  const drawn = [buffer(), buffer(), buffer(), buffer()];
+  const [pose, turn, poseBefore, turnBefore] = drawn.map((a) => storage(a, 'vec4', TOTAL));
+  const [poseSeen, turnSeen, poseWas, turnWas] = drawn.map((a) => storage(a, 'vec4', TOTAL).toReadOnly());
+  const { state } = sim.solver;
+  const step = uniform(0, 'uint');
+  const now = uniform(0);
+  const bursts = [0, 1, 2].map(() => uniformArray(Array.from({ length: BURSTS }, () => new Vector4()), 'vec4'));
+  const queued = uniform(0, 'int');
+  let waiting = [];
+  let nextShard = 0;
+
+  const cellAt = (xz) => state.element(xz.y.sub(z0).div(dx).toInt().clamp(0, nz - 1).mul(nx).add(xz.x.sub(x0).div(dx).toInt().clamp(0, nx - 1)));
+  const me = uint(instanceIndex);
+  const seedOf = (k) => hash(me.mul(uint(7)).add(uint(k)));
+
+  const move = Fn(() => {
+    const p = place.element(instanceIndex).toVar();
+    const v = speed.element(instanceIndex).toVar();
+    const base = home.element(instanceIndex).toVar();
+    const isShard = int(instanceIndex).greaterThanEqual(LOOSE);
+    If(isShard, () => {
+      Loop({ start: int(0), end: queued, type: 'int', name: 'k' }, ({ k }) => {
+        const a = bursts[0].element(k).toVar();
+        const b = bursts[1].element(k).toVar();
+        const c = bursts[2].element(k).toVar();
+        const mine = float(int(instanceIndex).sub(LOOSE));
+        If(mine.greaterThanEqual(a.w).and(mine.lessThan(b.w)), () => {
+          const r = (n) => hash(me.mul(uint(31)).add(uint(n)).add(step.mul(uint(977)))).sub(0.5);
+          p.assign(vec4(a.xyz.add(vec3(r(1), r(2), r(3)).mul(c.xyz)), FLYING));
+          v.assign(vec4(b.xyz.mul(r(4).add(1)).add(vec3(r(5), r(6).add(0.3), r(7)).mul(2.6)), c.w));
+        });
+      });
+    }).Else(() => {
+      If(p.w.lessThan(0.5), () => {
+        If(cellAt(base.xz).x.greaterThan(0.14), () => {
+          p.assign(vec4(base.xyz, AFLOAT));
+          v.assign(vec4(0));
+        });
+      });
+    });
+    const here = cellAt(p.xz).toVar();
+    const level = here.x.add(here.w).toVar();
+    If(p.w.greaterThan(FLYING - 0.5), () => {
+      v.y.subAssign(9.81 * STEP);
+      v.xyz.mulAssign(1 - 0.5 * STEP);
+      p.xyz.addAssign(v.xyz.mul(STEP));
+      If(here.w.lessThan(p.y.add(3)).and(p.y.lessThan(level)), () => { p.w.assign(select(here.x.greaterThan(0.1), select(v.w.greaterThan(0.5).and(v.w.lessThan(1.5)), AFLOAT, LYING), LYING)); p.y.assign(max(level, here.w)); });
+    }).ElseIf(p.w.greaterThan(0.5), () => {
+      const water = here.yz.div(max(here.x, 0.06)).toVar();
+      const fast = water.length().toVar();
+      If(p.w.greaterThan(LYING - 0.5), () => {
+        If(isShard.not().and(here.x.greaterThan(0.12)).and(fast.greaterThan(0.7)), () => { p.w.assign(AFLOAT); });
+      }).Else(() => {
+        const wander = vec2(sin(now.mul(1.7).add(base.w.mul(90))), cos(now.mul(1.3).add(base.w.mul(70)))).mul(fast.mul(0.09).add(0.03));
+        const goal = water.mul(seedOf(3).mul(0.14).add(0.97)).add(wander);
+        v.xz.assign(mix(v.xz, goal, 0.12));
+        const reach = v.xz.mul(STEP);
+        const open = (xz) => cellAt(xz).w.lessThan(level.add(0.4));
+        If(open(vec2(p.x.add(reach.x), p.z)), () => { p.x.addAssign(reach.x); }).Else(() => { v.x.mulAssign(-0.2); });
+        If(open(vec2(p.x, p.z.add(reach.y))), () => { p.z.addAssign(reach.y); }).Else(() => { v.z.mulAssign(-0.2); });
+        If(here.x.lessThan(0.035).and(here.w.lessThan(p.y.add(1))), () => { p.w.assign(LYING); v.xz.assign(vec2(0)); });
+        v.y.addAssign(STEP);
+      });
+      p.y.assign(max(level, here.w));
+    });
+    place.element(instanceIndex).assign(p);
+    speed.element(instanceIndex).assign(v);
+  })().compute(TOTAL);
+
+  const wipe = Fn(() => {
+    for (const one of [place, speed]) one.element(instanceIndex).assign(vec4(0));
+  })().compute(TOTAL);
+
+  const settle = Fn(() => {
+    poseBefore.element(instanceIndex).assign(pose.element(instanceIndex));
+    turnBefore.element(instanceIndex).assign(turn.element(instanceIndex));
+    const p = place.element(instanceIndex).toVar();
+    const v = speed.element(instanceIndex).toVar();
+    const [one, two, three] = [seedOf(1).toVar(), seedOf(2), seedOf(4)];
+    const afloat = p.w.greaterThan(0.5).and(p.w.lessThan(1.5));
+    const at = p.xyz.toVar();
+    const up = vec3(0, 1, 0).toVar();
+    const loose = float(0.1).toVar();
+    // A third of it is soaked and goes under after a while, so that the ground is not bare once the water has gone.
+    const sunk = smoothstep(0, 1, v.y.sub(one.mul(110).add(6)).div(5)).mul(select(two.lessThan(0.33), 1, 0)).toVar();
+    If(afloat, () => {
+      const s = shape.surface(p.xz, float(0.5)).toVar();
+      const [a, b] = [shape.surface(p.xz.add(vec2(0.6, 0)), float(0.5)), shape.surface(p.xz.add(vec2(0, 0.6)), float(0.5))];
+      up.assign(normalize(cross(b.sub(s), a.sub(s))));
+      const ground = cellAt(p.xz).w;
+      at.assign(vec3(s.x, mix(max(s.y, ground), ground, sunk), s.z));
+      loose.assign(min(1, texture(sim.dress.fields, gridUv(p.xz), 0).w.mul(0.9).add(0.12)));
+    });
+    const flying = p.w.greaterThan(2.5);
+    const spin = select(flying, now.mul(seedOf(5).sub(0.5).mul(22)), p.x.mul(0.31).add(p.z.mul(0.23)).mul(one.sub(0.5).mul(2.4)));
+    const yaw = one.mul(6.283).add(spin).toVar();
+    const lean = vec3(three.sub(0.5), 0, seedOf(6).sub(0.5)).mul(select(flying, 9, loose.mul(2)));
+    const axis = normalize(up.add(lean).add(vec3(0, 1e-3, 0)));
+    const tip = normalize(vec4(axis.z, 0, axis.x.negate(), axis.y.add(1.001))).toVar();
+    const flat = vec4(0, sin(yaw.mul(0.5)), 0, cos(yaw.mul(0.5))).toVar();
+    turn.element(instanceIndex).assign(vec4(tip.xyz.mul(flat.w).add(flat.xyz.mul(tip.w)).add(cross(tip.xyz, flat.xyz)), tip.w.mul(flat.w).sub(tip.xyz.dot(flat.xyz))));
+    const kind = v.w;
+    pose.element(instanceIndex).assign(vec4(at.add(vec3(0, 0.012, 0)), select(p.w.greaterThan(0.5), select(int(instanceIndex).greaterThanEqual(LOOSE), kind.mul(4).add(1.5), 1), 0)));
+  })().compute(TOTAL);
+
+  const turned = (v, q) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2));
+  let from = 0;
+  const meshes = SHAPES.map(({ count, size, write, shard }, k) => {
+    const w = createWriter({ instanced: true });
+    w.set({ middle: [0, 0, 0] });
+    write(w);
+    const geometry = new InstancedBufferGeometry().copy(w.geometry());
+    geometry.instanceCount = count;
+    const material = new MeshStandardNodeMaterial({ side: DoubleSide });
+    const id = instanceIndex.add(uint(from));
+    from += count;
+    const seed = (n) => hash(id.mul(uint(17)).add(uint(n)));
+    const scale = mix(size[0], size[1], seed(1).pow(2)).toVar();
+    const wide = shard ? vec3(1) : vec3(1, seed(2).add(0.6), seed(3).mul(1.1).add(0.55));
+    const [p, q] = [poseSeen.element(id), turnSeen.element(id)];
+    material.positionNode = Fn((_, builder) => {
+      const local = positionGeometry.mul(wide).mul(scale);
+      if (builder.needsPreviousData()) positionPrevious.assign(turned(local, turnWas.element(id)).add(poseWas.element(id).xyz));
+      return select(p.w.greaterThan(0.01), turned(local, q).add(p.xyz), vec3(0, -900, 0));
+    })();
+    const n = varying(turned(normalGeometry, q));
+    material.normalNode = transformNormalToView(normalize(n));
+    const [a, b, c] = [varying(seed(5)), varying(seed(6)), varying(p.w)];
+    const wood = mix(mix(vec3(0.13, 0.1, 0.07), vec3(0.3, 0.26, 0.2), a), mix(vec3(0.2, 0.13, 0.075), vec3(0.33, 0.31, 0.28), a), b);
+    const grain = sin(varying(positionGeometry.z).mul(130).add(a.mul(40))).mul(0.12).add(0.95);
+    let color = wood.mul(grain);
+    if (k === 2) color = mix(vec3(0.2, 0.16, 0.08), vec3(0.11, 0.1, 0.045), a);
+    if (k === 3) color = mix(mix(vec3(0.07, 0.085, 0.03), vec3(0.17, 0.11, 0.05), a), mix(vec3(0.42, 0.4, 0.35), vec3(0.12, 0.17, 0.22), a.mul(3).fract()), b.greaterThan(0.72).select(1, 0));
+    if (k === 4) color = mix(vec3(0.5, 0.48, 0.42), vec3(0.24, 0.16, 0.11), b.greaterThan(0.4).select(1, 0)).mul(a.mul(0.5).add(0.6));
+    if (k === 5) color = mix(vec3(0.42, 0.44, 0.42), mix(vec3(0.06, 0.16, 0.08), vec3(0.4, 0.1, 0.06), a.mul(5).fract()), b.greaterThan(0.6).select(1, 0));
+    if (shard) {
+      const is = (kind) => c.sub(kind * 4 + 1.5).abs().lessThan(1.2);
+      color = select(is(0), vec3(0.2, 0.27, 0.25), select(is(1), wood, select(is(2), mix(vec3(0.27, 0.12, 0.07), vec3(0.35, 0.3, 0.24), b), vec3(0.4, 0.37, 0.32)))).mul(a.mul(0.5).add(0.7));
+    }
+    material.colorNode = color.mul(0.72);
+    material.roughnessNode = float(k === 5 || shard ? 0.25 : 0.55).add(a.mul(0.2));
+    material.metalnessNode = float(0);
+    const mesh = new Mesh(geometry, material);
+    Object.assign(mesh, { frustumCulled: false, castShadow: false, receiveShadow: true });
+    scene.add(mesh);
+    return mesh;
+  });
+
+  return {
+    attributes, meshes,
+    burst({ at, spread, speed: [u, v2, w], count, kind }) {
+      const shards = SHAPES.at(-1).count;
+      const many = Math.min(400, Math.round(count));
+      if (nextShard + many > shards) nextShard = 0;
+      waiting.push([[...at, nextShard], [u, v2, w, nextShard + many], [...spread, kind]]);
+      nextShard += many;
+    },
+    step(time, number) {
+      step.value = number % 100000;
+      now.value = time;
+      const mine = waiting.splice(0, BURSTS);
+      mine.forEach((one, i) => one.forEach((values, k) => bursts[k].array[i].set(...values)));
+      queued.value = mine.length;
+      renderer.compute(move);
+    },
+    show: () => renderer.compute(settle),
+    restart() {
+      waiting = [];
+      nextShard = 0;
+      renderer.compute(wipe);
+    },
+  };
+}
