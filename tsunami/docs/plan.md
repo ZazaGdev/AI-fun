@@ -533,13 +533,29 @@ State of the second round:
   - From 46 to 60 s, before and after, 57 cars: over 60 degrees 16.3 and 4.5 % of the readings, cars that were ever so 44 and 12,
     underside over the water at most 10.3 and 6.2 m (on a low roof; 1 of 100 readings over 6.2 and over 3.2 m). All 57 are carried off
     in both. The slope of the water, the 2 m copy and the damping hardly mattered. `--event` allows 8 %.
+- Point 6b, the look of the wall: built (`shape.js`, `surface.js`, `spray.js`).
+  - Shape: the wall leans back towards a round top (`back`), its foot runs out thin, the heaps are wider and softer (`heapsOf`,
+    `rollerOf`), the crest goes up and down along the front. Height within 2 m behind the edge: 2.71, 2.79 and 2.88 m in the streets
+    z = 0, 60 and -60 (3.43, 3.76, 3.83 before), lowest tenth 2.11, 2.25 and 2.45 m.
+  - Light: tan foam over most of the wall, pulled out along its fall (`PULLED`), lighter brown water in the gaps (`AIRY`), and the sky
+    mirrored in both. Before, the shine was turned down on the front, and it was the main reason why it looked like rock.
+  - Drops: torn sheets and drops at the crest, drops at the foot, mist that keeps up with the front.
+  - Tried and dropped: foam over nearly all of it looks like a sand slide, large sheets like feathers, bubbles in the gaps like soil.
+  - `--flicker` in the street: 3.8 % (2.9 % before, 4.5 % allowed). The three cameras on the bay are unchanged.
+- The hollow inside of the wall: fixed. `cover.js` draws the water around the camera as triangles on the card and looks whether one is
+  over it, in the same picture, and `pipeline.js` reads the answer. `--event` checks it with an eye in the street z = 0.
+- The flung parasol: fixed. It hung on a palm, and a boat of 3.6 t pressed it against the trunk until it shot out at 31.7 m/s. Before the
+  change of the cars this did not happen (17.9 m/s at most until 53 s). Things up to 10 kg now give way to cars and
+  boats (`FRAIL` in `bodies.js`), a test in `damage.test.js` has the boat and the palm. The fastest is now a piece of the sea wall, 27.0 m/s.
+- "Nothing hangs in the air" in `--event` looks at every step of its tenth of a second and not only at both ends, because a bin that rode
+  on a floating tree touched it only in between. Its limits are the same.
+- Boards in the front lie across its way and roll like logs (`rubbish.js`).
+- Frame times, medians of three runs each in turn against the code before point 6b, processor at 93 % from other work, card at 5 to 8 %
+  before and after, with a solver step: street 26.3 and 22.9 ms, flood 25.1 and 24.4 ms. No extra cost is seen, but on a PC this busy
+  the numbers say little: measure again on a quiet one.
 - Still open after 6b:
-  - `--event` fails in one part since these changes: "no body flung", a parasol at (64.8, 5.1, 36.8) reached 31.7 m/s at 50.9 s before
-    the cut to 13 (30 allowed). Cause not looked for, and the value before the changes was not measured. All its other parts pass, the
-    cars at 5.2 %, and so does `--pause`.
-  - The wall still looks like wet mud or rock in the shade, also with the rubbish. Not started: `shape.js`, `surface.js`.
-  - The hollow inside of the wall is seen from eye height, also at the promenade and for longer than 0.2 s, under a ceiling of water.
-    Idea, not tried: a small compute pass that walks from the camera back along the direction of the front, asks `shape.surface` for
-    the points drawn over the camera and writes one number that the last pass of `pipeline.js` reads in the same picture, instead of
-    `covered` from the late copy in `main.js`.
-  - Not run since: `--flicker`, frame times at the street and the flood, stills in full size of all six views.
+  - Close by in the sun, seen from the side (`front-side`), the pulled foam looks a little like fur or straw. First thing to try:
+    `PULLED` nearer to 1 and less of the finest bumps (`chopSlope(1.7, ...)`) under foam.
+  - `--flicker` follows only 4 m of front in the street, so its 3.6 to 3.8 % says less than the numbers of the bay.
+  - From 2 to 5 m one sees edges where the heaps fold over each other, and pulled out white streaks where the wall turns its side.
+  - Some torn sheets look like small leaves when they fly close by, and a few boards still stand up.
