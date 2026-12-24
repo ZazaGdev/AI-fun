@@ -97,6 +97,34 @@ describe('bodies in water', () => {
     expect(Math.min(...cars.map((c) => c.at[1] - cityHeight(c.at[0])))).toBeLessThan(high - 0.3);
   });
 
+  it('shoves a car along on its wheels when a front hits it from the side, and does not tip it over', () => {
+    const x = 100;
+    let time = 0;
+    const front = (px, pz) => {
+      const depth = Math.min(4.5, Math.max(0, (x + 16 * (time - 0.5) - px) * 1.2));
+      return depth > 0.02 ? { level: groundHeight(px, pz) + depth, depth, u: 16, w: 0, sx: 0, sz: 0 } : null;
+    };
+    for (const yaw of [0, 0.8, Math.PI / 2]) {
+      time = 0;
+      const bodies = createBodies(R, { buildings: [], water: front, cell: 2 });
+      const car = bodies.add({ kind: 'car', id: 41, at: [x, groundHeight(x, 0) + 0.73, 0], turn: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], size: [1.75, 1.45, 4.2], mass: 1150, asleep: true });
+      let tilt = 0;
+      for (; time < 4; time += 1 / 60) { bodies.step(time); tilt = Math.max(tilt, Math.acos(1 - 2 * (car.turn[0] ** 2 + car.turn[2] ** 2)) * 57.3); }
+      expect(car.at[0]).toBeGreaterThan(x + 15);
+      expect(tilt).toBeLessThan(50);
+    }
+  });
+
+  it('does not carry a car up on water that shoots up at a wall', () => {
+    const [x, ground] = [100, groundHeight(100, 0)];
+    const jet = (px, pz) => { const depth = Math.abs(px - x) < 3 ? 13 : 3; return { level: ground + depth, depth, u: 0, w: 0, sx: 0, sz: 0, pz }; };
+    const bodies = createBodies(R, { buildings: [], water: jet, cell: 2 });
+    const car = bodies.add({ kind: 'car', id: 41, at: [x, ground + 0.73, 0], size: [1.75, 1.45, 4.2], mass: 1150, asleep: true });
+    for (let k = 0; k < 360; k++) bodies.step(k / 60);
+    expect(car.at[1] - ground).toBeLessThan(6);
+    expect(car.at[1] - ground).toBeGreaterThan(2);
+  });
+
   it('takes nothing away from a body when a shell is dropped a second time', () => {
     const buildings = createLayout();
     const hall = buildings.find((b) => b.hall);

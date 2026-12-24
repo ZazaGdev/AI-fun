@@ -1,15 +1,17 @@
 import { GRAVITY, STEP } from '../event/script.js';
 import { GRID, groundHeight } from '../ground/height.js';
 import { seeded } from './breaking.js';
-import { FULL, filled, waterForce } from './float.js';
+import { FASTEST, FULL, filled, waterForce } from './float.js';
 
 const [FIXED, HEAVY, LIGHT] = [1, 2, 4];
 // Light things pass through each other, because parts that start inside one another would otherwise burst apart.
 const GROUPS = { fixed: (FIXED << 16) | 7, heavy: (HEAVY << 16) | 7, light: (LIGHT << 16) | FIXED | HEAVY };
 const HEAVIES = new Set(['car', 'rowboat', 'fishingBoat', 'tank', 'planter', 'bench', 'bin', 'scooter']);
-const FASTEST = 13;
 // The least share of a light thing that sits in the water, because one that pushes away seven times its weight hops out of every wave.
 const SUNK = 0.35;
+// Water that stands higher than on both of its sides, seen over these metres, was thrown up at a wall.
+// Up to `flood` metres over the ground it carries all the same, because the flood itself stands that high.
+const HEAP = { reaches: [5, 10, 15], over: 0.5, flood: 5 };
 const EDGE = { x0: -260, x1: 420, z0: -288, z1: 288 };
 
 const boxes = {
@@ -20,6 +22,9 @@ const boxes = {
 };
 const middleOf = { car: [0, -0.24, -0.34], rowboat: [0, -0.22, 0.1], fishingBoat: [0, -1.05, 0.2], lamp: [0, -0.8, 0], tree: [0, 0.2, 0], bin: [0, -0.2, 0], 'road sign': [0, 0, 0] };
 const floorOf = { car: 0.36, bin: 0.1, fishingBoat: 0.2 };
+// Where the current pushes from the side, because floor and wheels stand in it too: pushed above its centre of mass, as high as
+// the air in it lifts it, nearly every car rolled over and stood on its nose.
+const sideOf = { car: -0.135 };
 const waterBox = { fishingBoat: [2.6, 3, 7.6], tree: [1.1, 5, 1.1], lamp: [0.2, 7, 0.2], pole: [0.3, 8.4, 0.3], fence: [0.3, 1, 3] };
 
 export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
@@ -77,6 +82,17 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
     return ax * lx + az * lz;
   };
 
+  // Needed because water that shoots up at a house front is falling again and carries nothing: taken for still water it bore cars
+  // up to the roofs, 10 m over the street.
+  function carrying([x, , z]) {
+    let top = Infinity;
+    for (const reach of HEAP.reaches) for (const [a, b] of [[reach, 0], [0, reach]]) {
+      const beside = Math.max(water(x - a, z - b)?.level ?? -Infinity, water(x + a, z + b)?.level ?? -Infinity);
+      if (beside > -Infinity) top = Math.min(top, beside + HEAP.over);
+    }
+    return Math.max(top, groundHeight(x, z) + HEAP.flood);
+  }
+
   // Without this push a board can stand on its edge for ever, because the lift on its corners is the same on both sides.
   // Not in the air, where nothing could turn it.
   function lieDown({ body, turn, flat, mass, size, at, wet }) {
@@ -126,7 +142,7 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
       const thin = size.indexOf(Math.min(...size));
       const made = {
         flat: HEAVIES.has(kind) || size[thin] > 0.35 * Math.min(...size.filter((_, k) => k !== thin)) ? -1 : thin,
-        kind, id, body, parts, size: box, mass: weight, full: HEAVIES.has(kind) ? closed : Math.min(closed, weight / (1000 * box[0] * box[1] * box[2] * SUNK)), low: floorOf[kind] ?? 0, middle,
+        kind, id, body, parts, size: box, mass: weight, full: HEAVIES.has(kind) ? closed : Math.min(closed, weight / (1000 * box[0] * box[1] * box[2] * SUNK)), low: floorOf[kind] ?? 0, side: sideOf[kind], top: Infinity, middle,
         at: [...at], turn: [...turn], speed: [...speed], spin: [...spin], fill: 0, fillTime: 20 + 40 * seeded(seed, 2), sinks: seeded(seed, 3) < 0.35, awake: !asleep, touched: false, born: list.length, soaked: 0,
       };
       list.push(made);
@@ -144,6 +160,7 @@ export function createBodies(R, { buildings, fixed = [], water, cell = 1 }) {
           if (deep > 0.4) b.fill = Math.min(1, b.fill + STEP / b.fillTime / (b.kind === 'car' ? 1 : 3));
           b.full = FULL[b.kind] + (Math.min(FULL[b.kind], filled(b.mass, b.size, b.sinks && b.kind === 'car')) - FULL[b.kind]) * (b.kind === 'car' ? b.fill : b.fill * 0.55);
         }
+        if (HEAVIES.has(b.kind)) b.top = carrying(b.at);
         waterForce(b, water, out, time);
         const moving = Math.hypot(...b.speed) > 0.12;
         body.resetForces(false);

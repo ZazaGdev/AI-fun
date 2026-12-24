@@ -15,6 +15,7 @@ export async function checkEvent() {
       const bodies = [];
       const hanging = [];
       const drawn = [];
+      const cars = { seen: 0, over: 0, worst: '' };
       for (let time = 1; time <= 210; time++) {
         await t.runTo(time);
         if (time % 5 === 0 && time >= 50) {
@@ -29,11 +30,17 @@ export async function checkEvent() {
         road.push([time, await t.roadDepth()]);
         const { bodies: many, awake, broken, lost } = t.damage.report();
         bodies.push({ time, many, awake, broken, lost: lost.slice(0, 5) });
+        if (time > 46 && time <= 60) for (const { kind, wet, turn, at } of t.damage.bodies.list) {
+          if (kind !== 'car' || !(wet > 0.03)) continue;
+          const tilt = Math.acos(Math.max(-1, 1 - 2 * (turn[0] ** 2 + turn[2] ** 2))) * 57.3;
+          cars.seen++;
+          if (tilt > 60) { cars.over++; cars.worst = `one at ${at.map((n) => n.toFixed(1))} leans by ${tilt.toFixed(0)} degrees after ${time} s`; }
+        }
         if (time % 5 === 0) seen.push({ time, ...(await t.measure()) });
         // Every second while the wave comes in, because the drawn front stands highest over the water for moments only.
         if (time % 5 === 0 || (time >= 34 && time <= 50)) drawn.push({ time, ...(await t.drawn()) });
       }
-      return { seen, drawn, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
+      return { seen, drawn, cars, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
     });
     const { seen, drawn, road, bodies, log, hanging } = result;
     const lowest = Math.min(...seen.map((s) => s.lowest));
@@ -50,7 +57,9 @@ export async function checkEvent() {
     console.log(`  shore road after the drain: ${road.at(-1)[1].toFixed(2)} m at ${road.at(-1)[0]} s; over 4 m for ${road.filter(([, d]) => d > 4).length} s, over 2 m for ${road.filter(([, d]) => d > 2).length} s`);
     report('drawn water over the solver', rise.rise <= 1.2, `at most ${rise.rise.toFixed(2)} m higher, at ${rise.riseAt?.join(', ')} after ${rise.time} s (1.2 allowed; if more, lower RISE in shape.js)`);
     report('no water standing up at walls', stand.stand <= 1.2, `at most ${stand.stand.toFixed(2)} m over the water around it, at ${stand.standAt?.join(', ')} after ${stand.time} s (1.2 allowed; if more, lower STAND_UP in drawn.js)`);
-    const { strain } = result;
+    const { strain, cars } = result;
+    // Not 0, because some cars do roll in a real front: it is 4 % now and was 16 % when nearly all of them were tipped over.
+    report('cars are not stood on end', cars.seen > 300 && cars.over / cars.seen <= 0.08, `${percent(cars.over / cars.seen)} of ${cars.seen} looks at a car in the water from 47 to 60 s find it over 60 degrees (8 % allowed); ${cars.worst || 'none'}. If more, look at where the current pushes it (sideOf) and at what lifts it (carrying) in bodies.js`);
     const lost = bodies.find((b) => b.lost.length);
     report('no body under the ground', strain.rescued <= 1000 && strain.deepest > -1, `${strain.rescued} times a body was lifted back out of the ground, at most ${(-strain.deepest).toFixed(2)} m under it (1000 times and 1 m allowed, because the sea wall stands 0.86 m in the ground and a wedged car is lifted at every step; if more, find what pushes it down, the rescue in bodies.js only hides it)`);
     report('no body flung', strain.fastest <= 30, `fastest ${strain.fastest.toFixed(1)} m/s before the cut to 13: ${strain.fastestKind} (30 allowed; if more, find what throws it, FASTEST in bodies.js only hides it)`);
