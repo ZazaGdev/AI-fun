@@ -6,6 +6,7 @@ import { waterForce } from '../src/damage/float.js';
 import { createLayout } from '../src/city/layout.js';
 import { cityHeight, groundHeight } from '../src/ground/height.js';
 import { copyFor } from '../src/water/copies.js';
+import { heldBy, spun, times } from '../src/damage/parts.js';
 
 beforeAll(() => R.init());
 
@@ -13,6 +14,19 @@ const pool = (level, u = 0) => (x, z) => {
   const depth = level - groundHeight(x, z);
   return depth > 0.02 ? { level, depth, u, w: 0, sx: 0, sz: 0 } : null;
 };
+
+describe('pieces on a body', () => {
+  it('are drawn where they stood, also when the body stands turned', () => {
+    const turn = [0, Math.SQRT1_2, 0, Math.SQRT1_2];
+    const stood = { 1: { at: [4, 1, 2], turn }, 2: { at: [4, 2, 3], turn: [0, 0, 0, 1] } };
+    const body = { at: stood[1].at, turn };
+    for (const held of heldBy(body.at, body.turn, [{ id: 1 }, { id: 2 }], (id) => stood[id])) {
+      const at = spun(body.turn, held.by).map((v, k) => v + body.at[k]);
+      at.forEach((v, k) => expect(v).toBeCloseTo(stood[held.id].at[k], 9));
+      times(body.turn, held.turn).forEach((v, k) => expect(v).toBeCloseTo(stood[held.id].turn[k], 9));
+    }
+  });
+});
 
 describe('what breaks', () => {
   const surge = { level: 8, depth: 4, u: -6, w: 0 };

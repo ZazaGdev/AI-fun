@@ -129,6 +129,17 @@ describe('things in the street', () => {
     cars.forEach((car, i) => { for (const other of [...cars.slice(i + 1), ...walls, ...props]) expect(apart(car.shape, other.shape), `${car.name} stands in ${other.name}`).toBe(true); });
   });
 
+  it('has every car on the road, along its kerb and facing the way its lane drives', () => {
+    for (const car of parkedCars(buildings)) {
+      const name = `${car.body} at ${car.x.toFixed(1)}, ${car.z.toFixed(1)}`;
+      for (const [x, z] of footprint(car, [BODIES[car.body].wide, 1.5, BODIES[car.body].long])) expect(isRoad(x, z), `${name} stands on the kerb`).toBe(true);
+      const ahead = [-Math.sin(car.yaw), -Math.cos(car.yaw)];
+      const right = [-ahead[1], ahead[0]];
+      expect(Math.max(...ahead.map(Math.abs)), `${name} stands across`).toBeGreaterThan(0.99);
+      expect(isRoad(car.x + right[0] * 1.6, car.z + right[1] * 1.6), `${name} has no kerb at its right`).toBe(false);
+    }
+  });
+
   it('has no prop inside a wall or another prop', () => {
     const hits = [];
     props.forEach((p, i) => { for (const other of [...props.slice(i + 1), ...walls]) if (!apart(p.shape, other.shape)) hits.push(`${p.name} stands in ${other.name}`); });

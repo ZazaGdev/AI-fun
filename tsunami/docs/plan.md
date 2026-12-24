@@ -389,3 +389,24 @@ Lead check and review:
   and again under 3.8 m of brown water.
 - Open for the owner: from about 63 to 94 s the flood stands over the camera of the first view, so a viewer who touches nothing
   sees plain brown. It could move up to the view above the town by itself.
+
+### After the owner's first look (in progress)
+
+The owner asked for three things: the wall of the incoming wave flickers, parked cars stand wrong, and the wave should be bigger.
+
+1. Cars: done. All loose things that are there from the start had their own turn stored a second time in the body's axes, so a
+   car at 90 degrees was drawn at 180 as soon as its body woke. `heldBy` in `parts.js` is now the one way to put pieces on a body.
+   Streets drive on the right like the other roads. `npm test` checks the turn, the kerb and the direction. Seen in three streets,
+   on the shore road and on the cross road; 51 of 57 cars are still carried off by 56 s. `--event`, `--start` and `--pause` are owed.
+2. Flicker: not started, the cause is not known. Compare runs of consecutive frames at normal speed from above, the street and
+   the beach before changing anything. Places to test one by one, from reading the code only:
+   - `climb` in `shape.js` and `surface.js` moves the foam and lump patterns with the height of the water, so they race when
+     the wave lifts it by metres in a second.
+   - The steep front is one to three solver cells wide, but far patches have cells of 1 m and more, so the front jumps from
+     vertex to vertex (`patches.js`, `surface`).
+   - The velocity for the smoothing over time (`drift` in `surface.js`) follows the water, not the wave, which runs faster.
+   - Thresholds on `part`, `jump` and `trust` that switch from one step to the next.
+3. Bigger wave: not started. It must come from `SEA_KEYS` in `script.js`, 1.5 to 2 times as high in the bay, with the old and new
+   height measured. Watch the time step of the solver, the 4 to 8 m wanted on the shore road (that range belongs to the smaller
+   wave), how long each of the five views is under water, the drain by 210 s, and the frame rate. The flicker is judged on the
+   bigger wave.

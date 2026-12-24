@@ -3,7 +3,7 @@ import { STEP } from '../event/script.js';
 import { groundHeight } from '../ground/height.js';
 import { createBodies, createSampler } from './bodies.js';
 import { STRENGTH, breaks, createHouse, loadOn, seeded, strengthOf } from './breaking.js';
-import { sortParts } from './parts.js';
+import { heldBy, sortParts, spun, times } from './parts.js';
 import { DUST } from './rubbish.js';
 
 const MOST_BODIES = 600;
@@ -16,11 +16,6 @@ const EVERY = 3;
 const TORN = 2;
 const SINKS = 2.2;
 
-const times = (q, p) => [q[3] * p[0] + q[0] * p[3] + q[1] * p[2] - q[2] * p[1], q[3] * p[1] - q[0] * p[2] + q[1] * p[3] + q[2] * p[0], q[3] * p[2] + q[0] * p[1] - q[1] * p[0] + q[2] * p[3], q[3] * p[3] - q[0] * p[0] - q[1] * p[1] - q[2] * p[2]];
-const spun = ([x, y, z, w], v) => {
-  const t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])];
-  return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]];
-};
 const about = ([x, y, z], angle) => [x * Math.sin(angle / 2), y * Math.sin(angle / 2), z * Math.sin(angle / 2), Math.cos(angle / 2)];
 
 export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) {
@@ -59,7 +54,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
       const carries = plant ? [p, plant] : [p];
       if (plant) fate.set(plant.id, 'body');
       fate.set(p.id, 'body');
-      bodies.add({ kind: p.kind, id: p.id, at: p.at, turn: p.turn, size: p.size, mass: p.mass, asleep: true, parts: offsets(carries, p.at) });
+      bodies.add({ kind: p.kind, id: p.id, at: p.at, turn: p.turn, size: p.size, mass: p.mass, asleep: true, parts: heldBy(p.at, p.turn, carries, pieces.where) });
     }
   }
 
@@ -107,10 +102,9 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
     const by = lay ? spun(base.turn, lay.by) : [0, 0, 0];
     const at = base ? base.at.map((v, k) => v + by[k]) : [0, 1, 2].map((k) => (low[k] + high[k]) / 2);
     const turn = lay ? times(base.turn, lay.turn) : base ? base.turn : [0, 0, 0, 1];
-    const back = [-turn[0], -turn[1], -turn[2], turn[3]];
     return bodies.add({
       kind, id: list[0].id, at, turn, size: size ?? (base ? lay?.size ?? list[0].size : high.map((v, k) => v - low[k])), mass: all.reduce((sum, p) => sum + p.mass, 0), speed, spin,
-      parts: offsets(all, at).map((o) => ({ id: o.id, by: spun(back, o.by), turn: times(back, o.turn) })),
+      parts: heldBy(at, turn, all, pieces.where),
     });
   }
 
