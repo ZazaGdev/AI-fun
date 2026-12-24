@@ -76,7 +76,15 @@ export function createDress(renderer, solver, solid, bodies) {
     const turbulence = old.z.add(churn.mul(STEP).mul(float(1.15).sub(old.z).max(0))).mul(exp(float(-STEP).div(mix(2.4, 7, smoothstep(0.6, 4, speed)))));
     const made = stirred.mul(patchy.mul(1.3).add(0.35)).mul(3.2).add(breaking.mul(brokenAt(vec2(x, z)).mul(4.6).add(0.15))).add(smoothstep(0.8, 4, shear).mul(0.8)).add(atWall.mul(smoothstep(0.6, 4, speed)).mul(patchy.mul(1.1).add(0.3))).add(smoothstep(0.35, 0.9, old.z).mul(0.12));
     const life = mix(4, 6.5, smoothstep(0.4, 3, speed));
-    const foam = old.x.add(made.mul(STEP).mul(float(1).sub(old.x).max(0))).mul(exp(float(-STEP).div(life)));
+    // On land foam comes from places that stand still, because the current then draws it out into streaks of its own length, and thin
+    // foam goes faster than thick, because otherwise all of it blends into one even veil over the whole flood.
+    const inland = smoothstep(4, 30, x).toVar();
+    const bed = sin(x.mul(0.31).add(z.mul(0.93)).add(sin(z.mul(0.37)).mul(1.9))).mul(sin(z.mul(0.61).sub(x.mul(0.23)).add(sin(x.mul(0.19).add(2)).mul(2.3)))).toVar();
+    const torrent = smoothstep(1.5, 8, speed).mul(smoothstep(0.1, 0.5, h));
+    const boils = smoothstep(0.5, 0.9, bed.abs()).mul(2).add(smoothstep(0.7, 0.95, patchy)).mul(smoothstep(-0.35, 0.6, sin(x.mul(0.083).add(z.mul(0.05))).mul(sin(z.mul(0.137).sub(x.mul(0.03)).add(1))))).mul(torrent).mul(smoothstep(0.2, 0.7, old.z));
+    const madeInland = stirred.mul(patchy.mul(1.3).add(0.35)).mul(3.2).add(breaking.mul(patchy.mul(1.5).add(smoothstep(-0.2, 0.6, bed).mul(4)).add(0.6))).add(smoothstep(0.8, 4, shear).mul(patchy).mul(1.4)).add(atWall.mul(smoothstep(0.6, 4, speed)).mul(patchy.mul(1.4).add(0.5))).add(boils).add(smoothstep(0.3, 0.9, length(slope)).mul(torrent).mul(patchy.mul(2.4).add(0.3)));
+    const fading = mix(float(1).div(life), mix(1, 0.4, smoothstep(0, 0.7, old.x)), inland);
+    const foam = old.x.add(mix(made, madeInland, inland).mul(STEP).mul(float(1).sub(old.x).max(0))).mul(exp(fading.mul(-STEP)));
     const stir = smoothstep(1.6, 6, speed).mul(smoothstep(-130, -15, x).mul(0.9).add(0.03)).mul(float(1.4).div(max(h, 0.7))).add(smoothstep(-20, 70, x).mul(smoothstep(0.7, 2, speed)).mul(0.6));
     const mud = old.y.add(stir.mul(STEP).mul(float(1).sub(old.y).max(0)).mul(1.6)).mul(exp(float(-STEP).div(220))).toVar();
     mud.assign(max(mud, smoothstep(12, 34, x)));

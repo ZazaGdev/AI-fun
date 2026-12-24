@@ -1,5 +1,5 @@
 import { ClampToEdgeWrapping, DataTexture, FloatType, LinearFilter, RedFormat } from 'three/webgpu';
-import { If, abs, dot, float, floor, fract, length, log, log2, max, min, mix, select, sin, smoothstep, sqrt, tanh, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { If, abs, dFdx, dFdy, dot, float, floor, fract, length, log, log2, max, min, mix, select, sin, smoothstep, sqrt, tanh, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { incoming } from '../event/script.js';
 import { GRID } from '../ground/height.js';
 
@@ -58,6 +58,19 @@ export const RISE = 0.9;
 
 export const gridUv = (xz) => xz.sub(vec2(GRID.x0, GRID.z0)).div(vec2(SIZE[0] * GRID.dx, SIZE[1] * GRID.dx)).saturate();
 
+/** A place with its change from pixel to pixel, because inside a branch the card cannot find the right size of a pattern by itself. */
+export const tracked = (place) => {
+  const q = place.toVar();
+  return { q, steps: [dFdx(q).toVar(), dFdy(q).toVar()] };
+};
+const squeezedBy = ({ q, steps }, by) => ({ q: q.mul(by), steps: steps.map((one) => one.mul(by)) });
+const sampled = (source, place, tile, lod = null, shift = vec2(0)) => {
+  const { q, steps } = place.steps ? place : { q: place };
+  const spot = q.add(shift).div(tile);
+  if (lod) return texture(source, spot, lod);
+  return steps ? texture(source, spot).grad(steps[0].div(tile), steps[1].div(tile)) : texture(source, spot);
+};
+
 /** All that decides where the drawn surface is, so that vertices, normals and spray agree. */
 export function createShape({ dress, chop, sea }) {
   const script = scriptTexture();
@@ -83,12 +96,11 @@ export function createShape({ dress, chop, sea }) {
   const phase = dress.mixA;
   const evened = sqrt(phase.mul(phase).add(float(1).sub(phase).pow(2))).reciprocal();
   const flowing = (source, at, tile, lod = null, shift = vec2(0)) => {
-    const read = (q) => (lod ? texture(source, q.add(shift).div(tile), lod) : texture(source, q.add(shift).div(tile)));
-    return mix(read(at.b), read(at.a), at.share ?? phase);
+    return mix(sampled(source, at.b, tile, lod, shift), sampled(source, at.a, tile, lod, shift), at.share ?? phase);
   };
   const upWall = (source, wall, tile, lod = null, faster = 0) => {
-    const read = (q) => { const place = q.add(vec2(0, now.mul(faster).mul(wall.land))).div(tile); return lod ? texture(source, place, lod) : texture(source, place); };
-    return mix(read(wall.side), read(wall.place), wall.turn);
+    const fall = vec2(0, now.mul(faster).mul(wall.land));
+    return mix(sampled(source, wall.side, tile, lod, fall), sampled(source, wall.place, tile, lod, fall), wall.turn);
   };
   const along = (source, at, tile, lod = null, shift = vec2(0)) => mix(flowing(source, at, tile, lod, shift), upWall(source, at.wall, tile, lod), at.wall.share);
   // Where the flow has pulled a pattern out to more than about 2 to 1 it looks like combed hair, so there it gives way.
@@ -163,8 +175,9 @@ export function createShape({ dress, chop, sea }) {
     });
     const land = smoothstep(5, 45, xz.x).toVar();
     const rough = roughOf(flow, fields).mul(mix(1, 0.6, land)).toVar();
-    const extra = flowing(chop, at, CHOP_TILE, lod(CHOP_TILE, 1024)).r.mul(evened).mul(rough).toVar();
-    extra.addAssign(flowing(chop, at, CHOP_FINE, lod(CHOP_FINE, 1024)).a.mul(evened).mul(rough).mul(0.3));
+    // Blurred on land, because the ridges of the pattern make clods of earth out of brown water.
+    const extra = flowing(chop, at, CHOP_TILE, lod(CHOP_TILE, 1024).max(land.mul(5))).r.mul(evened).mul(rough).toVar();
+    extra.addAssign(flowing(chop, at, CHOP_FINE, lod(CHOP_FINE, 1024).max(land.mul(4.5))).a.mul(evened).mul(rough).mul(0.3));
 
     const jump = texture(dress.jump, uv, 0).toVar();
     const amount = min(1, length(jump.zw)).toVar();
@@ -207,7 +220,9 @@ export function createShape({ dress, chop, sea }) {
   };
 
   return {
-    now, level, carried, unstretched, wallOf, heapsOf, rollerOf, rollOf, paceOf, flowing, upWall, along, surface, calmOf, roughOf, beyond,
+    squeezed: (at, by) => ({ ...at, a: squeezedBy(at.a, by), b: squeezedBy(at.b, by) }),
+    lengthened: (wall, by) => ({ ...wall, place: squeezedBy(wall.place, vec2(1, by)), side: squeezedBy(wall.side, vec2(1, by)) }),
+    sampled, now, level, carried, unstretched, wallOf, heapsOf, rollerOf, rollOf, paceOf, flowing, upWall, along, surface, calmOf, roughOf, beyond,
     update: (time) => { now.value = time; },
   };
 }
