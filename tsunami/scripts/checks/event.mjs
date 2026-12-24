@@ -14,6 +14,7 @@ export async function checkEvent() {
       const road = [];
       const bodies = [];
       const hanging = [];
+      const drawn = [];
       for (let time = 1; time <= 210; time++) {
         await t.runTo(time);
         if (time % 5 === 0 && time >= 50) {
@@ -28,16 +29,18 @@ export async function checkEvent() {
         road.push([time, await t.roadDepth()]);
         const { bodies: many, awake, broken, lost } = t.damage.report();
         bodies.push({ time, many, awake, broken, lost: lost.slice(0, 5) });
-        if (time % 5 === 0) seen.push({ time, ...(await t.measure()), drawn: await t.drawn() });
+        if (time % 5 === 0) seen.push({ time, ...(await t.measure()) });
+        // Every second while the wave comes in, because the drawn front stands highest over the water for moments only.
+        if (time % 5 === 0 || (time >= 34 && time <= 50)) drawn.push({ time, ...(await t.drawn()) });
       }
-      return { seen, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
+      return { seen, drawn, road, bodies, log: t.damage.log, hanging, fates: t.damage.report().fates, strain: t.damage.report().strain, took: (performance.now() - began) / 1000 };
     });
-    const { seen, road, bodies, log, hanging } = result;
+    const { seen, drawn, road, bodies, log, hanging } = result;
     const lowest = Math.min(...seen.map((s) => s.lowest));
     const broken = seen.reduce((sum, s) => sum + s.broken, 0) + bodies.reduce((sum, s) => sum + s.broken, 0);
     const [deepestAt, deepest] = road.reduce((a, b) => (b[1] > a[1] ? b : a));
     const most = (list, value) => list.reduce((a, b) => (value(b) > value(a) ? b : a));
-    const [rise, stand] = [most(seen, (s) => s.drawn.rise), most(seen, (s) => s.drawn.stand)];
+    const [rise, stand] = [most(drawn, (d) => d.rise), most(drawn, (d) => d.stand)];
     const worst = Math.max(...seen.map((s) => Math.abs(s.balance)));
     for (const s of seen) if (s.time % 15 === 0) console.log(`  t ${s.time}: road ${s.road.toFixed(2)} m, waterline ${s.shore.toFixed(0)} m, front ${s.front.toFixed(0)} m, fastest ${s.fastest.toFixed(1)} m/s, balance ${percent(s.balance)}, bodies ${bodies[s.time - 1].many} (${bodies[s.time - 1].awake} awake)`);
     report('depth never negative', lowest >= 0, `lowest ${lowest}`);
@@ -45,8 +48,8 @@ export async function checkEvent() {
     report('water balance', worst < 0.01, `worst ${percent(worst)} of the water inside`);
     report('flood depth on the shore road', deepest >= 4 && deepest <= 8, `mean along the road at its highest ${deepest.toFixed(2)} m at ${deepestAt} s, read every second (4 to 8 wanted; change SEA_KEYS in script.js)`);
     console.log(`  shore road after the drain: ${road.at(-1)[1].toFixed(2)} m at ${road.at(-1)[0]} s; over 4 m for ${road.filter(([, d]) => d > 4).length} s, over 2 m for ${road.filter(([, d]) => d > 2).length} s`);
-    report('drawn water over the solver', rise.drawn.rise <= 1.2, `at most ${rise.drawn.rise.toFixed(2)} m higher, at ${rise.drawn.riseAt?.join(', ')} after ${rise.time} s (1.2 allowed; if more, lower RISE in shape.js)`);
-    report('no water standing up at walls', stand.drawn.stand <= 1.2, `at most ${stand.drawn.stand.toFixed(2)} m over the water around it, at ${stand.drawn.standAt?.join(', ')} after ${stand.time} s (1.2 allowed; if more, lower STAND_UP in drawn.js)`);
+    report('drawn water over the solver', rise.rise <= 1.2, `at most ${rise.rise.toFixed(2)} m higher, at ${rise.riseAt?.join(', ')} after ${rise.time} s (1.2 allowed; if more, lower RISE in shape.js)`);
+    report('no water standing up at walls', stand.stand <= 1.2, `at most ${stand.stand.toFixed(2)} m over the water around it, at ${stand.standAt?.join(', ')} after ${stand.time} s (1.2 allowed; if more, lower STAND_UP in drawn.js)`);
     const { strain } = result;
     const lost = bodies.find((b) => b.lost.length);
     report('no body under the ground', strain.rescued <= 1000 && strain.deepest > -1, `${strain.rescued} times a body was lifted back out of the ground, at most ${(-strain.deepest).toFixed(2)} m under it (1000 times and 1 m allowed, because the sea wall stands 0.86 m in the ground and a wedged car is lifted at every step; if more, find what pushes it down, the rescue in bodies.js only hides it)`);

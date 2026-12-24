@@ -4,7 +4,7 @@ import {
 } from 'three/tsl';
 import { createPatches } from './patches.js';
 import { AMBIENT } from '../picture/sky.js';
-import { CHOP_TILE, brokenAt, gridUv } from './shape.js';
+import { CHOP_TILE, bayAt, brokenAt, gridUv } from './shape.js';
 
 const CLEAR = vec3(0.44, 0.1, 0.08);
 const CLEAR_BODY = vec3(0.021, 0.064, 0.061);
@@ -17,6 +17,8 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const patches = createPatches();
   const material = new MeshStandardNodeMaterial({ transparent: true, side: DoubleSide });
   material.depthWrite = true;
+  // One pass gives the same picture as back and front apart, because the water writes its depth, and saves half of its vertices.
+  material.forceSinglePass = true;
   material.envNode = vec3(0);
   const near = uniform(camera.near);
   const far = uniform(camera.far);
@@ -28,9 +30,11 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const { xz, cell } = patches;
   const here = varying(xz, 'vWaterPlace');
   const bent = varyingProperty('vec3', 'vWaterNormal');
+  const frontPace = varying(shape.paceOf(xz), 'vWaterFrontPace');
   const cameraForward = uniform(camera.getWorldDirection(camera.position.clone()));
   const placed = Fn(() => {
-    const e = max(cell, 0.16).toVar();
+    // Wider on the front, because it passes a cell of the solver in less than two steps and close readings made its light pulse.
+    const e = max(cell, mix(0.16, 0.9, smoothstep(0.08, 0.4, length(texture(dress.jump, gridUv(xz), 0).zw)).mul(bayAt(xz.x)))).toVar();
     const p = shape.surface(xz, cell).toVar();
     const px = shape.surface(xz.add(vec2(e, 0)), cell);
     const pz = shape.surface(xz.add(vec2(0, e)), cell);
@@ -45,7 +49,6 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const flow = shape.level(here).toVar();
   const fields = texture(dress.fields, uv, 0).toVar();
   const jump = texture(dress.jump, uv, 0).toVar();
-  const at = shape.unstretched(here);
   const land = smoothstep(4, 32, here.x).toVar();
   const toEye = cameraPosition.sub(p).toVar();
   const away = length(toEye).toVar();
@@ -59,7 +62,10 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const tall = max(0, jump.y.sub(jump.x)).toVar();
   const breaking = smoothstep(0.08, 0.7, length(jump.zw)).mul(smoothstep(0.1, 0.8, tall)).toVar();
   const part = flow.x.sub(jump.x).div(max(tall, 0.25)).saturate().toVar();
-  const climb = vec2(0.31, 0.83).mul(p.y);
+  const climb = vec2(0.31, 0.83).mul(p.y).mul(land);
+  const wall = shape.wallOf(here, flow.x, jump);
+  const lying = shape.unstretched(here);
+  const at = { ...lying, wall, trust: mix(lying.trust, 1, wall.share).toVar() };
 
   let slope = vec2(0);
   sea.textures.forEach((tile, k) => { slope = slope.add(texture(tile, here.div(sea.sizes[k])).yz.mul(calm).mul(k ? 1 : 0.6)); });
@@ -80,13 +86,13 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   const broken = max(brokenAt(here), land).toVar();
   const tufts = shape.along(chop, at, 8.3, null, climb).r.toVar();
   const lip = smoothstep(0.62, 0.95, part.add(clumps.mul(0.12)));
-  const frontFoam = breaking.mul(mix(lip.mul(0.85), mix(0.42, 1, smoothstep(0.2, 0.85, part.add(clumps.mul(0.25)))), broken).max(smoothstep(0.24, 0.03, part.add(tufts.mul(0.12))).mul(tufts.mul(0.35).add(0.5))));
+  const frontFoam = breaking.mul(mix(lip.mul(0.85), mix(0.42, 1, smoothstep(0.2, 0.85, part.add(clumps.mul(0.25)))), broken).max(smoothstep(0.24, 0.03, part.add(tufts.mul(0.12))).mul(mix(smoothstep(0.01, 0.07, part), 1, land)).mul(tufts.mul(0.35).add(0.5))));
   // Only water runs out where a wall or the ground is near behind the surface, so this also finds things that stand in the flood.
   const thickHere = max(0, distanceAt(screenUV).sub(dot(p.sub(cameraPosition), cameraForward))).toVar();
   const touching = smoothstep(0.6, 0.04, thickHere).mul(smoothstep(0.5, 2.6, speed)).mul(smoothstep(0.03, 0.12, flow.y)).mul(smoothstep(120, 40, away));
   const spotted = clumps.mul(0.2).add(tufts.mul(0.17)).toVar();
-  const lying = max(fields.x.mul(0.66), frontFoam).min(0.9).toVar();
-  const whole = max(mix(lying.add(spotted.mul(lying)), min(lying, 0.5).add(spotted.mul(1.35).mul(lying.mul(1.3).min(1))), land), touching.mul(0.56).add(touching.mul(spotted))).saturate().toVar();
+  const foamy = max(fields.x.mul(0.66), frontFoam).min(0.9).toVar();
+  const whole = max(mix(foamy.add(spotted.mul(foamy)), min(foamy, 0.5).add(spotted.mul(1.35).mul(foamy.mul(1.3).min(1))), land), touching.mul(0.56).add(touching.mul(spotted))).saturate().toVar();
   const holes = float(1).sub(land).mul(smoothstep(12, 60, away)).mul(breaking).toVar();
   const heaps = clumps.mul(0.45).add(tufts.mul(0.55)).add(shape.along(chop, at, 3.1, null, climb).a.mul(0.35)).toVar();
   const seam = smoothstep(0.09, 0, clumps.add(tufts.mul(0.35)).abs()).mul(resting).mul(smoothstep(0.1, 0.3, flow.y));
@@ -185,7 +191,9 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
   material.opacityNode = film;
   material.normalNode = transformNormalToView(normal);
 
-  const drift = vec3(flow.z, 0, flow.w).mul(passed).mul(smoothstep(0.05, 0.3, wild));
+  // The smoothing over pictures follows this speed: on the front it is that of the wave and not of the water it runs through.
+  const onFront = smoothstep(0.08, 0.4, length(jump.zw)).mul(smoothstep(0.5, 1.5, tall));
+  const drift = mix(vec3(flow.z, 0, flow.w), vec3(frontPace.x, 0, frontPace.y), onFront).mul(passed).mul(smoothstep(0.05, 0.3, wild));
   const clipNow = view.mul(vec4(p, 1));
   const clipBefore = viewBefore.mul(vec4(p.sub(drift), 1));
   material.mrtNode = mrt({ velocity: clipNow.xy.div(clipNow.w).sub(clipBefore.xy.div(clipBefore.w)) });

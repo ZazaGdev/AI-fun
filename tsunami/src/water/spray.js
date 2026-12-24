@@ -243,7 +243,7 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
   picture.addSpray(mesh);
 
   return {
-    attributes: { places, motions },
+    mesh, attributes: { places, motions },
     blast(at, spread, [u, w]) {
       going.push({ left: BLAST_SECONDS, values: [[...at, spread[0]], [u, w, spread[2], spread[1]]] });
       if (going.length > BLASTS) going.shift();

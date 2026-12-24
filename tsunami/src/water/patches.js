@@ -4,8 +4,9 @@ import { attribute, cameraPosition, fract, float, max, abs, smoothstep } from 't
 export const CELLS = 64;
 const FINEST = 8;
 const COARSEST = 16384;
-const SPLIT = 2;
-const MOST = 900;
+// Cells of a metre and more were too coarse for the lip of a wave 50 m away, which then flickered.
+const SPLIT = 4;
+const MOST = 1600;
 
 export function createPatches() {
   const geometry = new InstancedBufferGeometry();

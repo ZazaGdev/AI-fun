@@ -1,7 +1,10 @@
 import { ClampToEdgeWrapping, HalfFloatType, LinearFilter, RGBAFormat, StorageTexture } from 'three/webgpu';
 import { Fn, If, float, globalId, int, ivec2, length, max, min, mix, select, smoothstep, texture, textureLoad, textureStore, uvec2, vec2, vec4 } from 'three/tsl';
+import { bayAt, inBay } from './shape.js';
 
 export const NOTHING = -20;
+const SOFT = 2.2;
+export const SOFT_REACH = Math.ceil(SOFT * 2.2);
 const WIDEN = 6;
 const BLUR = 6;
 export const STAND_UP = 0.45;
@@ -90,6 +93,29 @@ export function createDrawn({ solver, cell, fields, solid, flow, flowNext }) {
     textureStore(to, uvec2(globalId.xy), me).toWriteOnly();
   })().compute(whole, [8, 8]);
 
+  // The solver keeps the front one or two cells wide, and it passes a cell in less than two steps, so drawn as it is its height pulses.
+  const soften = (from, to, [ax, az]) => Fn(() => {
+    const [i, j] = [int(globalId.x), int(globalId.y)];
+    const me = textureLoad(from, ivec2(i, j)).toVar();
+    const x = float(i).add(0.5).mul(dx).add(x0);
+    If(me.x.greaterThan(NOTHING + 1).and(inBay(x)), () => {
+      const sum = vec4(0).toVar();
+      const weight = float(0).toVar();
+      const front = float(0).toVar();
+      for (let k = -SOFT_REACH; k <= SOFT_REACH; k++) {
+        const share = Math.exp(-(k * k) / (2 * SOFT * SOFT));
+        const place = ivec2(i.add(k * ax).clamp(0, nx - 1), j.add(k * az).clamp(0, nz - 1));
+        const near = textureLoad(from, place).toVar();
+        const counts = select(near.x.greaterThan(NOTHING + 1), share, 0);
+        sum.addAssign(near.mul(counts));
+        weight.addAssign(counts);
+        front.assign(max(front, textureLoad(fields, place).w.mul(Math.min(1, share * 1.6))));
+      }
+      me.assign(mix(me, sum.div(weight.max(0.01)), smoothstep(0.03, 0.35, front).mul(bayAt(x))));
+    });
+    textureStore(to, uvec2(globalId.xy), me).toWriteOnly();
+  })().compute(whole, [8, 8]);
+
   const findJump = Fn(() => {
     const i = int(globalId.x).mul(2);
     const j = int(globalId.y).mul(2);
@@ -135,5 +161,5 @@ export function createDrawn({ solver, cell, fields, solid, flow, flowNext }) {
 
   const widening = [];
   for (let k = 0; k < WIDEN; k += 2) widening.push(widen(flow, flowNext), widen(flowNext, flow));
-  return { jump, broad, passes: [gather, blur(broad, broadNext, [1, 0]), blur(broadNext, broad, [0, 1]), showFlow, ...widening, findJump, smoothJump] };
+  return { jump, broad, passes: [gather, blur(broad, broadNext, [1, 0]), blur(broadNext, broad, [0, 1]), showFlow, ...widening, soften(flow, flowNext, [1, 0]), soften(flowNext, flow, [0, 1]), findJump, smoothJump] };
 }

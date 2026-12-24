@@ -1,5 +1,6 @@
 import { withPage } from './chrome.mjs';
 import { checkEvent, checkPause } from './checks/event.mjs';
+import { checkFlicker } from './checks/flicker.mjs';
 import { checkPace } from './checks/pace.mjs';
 import { failed, percent, report } from './checks/report.mjs';
 import { checkSpeed } from './checks/speed.mjs';
@@ -58,7 +59,7 @@ async function checkFall() {
 }
 
 const parts = {
-  solver: checkSolver, fall: checkFall, pause: checkPause, event: checkEvent,
+  solver: checkSolver, fall: checkFall, pause: checkPause, event: checkEvent, flicker: checkFlicker,
   start: () => checkStart(folder),
   pace: () => checkPace(words.find((w) => w.startsWith('--pace='))?.slice(7).split(',') ?? ['street']),
   speed: () => checkSpeed(words.find((w) => w.startsWith('--speed='))?.slice(8).split(',') ?? ['beach', 'street', 'above']),
@@ -66,11 +67,11 @@ const parts = {
 const asked = words.filter((w) => w.startsWith('--') && w !== '--').map((w) => w.slice(2).split('=')[0]);
 const unknown = asked.filter((name) => !parts[name]);
 if (unknown.length) {
-  console.error(`There is no part called ${unknown.join(', ')}: use ${Object.keys(parts).map((name) => `--${name}`).join(', ')}, or nothing for solver, fall, pause and event.`);
+  console.error(`There is no part called ${unknown.join(', ')}: use ${Object.keys(parts).map((name) => `--${name}`).join(', ')}, or nothing for solver, fall, pause, event and flicker.`);
   process.exit(2);
 }
 try {
-  for (const name of asked.length ? asked : ['solver', 'fall', 'pause', 'event']) await parts[name]();
+  for (const name of asked.length ? asked : ['solver', 'fall', 'pause', 'event', 'flicker']) await parts[name]();
 } catch (error) {
   console.error(`not run to the end: ${error.message}`);
   process.exit(1);

@@ -34,8 +34,8 @@ takes 10 to 18 seconds, then the event starts by itself.
 ## Checks
 
     npm test                      the parts that need no browser
-    npm run check                 water, damage, pause and restart on the graphics card, in headless Chrome
-    npm run check -- --event      one part alone: --solver, --fall, --pause, --event, --start, --pace or --speed
+    npm run check                 water, damage, pause, restart and a wave that does not flicker, on the graphics card in headless Chrome
+    npm run check -- --event      one part alone: --solver, --fall, --pause, --event, --flicker, --start, --pace or --speed
     npm run check -- --pace       plays all 210 s at 60 pictures a second and fails if it lags real time by over 5 %
     npm run check -- --speed=street
     npm run look -- <folder>      stills at fixed times and places, --only=flood,above for some of them

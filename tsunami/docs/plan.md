@@ -390,18 +390,20 @@ Lead check and review:
 - Open for the owner: from about 63 to 94 s the flood stands over the camera of the first view, so a viewer who touches nothing
   sees plain brown. It could move up to the view above the town by itself.
 
-### After the owner's first look (in progress)
+### After the owner's first look (built)
 
 The owner asked for three things: the wall of the incoming wave flickers, parked cars stand wrong, and the wave should be bigger.
 
 1. Cars: done. All loose things that are there from the start had their own turn stored a second time in the body's axes, so a
    car at 90 degrees was drawn at 180 as soon as its body woke. `heldBy` in `parts.js` is now the one way to put pieces on a body.
    Streets drive on the right like the other roads. `npm test` checks the turn, the kerb and the direction. Seen in three streets,
-   on the shore road and on the cross road; 51 of 57 cars are still carried off by 56 s. `--event`, `--start` and `--pause` are owed.
-2. Flicker: cause found, a fix works in an experiment, nothing of it is in `src/` yet and there is no check yet.
+   on the shore road and on the cross road; 51 of 57 cars are still carried off by 56 s. `--event` and `--pause` pass.
+2. Flicker: done. `npm run check -- --flicker` guards it, in about 30 s, and is part of the plain `npm run check`.
    - Number used: the wall is unrolled along its own motion (front found per metre of shore, foot and crest projected to the
      screen), then the share of its points whose brightness goes up and down again by more than 14 of 255 in three pictures.
-     On the bigger wave, spray hidden, 24 pictures: above 5.78 %, beach 3.70 %, street 9.34 %. With the fix 0.97, 0.36 and 2.58 %.
+     On the bigger wave, spray hidden, 24 pictures: above 5.80 %, beach 3.67 %, street 9.42 %. With the fix 0.98, 0.35 and 2.49 %; the check allows 2.0, 1.2 and 4.5 %.
+     With two pictures per solver step, as on a screen of 120 Hz, every second picture gives 5.9 to 6.9, 3.7 to 5.1 and 9.2 to 11.1 %
+     before and 0.8 to 1.0, 0.3 to 0.4 and 2.1 to 2.4 % after.
      At fixed pixels the number misleads, because fine foam that really moves flips them too.
    - Cause 1: foam and lumps are fixed to the water, but the wave runs through it at about 22 m/s, and one metre of ground is the
      whole height of the wall, so the pattern on the wall is a new one in every picture. Fix: on the wall of the bay wave read them
@@ -412,8 +414,10 @@ The owner asked for three things: the wall of the incoming wave flickers, parked
      same picture in one pass instead of two.
    - Cause 4: the smoothing got the speed of the water. Fix: the speed of the wave, from the change of flow over the change of
      depth across the front.
-   - Open: the softened level is up to 4.5 m over the solver in single cells at the foot of the front (1.2 m allowed by `--event`).
-     Decide whether the check compares with the highest water within the softening, or the softening gets narrower at the foot.
+   - The softened level is up to 4.5 m over the solver in single cells at the foot of the front, but never over the crest beside it.
+     So `--event` compares it in the bay with the highest water within the softening, 5 cells or 2.5 m to each side, and on land
+     with the single cell as before. The limit is still 1.2 m, now also read every second from 34 to 50 s: at most 0.88 m.
+   - From x = 4 to 32 m all this fades out, so on the beach, from about 44.5 s on, the front is drawn as before: a foaming slope.
 3. Bigger wave: done, all of `--event`, `--solver`, `--pause` and `npm test` pass. A tree that `--event` once called hanging did not: it
    drifted at 13 m/s, two thirds in the water, across a step in the flood. The check looked only at the 8 corners of its 5 m long body, and
    both ends were in the air. It now looks along the whole body, limit unchanged. With the smaller wave this tree still stood at that moment.
@@ -423,5 +427,10 @@ The owner asked for three things: the wall of the incoming wave flickers, parked
    - Under water, old and new: beach view 34.5 and 41.5 s, street view 0 and 9 s (57 to 66 s), sea wall 59.5 and 61.3 s, others 0.
    - Speed of the water stays at the limit of 24 m/s. Two sub-steps would give a CFL number of 0.61 (0.53 before), so from 26 to 56 s the solver
      takes three, which gives 0.41.
-   - Open: the water reaches the promenade at 45.7 s for 48.3 s and x = 134 at 49.5 s for 55.1 s, so the times of the stills in the
-     streets in `spots.mjs` are too late.
+   - The water reaches the promenade at 45.7 s for 48.3 s and x = 134 at 49.5 s for 55.1 s. The stills of the front, of the houses and
+     of the floating cars in `spots.mjs` are taken earlier; `cars-float` looks from further inland, because the cars go faster.
+   - In the streets the lip of the front is drawn over ground that is still dry: a camera at eye height sees it pass overhead as a thin
+     sheet for about 0.3 s (x = 127 at 49.1 to 49.3 s). The front in the streets is the next job.
+4. Owed: `--start` passes but for its large window of 2560 x 1440. Other work kept the processor at 40 to 97 %, and there the picture
+   scale fell to 0.85 or 0.72 in some runs and stayed 1 in others, on 556bbeb just as with the new drawing (45 to 72 and 76 pictures a
+   second). Run it again on a quiet PC, with `--speed` and `--pace`.

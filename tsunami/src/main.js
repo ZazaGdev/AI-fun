@@ -176,7 +176,7 @@ async function start() {
   };
 
   window.__tsunami = {
-    ready: true, renderer, scene, camera, sim, city, buildings, damage, rubbish, runTo, restart, loaded: performance.now(),
+    ready: true, renderer, scene, camera, sim, city, buildings, damage, rubbish, spray: spray.mesh, runTo, restart, loaded: performance.now(),
     get time() { return clock.time; },
     pause: clock.pause, play: clock.play,
     view: flight.view,

@@ -7,6 +7,12 @@ const SIZE = [GRID.nx, GRID.nz];
 const [FROM, SPAN] = [-60, 512];
 export const CHOP_TILE = 23;
 const CHOP_FINE = 7.3;
+const CLIMB = 2;
+export const BAY_END = 32;
+
+// Ends on the beach, because on land houses break the front up and its wall is only a slope of foam.
+export const bayAt = (x) => smoothstep(BAY_END, 4, x);
+export const inBay = (x) => x.lessThan(BAY_END);
 
 function scriptTexture() {
   const count = 2048;
@@ -71,7 +77,8 @@ export function createShape({ dress, chop, sea }) {
   const evened = sqrt(phase.mul(phase).add(float(1).sub(phase).pow(2))).reciprocal();
   const along = (source, at, tile, lod = null, shift = vec2(0)) => {
     const read = (q) => (lod ? texture(source, q.add(shift).div(tile), lod) : texture(source, q.add(shift).div(tile)));
-    return mix(read(at.b), read(at.a), at.share ?? phase);
+    const flowing = mix(read(at.b), read(at.a), at.share ?? phase);
+    return at.wall ? mix(flowing, read(at.wall.place), at.wall.share) : flowing;
   };
   // Where the flow has pulled a pattern out to more than about 2 to 1 it looks like combed hair, so there it gives way.
   const unstretched = (xz) => {
@@ -89,6 +96,23 @@ export function createShape({ dress, chop, sea }) {
     const second = trust(alongX.zw, alongZ.zw).add(0.02).mul(float(1).sub(phase)).toVar();
     const sum = first.add(second);
     return { a: at.a, b: at.b, share: first.div(sum).toVar(), trust: sum.mul(1.6).saturate().toVar() };
+  };
+
+  // The front runs through the water at about 22 m/s and is as steep as a wall, so a pattern that lies on the water is a new one
+  // there in every picture and flickers. On the wall it is laid along the shore and up the height, and rises slowly.
+  const wallOf = (xz, level, jump) => {
+    const tall = max(0, jump.y.sub(jump.x));
+    const part = level.sub(jump.x).div(max(tall, 0.25)).saturate();
+    const steep = smoothstep(0.08, 0.4, length(jump.zw)).mul(smoothstep(0.5, 1.5, tall));
+    const onFace = smoothstep(0.015, 0.12, part).mul(smoothstep(1.02, 0.86, part));
+    return { place: vec2(xz.y, level.sub(now.mul(CLIMB))).toVar(), share: steep.mul(onFace).mul(bayAt(xz.x)).toVar() };
+  };
+  const paceOf = (xz) => {
+    const jump = texture(dress.jump, gridUv(xz), 0).toVar();
+    const heading = jump.zw.div(max(length(jump.zw), 0.02)).toVar();
+    const [behind, ahead] = [-2, 2].map((metres) => texture(dress.flow, gridUv(xz.add(heading.mul(metres))), 0).toVar());
+    const drop = behind.x.sub(max(ahead.x, jump.x)).max(0.4);
+    return heading.mul(behind.y.mul(dot(behind.zw, heading)).sub(ahead.y.mul(dot(ahead.zw, heading))).div(drop).clamp(0, 30));
   };
 
   const calmOf = (depth, fields) => smoothstep(0.1, 2.4, depth).mul(float(1).sub(fields.z).max(0)).mul(float(1).sub(fields.y.mul(0.8)));
@@ -123,22 +147,23 @@ export function createShape({ dress, chop, sea }) {
     const part = flow.x.sub(jump.x).div(max(tall, 0.25)).saturate().toVar();
     const uneven = unevenAt(xz).mul(float(1).sub(land)).toVar();
     const broken = brokenAt(xz).toVar();
-    const power = min(tall, mix(9, 1.7, land)).mul(smoothstep(0.08, 0.7, amount)).mul(uneven.mul(0.35).add(1)).toVar();
-    const climb = vec2(0.31, 0.83).mul(flow.x);
+    const power = min(tall, mix(12, 1.7, land)).mul(smoothstep(0.08, 0.7, amount)).mul(uneven.mul(0.35).add(1)).toVar();
+    const climb = vec2(0.31, 0.83).mul(flow.x).mul(land);
+    const held = { ...at, wall: wallOf(xz, flow.x, jump) };
     // Turned upside down, because its sharp ridges then become the creases between round heaps of foam.
-    const big = along(chop, at, 21, lod(21, 1024).max(4), climb).r.negate().toVar();
-    const mid = along(chop, at, 7.7, lod(7.7, 1024).max(3.5), climb).a.negate().toVar();
-    const small = along(chop, at, 2.9, lod(2.9, 1024).max(3), climb).r.negate().toVar();
+    const big = along(chop, held, 21, lod(21, 1024).max(4), climb).r.negate().toVar();
+    const mid = along(chop, held, 7.7, lod(7.7, 1024).max(3.5), climb).a.negate().toVar();
+    const small = along(chop, held, 2.9, lod(2.9, 1024).max(3), climb).r.negate().toVar();
     const crest = smoothstep(0.2, 0.95, part);
     const off = smoothstep(0.02, 0.35, part);
     const lumps = big.mul(0.3).add(mid.mul(0.2)).add(small.mul(0.08)).mul(off).mul(mix(broken.mul(0.9).add(0.1), 0.7, land));
-    const push = power.mul(crest.mul(big.mul(0.35).mul(broken).add(0.62)).add(lumps)).min(mix(4.5, 1.5, land));
+    const push = power.mul(crest.mul(big.mul(0.35).mul(broken).add(0.62)).add(lumps)).min(mix(6, 1.5, land));
     const lift = power.min(3).mul(crest.mul(0.07).add(lumps.mul(0.5))).add(uneven.mul(0.5).mul(crest).mul(smoothstep(1, 3, power)));
     return vec3(xz.x.add(heading.x.mul(push)), eta.add(tanh(extra.add(lift).div(RISE)).mul(RISE)), xz.y.add(heading.y.mul(push)));
   };
 
   return {
-    now, level, carried, unstretched, along, surface, calmOf, roughOf, beyond,
+    now, level, carried, unstretched, wallOf, paceOf, along, surface, calmOf, roughOf, beyond,
     update: (time) => { now.value = time; },
   };
 }
