@@ -716,3 +716,24 @@ State of the second round:
   9. Tide marks, open ground floors, leaning palms and wreckage yes. The lower town still stands under shallow brown water at 210 s.
   10. The bay wave, the front in a street, the shore after the drain and the flooded streets could pass at half size. What gives the
       others away: clean car paint in the front, plain walls, and the soft middle of the wall from 2 to 5 m.
+
+### No walls of water (#5453, built)
+
+- Seen by the owner on 2026-12-25: along the shore the water stood as a smooth step metres high, higher on the side of the town.
+- Cause: the simulation and not the drawing. The wave that the houses throw back runs out to sea against the water still coming in.
+  Shallow water equations give such a step no width, real water tumbles over about five of its depths. At 59 s drawn steps of over
+  1.5 m in 4 m covered 4787 m2, in the simulation 5230 m2. Most of that water ran up the step, so no foam was made either.
+- `src/water/roller.js` (new): at every step, on a 1 m grid, momentum is mixed where water is pressed together, over 1.3 depths. No water
+  is made or lost. Not in the wave that comes in through the bay, and not where a cell became wet less than 0.15 to 0.6 s ago, because
+  the front in the streets is meant to be steep.
+- What tumbles is told to `dress.js`, `flood.js` and `surface.js` (foam), `shape.js` (lumps) and `spray.js` (drops). The foam there rises only
+  to a share of its own that differs from place to place, because with one share for all it was one white sheet like snow.
+- `spray.js`: a dying crest in the brown bay throws mist only where it foams. Mist hung there as a white ball over smooth water.
+- Heaps against the house fronts at the hit are lower: at 49 s a fall of over 5 m within 8 m on 507 m2, it was 1638 m2. The highest water at
+  a front is still 9 to 12 m over the street for a second or two. That is the run-up of a wave this fast and stays.
+- New check in `--event`, "no wall of water": from 55 s on, drawn water that rises over 2.5 m in 4 m over open ground, away from houses.
+  At most 242 m2 now (55 s; 8 m2 at 65 s, none from 80 s on), 2208 m2 on b8f5ac0, 400 allowed. Run on b8f5ac0 the check fails.
+- `--event`, "nothing hangs in the air", now looks along the middle of beams too. A beam of 19 m lay over a crest with both ends out, and
+  the check knew only its ends.
+- What stays a compromise: the simulation knows one height for each place, so the thrown-back wave cannot curl over. It is a foaming
+  slope and not a breaker. The tumbling is a rule for how momentum spreads and not a simulation of the eddies in it.

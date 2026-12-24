@@ -194,7 +194,7 @@ export function createSolver(renderer, { nx, nz, dx, x0 = 0, z0 = 0, start, sea 
   const allDry = held ? [Fn(() => { wetFor.element(instanceIndex).assign(0); })().compute(cells)] : [];
 
   return {
-    nx, nz, dx, x0, z0, state, attributes,
+    nx, nz, dx, x0, z0, state, wetFor, attributes,
     step(time) {
       const substeps = substepsAt(time);
       dt.value = STEP / substeps;

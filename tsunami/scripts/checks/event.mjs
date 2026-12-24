@@ -102,6 +102,9 @@ export async function checkEvent() {
     report('no water standing up at walls', stand.stand <= 1.2, `at most ${stand.stand.toFixed(2)} m over the water around it, at ${stand.standAt?.join(', ')} after ${stand.time} s (1.2 allowed; if more, lower STAND_UP in drawn.js)`);
     const step = most(drawn, (d) => d.line);
     report('no line over the sea wall', step.line <= 0.45, `one metre further in over the edge of the promenade the drawn water stands at most ${step.line.toFixed(2)} m higher, mean along the shore after ${step.time} s (0.45 allowed; it was a straight line across the flood at 0.6 to 0.9 m; if more, look at bank in drawn.js)`);
+    const walled = most(drawn.filter((d) => d.time >= 55), (d) => d.walls.area);
+    console.log(`  water steeper than 2.5 m in 4 m, away from houses: ${drawn.filter((d) => d.time >= 50 && d.time <= 100).map((d) => `${d.time} s ${d.walls.area.toFixed(0)} m2`).join(', ')}`);
+    report('no wall of water', walled.walls.area <= 400, `at most ${walled.walls.area.toFixed(0)} m2 of drawn water rise over 2.5 m in 4 m over open ground, after ${walled.time} s, the highest ${walled.walls.high.toFixed(1)} m at ${walled.walls.wallAt?.join(', ') ?? 'no place'} (400 allowed from 55 s on; it was over 1000 when the wave thrown back by the houses stood there as a smooth wall; if more, look at REACH and share in src/water/roller.js)`);
     const marked = most(marks, (m) => m.over / Math.max(1, m.seen));
     report('no stairs in the wet mark', marks.every((m) => m.seen > 2000) && marked.over / marked.seen <= 0.005, `${percent(marked.over / marked.seen)} of ${marked.seen} places along the walls have a step over 0.15 m in 0.1 m after ${marked.time} s (0.5 % allowed), the largest ${marked.step.toFixed(2)} m at ${marked.at?.map((v) => v.toFixed(1)).join(', ')}; if more, look at UNEVEN in dress.js and highestAt in weather.js`);
     const { strain, cars, eye, curl, hut } = result;

@@ -36,7 +36,9 @@ export function createHangCheck({ scene, damage, sim }) {
     for (const b of damage.bodies.list) {
       if (b.retired) continue;
       const drawn = shapes.get(b.id)?.map((v) => spun(b.parts[0].turn, v).map((c, k) => c + b.parts[0].by[k]));
-      const points = drawn ?? filled(b.size);
+      // Along its middle too, because a beam is drawn with corners at its ends alone and both stand in the air when it lies over a crest.
+      const isBeam = b.size.filter((n) => n < 0.5).length === 2;
+      const points = drawn && !isBeam ? drawn : [...(drawn ?? []), ...filled(b.size)];
       const name = `${b.kind} ${b.id} at ${b.at.map((n) => n.toFixed(1))}`;
       const away = drawn ? drawn.filter((v) => v.some((c, k) => Math.abs(c) > b.size[k] * 0.75 + OUTSIDE)).length / drawn.length : 0;
       if (away > 0.2) out.push({ id: b.id, text: `${name}: ${Math.round(away * 100)} % of its shape lies outside its body` });

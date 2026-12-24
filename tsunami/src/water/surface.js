@@ -85,7 +85,8 @@ export function createWaterSurface({ shape, dress, chop, foam, sea, sky, environ
     const lying = shape.unstretched(here.sub(jump.zw.mul(rolling.mul(2.5))), mix(here, p.xz, inTown));
     const at = { a: tracked(lying.a), b: tracked(lying.b), share: lying.share, wall, trust: mix(lying.trust, 1, wall.share).toVar() };
     const spot = tracked(here);
-    const shared = { jump, skin, shape, chop, foam, sea, at, wall, flow, fields, speed, away, part, base, touching };
+    const tumbles = texture(dress.tumbling, uv, 0).x.toVar();
+    const shared = { jump, tumbles, skin, shape, chop, foam, sea, at, wall, flow, fields, speed, away, part, base, touching };
     const parts = [0, 1, 2, 3].map(() => vec4(0).toVar());
     // By the mud before the beach, because by the place alone the brown water there stayed light and matt like sand. Deep or full of
     // mud, because the calm bay has muddy patches too, and not where a wave breaks, because the wave of the bay has a look of its own.

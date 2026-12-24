@@ -75,6 +75,35 @@ export function createDrawnCheck(renderer, { shape, sim }) {
     return count > 100 ? sum / count : 0;
   };
 
+  // Only over level ground away from houses, because water that falls over the sea wall or runs up a front may be this steep.
+  const wallsOf = (data) => {
+    const [half, clear] = [2 / dx, 6 / dx];
+    const [i0, i1, j0, j1] = [(-100 - x0) / dx, (160 - x0) / dx, (-200 - z0) / dx, (200 - z0) / dx].map(Math.round);
+    const open = (i, j) => {
+      let [low, high] = [Infinity, -Infinity];
+      for (let b = j - clear; b <= j + clear; b++) {
+        for (let a = i - clear; a <= i + clear; a++) {
+          const q = (b * nx + a) * 4;
+          if (data[q + 1] < 0.3) return false;
+          const ground = data[q + 2] - data[q + 1];
+          [low, high] = [Math.min(low, ground), Math.max(high, ground)];
+        }
+      }
+      return high - low < 1.2;
+    };
+    const walls = { area: 0, high: 0, wallAt: null };
+    for (let j = j0; j < j1; j++) {
+      for (let i = i0; i < i1; i++) {
+        const drawnAt = (a, b) => data[((j + b) * nx + i + a) * 4];
+        const step = Math.hypot(drawnAt(half, 0) - drawnAt(-half, 0), drawnAt(0, half) - drawnAt(0, -half));
+        if (step < 2.5 || !open(i, j)) continue;
+        walls.area += dx * dx;
+        if (step > walls.high) Object.assign(walls, { high: step, wallAt: [x0 + (i + 0.5) * dx, z0 + (j + 0.5) * dx] });
+      }
+    }
+    return walls;
+  };
+
   const check = async () => {
     renderer.compute(read);
     const data = new Float32Array(await renderer.getArrayBufferAsync(attribute));
@@ -89,7 +118,7 @@ export function createDrawnCheck(renderer, { shape, sim }) {
       }
       if (mean < 999 && drawn - mean > worst.stand) Object.assign(worst, { stand: drawn - mean, standAt: at(), standIn: { drawn, depth, level, mean } });
     }
-    return { ...worst, line: lineAtWall(data) };
+    return { ...worst, line: lineAtWall(data), walls: wallsOf(data) };
   };
   return Object.assign(check, { frontIn });
 }

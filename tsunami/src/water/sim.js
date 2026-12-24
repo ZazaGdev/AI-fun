@@ -7,6 +7,7 @@ import { asphaltMask } from '../materials/ground-material.js';
 import { createDress } from './dress.js';
 import { createCopies } from './copies.js';
 import { createFalls } from './fall.js';
+import { createRoller } from './roller.js';
 import { SUBSTEPS, createSolver } from './solver.js';
 
 const SEA_ROUGH = 0.022;
@@ -34,7 +35,8 @@ export function createSim(renderer, buildings, stir) {
       return select(hall.greaterThan(0.1).and(hall.lessThan(0.5)), HALL_ROUGH, outside);
     },
   });
-  const dress = createDress(renderer, solver, solidAt, stir);
+  const roller = createRoller(renderer, { solver });
+  const dress = createDress(renderer, solver, solidAt, stir, roller.tumbling);
   const falls = createFalls(renderer, { solver, buildings, ground, solid, solidAt });
   const device = renderer.backend.device;
   const settled = () => device.queue.onSubmittedWorkDone();
@@ -52,6 +54,7 @@ export function createSim(renderer, buildings, stir) {
   function step(time, number) {
     falls.step();
     solver.step(time);
+    roller.step();
     dress.step(time + STEP);
     copies.after(number);
   }
@@ -60,6 +63,7 @@ export function createSim(renderer, buildings, stir) {
     copies.restart();
     falls.restart();
     solver.restart();
+    roller.restart();
     dress.restart();
     dress.show();
     dress.thinOut();

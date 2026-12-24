@@ -179,6 +179,10 @@ export function createShape({ dress, chop, sea }) {
     const extra = flowing(chop, at, CHOP_TILE, lod(CHOP_TILE, 1024).max(land.mul(5))).r.mul(evened).mul(rough).toVar();
     extra.addAssign(flowing(chop, at, CHOP_FINE, lod(CHOP_FINE, 1024).max(land.mul(4.5))).a.mul(evened).mul(rough).mul(0.3));
 
+    const tumbles = texture(dress.tumbling, uv, 0).x.mul(smoothstep(0.3, 2.5, flow.y)).toVar();
+    // Blurred and long, because small sharp lumps of brown water are read as gravel.
+    extra.addAssign(flowing(chop, at, 26, lod(26, 1024).max(4.6)).r.mul(1.1).add(flowing(chop, at, 9.7, lod(9.7, 1024).max(4.6)).a.mul(0.6)).mul(evened).mul(tumbles));
+
     const jump = texture(dress.jump, uv, 0).toVar();
     const amount = min(1, length(jump.zw)).toVar();
     const heading = jump.zw.div(max(amount, 0.02));

@@ -10,7 +10,7 @@ const AIRY = vec3(0.108, 0.086, 0.059);
  * Brown water in and before the town. It is drawn as what it is, water: mud darkens and colours what comes from below, and the
  * surface over it mirrors the sky like any other. Must run inside an Fn.
  */
-export function floodLook({ shape, chop, foam, sea, at, wall, skin, flow, fields, speed, away, part, rolling, base, jump, touching }) {
+export function floodLook({ shape, chop, foam, sea, at, wall, skin, flow, fields, speed, away, part, rolling, base, jump, tumbles, touching }) {
   const along = smoothstep(0.3, 0.7, flow.z.mul(flow.z).div(flow.z.mul(flow.z).add(flow.w.mul(flow.w)).add(0.02))).toVar();
   // By the drawn slope and not by the front alone, because a pattern seen from above that lies on anything steep is pulled into hairs.
   const standing = smoothstep(mix(0.88, 0.97, rolling), mix(0.66, 0.86, rolling), base.y).toVar();
@@ -69,7 +69,8 @@ export function floodLook({ shape, chop, foam, sea, at, wall, skin, flow, fields
   const crest = smoothstep(0.6, 0.92, high).mul(flat.mul(-0.4).add(1));
   const foot = smoothstep(0.24, 0.06, part.add(heaped.mul(0.2)).add(noise.r.mul(0.08)));
   const front = max(max(crest.mul(0.82), foot.mul(0.7)), smoothstep(-0.27, 0.48, spots).mul(0.62));
-  const lain = smoothstep(0.12, 0.85, fields.x.mul(spots.mul(0.5).add(0.9)));
+  // Also where it breaks at this moment, because foam that is only made there appears far up the slope, behind a dark smooth foot.
+  const lain = smoothstep(0.12, 0.85, max(fields.x, tumbles.mul(spots.mul(0.5).add(0.62))).mul(spots.mul(0.5).add(0.9)));
   const amount = max(mix(lain.mul(0.86), front, rolling), touching.mul(spots.mul(0.3).add(0.5))).saturate().toVar();
   const web = mix(spots.mul(0.25).add(0.44), streaks.x.mul(0.62).add(fine.x.mul(0.38)).sub(0.42).mul(evened).mul(1.25).add(0.44), max(at.trust, standing)).toVar();
   // Blurred there, because on water piled up at a house the bare net of the foam is read as veins.

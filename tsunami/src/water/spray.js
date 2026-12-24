@@ -22,7 +22,7 @@ const BLASTS = 8;
 const BLAST_SECONDS = 1.1;
 
 export function createSpray(renderer, { sim, sky, environment, picture, chop }) {
-  const { jump, fields, flow } = sim.dress;
+  const { jump, fields, flow, tumbling } = sim.dress;
   const { state } = sim.solver;
   const blasts = [0, 1, 2].map(() => uniformArray(Array.from({ length: BLASTS }, () => new Vector4()), 'vec4'));
   const blowing = uniform(0, 'uint');
@@ -51,11 +51,22 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
     const fast = length(moving.zw).greaterThan(3.5).and(moving.y.greaterThan(0.25)).and(wild.z.greaterThan(0.4));
     const part = level.sub(here.x).div(max(tall, 0.2));
     const chance = hash(uint(j.mul(nx).add(i)).add(step.mul(7919)));
-    If(amount.greaterThan(0.3).and(tall.greaterThan(0.45)).and(part.greaterThan(0.55)).and(part.lessThan(1.01)).and(fast).and(chance.lessThan(tall.mul(mix(0.12, 0.4, landAt(x))).mul(brokenAt(vec2(x, z)).mul(0.8).add(0.2)))), () => {
+    // Off brown water in the bay only where it foams, because the wave thrown back ends smooth there and mist hung over it as a white ball.
+    const foams = mix(1, smoothstep(0.25, 0.5, wild.x), smoothstep(0.5, 0.9, wild.y));
+    const often = mix(foams.mul(0.12), 0.4, landAt(x));
+    If(amount.greaterThan(0.3).and(tall.greaterThan(0.45)).and(part.greaterThan(0.55)).and(part.lessThan(1.01)).and(fast).and(chance.lessThan(tall.mul(often).mul(brokenAt(vec2(x, z)).mul(0.8).add(0.2)))), () => {
       const k = atomicAdd(found.element(0), uint(1));
       If(k.lessThan(uint(SOURCES)), () => {
         source.element(k.mul(2)).assign(vec4(x, level, z, tall));
         source.element(k.mul(2).add(1)).assign(vec4(here.zw.div(amount), wild.y, amount));
+      });
+    });
+    const tumbles = textureLoad(tumbling, ivec2(i, j)).toVar();
+    If(tumbles.x.greaterThan(0.3).and(moving.y.greaterThan(0.8)).and(chance.lessThan(tumbles.x.mul(tumbles.w).mul(0.12))), () => {
+      const k = atomicAdd(found.element(0), uint(1));
+      If(k.lessThan(uint(SOURCES)), () => {
+        source.element(k.mul(2)).assign(vec4(x, level, z, tumbles.w.mul(5).clamp(0.6, 2.4)));
+        source.element(k.mul(2).add(1)).assign(vec4(tumbles.yz, wild.y, -1));
       });
     });
     const heading = moving.zw.div(max(length(moving.zw), 0.01)).toVar();
@@ -197,7 +208,8 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
         const burst = random(7).mul(0.65).add(0.7);
         // In the streets the front runs faster than drops fly off a wave of its height, and would swallow them as they leave it.
         const carried = length(texture(flow, gridUv(a.xz), 0).zw).mul(random(7).mul(0.3).add(1)).add(0.5);
-        const pace = mix(run.mul(burst), carried, landAt(a.x)).toVar();
+        // Where water tumbles against the current, drops go up and fall back, and nothing carries them down the step.
+        const pace = select(b.w.lessThan(0), burst, mix(run.mul(burst), carried, landAt(a.x))).toVar();
         const wild = random(8).sub(0.5).mul(3.2);
         const inTown = random(12).lessThan(landAt(a.x)).toVar();
         const atFoot = inTown.and(random(22).lessThan(0.4)).toVar();
