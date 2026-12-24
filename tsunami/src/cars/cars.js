@@ -10,10 +10,15 @@ export const PAINTS = [[0.55, 0.55, 0.53], [0.27, 0.28, 0.29], [0.02, 0.021, 0.0
 export function parkedCars(buildings, seed = 5) {
   const random = randomFrom(seed);
   const out = [];
+  // By colour and not by number, because two of the greys and both whites cannot be told apart from ten metres off.
+  const unlike = (a, b) => PAINTS[a].reduce((sum, v, k) => sum + Math.abs(Math.sqrt(v) - Math.sqrt(PAINTS[b][k])), 0) > 0.35;
   const put = (x, z, yaw, room) => {
     const names = ['hatchback', 'hatchback', 'saloon', 'saloon', 'hatchback', 'van', 'pickup'].filter((name) => BODIES[name].long < room - 0.5);
     const body = names[Math.floor(random() * names.length)];
-    out.push({ body, x: x + (random() - 0.5) * 0.1, z: z + (random() - 0.5) * 0.1, yaw: yaw + (random() - 0.5) * 0.05, paint: Math.floor(random() * PAINTS.length), plate: out.length });
+    const near = out.filter((car) => Math.hypot(car.x - x, car.z - z) < 26).slice(-4);
+    let paint = Math.floor(random() * PAINTS.length);
+    for (let k = 0; k < PAINTS.length && near.some((car) => !unlike(car.paint, paint)); k++) paint = (paint + 3) % PAINTS.length;
+    out.push({ body, x: x + (random() - 0.5) * 0.1, z: z + (random() - 0.5) * 0.1, yaw: yaw + (random() - 0.5) * 0.05, paint, plate: out.length });
   };
   for (const z0 of [-120, -60, 0, 60, 120]) {
     for (const side of [-1, 1]) for (let x = 88; x < 128; x += 5.6) if (random() < 0.37) put(x, z0 + side * (STREET_HALF - 1.02), side > 0 ? Math.PI / 2 : -Math.PI / 2, 5.6);

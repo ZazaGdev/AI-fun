@@ -129,6 +129,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
     room.through = true;
     sim.openHall(id);
     bodies.openHall(id);
+    for (const p of parts.get(id)) if (p.kind === 'rooms') pieces.soil(p.id, 1);
   }
 
   function breakPart(p, load) {

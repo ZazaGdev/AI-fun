@@ -331,22 +331,36 @@ and others that lose their ground floor, water through torn-out ground floors in
 silt and tide marks, a second surge at 70 to 80 s, a steeper town with ramps to the beach so that the flood drains by itself.
 No water is taken away anywhere: an early version let it seep into the ground, and that was removed.
 
-State at f97e4c9:
+State on the commit that holds this note:
 
-- Pass: `npm test` (19), `--solver`, `--fall`, `--pause`, `--start`. Shore road 5.04 m at 74 s, 0.12 m at 210 s, balance 0.00 %.
-- FAIL in `--event`: `beam 24865` at 102.6, 7.6, 54.1 hangs 0.40 m over ground and water at 56 s, cause unknown.
+- Pass: `npm test` (20), `--pause`, `--event`. Shore road 5.04 m at 74 s, balance 0.00 %. NOT run since f97e4c9: `--solver`,
+  `--fall`, `--start`, any `--speed`.
+- The beam at 56 s did not hang. Between 55.9 and 56.3 s its rise went 1.46, 0.48, -0.50, -1.48, -2.45 m/s, which is free fall:
+  it was a 12 kg drainpipe hopping off a wave. Three causes in the bodies were fixed. The water braked a board by its measures in its
+  own frame, so one lying on its face was braked by its thin edge only and bounced on still water for ever (`float.js`). Light
+  things pushed away up to seven times their weight in water (`SUNK` in `bodies.js`). The push that lays boards flat also worked in
+  the air and spun thin ones to and fro.
+- The hanging check now looks twice, 0.1 s apart, and lets only a body pass that loses more than 0.5 m/s of its rise in between
+  (free fall loses 0.98). It also reads the water between cells as the bodies do, because a sunbed at a wall was carried (wet 0.31)
+  by wet cells beside a dry one.
+- Real time: with a normal frame limit (about 130 pictures a second in headless Chrome) 210 s of the event took 210.2 s at the
+  street view, every stretch of 10 s between 9.98 and 10.15 s. Measured with the body changes but before the wall spray. The half
+  pace was seen only in the speed run without a frame limit; that the late readback causes it there is likely, not proven.
+- Wall spray: 50,000 drops are kept for walls, because the crests in the bay used up all 100,000 just before the front reached the
+  houses. The blow is read 1.5 to 5 m in front of the wall, since at the wall itself the solver has the water stand still.
+  Sheets, tongues, drops and mist show in `wall-splash` 3 to 8. Its cost in speed is NOT measured.
+- Rooms get more light and a coat of mud once their walls are torn out; parked cars near each other differ in colour.
 - `--pause` compares the second run without the two spray buffers, because the card collects spray sources in thread order.
-- Speed was measured only at f0bfce1, street: 138 pictures a second on average, 99 % under 20.6 ms (22 allowed), longest
-  74 ms at 61.3 s, 46 of 58,164 over 33 ms. That run took 421.6 s for 210 s of the event, while `--start` kept real time in
-  short stretches (9.9 s in 10.0 s). Not explained: check that the page keeps real time over the whole event.
+- Speed was measured only at f0bfce1, street: 138 pictures a second on average, 99 % under 20.6 ms (22 allowed).
 
 Open, in this order:
 
-1. The beam at 56 s, and the half pace in the speed run.
-2. `--speed=beach`, `--speed=street`, `--speed=above` on an idle card: the last commit reads more textures.
-3. A visible burst of water at the house fronts at about 50.9 to 51.5 s (`src/water/spray.js`); none shows in the stills yet.
-4. Shaded silt after the drain is still too dark.
-5. Lower streets and promenade are still under a thin brown sheet at 205 s: only if a small change of the ground helps.
+1. A check for real time over the whole event with a frame limit, best at 60 a second, that fails when it is more than 5 % slow.
+2. `--speed=beach`, `--speed=street`, `--speed=above` on an idle card. If one fails, lower `HELD` in `spray.js` first.
+3. White drops still fall beside walls at 208 s, when the water there is calm (`heap-drained`, `shore-drained`).
+4. Lower streets and promenade under a thin brown sheet at 205 s: at most two tries with a small change of the ground.
+5. Looks: is the water at the green car in `front-street` deeper than 0.4 m; leaf clumps on torn-out trees (`mouth-drained`);
+   mud, missing and loose tiles on the large roof in `street-flood`; shaded silt on the ground, judged again.
 6. All checks on the last commit, the full set of stills, the ten answers of the realism list, this note finished, the
    loading time in the README (10 to 18 s measured, it says about ten).
 7. One fresh review of the whole range against this plan.

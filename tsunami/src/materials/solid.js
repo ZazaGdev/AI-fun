@@ -107,7 +107,8 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   material.colorNode = got.color.mul(mix(1, base.ao, b.z.mul(0.7)));
   material.roughnessNode = got.rough.clamp(0.06, 1);
   material.metalnessNode = a.w.mul(float(1).sub(got.dirt)).mul(float(1).sub(rust));
-  material.aoNode = nodes.shade.mul(nodes.shade.mul(0.3).add(0.7));
+  // Rooms are shaded for closed walls, so without this they stay black once the flood has torn those walls out.
+  material.aoNode = max(nodes.shade.mul(nodes.shade.mul(0.3).add(0.7)), nodes.soil.mul(nodes.shade.add(0.3)));
   material.normalNode = transformNormalToView(bent);
   if (paint) {
     material.clearcoatNode = isGloss.mul(float(1).sub(got.dirt)).mul(0.9).mul(float(1).sub(inside));

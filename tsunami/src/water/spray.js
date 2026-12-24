@@ -7,15 +7,21 @@ import { GRID } from '../ground/height.js';
 import { AMBIENT } from '../picture/sky.js';
 import { brokenAt, gridUv } from './shape.js';
 
-const COUNT = 100000;
+const FREE = 100000;
+// Kept apart for the walls, because the crests in the bay use up all others just before the front reaches the houses.
+const HELD = 50000;
+const COUNT = FREE + HELD;
 const SOURCES = 8192;
+const WALLS = 2048;
 const WIND = [2.6, 0, 0.7];
 // Every fourth drop is a soft puff, because thrown water is seen as mist from further off and as drops from near.
 const PUFF = 4;
+// Added to the life of a drop to mark a torn sheet of water, because every storage buffer this pass may bind is in use.
+const SHEET = 10;
 const BLASTS = 8;
 const BLAST_SECONDS = 1.3;
 
-export function createSpray(renderer, { sim, sky, environment, picture }) {
+export function createSpray(renderer, { sim, sky, environment, picture, chop }) {
   const { jump, fields, flow } = sim.dress;
   const { state } = sim.solver;
   const blasts = [0, 1].map(() => uniformArray(Array.from({ length: BLASTS }, () => new Vector4()), 'vec4'));
@@ -25,12 +31,12 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
   const [places, motions] = [values(COUNT), values(COUNT)];
   const place = storage(places, 'vec4', COUNT);
   const motion = storage(motions, 'vec4', COUNT);
-  const source = storage(values(SOURCES * 2), 'vec4', SOURCES * 2);
-  const found = storage(new StorageBufferAttribute(new Uint32Array(1), 1), 'uint', 1).toAtomic();
+  const source = storage(values((SOURCES + WALLS) * 2), 'vec4', (SOURCES + WALLS) * 2);
+  const found = storage(new StorageBufferAttribute(new Uint32Array(2), 1), 'uint', 2).toAtomic();
   const step = uniform(0, 'uint');
   const [nx, nz] = [GRID.nx / 2, GRID.nz / 2];
 
-  const clear = Fn(() => { atomicStore(found.element(0), uint(0)); })().compute(1);
+  const clear = Fn(() => { for (const k of [0, 1]) atomicStore(found.element(k), uint(0)); })().compute(1);
   const gather = Fn(() => {
     const i = int(globalId.x);
     const j = int(globalId.y);
@@ -74,6 +80,27 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
         });
       });
     });
+    // At the wall itself the solver has the water stand still, so the blow is read from what still runs at it some metres out.
+    const place2 = ivec2(i.mul(2), j.mul(2));
+    If(moving.y.greaterThan(0.12).and(textureLoad(sim.solidAt, place2).x.lessThan(0.1)).and(x.lessThan(190)).and(z.abs().lessThan(150)), () => {
+      for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const wall = textureLoad(sim.solidAt, place2.add(ivec2(ax * 2, az * 2))).x.toVar();
+        If(wall.greaterThan(0.5), () => {
+          const runs = [1.5, 3, 5].map((metres) => {
+            const cell = state.element(place2.y.sub(Math.round(az * metres / GRID.dx)).clamp(0, GRID.nz - 1).mul(GRID.nx).add(place2.x.sub(Math.round(ax * metres / GRID.dx)).clamp(0, GRID.nx - 1))).toVar();
+            return select(cell.x.greaterThan(0.25), cell.y.mul(ax).add(cell.z.mul(az)).div(max(cell.x, 0.25)), 0);
+          });
+          const blow = max(runs[0], max(runs[1], runs[2])).toVar();
+          If(chance.lessThan(blow.sub(3).mul(0.35)), () => {
+            const k = atomicAdd(found.element(1), uint(1)).toVar();
+            If(k.lessThan(uint(WALLS)), () => {
+              source.element(k.add(uint(SOURCES)).mul(2)).assign(vec4(x.add(ax * 0.8), moving.x, z.add(az * 0.8), blow.min(9)));
+              source.element(k.add(uint(SOURCES)).mul(2).add(1)).assign(vec4(ax, az, wild.y, 0));
+            });
+          });
+        });
+      }
+    });
   })().compute([Math.ceil(nx / 8), Math.ceil(nz / 8)], [8, 8]);
 
   const move = Fn(() => {
@@ -82,16 +109,33 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
     const soft = instanceIndex.mod(uint(PUFF)).equal(uint(0));
     const random = (k) => hash(instanceIndex.mul(uint(13)).add(uint(k)).add(step.mul(uint(104729))));
     If(p.w.greaterThan(0), () => {
-      const drag = select(soft, float(1.4), 0.22);
+      const drag = select(soft, float(1.4), select(v.w.greaterThan(SHEET), float(0.55), 0.22));
       const fall = select(soft, float(-1.1), -9.81);
       const wind = vec3(...WIND);
       v.xyz.assign(v.xyz.add(wind.sub(v.xyz).mul(drag).add(vec3(0, fall, 0)).mul(STEP)));
       p.xyz.addAssign(v.xyz.mul(STEP));
-      p.w.subAssign(float(STEP).div(v.w));
+      p.w.subAssign(float(STEP).div(v.w.mod(SHEET)));
       const level = texture(flow, gridUv(p.xz), 0).x;
       If(p.y.lessThan(level.sub(0.1)).or(p.y.lessThan(-9)), () => { p.w.assign(0); });
       place.element(instanceIndex).assign(p);
       motion.element(instanceIndex).assign(v);
+    }).ElseIf(instanceIndex.greaterThanEqual(uint(FREE)), () => {
+      const walls = atomicLoad(found.element(1)).min(uint(WALLS)).toVar();
+      If(random(2).lessThan(float(walls).mul(20 / HELD)), () => {
+        const pick = uint(random(1).mul(float(walls))).min(uint(WALLS - 1)).add(uint(SOURCES));
+        const a = source.element(pick.mul(2)).toVar();
+        const b = source.element(pick.mul(2).add(1)).toVar();
+        const side = vec2(b.y.negate(), b.x);
+        // The same for a stretch of wall and a third of a second, because thrown water rises in tongues and not as a haze.
+        const tongue = hash(uint(a.x.add(a.z).mul(0.6).add(900).floor()).add(step.div(uint(20)).mul(uint(197))));
+        const tall = random(6).pow(1.5).mul(tongue.mul(1.15).add(0.3)).toVar();
+        const at = a.xz.add(side.mul(random(4).sub(0.5).mul(1.5))).sub(b.xy.mul(random(5).mul(0.35).add(0.1)));
+        const isTorn = soft.not().and(random(21).lessThan(0.6));
+        const wild = random(8).sub(0.5).mul(a.w).mul(0.35);
+        const back = random(7).mul(tall.oneMinus().max(0).mul(1.6).add(0.5)).add(0.1).negate();
+        place.element(instanceIndex).assign(vec4(at.x, a.y.add(random(3).mul(0.6).sub(0.25)), at.y, 1));
+        motion.element(instanceIndex).assign(vec4(b.x.mul(back).add(side.x.mul(wild)), a.w.mul(tall).mul(1.45).add(1), b.y.mul(back).add(side.y.mul(wild)), select(soft, random(9).mul(1.2).add(1.1), random(9).mul(0.7).add(tall).add(0.5).min(2.2).add(select(isTorn, SHEET, 0)))));
+      });
     }).Else(() => {
       const pick = uint(random(1).mul(SOURCES));
       const mine = uint(random(11).mul(BLASTS));
@@ -153,18 +197,20 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
   const toEye = cameraPosition.sub(p.xyz);
   const away = length(toEye);
   const eye = toEye.div(away);
+  const sheet = v.w.greaterThan(SHEET).select(1, 0);
   const flying = v.xyz.sub(eye.mul(dot(v.xyz, eye)));
   const pace = length(flying);
   const up = normalize(mix(flying.div(max(pace, 0.01)), vec3(0, 1, 0), soft).add(vec3(0, 0.001, 0)));
   const right = normalize(cross(up, eye));
   const drop = seed.pow(4).mul(0.05).add(0.01).mul(away.mul(0.02).add(1));
-  const wide = mix(drop, seed.mul(0.7).add(0.7).mul(age.mul(2.2).add(1)), soft);
-  const long = mix(drop.add(pace.mul(0.016)), wide, soft);
+  const torn = seed.mul(0.7).add(0.35).mul(age.mul(1.5).add(0.8));
+  const wide = mix(mix(drop, torn, sheet), seed.mul(0.7).add(0.7).mul(age.mul(2.2).add(1)), soft);
+  const long = mix(mix(drop.add(pace.mul(0.016)), torn.mul(1.25).add(pace.mul(0.07)), sheet), wide, soft);
   const corner = uv().sub(0.5);
   const at = p.xyz.add(right.mul(corner.x.mul(wide))).add(up.mul(corner.y.mul(long)));
   material.positionNode = select(p.w.greaterThan(0), at, vec3(0, -900, 0));
 
-  const shared = varying(vec4(soft, p.w, seed, texture(fields, gridUv(p.xz), 0).y));
+  const shared = varying(vec4(soft.add(sheet.mul(2)), p.w, seed, texture(fields, gridUv(p.xz), 0).y));
   const world = varying(at);
   const seen = varying(away);
   material.colorNode = Fn(() => {
@@ -175,13 +221,20 @@ export function createSpray(renderer, { sim, sky, environment, picture }) {
     const ragged = sin(c.x.mul(9).add(shared.z.mul(50))).mul(sin(c.y.mul(7).add(shared.z.mul(91)))).mul(0.5).add(0.5);
     const puff = exp(r.mul(r).mul(-3.2)).sub(0.04).max(0).mul(mix(0.55, 1, ragged)).mul(smoothstep(0, 0.12, float(1).sub(shared.y))).mul(shared.y).mul(0.24);
     const bead = smoothstep(1, 0.2, r).mul(0.75);
-    const alpha = mix(bead, puff, shared.x).mul(gap.div(mix(0.15, 1.1, shared.x)).saturate()).mul(smoothstep(0.3, 1.3, seen));
+    // Eaten away from the thin places on, so that a sheet of water tears into threads and drops as it rises.
+    const lace = texture(chop, uv().mul(vec2(0.17, 0.07)).add(vec2(shared.z.mul(17), shared.z.mul(31)))).r.mul(0.5).add(0.5);
+    const fine = texture(chop, uv().mul(vec2(0.5, 0.16)).add(vec2(shared.z.mul(43), shared.z.mul(11)))).r.mul(0.5).add(0.5);
+    const worn = float(1).sub(shared.y).mul(0.4).add(0.27).add(r.mul(r).mul(0.32));
+    const veil = smoothstep(worn, worn.add(0.2), lace.mul(0.72).add(fine.mul(0.3))).mul(smoothstep(1, 0.5, r)).mul(smoothstep(0, 0.35, shared.y)).mul(0.8);
+    const isSheet = shared.x.greaterThan(1.5);
+    const isPuff = select(isSheet, 0, shared.x);
+    const alpha = select(isSheet, veil, mix(bead, puff, isPuff)).mul(gap.div(select(isSheet, 0.55, mix(0.15, 1.1, isPuff))).saturate()).mul(smoothstep(0.3, 1.3, seen));
     const mud = smoothstep(0.05, 0.8, shared.w).mul(smoothstep(0.45, 0.95, shared.y).mul(0.45).add(0.55));
-    const tint = mix(vec3(0.92, 0.95, 0.96), vec3(0.66, 0.57, 0.45), mud);
+    const tint = mix(vec3(0.92, 0.95, 0.96), vec3(0.66, 0.57, 0.45), select(isSheet, shared.z.mul(0.35).add(0.72), mud));
     const view = normalize(world.sub(cameraPosition));
     const forward = max(0, dot(view, sky.sunNode)).pow(4).mul(0.55);
     const lit = pmremTexture(environment, vec3(0, 1, 0), float(1)).mul(0.8 * AMBIENT).add(vec3(1, 0.94, 0.85).mul(sky.sunLight / Math.PI * 0.6).mul(forward.add(0.62)));
-    return vec4(mix(lit.mul(tint), sky.haze, sky.hazeAmount), alpha);
+    return vec4(mix(lit.mul(tint).mul(select(isSheet, fine.mul(0.75).add(0.36), 1)), sky.haze, sky.hazeAmount), alpha);
   })();
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;

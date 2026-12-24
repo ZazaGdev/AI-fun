@@ -87,7 +87,7 @@ async function start() {
   const picture = createPicture(renderer, scene, camera, 14.5 / (sky.skyLight + sky.sunLight * 0.75));
   const water = createWaterSurface({ shape, dress, chop, foam, sea, sky, environment: sky.environment, depthBefore: picture.depthBefore, camera });
   scene.add(water.mesh);
-  const spray = createSpray(renderer, { sim, sky, environment: sky.environment, picture });
+  const spray = createSpray(renderer, { sim, sky, environment: sky.environment, picture, chop });
 
   const rubbish = createRubbish(renderer, { sim, shape, buildings, scene });
   const damage = createDamage(RAPIER, { sim, city, buildings, rubbish, stir, spray });
