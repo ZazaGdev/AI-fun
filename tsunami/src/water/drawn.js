@@ -7,6 +7,8 @@ export const SOFT_REACH = Math.ceil(SOFT * 2.2);
 const WIDEN = 6;
 const BLUR = 6;
 export const STAND_UP = 0.45;
+// More than a metre, because the solver takes a house as high as its parapet and the roof lies that much lower.
+const UNDER_ROOF = 1.5;
 
 export function field(width, height, type) {
   const made = new StorageTexture(width, height);
@@ -58,8 +60,21 @@ export function createDrawn({ solver, cell, fields, solid, flow, flowNext }) {
     const thin = smoothstep(0.05, 0.012, me.x).mul(0.09);
     const u = me.yz.div(max(me.x, 0.05));
     const level = me.x.add(me.w).toVar();
-    const around = texture(broad, vec2(globalId.xy).add(0.5).div(vec2(nx, nz)), 0).toVar();
+    const uv = vec2(globalId.xy).add(0.5).div(vec2(nx, nz)).toVar();
+    const around = texture(broad, uv, 0).toVar();
     const mean = select(around.y.greaterThan(0.01), around.x.div(max(around.y, 0.01)), level).toVar();
+    // A wave that tops a house for a moment runs out over the roof, because at its own level it lay there as a thick block with an
+    // upright end. Where the flood stands over the house on all sides the roof stays under it.
+    If(isSolid(i, j).and(wet), () => {
+      const sum = vec2(0).toVar();
+      for (const metres of [8, 13]) for (let k = 0; k < 8; k++) {
+        const [a, b] = [Math.cos, Math.sin].map((turn) => (turn((k * Math.PI) / 4) * metres) / dx);
+        sum.addAssign(texture(broad, uv.add(vec2(a / nx, b / nz)), 0).xy);
+      }
+      const wide = select(sum.y.greaterThan(0.05), sum.x.div(max(sum.y, 0.05)), me.w.sub(UNDER_ROOF)).toVar();
+      const inside = max(wide, min(mean, me.w.sub(UNDER_ROOF)));
+      mean.assign(select(around.y.greaterThan(0.01), mix(inside, mean, smoothstep(0.01, 0.3, around.y)), wide));
+    });
     // Evened out, because the solver lifts deep water over a step of the ground such as the sea wall within one cell. Real water
     // needs metres for it, and drawn as it is the step was a straight line across the whole flood.
     const bank = smoothstep(0.03, 0.14, around.w).mul(smoothstep(0.6, 1.4, me.x)).mul(smoothstep(0.02, 0, around.z)).toVar();

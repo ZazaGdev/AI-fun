@@ -723,17 +723,38 @@ State of the second round:
 - Cause: the simulation and not the drawing. The wave that the houses throw back runs out to sea against the water still coming in.
   Shallow water equations give such a step no width, real water tumbles over about five of its depths. At 59 s drawn steps of over
   1.5 m in 4 m covered 4787 m2, in the simulation 5230 m2. Most of that water ran up the step, so no foam was made either.
+  Now it is 2049 m2 at 59 s: less than half, not gone. It is a slope of 3 to 4 m in 4 m at its steepest and no step of 8 to 12 m.
 - `src/water/roller.js` (new): at every step, on a 1 m grid, momentum is mixed where water is pressed together, over 1.3 depths. No water
   is made or lost. Not in the wave that comes in through the bay, and not where a cell became wet less than 0.15 to 0.6 s ago, because
   the front in the streets is meant to be steep.
 - What tumbles is told to `dress.js`, `flood.js` and `surface.js` (foam), `shape.js` (lumps) and `spray.js` (drops). The foam there rises only
-  to a share of its own that differs from place to place, because with one share for all it was one white sheet like snow.
+  to a share of its own that differs from place to place, because with one share for all it was one white sheet like snow. The review
+  still found it so before the blue house at 49 s, so the shares are lower now and brown water shows between torn foam.
 - `spray.js`: a dying crest in the brown bay throws mist only where it foams. Mist hung there as a white ball over smooth water.
 - Heaps against the house fronts at the hit are lower: at 49 s a fall of over 5 m within 8 m on 507 m2, it was 1638 m2. The highest water at
   a front is still 9 to 12 m over the street for a second or two. That is the run-up of a wave this fast and stays.
-- New check in `--event`, "no wall of water": from 55 s on, drawn water that rises over 2.5 m in 4 m over open ground, away from houses.
-  At most 242 m2 now (55 s; 8 m2 at 65 s, none from 80 s on), 2208 m2 on b8f5ac0, 400 allowed. Run on b8f5ac0 the check fails.
+- `drawn.js`: a wave that tops a house for a moment runs out over the roof. The film on the roof was drawn at its own level where no
+  street was near, and lay there as a snake of water 1 to 2 m thick with an upright end.
+- New checks in `--event`, read every second up to 75 s. All six fail on b8f5ac0. Steep is drawn water that rises over 2.5 m in 4 m.
+
+  | | now | b8f5ac0 | allowed |
+  |---|---|---|---|
+  | steep, open ground, 50 to 54 s | 939 m2 (51 s) | 1953 m2 | 1200 m2 |
+  | steep, open ground, from 55 s on | 220 m2 (56 s; none from 80 s on) | 2508 m2 | 400 m2 |
+  | longest unbroken run of it, 50 to 54 s | 52 m | 109 m | 75 m |
+  | longest unbroken run of it, from 55 s on | 20 m | 228 m | 40 m |
+  | steep within 10 m of the sea wall | 198 m2 | 679 m2 | 300 m2 |
+  | water on roofs that ends upright | 13 m2 | 143 m2 | 40 m2 |
+
+- `limit` in `scripts/checks/report.mjs` takes the number of the broken state too and refuses a limit that this state would pass, because
+  three reviews in a row found such checks.
 - `--event`, "nothing hangs in the air", now looks along the middle of beams too. A beam of 19 m lay over a crest with both ends out, and
   the check knew only its ends.
+- Speed: `--pace` passes, 210 s of the event take 210.4 s at 56 pictures a second. A step of the event costs 10.2 ms with the new mixing and
+  10.6 ms on b8f5ac0, measured in turns, so no difference that can be measured.
+- Not passed today: the large window of `--start`, 2560 x 1440, wants picture scale 1. It fell to 0.72, and on b8f5ac0 to 0.6 the same
+  evening. In turns with b8f5ac0 both ran at 40 to 50 a second while the card was half idle and Unity and a virtual machine ran on the PC. Repeat it on
+  a free PC. All other parts of `--start` pass.
 - What stays a compromise: the simulation knows one height for each place, so the thrown-back wave cannot curl over. It is a foaming
-  slope and not a breaker. The tumbling is a rule for how momentum spreads and not a simulation of the eddies in it.
+  slope and not a breaker. The tumbling is a rule for how momentum spreads and not a simulation of the eddies in it. Between the
+  patches of foam that slope is bare brown water in places, seen best at 55 to 63 s.

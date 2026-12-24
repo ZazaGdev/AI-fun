@@ -1,5 +1,5 @@
 import { withPage } from '../chrome.mjs';
-import { clean, percent, report } from './report.mjs';
+import { clean, limit, percent, report } from './report.mjs';
 
 const ready = () => window.__tsunami?.ready;
 
@@ -55,8 +55,8 @@ export async function checkEvent() {
           hut.fell = t.damage.log.find((l) => l.family === 'kiosk' && Math.abs(l.at[0] - 40) < 6 && Math.abs(l.at[1] + 14.5) < 6)?.time ?? null;
         }
         if (time % 5 === 0) seen.push({ time, ...(await t.measure()) });
-        // Every second while the wave comes in, because the drawn front stands highest over the water for moments only.
-        if (time % 5 === 0 || (time >= 34 && time <= 50)) drawn.push({ time, ...(await t.drawn()) });
+        // Every second while the wave comes in and is thrown back, because the drawn water stands highest for moments only.
+        if (time % 5 === 0 || (time >= 34 && time <= 75)) drawn.push({ time, ...(await t.drawn()) });
         if (time === 38) {
           await t.runTo(38.2);
           for (let x = -134; x <= -127; x += 0.25) {
@@ -102,9 +102,20 @@ export async function checkEvent() {
     report('no water standing up at walls', stand.stand <= 1.2, `at most ${stand.stand.toFixed(2)} m over the water around it, at ${stand.standAt?.join(', ')} after ${stand.time} s (1.2 allowed; if more, lower STAND_UP in drawn.js)`);
     const step = most(drawn, (d) => d.line);
     report('no line over the sea wall', step.line <= 0.45, `one metre further in over the edge of the promenade the drawn water stands at most ${step.line.toFixed(2)} m higher, mean along the shore after ${step.time} s (0.45 allowed; it was a straight line across the flood at 0.6 to 0.9 m; if more, look at bank in drawn.js)`);
-    const walled = most(drawn.filter((d) => d.time >= 55), (d) => d.walls.area);
-    console.log(`  water steeper than 2.5 m in 4 m, away from houses: ${drawn.filter((d) => d.time >= 50 && d.time <= 100).map((d) => `${d.time} s ${d.walls.area.toFixed(0)} m2`).join(', ')}`);
-    report('no wall of water', walled.walls.area <= 400, `at most ${walled.walls.area.toFixed(0)} m2 of drawn water rise over 2.5 m in 4 m over open ground, after ${walled.time} s, the highest ${walled.walls.high.toFixed(1)} m at ${walled.walls.wallAt?.join(', ') ?? 'no place'} (400 allowed from 55 s on; it was over 1000 when the wave thrown back by the houses stood there as a smooth wall; if more, look at REACH and share in src/water/roller.js)`);
+    console.log(`  water steeper than 2.5 m in 4 m, away from houses, its longest run, at the sea wall, and blocks on roofs: ${drawn.filter((d) => d.time >= 48 && d.time <= 130).map(({ time, walls, blocks }) => `${time} s ${walls.area.toFixed(0)} m2, ${walls.long.toFixed(0)} m, ${walls.bank.toFixed(0)} m2, ${blocks.toFixed(0)} m2`).join('; ')}`);
+    const [hit, flood] = [drawn.filter((d) => d.time >= 50 && d.time < 55), drawn.filter((d) => d.time >= 55)];
+    const tumble = 'if more, look at REACH and share in src/water/roller.js';
+    const steepest = (list) => most(list, (d) => d.walls.area);
+    const place = ({ time, walls }) => `after ${time} s, the highest ${walls.high.toFixed(1)} m at ${walls.wallAt?.join(', ') ?? 'no place'}`;
+    limit('no wall of water at the hit', { now: steepest(hit).walls.area, allowed: 1200, broken: 1953, unit: 'm2' }, `of drawn water rise over 2.5 m in 4 m over open ground from 50 to 54 s, ${place(steepest(hit))}; ${tumble}`);
+    limit('no wall of water in the flood', { now: steepest(flood).walls.area, allowed: 400, broken: 2508, unit: 'm2' }, `of it from 55 s on, ${place(steepest(flood))}; ${tumble}`);
+    const longest = (list) => most(list, (d) => d.walls.long);
+    limit('no long wall of water at the hit', { now: longest(hit).walls.long, allowed: 75, broken: 108, unit: 'm' }, `in one unbroken run from 50 to 54 s, after ${longest(hit).time} s; ${tumble}`);
+    limit('no long wall of water in the flood', { now: longest(flood).walls.long, allowed: 40, broken: 227, unit: 'm' }, `in one unbroken run from 55 s on, after ${longest(flood).time} s; ${tumble}`);
+    const bank = most([...hit, ...flood], (d) => d.walls.bank);
+    limit('water falls over the sea wall', { now: bank.walls.bank, allowed: 300, broken: 707, unit: 'm2' }, `within 10 m of the sea wall rise over 2.5 m in 4 m from 50 s on, after ${bank.time} s; ${tumble}`);
+    const block = most([...hit, ...flood], (d) => d.blocks);
+    limit('no block of water on a roof', { now: block.blocks, allowed: 40, broken: 143, unit: 'm2' }, `of water on roofs end upright, over 1.2 m within 1 m, from 50 s on, after ${block.time} s; if more, look at UNDER_ROOF and lapping water in showFlow in src/water/drawn.js`);
     const marked = most(marks, (m) => m.over / Math.max(1, m.seen));
     report('no stairs in the wet mark', marks.every((m) => m.seen > 2000) && marked.over / marked.seen <= 0.005, `${percent(marked.over / marked.seen)} of ${marked.seen} places along the walls have a step over 0.15 m in 0.1 m after ${marked.time} s (0.5 % allowed), the largest ${marked.step.toFixed(2)} m at ${marked.at?.map((v) => v.toFixed(1)).join(', ')}; if more, look at UNEVEN in dress.js and highestAt in weather.js`);
     const { strain, cars, eye, curl, hut } = result;

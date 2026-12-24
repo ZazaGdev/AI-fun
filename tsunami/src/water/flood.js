@@ -70,7 +70,7 @@ export function floodLook({ shape, chop, foam, sea, at, wall, skin, flow, fields
   const foot = smoothstep(0.24, 0.06, part.add(heaped.mul(0.2)).add(noise.r.mul(0.08)));
   const front = max(max(crest.mul(0.82), foot.mul(0.7)), smoothstep(-0.27, 0.48, spots).mul(0.62));
   // Also where it breaks at this moment, because foam that is only made there appears far up the slope, behind a dark smooth foot.
-  const lain = smoothstep(0.12, 0.85, max(fields.x, tumbles.mul(spots.mul(0.5).add(0.62))).mul(spots.mul(0.5).add(0.9)));
+  const lain = smoothstep(0.12, 0.85, max(fields.x, tumbles.mul(spots.mul(0.9).add(0.42))).mul(spots.mul(0.5).add(0.9)));
   const amount = max(mix(lain.mul(0.86), front, rolling), touching.mul(spots.mul(0.3).add(0.5))).saturate().toVar();
   const web = mix(spots.mul(0.25).add(0.44), streaks.x.mul(0.62).add(fine.x.mul(0.38)).sub(0.42).mul(evened).mul(1.25).add(0.44), max(at.trust, standing)).toVar();
   // Blurred there, because on water piled up at a house the bare net of the foam is read as veins.

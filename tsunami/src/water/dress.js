@@ -78,7 +78,7 @@ export function createDress(renderer, solver, solid, bodies, tumbling) {
     const made = stirred.mul(patchy.mul(1.3).add(0.35)).mul(3.2).add(breaking.mul(brokenAt(vec2(x, z)).mul(4.6).add(0.15))).add(smoothstep(0.8, 4, shear).mul(0.8)).add(atWall.mul(smoothstep(0.6, 4, speed)).mul(patchy.mul(1.1).add(0.3))).add(smoothstep(0.35, 0.9, old.z).mul(0.12));
     const bed = sin(x.mul(0.31).add(z.mul(0.93)).add(sin(z.mul(0.37)).mul(1.9))).mul(sin(z.mul(0.61).sub(x.mul(0.23)).add(sin(x.mul(0.19).add(2)).mul(2.3)))).toVar();
     // Up to a share of its own and not up to full, because a step that tumbles for seconds turned into one white sheet like snow.
-    const share = smoothstep(0.35, 0.95, patchy).mul(0.62).add(smoothstep(0.1, 0.8, bed).mul(0.3));
+    const share = smoothstep(0.35, 0.95, patchy).mul(0.52).add(smoothstep(0.1, 0.8, bed).mul(0.28));
     const rolled = tumbles.mul(2.6).mul(max(0, share.sub(old.x)));
     const life = mix(4, 6.5, smoothstep(0.4, 3, speed));
     // On land foam comes from places that stand still, because the current then draws it out into streaks of its own length, and thin

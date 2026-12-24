@@ -75,7 +75,26 @@ export function createDrawnCheck(renderer, { shape, sim }) {
     return count > 100 ? sum / count : 0;
   };
 
-  // Only over level ground away from houses, because water that falls over the sea wall or runs up a front may be this steep.
+  // The area alone is not enough, because one whole wall of 96 m has less of it than the short steep places of a foaming slope.
+  const longestOf = (steep) => {
+    let long = 0;
+    for (const first of steep) {
+      steep.delete(first);
+      const stack = [first];
+      let [a0, a1, b0, b1] = [Infinity, -Infinity, Infinity, -Infinity];
+      while (stack.length) {
+        const k = stack.pop();
+        const [a, b] = [k % nx, Math.floor(k / nx)];
+        [a0, a1, b0, b1] = [Math.min(a0, a), Math.max(a1, a), Math.min(b0, b), Math.max(b1, b)];
+        for (const q of [-1, 0, 1]) for (const p of [-1, 0, 1]) if (steep.delete(k + q * nx + p)) stack.push(k + q * nx + p);
+      }
+      long = Math.max(long, Math.max(a1 - a0, b1 - b0) * dx);
+    }
+    return long;
+  };
+
+  // Only over level ground away from houses, because water that runs up a front may be this steep. The fall over the sea wall is
+  // counted apart as `bank`, because the step in the ground makes some of it real.
   const wallsOf = (data) => {
     const [half, clear] = [2 / dx, 6 / dx];
     const [i0, i1, j0, j1] = [(-100 - x0) / dx, (160 - x0) / dx, (-200 - z0) / dx, (200 - z0) / dx].map(Math.round);
@@ -91,17 +110,44 @@ export function createDrawnCheck(renderer, { shape, sim }) {
       }
       return high - low < 1.2;
     };
-    const walls = { area: 0, high: 0, wallAt: null };
+    const wet = (i, j) => [[0, 0], [half, 0], [-half, 0], [0, half], [0, -half]].every(([a, b]) => data[((j + b) * nx + i + a) * 4 + 1] >= 0.3);
+    const walls = { area: 0, high: 0, wallAt: null, long: 0, bank: 0 };
+    const steep = new Set();
     for (let j = j0; j < j1; j++) {
       for (let i = i0; i < i1; i++) {
-        const drawnAt = (a, b) => data[((j + b) * nx + i + a) * 4];
+        // Not below the ground, because on a roof the drawn level goes on inside the house and nobody sees it there.
+        const drawnAt = (a, b) => {
+          const q = ((j + b) * nx + i + a) * 4;
+          return Math.max(data[q], data[q + 2] - data[q + 1]);
+        };
         const step = Math.hypot(drawnAt(half, 0) - drawnAt(-half, 0), drawnAt(0, half) - drawnAt(0, -half));
-        if (step < 2.5 || !open(i, j)) continue;
+        if (step < 2.5) continue;
+        if (!open(i, j)) {
+          if (Math.abs(x0 + (i + 0.5) * dx - WALL_X) <= 10 && wet(i, j)) walls.bank += dx * dx;
+          continue;
+        }
         walls.area += dx * dx;
+        steep.add(j * nx + i);
         if (step > walls.high) Object.assign(walls, { high: step, wallAt: [x0 + (i + 0.5) * dx, z0 + (j + 0.5) * dx] });
       }
     }
+    walls.long = longestOf(steep);
     return walls;
+  };
+
+  // Measured down to 1 m under the parapet and no further, because deeper the drawn level lies inside the house.
+  const blocksOnRoofs = (data) => {
+    const { data: solid } = sim.solidAt.image;
+    let area = 0;
+    for (let j = 2; j < nz - 2; j++) for (let i = 2; i < nx - 2; i++) {
+      const k = j * nx + i;
+      if (!(solid[k] > 0.5) || data[k * 4 + 1] < 0.3) continue;
+      const roof = data[k * 4 + 2] - data[k * 4 + 1];
+      const seen = (q) => Math.max(data[q * 4], roof - 1);
+      const ends = [2, -2, 2 * nx, -2 * nx].some((by) => solid[k + by] > 0.5 && Math.abs(data[(k + by) * 4 + 2] - roof) < 1.5 && seen(k) - seen(k + by) > 1.2);
+      if (ends) area += dx * dx;
+    }
+    return area;
   };
 
   const check = async () => {
@@ -116,9 +162,10 @@ export function createDrawnCheck(renderer, { shape, sim }) {
         const rise = drawn - highestNear(data, k / 4);
         if (rise > worst.rise) Object.assign(worst, { rise, riseAt: at() });
       }
-      if (mean < 999 && drawn - mean > worst.stand) Object.assign(worst, { stand: drawn - mean, standAt: at(), standIn: { drawn, depth, level, mean } });
+      const onRoof = sim.solidAt.image.data[k / 4] > 0.5;
+      if (mean < 999 && !onRoof && drawn - mean > worst.stand) Object.assign(worst, { stand: drawn - mean, standAt: at(), standIn: { drawn, depth, level, mean } });
     }
-    return { ...worst, line: lineAtWall(data), walls: wallsOf(data) };
+    return { ...worst, line: lineAtWall(data), walls: wallsOf(data), blocks: blocksOnRoofs(data) };
   };
   return Object.assign(check, { frontIn });
 }
