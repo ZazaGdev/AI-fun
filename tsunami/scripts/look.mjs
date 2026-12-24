@@ -19,16 +19,20 @@ if (!spots.length) {
 }
 
 const GATHER = 24;
+// Longer than any drop lives, because spray starts from fields that are renewed only when a picture is drawn: without these
+// pictures it still flew from where the water had hit at the still before.
+const RENEW = 200;
 try {
   const problems = await withPage(async (page) => {
     console.log(`page ready after ${(await page.evaluate(() => window.__tsunami.loaded) / 1000).toFixed(1)} s`);
     for (const [name, { at, frames = 1, apart = 6, ...spot }] of spots) {
-      const pictures = await page.evaluate(async ([goal, where, gather, count, steps]) => {
+      const pictures = await page.evaluate(async ([goal, where, gather, count, steps, renew]) => {
         const t = window.__tsunami;
         t.pause();
         await t.byHand();
-        await t.runTo(goal - gather / 60);
+        await t.runTo(goal - (gather + renew) / 60);
         t.view(where);
+        for (let left; (left = Math.round((goal - t.time) * 60) - gather) > 0;) await t.byHand(Math.min(2, left));
         const taken = [];
         for (let i = 0; i < gather; i++) await t.byHand(1, 1);
         for (let i = 0; i < count; i++) {
@@ -36,7 +40,7 @@ try {
           taken.push(document.querySelector('canvas').toDataURL('image/png'));
         }
         return taken;
-      }, [at, spot, GATHER, frames, apart]);
+      }, [at, spot, GATHER, frames, apart, RENEW]);
       pictures.forEach((data, i) => {
         const path = join(out, frames > 1 ? `${name}-${i + 1}.png` : `${name}.png`);
         writeFileSync(path, Buffer.from(data.split(',')[1], 'base64'));

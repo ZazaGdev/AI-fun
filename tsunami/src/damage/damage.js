@@ -244,7 +244,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
     const pace = Math.hypot(u, w) || 1;
     const foot = [(b.x0 + b.x1) / 2, b.ground, (b.z0 + b.z1) / 2];
     const rest = parts.get(b.id).filter((p) => !['body', 'shards'].includes(fate.get(p.id)) && stateOf(p.id) !== GONE);
-    for (const p of rest) fate.set(p.id, fate.get(p.id) ?? 'settled');
+    for (const p of rest) { fate.set(p.id, fate.get(p.id) ?? 'settled'); if (p.kind === 'roof') pieces.soil(p.id, 0.3); }
     bodies.dropShell(b.id);
     bodies.addShell([b.x0, b.x1, b.ground - 1, b.ground + b.height - SINKS, b.z0, b.z1]);
     spray.blast([foot[0], b.ground + 2.5, foot[2]], [b.x1 - b.x0 + 2, 3, b.z1 - b.z0 + 2], [u * 0.4, w * 0.4], 1);

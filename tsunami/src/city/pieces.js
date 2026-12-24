@@ -104,7 +104,7 @@ export function createPieces() {
       return {
         state: varying(from.w), root: from.xyz, rest: varying(positionGeometry.add(base.xyz)),
         seed: varying(base.xyz.dot(vec3(0.371, 0.713, 0.527)).fract()),
-        soil: varying(restAt.element(id.add(1)).w),
+        soil: varying(restAt.element(id.add(1)).w), high: varying(positionGeometry.y),
         tint: varying(restAt.element(id.add(1)).xyz), turned: (v) => turned(v, turn),
         normal: varying(turned(normalize(attribute('normal', 'vec4').xyz), turn)),
         shade: varying(attribute('normal', 'vec4').w),

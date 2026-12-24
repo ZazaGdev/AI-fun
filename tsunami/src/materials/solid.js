@@ -1,5 +1,5 @@
 import { DoubleSide, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
-import { abs, attribute, cameraPosition, float, int, max, mix, normalize, positionWorld, smoothstep, step, texture, transformNormalToView, uniformArray, varying, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, cameraPosition, float, fract, int, max, mix, normalize, positionWorld, sin, smoothstep, step, texture, transformNormalToView, uniformArray, varying, vec2, vec3 } from 'three/tsl';
 import { BRICK, CONCRETE, PAVING, PLANKS, PLASTER, ROCKS, RUST, SHEET, TILES, WORN } from './library.js';
 import { weathered } from './weather.js';
 
@@ -95,11 +95,22 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   color = mix(color.mul(board.mul(isPlanks).mul(0.12).add(1)), vec3(0.17, 0.145, 0.12).mul(grain), peeled.mul(0.85)).toVar();
   rough = mix(rough, 0.92, peeled).toVar();
 
+  // Only on roofs that came down, because the flood washes over their eaves and the fall knocks tiles loose.
+  const isTiles = step(0.5, kind.equal(KIND.tilesX).or(kind.equal(KIND.tilesZ)).select(1, 0)).mul(level).mul(step(0.05, nodes.soil)).toVar();
+  const cell = flat.div(vec2(0.42, 0.33)).floor();
+  const lot = fract(sin(cell.x.mul(12.99).add(cell.y.mul(78.23))).mul(43758.5));
+  const thin = smoothstep(0.5, 0.72, texture(chop, flat.div(13).add(nodes.seed.mul(3))).a.mul(0.5).add(0.5).add(fine.mul(0.1)));
+  const missing = step(lot, thin.mul(0.75).add(0.05)).mul(isTiles).toVar();
+  const loose = step(0.93, lot).mul(isTiles);
+  color = mix(color.mul(loose.mul(0.45).add(1)), vec3(0.055, 0.044, 0.033).mul(grain), missing).toVar();
+  slope = mix(slope, vec2(slope.x.add(0.35), slope.y.sub(0.25)), loose).mul(float(1).sub(missing.mul(0.7))).toVar();
+  const eaves = smoothstep(0.05, -0.8, nodes.high.add(fine.mul(0.3)).add(wide.sub(0.5).mul(1.1))).mul(isTiles).mul(missing.mul(0.75).oneMinus());
+
   const inside = smoothstep(0.35, 0.1, nodes.shade);
   const dusty = smoothstep(0.55, 1, n.y).mul(isGloss.mul(0.1).add(b.w.mul(0.1)));
   color = mix(color, vec3(0.3, 0.27, 0.22), dusty.min(0.3)).toVar();
 
-  const got = weathered(fields, { p, n, color, rough, hold: 1, own: nodes });
+  const got = weathered(fields, { p, n, color, rough, hold: 1, own: { ...nodes, soil: max(nodes.soil, eaves) } });
   const upright = mix(vec3(slope.x, slope.y.negate(), 0), vec3(0, slope.y.negate(), slope.x), sideX);
   const bump = mix(upright, mix(vec3(slope.x, 0, slope.y), vec3(slope.y, 0, slope.x), swap), level);
   const away = p.sub(cameraPosition).length();

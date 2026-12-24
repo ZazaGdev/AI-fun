@@ -73,7 +73,7 @@ export function createGroundMaterial(library, dress, chop) {
     const lee = worn.gutter.mul(road).add(float(1).sub(road).mul(0.35)).mul(city);
     const drift = smoothstep(-0.35, 0.65, lines.mul(0.38).add(texture(chop, uv.div(6.7).add(0.17)).a.mul(0.7)).add(lee.mul(0.5))).toVar();
     all = blend(all, mud, silt.mul(mix(0.68, 0.97, drift)));
-    const pale = mix(1.5, 1, smoothstep(0.1, 0.55, wetNow));
+    const pale = mix(1.6, 1.2, smoothstep(0.1, 0.55, wetNow));
     all.color = mix(all.color, MUD_COLOR.mul(mix(1.35, 2.2, drift)).mul(pale).mul(lines.mul(0.1).add(1)), silt.mul(mix(0.62, 0.92, drift)));
     all.slope = all.slope.add(texture(chop, uv.div(6.7).add(0.17)).yz.mul(silt).mul(0.012));
 
@@ -84,9 +84,9 @@ export function createGroundMaterial(library, dress, chop) {
     const rough = mix(mix(all.rough, mix(all.rough.mul(0.5).min(0.42), mix(0.62, 0.85, silt), city), wet), 0.07, puddle);
     const normal = normalize(varying(normalLocal).add(vec3(all.slope.x, 0, all.slope.y).mul(float(1).sub(flat)).mul(mix(0.9, 0.4, film))));
     return {
-      color: soak(all.color, wet).mul(mix(1, all.ao, 0.7)), rough, normal,
+      color: soak(all.color, wet.mul(mix(1, 0.55, silt))).mul(mix(1, all.ao, 0.7)), rough, normal,
       // Because at flat angles every bump mirrors the bright sky, while in real silt the grains behind it stand in the way.
-      shade: mix(1, mix(0.3, 0.9, silt), film),
+      shade: mix(1, mix(0.3, 1, silt), film),
     };
   };
   const { color, rough, normal, shade } = parts();

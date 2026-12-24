@@ -72,7 +72,9 @@ export function createSpray(renderer, { sim, sky, environment, picture, chop }) 
       const strikes = wall.greaterThan(0.5).or(wall.greaterThan(0.1).and(moving.y.greaterThan(1.3)));
       // Only while the step stands out of the water, because the sea wall throws it up at the first blow and never again.
       const hits = ahead.w.sub(own).greaterThan(0.75).and(ahead.x.add(ahead.w).greaterThan(moving.x.sub(0.35))).and(ahead.x.lessThan(0.7));
-      If(hits.or(strikes).and(chance.lessThan(pace.sub(3).mul(0.3))), () => {
+      // By depth times speed squared, because the thin sheet that drains off in the end is fast too but has no weight to throw.
+      const weight = smoothstep(8, 18, moving.y.mul(pace).mul(pace));
+      If(hits.or(strikes).and(chance.lessThan(pace.sub(3).mul(0.3).mul(weight))), () => {
         const k = atomicAdd(found.element(0), uint(1));
         If(k.lessThan(uint(SOURCES)), () => {
           source.element(k.mul(2)).assign(vec4(vec3(x, moving.x, z).add(vec3(heading.x, 0, heading.y).mul(0.7)), pace.negate()));
