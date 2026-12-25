@@ -1,6 +1,7 @@
 import { Data3DTexture, HalfFloatType, LinearFilter, RGBAFormat, RepeatWrapping, Storage3DTexture, UnsignedByteType, Vector3 } from 'three/webgpu';
 import {
-  Fn, If, clamp, cross, exp, float, floor, globalId, instancedArray, int, ivec3, length, max, min, mix, smoothstep, texture3D, texture3DLoad, textureStore, uint, uniform, uvec3, vec3, vec4,
+  Fn, If, clamp, cross, dot, exp, float, floor, globalId, instancedArray, int, ivec3, length, max, min, mix, normalize, smoothstep, texture3D, texture3DLoad, textureStore, uint, uniform, uvec3,
+  vec2, vec3, vec4,
 } from 'three/tsl';
 import { HIT_POINT } from '../event/script.js';
 import { ALOFT, CELLS, WIND, WIND_TOP, boxAt, sinceAt } from './grid.js';
@@ -241,10 +242,16 @@ export function createSim(renderer, noise) {
     const low = smoothstep(45, 8, height).mul(smoothstep(8, 20, since)).mul(0.012);
     const torn = texture3D(noise, p.sub(HIT_POINT_NODE).div(260).add(0.53), 0).g.sub(0.5).mul(160);
     // The stem goes from the ground up and in rags, so that it still ties the head to the town while the middle comes in sight.
-    const front = since.sub(48).max(0).mul(7).add(40).toVar();
+    // It must stop under the head, otherwise the whole late cloud is eaten by 150 s.
+    const front = since.sub(48).clamp(0, 37).mul(7).add(40).toVar();
     const rags = smoothstep(0.38, 0.62, texture3D(noise, p.sub(HIT_POINT_NODE).sub(vec3(0, since.mul(4), 0)).div(vec3(80, 170, 80)), 0).r).mul(1.7).add(0.25);
     const clearing = smoothstep(front.add(60), front.sub(60), height.add(torn)).mul(smoothstep(48, 62, since)).mul(rags).mul(0.075);
-    const keep = exp(dt.mul(fades.add(low).add(clearing)).negate());
+    // Layers that do not change along the wind, so that the old head parts into long thin veils and not into round spots.
+    const rel = p.sub(HIT_POINT_NODE);
+    const aside = dot(rel.xz, normalize(vec2(ALOFT[2], -ALOFT[0])));
+    const layer = texture3D(noise, vec3(aside.div(190), height.div(75), 0.37), 0).r;
+    const parted = smoothstep(0.56, 0.4, layer).mul(smoothstep(85, 120, since)).mul(0.028);
+    const keep = exp(dt.mul(fades.add(low).add(clearing).add(parted)).negate());
     m.assign(vec4(
       m.x.mul(keep),
       m.y.mul(keep),

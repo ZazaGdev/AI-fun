@@ -3,7 +3,7 @@ import { clamp, cos, dot, exp, float, inverseSqrt, length, mix, sin, smoothstep,
 import { HIT_POINT, ease } from '../event/script.js';
 import { BILLOW_MEAN } from './billows.js';
 import { cycleAt } from './flow.js';
-import { CELLS, bodyAt, headDrift, headRing, turnAt } from './grid.js';
+import { ALOFT, CELLS, bodyAt, headDrift, headRing, turnAt } from './grid.js';
 
 export const EXTINCTION = 0.45;
 const CUT = 2;
@@ -63,8 +63,12 @@ export function createSurface({ sim, billows }) {
     });
   };
 
+  const downwind = vec3(...ALOFT).normalize();
+  // The noise of old dust must be drawn out along the wind, because round noise there reads as a cluster of spots.
+  const drawn = (q) => q.sub(downwind.mul(dot(q, downwind)).mul(veil.mul(0.7)));
+
   function noiseAt(p, drift) {
-    const [a, b] = sets.map(({ tile, offset }, k) => texture3D(billows, p.sub(vec3(...HIT_POINT)).sub(drift[k]).div(tile).add(offset), 0));
+    const [a, b] = sets.map(({ tile, offset }, k) => texture3D(billows, drawn(p.sub(vec3(...HIT_POINT)).sub(drift[k])).div(tile).add(offset), 0));
     const [wa, wb] = [sets[0].weight, sets[1].weight];
     // Divided by the length of the weights, or the mix of two noises is flat half of the time.
     return mean.add(a.sub(mean).mul(wa).add(b.sub(mean).mul(wb)).mul(inverseSqrt(wa.mul(wa).add(wb.mul(wb)))));
@@ -74,7 +78,7 @@ export function createSurface({ sim, billows }) {
   // A fourth and fifth size of lobes, from the same volume read finer. Only the skin needs them.
   const grainOf = (p, drift) => {
     const k = sets[0].weight.greaterThan(sets[1].weight);
-    const at = p.sub(vec3(...HIT_POINT)).sub(k.select(drift[0], drift[1])).div(k.select(sets[0].tile, sets[1].tile));
+    const at = drawn(p.sub(vec3(...HIT_POINT)).sub(k.select(drift[0], drift[1]))).div(k.select(sets[0].tile, sets[1].tile));
     const own = dot(texture3D(billows, at.mul(4.3).add(0.37), 0).yz, vec2(0.6, 0.4));
     // Gone while the sets change places, or the whole skin would jump in one picture.
     return mix(mean.x, own, smoothstep(0, 0.5, sets[0].weight.sub(sets[1].weight).abs()));

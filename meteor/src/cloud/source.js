@@ -5,7 +5,7 @@ import { Vector2 } from 'three/webgpu';
 import { FEEDS_FOR, JETS, LUMPS, createJets, createLumps, piecesBetween } from '../blast/jets.js';
 import { HIT_POINT } from '../event/script.js';
 import { createBody } from './body.js';
-import { CELLS, WIND, boxAt, headDrift, headRing, sinceAt, skirtAt, stemAt, turnAt } from './grid.js';
+import { ALOFT, CELLS, WIND, boxAt, headDrift, headRing, sinceAt, skirtAt, stemAt, turnAt } from './grid.js';
 
 const BIN = 8;
 const BINS = CELLS.map((n) => n / BIN);
@@ -212,6 +212,17 @@ export function createSource(noise) {
         const carried = carriedTo.div(since).mul(clamp(q.y.div(ringHigh), 0, 1));
         v.y.assign(mix(v.y, ringRise.mul(0.7), stilled.mul(1.5).min(1)));
         v.xz.assign(mix(v.xz, carried, stilled.min(1)));
+      });
+      // A shear that does not change along the wind, because the pressure solve takes back any other push.
+      If(since.greaterThan(70), () => {
+        const along = vec2(ALOFT[0], ALOFT[2]);
+        const way = normalize(along).toVar();
+        const aside = dot(q.xz, vec2(way.y.negate(), way.x)).toVar();
+        const broad = rough(vec3(aside.div(260), q.y.div(130), 0.21)).r.sub(0.5);
+        const narrow = rough(vec3(aside.div(95), q.y.div(45), 0.67)).g.sub(0.5);
+        const target = along.add(way.mul(broad.add(narrow.mul(0.9)).mul(28)));
+        const old = smoothstep(70, 95, since).mul(smoothstep(ringHigh.sub(220), ringHigh.sub(90), q.y));
+        v.xz.assign(mix(v.xz, target, old.mul(dt).mul(0.35).min(1)));
       });
       // Fine dust keeps its warmth long enough to shoot past the head without this.
       If(since.greaterThan(7), () => {
