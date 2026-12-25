@@ -241,6 +241,20 @@ busy; without that, 0.6 s hardly differed from 0.25 s.
 **Made-up players, 200 seeds, days 1, 2, 3.** Full belly: the one who tries 60, 61, 71 % (64 % in all, 21.4 fish a day); the lazy one 14, 3, 0 % (6 %, 17.3 fish); one who only hammers the button 0 % (5.1 fish).
 A day with the one who tries lasts 72 to 82 s.
 
+### Outcome, Chunk 4a
+
+**Checked by the lead, the view from the ledge is approved.** Horseshoe lip with two wide falls that face the bear, the middle open for the fish, both paws on flat stones with toes and claws to be seen.
+
+**Built** (`src/place/`): `river-shape.js` (lip, flow lines with travel time, speeds, `WATER`, `POOL`, `APEX_U`, `NOTCHES`), `water-sheet.js`, `water-pool.js` (foam carried by eddies), `rock-face.js`, `spray.js` (drops, threads, mist, all
+from the day's time), `river-stones.js` (`PAW_STONES`, `footing`), `river-dressing.js` (`settled` lays a stone into its slope), `wet.js`. The moss grows in a worker.
+
+**For the fish.** Seen from the standing eye (y about 0.55): water at the lip 0.89 m below, lip edge 1.38 m ahead, pool 3.3 m below. `PLACE.lipEdge` in `src/day/numbers.js` still says 0.55 m. Height of the water: `waterAbove()` in `falls.js`.
+Splashes at the paws: uniforms `wading[i]` in `water-kit.js`. Wet fur: `wetLine`, `wetAt` in `wet.js`.
+
+**Numbers.** 10.3 ms a picture at the ledge with the card free, before the last round; later runs of 13 to 18 ms, at `way-2` too, were taken while other work ran and have to be repeated. Ready after 14.8 s.
+
+**Still gives the picture away.** The near lip is a smooth teal band over flat gravel, bank rocks have the soft surface of the scans, the foam at the foot of the falls is a rather solid shelf from the side, paws in the shallow water on the last steps are dark stumps.
+
 ### Outcome, Chunk 3b
 
 **Checked by the lead, the look of the cave, the waking and the stretch is approved.** The day now runs from `src/day/`: `src/play/clock.js` steps it and has `runTo(phase, seconds)`, `src/play/pose.js` turns its state into the picture

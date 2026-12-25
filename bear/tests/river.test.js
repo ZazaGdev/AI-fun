@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { headAt, pawAt } from '../src/body/gait.js';
 import { groundHeight } from '../src/place/ground-height.js';
+import { KINDS } from '../src/place/layout.js';
 import { END_U, LENGTH } from '../src/place/path.js';
+import { settled } from '../src/place/river-dressing.js';
+import { PAW_STONES, footing } from '../src/place/river-stones.js';
 import { A_FROM, A_TO, APEX_U, FOOT, GRAVITY, LIP, LIP_DROP, WATER, flowLine, throwAt } from '../src/place/river-shape.js';
 
 const STANDING = 30;
@@ -77,6 +80,25 @@ describe('the ledge', () => {
       const [x, y, z] = pawAt(paw, STANDING).wrist;
       expect(y, 'a paw is under the ground at the ledge: see plant() in gait.js').toBeGreaterThan(groundHeight(x, z) + 0.02);
       expect(y - WATER, 'a paw stands above the water').toBeLessThan(0.08);
+    }
+  });
+
+  it('sets each paw on its stone, just washed over', () => {
+    PAW_STONES.forEach((stone, paw) => {
+      const [x, , z] = pawAt(paw, STANDING).wrist;
+      const under = footing(x, z - 0.09, groundHeight(x, z - 0.09));
+      expect(Math.abs(under - WATER), 'the paw is not on its stone: see PAW_STONES in river-stones.js and STAND in gait.js').toBeLessThan(0.025);
+      expect(Math.abs(stone.top - WATER)).toBeLessThan(0.02);
+    });
+  });
+
+  it('has no stone hanging over a slope', () => {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 60; i++) {
+        const [x, u, size, turn] = [side * (5.5 + (i % 6)), APEX_U - 2 + i * 0.4, 0.5 + (i % 4) * 0.3, i * 0.7];
+        const { y } = settled('rock', x, u, size, turn);
+        expect(groundHeight(x, -u) - y, `a stone at x ${x}, u ${u.toFixed(1)} is not sunk by a third: see settled in river-dressing.js`).toBeGreaterThan(KINDS.rock.tall * size * 0.33);
+      }
     }
   });
 
