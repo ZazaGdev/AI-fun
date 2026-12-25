@@ -129,9 +129,9 @@ export function createSplashes(noise, sunColor) {
   const far = eye.length();
   const thrown = flight.and(crown);
   const small = r4.mul(r4).mul(r4).mul(rope.or(thrown).select(float(0.02), float(0.011))).add(rope.or(thrown).select(float(0.0055), float(0.0028)));
+  const haze = burst.and(n.greaterThanEqual(320)).and(n.lessThan(336));
   const soft = gout.or(clump).and(burst.not()).or(haze);
   const bead3 = n.lessThan(130).select(fract(r4.mul(9.1)).pow(3).mul(0.019).add(0.0045), r4.mul(0.0018).add(0.0014));
-  const haze = burst.and(n.greaterThanEqual(320)).and(n.lessThan(336));
   const size = burst.select(haze.select(t.mul(0.35).add(r4.mul(0.07)).add(0.06), thread.select(float(0.0065), bead3)),
     gout.select(t.mul(0.3).add(0.06).add(r4.mul(0.09)).mul(slap.select(float(0.6), float(1))), clump.select(t.mul(0.07).add(0.03).add(r4.mul(0.035)), ring.select(r4.mul(r4).mul(0.05).add(0.012), small))));
   const wide = max(size, far.mul(pixelAtOne).mul(0.9));
