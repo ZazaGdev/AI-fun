@@ -1,6 +1,7 @@
 import { CRATER } from '../blast/crater.js';
 import { CROSS, HARBOUR, HIT, KERB, LANES, MAIN, PIER, ROAD_END, SHORE_ROAD, SQUARE, STREET_HALF, TERRACE, WALL_X, cityHeight, groundHeight, isRoad } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
+import { SHAKEN, markShaken } from '../materials/shaken.js';
 import { KIND } from '../materials/solid.js';
 import { inside } from './layout.js';
 import { PROPS } from './props.js';
@@ -226,6 +227,7 @@ export function createStreet({ pieces, herd, show, materials, buildings, signs }
       const at = [p.x, base + size[1] / 2 * Math.cos(p.roll ?? 0) + (p.up ?? 0) - lean * 0.4 - (p.roll ? 0.06 : 0), p.z];
       const id = flock.add({ kind, at, size, mass, turn: turnOf(p.yaw, p.roll) });
       if (p.tint) pieces.tint(id, p.tint);
+      if (kind === 'lamp' || kind === 'pole') markShaken(pieces, id, SHAKEN[kind]);
       if (kind === 'pole') poles.push({ ...p, id, top: at[1] + size[1] / 2 });
     }
   }
@@ -242,7 +244,11 @@ export function createStreet({ pieces, herd, show, materials, buildings, signs }
   const wire = (a, b, sag, r = 0.012) => {
     const middle = [0, 1, 2].map((c) => (a[c] + b[c]) / 2);
     const span = Math.hypot(b[0] - a[0], b[2] - a[2]);
-    wires.set({ piece: pieces.add({ kind: 'wire', at: middle, size: [Math.abs(a[0] - b[0]), sag + 0.1, Math.abs(a[2] - b[2])], mass: span * 0.4 }), middle, color: [0.02, 0.02, 0.022], kind: KIND.rubber, shade: 1 });
+    const id = pieces.add({ kind: 'wire', at: middle, size: [Math.abs(a[0] - b[0]), sag + 0.1, Math.abs(a[2] - b[2])], mass: span * 0.4 });
+    // A wire is too dark to take a tint, so its place in the table holds which way it runs, for the swing.
+    pieces.tint(id, [(b[0] - a[0]) / 2, (b[2] - a[2]) / 2, 0]);
+    markShaken(pieces, id, SHAKEN.wire);
+    wires.set({ piece: id, middle, color: [0.02, 0.02, 0.022], kind: KIND.rubber, shade: 1 });
     wires.tube(Array.from({ length: 13 }, (_, i) => { const t = i / 12; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 4 * sag * t * (1 - t), a[2] + (b[2] - a[2]) * t]; }), r, 3);
   };
   for (const [i, pole] of poles.entries()) {
@@ -263,6 +269,7 @@ export function createStreet({ pieces, herd, show, materials, buildings, signs }
     const y = cityHeight(x);
     const at = [x, y + 1.3, z];
     const pen = { piece: pieces.add({ kind: 'road sign', at, size: [0.6, 2.7, 0.6], mass: 18 }), middle: at, shade: 1 };
+    markShaken(pieces, pen.piece, SHAKEN.sign);
     posts.set({ ...pen, color: [0.33, 0.34, 0.34], kind: KIND.metal }).tube([[x, y, z], [x + 0.01, y + 2.75, z]], 0.03, 8);
     const way = side > 0 ? -1 : 1;
     const disc = (out, writer, r) => {

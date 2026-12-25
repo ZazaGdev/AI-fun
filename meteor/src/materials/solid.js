@@ -3,6 +3,7 @@ import { abs, attribute, cameraPosition, float, fract, int, max, mix, normalize,
 import { BRICK, CONCRETE, PAVING, PLANKS, PLASTER, ROCKS, RUST, SHEET, TILES, WORN } from './library.js';
 import { dusted } from './dusted.js';
 import { lampLight } from './lamplight.js';
+import { shaken } from './shaken.js';
 
 // Eight numbers a row, because they reach the card as two vec4: layer, metres per tile, relief, metal, then roughness
 // factor, roughness added, share of the picture, wear.
@@ -39,7 +40,7 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   material.shadowSide = DoubleSide;
   const { chop } = fields;
   const nodes = pieces.nodes();
-  material.positionNode = nodes.position();
+  material.positionNode = nodes.position(shaken(fields, nodes));
 
   const rows = Object.values(TABLE);
   const first = uniformArray(rows.flatMap((r) => r.slice(0, 4)).reduce(four, []), 'vec4');

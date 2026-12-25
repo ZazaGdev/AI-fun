@@ -1,5 +1,6 @@
 import { PIER, PIER_HEAD } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
+import { SHAKEN, markShaken } from '../materials/shaken.js';
 import { KIND } from '../materials/solid.js';
 import { part } from './masonry.js';
 import { createWriter, unit } from './writer.js';
@@ -141,7 +142,7 @@ export function writePier(pieces, boats = []) {
 
   const lamp = thing('pier lamp');
   for (const { x, z } of PIER_LAMPS) {
-    lamp([x, PIER.y + 1.8, z], [0.5, 3.6, 0.5], 70);
+    markShaken(pieces, lamp([x, PIER.y + 1.8, z], [0.5, 3.6, 0.5], 70), SHAKEN.pierLamp);
     paint(IRON, KIND.metal);
     w.lathe([x, PIER.y - 0.02, z], [[0.17, 0], [0.11, 0.1], [0.06, 0.2], [0.045, 3.05]], 10);
     w.lathe([x, PIER.y + 3, z], [[0.05, 0], [0.13, 0.08]], 8);

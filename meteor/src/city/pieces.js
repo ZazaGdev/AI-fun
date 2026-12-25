@@ -52,6 +52,10 @@ export function createPieces() {
       known(id).tint = color;
       rest.array.set(color, id * 8 + 4);
     },
+    mark(id, value) {
+      known(id);
+      rest.array[id * 8 + 3] = value;
+    },
     // Kept with the piece and not read from the dust map, because a thrown part takes its dirt along.
     soil(id, amount) {
       const k = id * 8 + 7;
@@ -107,6 +111,7 @@ export function createPieces() {
       const turn = nowAt.element(id.add(1)).toVar();
       const base = restAt.element(id);
       return {
+        fixed: { home: base.xyz, mark: base.w, held: restAt.element(id.add(1)).xyz },
         state: varying(from.w), root: from.xyz, rest: varying(positionGeometry.add(base.xyz)),
         seed: varying(base.xyz.dot(vec3(0.371, 0.713, 0.527)).fract()),
         soil: varying(restAt.element(id.add(1)).w), high: varying(positionGeometry.y),

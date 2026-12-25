@@ -1,6 +1,7 @@
 import { CanvasTexture, LinearMipmapLinearFilter, MeshStandardNodeMaterial, SRGBColorSpace } from 'three/webgpu';
 import { attribute, float, mix, normalize, positionWorld, smoothstep, texture, transformNormalToView, varying, vec2 } from 'three/tsl';
 import { dusted } from '../materials/dusted.js';
+import { shaken } from '../materials/shaken.js';
 
 export const NAMES = [
   'MAREVA', 'CASA LUMO', 'BAR SOLENTO', 'PANETERIA ORLA', 'FERRO & FIL', 'OTTICA VISTA', 'HOTEL MIRADOR', 'PESCA NORDA', 'CAFE TERRAMAR', 'FARMACIA', 'GELATO NIVO', 'LIBRO AZUR',
@@ -97,7 +98,7 @@ export function createSigns() {
 export function createSignMaterial(signs, fields, pieces) {
   const material = new MeshStandardNodeMaterial();
   const nodes = pieces.nodes();
-  material.positionNode = nodes.position();
+  material.positionNode = nodes.position(shaken(fields, nodes));
   const n = normalize(nodes.normal);
   const p = positionWorld;
   const uv = varying(attribute('extra', 'vec4')).xy;

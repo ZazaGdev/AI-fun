@@ -9,10 +9,13 @@ export const GONE_REACH = 34;
 export function createStrike() {
   const since = uniform(-1);
   const front = uniform(0);
+  const was = uniform(-1);
   return {
-    since, front,
+    since, front, was,
     // From the exact time and not by steps, so that pause, pace, restart and runTo backwards need nothing of their own.
     update(time) {
+      // Of the picture drawn before, so that what the strike moves hands on true motion vectors.
+      was.value = since.value;
       since.value = time < HIT_AT ? -1 : time - HIT_AT;
       front.value = frontAt(time - HIT_AT);
     },
