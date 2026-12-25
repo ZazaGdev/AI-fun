@@ -76,7 +76,8 @@ function pitched({ pieces, core }, b, style, home, cover) {
         const brittle = c === 0 || c === across - 1 || r >= rows - 1 ? 0.6 : 0.2 + 0.3 * smooth(0.35, 0.75, noise2(m0 * 0.9 + side * 9, s0 * 0.9 + b.id));
         core.set(chance() < brittle ? cover2 : deck);
         core.quad([at(side * s0, h0, m0), at(side * s0, h0, m1), at(side * s1, h1, m1), at(side * s1, h1, m0)], out);
-        if (rows > 1) core.quad([at(side * s1, h1, m0), at(side * s1, h1, m1), at(side * s1, h1 - 0.045, m1), at(side * s1, h1 - 0.045, m0)], alongX ? [0, 0, side] : [side, 0, 0], [0.8, 0.8, 0.4, 0.4]);
+        // Not the riser's own normal, because far rows are thinner than a pixel and then crawl.
+        if (rows > 1) core.quad([at(side * s1, h1, m0), at(side * s1, h1, m1), at(side * s1, h1 - 0.045, m1), at(side * s1, h1 - 0.045, m0)], out, [0.8, 0.8, 0.4, 0.4]);
       }
     }
     core.set(deck);
