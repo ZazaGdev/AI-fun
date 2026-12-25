@@ -361,3 +361,15 @@ The fall runs from 12 to 23 s: way, light from a spot light with its own 4096 sh
 - Short: the head in the flare is a small soft star, the pieces are dots with faint tails, the second road on the sea is faint.
 - Short: view 1 looks toward the light, so its walls stay in shade; the asphalt's patches show as mottling; the trail ends some 100 m over the square and at 60 s looks like a cloud from view 1.
 - Not watched in motion, only stills and a strip.
+
+### Chunk 2a, the cloud
+
+The fluid (128 x 160 x 128, box cell 1.4 to 7 m), its sources, first light and half size march are in; `npm test` (43) and `npm run check` pass, console clean.
+A cloud step costs 1.3 to 2.2 ms and frames at 1920 x 1080 average 4.5 to 9 ms. Top above ground, from the probe: 12, 22, 72, 138, 210, 366, 460 m at 0.05, 0.2, 1, 3, 10, 30, 60 s.
+
+- `createCloud` (`cloud/cloud.js`): `advanceTo(time)`, `over`, `probe()`, `sim`, `light`, `carve`. `sim.matter` (r light dust, g dark earth, b warmth, a glow) and `sim.velocity` (m/s) are `Storage3DTexture`s in the box `boxAt(sinceAt(sim.steps))` from `cloud/grid.js`.
+- `light.map` (64 x 80 x 64): r sun optical depth, g open sky, b spread glow, a occupancy. `carve(p, matter)` in `cloud/march.js` returns (dust, earth, glow) with the noise tear: replace that one function for detail.
+- Feed: dome, skirt, crater in `cloud/source.js`; 72 jets and 48 hot clumps in `blast/jets.js`; the head is held rolling by a ring force after `HEAD` in `grid.js` (a thermal alone smeared into a column). Steps lengthen: 1/60, 1/30, 1/15, 1/8 s.
+- The fire lights the town from 22 m over the crater (`fireAt` in `script.js`); the flash is over after 0.05 s.
+- Short: jets end in round dark knobs; from 10 s the lobes read as noise blotches, not rolling cauliflower; late on it is a soft column more than a ring on a stem; the lean with the wind barely shows.
+- Short: inside the cloud it is a flat brown fog; view 1 is swallowed by about 60 s; heights run under target at 0.2 and 60 s, width over at 10 and 30 s; not watched in motion.
