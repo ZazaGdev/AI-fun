@@ -94,7 +94,7 @@ export function feedAt(since) {
   return { burst, foot };
 }
 
-export const BURST = { thick: 15, speed: 28 };
+export const BURST = { thick: 15, speed: 24 };
 export const FOOT = { thick: 4.5, speed: 7, load: 0.75 };
 
 // Noise on a circle, because noise along the angle itself would leave a seam where the angle turns round.
@@ -102,10 +102,10 @@ const around = (angle, many, seed) => noise2(Math.cos(angle) * many + seed, Math
 
 // The beach and harbour have no houses to part the dust, so without patches of drag it spreads there as one round disc.
 export function roughAt(x, z) {
-  const open = smooth(88, 62, x);
+  const open = smooth(64, 40, x);
   if (!open) return 0;
   const angle = Math.atan2(z - HIT.z, x - HIT.x);
-  return open * smooth(0.4, 0.64, around(angle, 3.2, 41) * 0.65 + noise2(x / 26, z / 26, 42) * 0.35);
+  return open * smooth(-0.15, 0.25, around(angle, 3.2, 41) * 0.65 + noise2(x / 26, z / 26, 42) * 0.35);
 }
 
 export function feedShape(angle) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { farHouses } from '../src/city/far.js';
 import { createLayout } from '../src/city/layout.js';
 import { phaseOf, setAt, sinceAtStep, sinceOf } from '../src/cloud/street-phase.js';
-import { FEED, GRID, boxesOf, feedAt, feedShape, feedTable, floorAt, landMap, openShares } from '../src/cloud/street-map.js';
+import { FEED, GRID, boxesOf, feedAt, feedShape, feedTable, floorAt, landMap, openShares, roughAt } from '../src/cloud/street-map.js';
 import { CRATER } from '../src/blast/crater.js';
 import { CROSS, HIT, LANES, MAIN, groundHeight } from '../src/ground/height.js';
 
@@ -58,6 +58,16 @@ describe('the floor and the low sun', () => {
       if (!roof && lit > floor + 3) shaded++;
     }
     expect(shaded, 'no open cell lies in a house shadow: landMap looks away from the sun').toBeGreaterThan(100);
+  });
+});
+
+describe('the drag of the open shore', () => {
+  it('lies in patches by the sea and nowhere among the houses', () => {
+    const shore = [];
+    for (let x = 0; x < 55; x += 6) for (let z = -120; z <= 120; z += 6) shore.push(roughAt(x, z));
+    expect(shore.filter((v) => v < 0.1).length, 'the whole shore drags, so no tongue can run out of it: narrow the smooth() in roughAt').toBeGreaterThan(shore.length * 0.15);
+    expect(shore.filter((v) => v > 0.6).length, 'nothing drags on the shore, so the dust spreads as one disc: see roughAt').toBeGreaterThan(shore.length * 0.15);
+    expect(roughAt(HIT.x + 40, HIT.z - 60), 'the town drags: its houses already part the dust').toBe(0);
   });
 });
 

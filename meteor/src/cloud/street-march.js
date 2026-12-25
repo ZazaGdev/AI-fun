@@ -70,6 +70,13 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
     return n;
   }
 
+  // Carried by both sets in turn, because a noise that follows one set alone jumps each time that set starts again.
+  function carriedAt(xz, y, drift, follow, tile) {
+    const [wa, wb] = [sets[0].weight, sets[1].weight];
+    const read = (k, shift) => texture3D(billows, vec3(xz.x.sub(shift.x.mul(follow)), y, xz.y.sub(shift.y.mul(follow))).div(tile).add(sets[k].offset), 0);
+    return mean.add(read(0, drift.xy).sub(mean).mul(wa).add(read(1, drift.zw).sub(mean).mul(wb)).mul(inverseSqrt(wa.mul(wa).add(wb.mul(wb)))));
+  }
+
   const march = (depth) => {
     const deepOut = property('vec4');
     const color = Fn(() => {
@@ -126,7 +133,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                 const behind = mapAt(p.xz.sub(way.mul(reach))).toVar();
                 const drift = texture(street.carried, uvOf(p.xz), 0).add(vec4(vel, vel).mul(lead)).mul(FOLLOWS).toVar();
                 // A second, far larger size of noise lifts and lowers the top, or it would run level along the street.
-                const large = texture3D(billows, vec3(p.x.sub(drift.x.mul(0.5)), y.mul(0.5).sub(since.mul(1.4)), p.z.sub(drift.y.mul(0.5))).div(RAGGED), 0).toVar();
+                const large = carriedAt(p.xz, y.mul(0.5).sub(since.mul(1.4)), drift, 0.5, RAGGED).toVar();
                 // Because over the open shore the layer is thin and flat, where the billows would show their cells as a grid of balls.
                 const open = smoothstep(95, 55, p.x).mul(smoothstep(45, 130, t)).toVar();
                 const ragged = mix(large.x, large.w.add(0.18), open).toVar();
@@ -135,7 +142,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                 const n = noiseAt(p.xz, y, drift, far).toVar();
                 const lobes = mix(lobesOf(n, far), float(0.74), open.mul(0.92)).toVar();
                 // Only one read for torn edges, bands and curtains, because the march has little time to spare.
-                const layers = texture3D(billows, vec3(p.x.sub(drift.x.mul(0.7)), y.mul(0.6).sub(since.mul(0.5)), p.z.sub(drift.y.mul(0.7))).div(53), 0).toVar();
+                const layers = carriedAt(p.xz, y.mul(0.6).sub(since.mul(0.5)), drift, 0.7, 53).toVar();
                 const moving = smoothstep(2, 9, speed).toVar();
                 // A moving face is never wholly filled, or its foot would be one smooth wall without a lobe.
                 const body = bodyOf(covered(top, y).min(moving.mul(-0.36).add(1)), lobes, far).toVar();
@@ -168,7 +175,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                 const nearby = smoothstep(45, 6, t).toVar();
                 const swirls = float(1).toVar();
                 If(density.add(haze).greaterThan(0.004).and(nearby.greaterThan(0)), () => {
-                  const fine = texture3D(billows, vec3(p.x.sub(drift.x), p.y.sub(since.mul(0.9)), p.z.sub(drift.y)).div(27), 0).toVar();
+                  const fine = carriedAt(p.xz, p.y.sub(since.mul(0.9)), drift, 1, 27).toVar();
                   swirls.assign(mix(float(1), smoothstep(0.42, 0.8, fine.x.mul(0.55).add(fine.y.mul(0.25)).add(fine.w.mul(0.2))).mul(2), nearby));
                 });
                 // Thinner near the eye, so that who stands in it sees some thirty metres.
@@ -202,7 +209,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                   // From the finer sizes, because the skin that shows has the largest lobes' value nearly the same everywhere.
                   const crease = mix(smoothstep(0.4, 0.95, dot(n.xyz, vec3(0.3, 0.45, 0.25))).mul(1.3).add(0.3), float(0.9), hazy).toVar();
                   // More as the cloud thins out above, otherwise the standing haze goes black in its shade.
-                  const skylit = vec3(0.5, 0.56, 0.72).mul(clearAbove).mul(crown).add(vec3(0.4, 0.31, 0.22).mul(clearAbove.mul(0.5).add(0.35)).mul(crown.mul(0.7).add(0.35))).mul(crease).mul(low).mul(smoothstep(18, 55, since).mul(0.7).add(1)).mul(mix(float(1), smoothstep(0, 13, y).mul(0.6).add(0.95), passed));
+                  const skylit = vec3(0.5, 0.56, 0.72).mul(clearAbove).mul(crown).add(vec3(0.4, 0.31, 0.22).mul(clearAbove.mul(0.5).add(0.35)).mul(crown.mul(0.7).add(0.35))).mul(crease).mul(low).mul(smoothstep(18, 55, since).mul(0.7).add(1)).mul(mix(float(1), smoothstep(0, 13, y).mul(0.6).add(0.95), passed)).mul(smoothstep(115, 55, p.x).mul(0.4).add(1));
                   const tone = mix(mix(float(0.72), float(1.28), smoothstep(0.3, 0.7, layers.w)), float(1), open);
                   const albedo = mix(vec3(...DUST), vec3(...OLD_DUST), smoothstep(5, 40, since)).mul(tone);
                   const source = albedo.mul(sunLight.mul(direct).mul(0.42).mul(crease).mul(clearAbove.mul(0.6).add(0.4)).add(skylit)).mul(swirls.mul(0.9).add(0.1)).mul(ragged.mul(0.85).add(0.45)).toVar();
