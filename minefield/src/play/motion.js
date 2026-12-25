@@ -43,6 +43,7 @@ export function poseOf(square, now, move, lift, into) {
   out.copy(rest.quaternion);
   let open = 0;
   const t = move ? now - move.start : -1;
+  const sag = move ? smooth(0, 1, clamp((t - JERK - move.duration) / ROCK, 0, 1)) : 0;
   if (t < 0) {
     at.y += lift;
   } else {
@@ -78,5 +79,7 @@ export function poseOf(square, now, move, lift, into) {
   into[5] = out.y;
   into[6] = out.z;
   into[7] = out.w;
+  into[8] = sag * (move?.slot.bend[0] ?? 0);
+  into[9] = sag * (move?.slot.bend[1] ?? 0);
   return into;
 }

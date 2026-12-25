@@ -1,6 +1,7 @@
 import { createBoard, createClock, BEGINNER } from '../rules/board.js';
 import { PER_SIDE } from '../field/heaps.js';
 import { SQUARES, columnOf } from '../field/layout.js';
+import { POSE } from '../field/sod-pose.js';
 import { RING, WAVE_LONGEST, flightOf, landsAt, poseOf } from './motion.js';
 
 const HOVER = 0.015;
@@ -66,12 +67,13 @@ export function createStage({ slots, seed }) {
       }
     },
     write(array) {
-      const one = new Float32Array(8);
-      for (let square = 0; square < SQUARES; square++) array.set(poseOf(square, now, moves.get(square), lift[square], one), square * 8);
+      const one = new Float32Array(POSE);
+      for (let square = 0; square < SQUARES; square++) array.set(poseOf(square, now, moves.get(square), lift[square], one), square * POSE);
     },
+    // 0 to 1 as the sod leaves its square, and 1 more once it lies on the heap: the grass goes down before the crumbs show.
     taken(array) {
       array.fill(0);
-      for (const move of moves.values()) array[move.index] = Math.min(1, Math.max(0, (now - move.start) * 4));
+      for (const move of moves.values()) array[move.index] = Math.min(1, Math.max(0, (now - move.start) * 4)) + (now >= landsAt(move) ? 1 : 0);
     },
     inAir: () => [...moves.values()].filter((move) => now < landsAt(move)).length,
   };

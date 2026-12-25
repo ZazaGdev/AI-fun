@@ -4,7 +4,7 @@ import {
 } from 'three/tsl';
 import { clockBefore, clockNow, eye, marked, pixelAtOne, sunWorld } from '../picture/frame.js';
 import { LeafMaterial } from './leaf-light.js';
-import { poseNode, turned } from './sod-pose.js';
+import { bent, poseNode, turned } from './sod-pose.js';
 import { stripGeometry } from './strip.js';
 import { windShape } from './wind.js';
 
@@ -27,7 +27,7 @@ export function createBladeMaterial({ kind, poses, taken, least = 0.8, shading =
   const droop = lean.z;
   const stiff = more.z;
   const phase = more.y;
-  const flat = kind === 'meadow' ? taken.node.element(int(more.w.max(0))).mul(step(0, more.w)) : float(0);
+  const flat = kind === 'meadow' ? taken.node.element(int(more.w.max(0))).min(1).mul(step(0, more.w)) : float(0);
   const flip = vec3(cos(more.x), 0, sin(more.x));
   const leaning = vec3(lean.x, 0, lean.y).add(flip.mul(flat.mul(0.9)));
 
@@ -46,7 +46,7 @@ export function createBladeMaterial({ kind, poses, taken, least = 0.8, shading =
     let side = normalize(cross(slope, flip));
     if (kind === 'sod') {
       const pose = poseNode(buffer, tint.w);
-      base = pose.at.xyz.add(turned(root.xyz, pose.turn));
+      base = pose.at.xyz.add(turned(bent(root.xyz, pose.bend), pose.turn));
       at = base.add(turned(local, pose.turn));
       tangent = turned(tangent, pose.turn);
       side = turned(side, pose.turn);

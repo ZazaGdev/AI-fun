@@ -1,95 +1,148 @@
 import { Quaternion, Vector3 } from 'three';
 import { createRandom } from '../rules/random.js';
-import { box, lowest, overlap } from './boxes.js';
+import { PIT, SOD, THICK } from './layout.js';
+import { clamp } from './noise.js';
 
-const PRESS = 0.006;
-const NEAR = 0.82;
+export const PER_SIDE = 43;
+export const PRESS = 0.022;
+export const HIGHEST = 0.45;
+export const BEND = 0.03;
+
+const HALF = SOD / 2;
+const CELL = 0.02;
+const AREA = { near: 2.7, far: 5.1, z0: -3.5, z1: 2.7 };
+const MIDDLE = { x: 3.75, z: -0.45 };
+const ACROSS = Math.ceil((AREA.far - AREA.near) / CELL);
+const ALONG = Math.ceil((AREA.z1 - AREA.z0) / CELL);
+const TRIES = 70;
+const STEEPEST = Math.tan((29 * Math.PI) / 180);
 const UP = new Vector3(0, 1, 0);
-const AHEAD = [new Vector3(1, 0, 0), new Vector3(0, 0, 1)];
+const AHEAD = new Vector3(1, 0, 0);
 
-const along = (from, step, count) => Array.from({ length: count }, (_, i) => from + i * step);
-const LAYERS = [
-  { x: [3.15, 3.71, 4.25], z: along(-3.14, 0.635, 9), tilt: 6 },
-  { x: [3.41, 3.99], z: along(-2.82, 0.635, 8), tilt: 7 },
-];
-export const PER_SIDE = LAYERS.reduce((sum, layer) => sum + layer.x.length * layer.z.length, 0);
-
-function shuffled(list, random) {
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
-}
-
-function fits(one, others) {
-  if (lowest(one) < -PRESS) return false;
-  return others.every((other) => overlap(one, other) <= PRESS);
-}
-
-function drop(x, from, z, quaternion, others) {
-  const at = new Vector3(x, from, z);
-  const one = box(at, quaternion);
-  const near = others.filter((other) => Math.hypot(other.position.x - x, other.position.z - z) < NEAR);
-  let free = from;
-  let blocked = -0.2;
-  for (let y = from; y > -0.2; y -= 0.025) {
-    one.position.y = y;
-    if (!fits(one, near)) {
-      blocked = y;
-      break;
+function footprint(map, left, cx, cz, cos, sin) {
+  const reach = HALF * (Math.abs(cos) + Math.abs(sin));
+  const found = [];
+  const i1 = Math.min(ACROSS - 1, Math.ceil((cx + reach - left) / CELL));
+  const j1 = Math.min(ALONG - 1, Math.ceil((cz + reach - AREA.z0) / CELL));
+  for (let j = Math.max(0, Math.floor((cz - reach - AREA.z0) / CELL)); j <= j1; j++) {
+    const dz = AREA.z0 + (j + 0.5) * CELL - cz;
+    for (let i = Math.max(0, Math.floor((cx - reach - left) / CELL)); i <= i1; i++) {
+      const dx = left + (i + 0.5) * CELL - cx;
+      const u = dx * cos + dz * sin;
+      const v = dz * cos - dx * sin;
+      if (Math.abs(u) <= HALF && Math.abs(v) <= HALF) found.push({ u, v, cell: j * ACROSS + i, h: map[j * ACROSS + i] });
     }
-    free = y;
   }
-  for (let i = 0; i < 6; i++) {
-    one.position.y = (free + blocked) / 2;
-    if (fits(one, near)) free = one.position.y;
-    else blocked = one.position.y;
-  }
-  one.position.y = free;
-  return one;
+  return found;
 }
 
-// Turned step by step towards a lower middle, as gravity would, so that a sod leans on its neighbours and never floats.
-function settle(x, z, quaternion, limit, others) {
-  let best = drop(x, 0.7, z, quaternion, others);
-  const turn = new Quaternion();
-  const tried = new Quaternion();
-  const up = new Vector3();
-  for (let step = 0.06; step > 0.006;) {
-    let found = null;
-    for (const axis of AHEAD) {
-      for (const way of [-1, 1]) {
-        tried.copy(best.quaternion).premultiply(turn.setFromAxisAngle(axis, way * step));
-        up.set(0, 1, 0).applyQuaternion(tried);
-        if (Math.acos(Math.min(1, Math.abs(up.y))) > (limit * Math.PI) / 180) continue;
-        const one = drop(x, best.position.y + 0.04, z, tried, others);
-        if (one.position.y < (found ?? best).position.y - 0.0008) found = one;
-      }
+// The plane a board would settle into: fitted again and again with the weight on what sticks up, because only that carries it.
+function rest(points) {
+  let slopeU = 0;
+  let slopeV = 0;
+  let level = 0;
+  for (let round = 0; round < 4; round++) {
+    let w = 0;
+    let h = 0;
+    let uu = 0;
+    let vv = 0;
+    let uh = 0;
+    let vh = 0;
+    for (const p of points) {
+      const weight = round === 0 || p.h > level + slopeU * p.u + slopeV * p.v - 0.012 ? 1 : 0.06;
+      w += weight;
+      h += weight * p.h;
+      uu += weight * p.u * p.u;
+      vv += weight * p.v * p.v;
+      uh += weight * p.u * p.h;
+      vh += weight * p.v * p.h;
     }
-    if (found) best = found;
-    else step /= 2;
+    level = h / w;
+    slopeU = uh / uu;
+    slopeV = vh / vv;
   }
-  return best;
+  const steep = Math.hypot(slopeU, slopeV);
+  if (steep > STEEPEST) {
+    slopeU *= STEEPEST / steep;
+    slopeV *= STEEPEST / steep;
+  }
+  let highest = -Infinity;
+  for (const p of points) highest = Math.max(highest, p.h - slopeU * p.u - slopeV * p.v);
+  level = Math.max(highest - PRESS, -0.006 + (Math.abs(slopeU) + Math.abs(slopeV)) * HALF);
+  return { level, slopeU, slopeV };
+}
+
+function bendOf(points, plane, along) {
+  const sums = [0, 0];
+  const counts = [0, 0];
+  for (const p of points) {
+    const far = Math.abs(p[along]) / HALF;
+    const which = far > 0.72 ? 1 : far < 0.35 ? 0 : -1;
+    if (which < 0) continue;
+    sums[which] += plane.level + plane.slopeU * p.u + plane.slopeV * p.v - p.h;
+    counts[which]++;
+  }
+  return clamp(sums[1] / counts[1] - sums[0] / counts[0], 0, BEND);
 }
 
 function makeSide(side, seed) {
   const random = createRandom(seed);
-  const placed = [];
+  const map = new Float32Array(ACROSS * ALONG);
+  const left = side > 0 ? AREA.near : -AREA.far;
   const slots = [];
-  LAYERS.forEach((layer, level) => {
-    const spots = shuffled(layer.x.flatMap((x) => layer.z.map((z) => [x, z])), random);
-    for (const [x, z] of spots) {
-      const flipped = random() < 0.34;
-      const yaw = (random() - 0.5) * 0.3 + Math.floor(random() * 4) * (Math.PI / 2);
-      const quaternion = new Quaternion().setFromAxisAngle(UP, yaw);
-      if (flipped) quaternion.multiply(new Quaternion().setFromAxisAngle(AHEAD[0], Math.PI));
-      const one = settle(side * (x + (random() - 0.5) * 0.04), z + (random() - 0.5) * 0.03, quaternion, layer.tilt, placed);
-      placed.push(one);
-      slots.push({ position: one.position, quaternion: one.quaternion, flipped, level });
+  const gauss = () => random() + random() + random() - 1.5;
+  while (slots.length < PER_SIDE) {
+    let best = null;
+    for (let tried = 0; tried < TRIES; tried++) {
+      const x = side * clamp(MIDDLE.x + gauss() * 0.75, 3.0, 4.75);
+      const z = clamp(MIDDLE.z + gauss() * 2.3 + (random() - 0.5) * 1.2, -3.1, 2.3);
+      const yaw = random() * Math.PI * 2;
+      const cos = Math.cos(yaw);
+      const sin = Math.sin(yaw);
+      const reach = HALF * (Math.abs(cos) + Math.abs(sin)) + 0.05;
+      if (side * x - reach < PIT + 0.03 || z + reach > 2.62 || z - reach < -3.45) continue;
+      const points = footprint(map, left, x, z, cos, sin);
+      const plane = rest(points);
+      const tall = plane.level + (Math.abs(plane.slopeU) + Math.abs(plane.slopeV)) * HALF + THICK * 1.15;
+      if (tall > HIGHEST - 0.015) continue;
+      let gap = 0;
+      for (const p of points) gap += plane.level + plane.slopeU * p.u + plane.slopeV * p.v - p.h;
+      const out = ((side * x - MIDDLE.x) / 0.7) ** 2 + ((z - MIDDLE.z) / 2.4) ** 2;
+      const score = plane.level + (gap / points.length) * 0.8 + out * 0.035 + random() * 0.012;
+      if (!best || score < best.score) best = { score, x, z, cos, sin, yaw, plane, points };
     }
-  });
+    if (!best) continue;
+    const { x, z, cos, sin, yaw, plane, points } = best;
+    const flipped = random() < 0.48;
+    const bend = [bendOf(points, plane, 'u'), bendOf(points, plane, 'v')];
+    const grade = Math.hypot(1, plane.slopeU, plane.slopeV);
+    // Short of the edge, because a tilted box covers less ground than its plain square says.
+    for (const p of points) {
+      if (Math.max(Math.abs(p.u), Math.abs(p.v)) < HALF - 0.015) map[p.cell] = Math.max(map[p.cell], plane.level + plane.slopeU * p.u + plane.slopeV * p.v + THICK * grade);
+    }
+    const normal = new Vector3(-(plane.slopeU * cos - plane.slopeV * sin), 1, -(plane.slopeU * sin + plane.slopeV * cos)).normalize();
+    const quaternion = new Quaternion().setFromUnitVectors(UP, normal).multiply(new Quaternion().setFromAxisAngle(UP, -yaw));
+    if (flipped) quaternion.multiply(new Quaternion().setFromAxisAngle(AHEAD, Math.PI));
+    const position = new Vector3(x, plane.level, z).addScaledVector(normal, THICK / 2);
+    slots.push({ position, quaternion, flipped, bend: flipped ? bend.map((value) => -value) : bend });
+  }
   return slots;
 }
 
 export const makeSlots = (seed = 5483) => [...makeSide(-1, seed), ...makeSide(1, seed + 1)];
+
+// The first slot in the order of filling, because that is the one whose sod flattens the grass there.
+export function createSlotUnder(slots) {
+  const flat = slots.map((slot) => {
+    const u = new Vector3(1, 0, 0).applyQuaternion(slot.quaternion);
+    const v = new Vector3(0, 0, 1).applyQuaternion(slot.quaternion);
+    const ul = Math.hypot(u.x, u.z);
+    const vl = Math.hypot(v.x, v.z);
+    return { x: slot.position.x, z: slot.position.z, ux: u.x / ul, uz: u.z / ul, vx: v.x / vl, vz: v.z / vl };
+  });
+  return (x, z) => flat.findIndex((s) => {
+    const dx = x - s.x;
+    const dz = z - s.z;
+    return Math.abs(dx * s.ux + dz * s.uz) < HALF && Math.abs(dx * s.vx + dz * s.vz) < HALF;
+  });
+}

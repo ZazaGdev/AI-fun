@@ -1,5 +1,6 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry, SRGBColorSpace } from 'three/webgpu';
 import { SOIL, SQUARES, centreOf } from '../field/layout.js';
+import { POSE } from '../field/sod-pose.js';
 import { liftOf } from '../field/sod-shape.js';
 import { FLAG, PLATE } from '../play/pick.js';
 
@@ -19,7 +20,7 @@ function numeral(digit) {
   context.fillText(String(digit), 128, 142);
   const map = new CanvasTexture(canvas);
   Object.assign(map, { colorSpace: SRGBColorSpace, anisotropy: 8 });
-  return new MeshStandardNodeMaterial({ map, roughness: 0.55, color: 0x9a9a9a });
+  return new MeshStandardNodeMaterial({ map, roughness: 0.55, color: 0x707070 });
 }
 
 export function createStandIns(scene) {
@@ -70,7 +71,7 @@ export function createStandIns(scene) {
         plates[square].group.visible = Boolean(shown);
         if (shown) plates[square].face.material = faces[number - 1];
         flags[square].visible = board.isFlagged(square);
-        flags[square].position.y = poses[square * 8 + 1] + 0.05 - liftOf(square);
+        flags[square].position.y = poses[square * POSE + 1] + 0.05 - liftOf(square);
       }
     },
   };

@@ -5,9 +5,11 @@ import hdrUrl from '../assets/lilienstein_1k.hdr?url';
 import horizonUrl from '../assets/lilienstein_horizon.jpg?url';
 
 export const SUN_AZIMUTH = Math.atan2(Math.sin((15 * Math.PI) / 180), -Math.cos((15 * Math.PI) / 180));
-export const SUN_COLOR = [1, 0.79, 0.55];
-export const SUN_LIGHT = 11;
-export const AMBIENT = 1.0;
+export const SUN_COLOR = [1, 0.73, 0.43];
+export const SUN_LIGHT = 21;
+export const AMBIENT = 1.1;
+// Cooler than the panorama's own light, so that the shade stands against a warm sun as it does late in a day.
+const SHADE_TINT = [0.87, 0.97, 1.14];
 const SUN_CAP = 20;
 const GROUND = [0.13, 0.13, 0.065];
 const BAND = [-10, 16];
@@ -78,7 +80,7 @@ export async function createSky() {
   const far = await horizon(horizonUrl);
   const sun = new Vector3(Math.cos(SUN_AZIMUTH) * Math.cos(elevation), Math.sin(elevation), Math.sin(SUN_AZIMUTH) * Math.cos(elevation));
 
-  const lit = turned.slice();
+  const lit = turned.map((value, k) => (k % 4 === 3 ? value : value * SHADE_TINT[k % 4]));
   for (let j = Math.floor(height / 2); j < height; j++) {
     const blend = Math.min(1, (j - height / 2) / (height * 0.03));
     for (let i = 0; i < width; i++) {

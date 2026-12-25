@@ -2,7 +2,7 @@ import { createRandom } from '../rules/random.js';
 import { CELL, COLUMNS, HALF, PIT, SOIL, SQUARES, centreOf, squareAt } from './layout.js';
 import { fbm, hash, noise, smooth, wave } from './noise.js';
 
-export const RIDGE = 0.036;
+export const RIDGE = 0.026;
 
 function clods(x, z, size, share, small, big, salt) {
   const cx = Math.floor(x / size);
@@ -14,10 +14,10 @@ function clods(x, z, size, share, small, big, salt) {
       const dx = x - (i + hash(i, j, salt + 1)) * size;
       const dz = z - (j + hash(i, j, salt + 2)) * size;
       const radius = small + hash(i, j, salt + 3) ** 2 * (big - small);
-      const lumpy = 1 + wave(x / radius * 1.6 + i, z / radius * 1.6 + j, salt + 4) * 0.6;
+      const lumpy = 1 + wave(x / radius * 1.6 + i, z / radius * 1.6 + j, salt + 4) * 0.45;
       const far = Math.hypot(dx, dz) / (radius * lumpy);
-      const tall = 0.35 + 0.6 * hash(i, j, salt + 5);
-      if (far < 1) best = Math.max(best, radius * tall * (1 + wave(x * 180, z * 180, salt + 6) * 0.25) * Math.sqrt(1 - far ** 4));
+      const tall = 0.35 + 0.4 * hash(i, j, salt + 5);
+      if (far < 1) best = Math.max(best, radius * tall * (1 + wave(x * 180, z * 180, salt + 6) * 0.22) * (1 - far * far));
     }
   }
   return best;
@@ -46,9 +46,9 @@ function spade(x, z) {
     const dx = x - mark.x;
     const dz = z - mark.z;
     const along = dx * mark.ux + dz * mark.uz;
-    const across = dz * mark.ux - dx * mark.uz + wave(along * 30, mark.x * 50, 81) * 0.004;
+    const across = dz * mark.ux - dx * mark.uz + wave(along * 13, mark.x * 50, 81) * 0.006;
     const ends = 1 - smooth(mark.half * 0.7, mark.half, Math.abs(along));
-    if (across > 0 && across < 0.07) cut = Math.min(cut, -mark.depth * ends * (1 - across / 0.07) * smooth(0, 0.004, across));
+    if (across > 0 && across < 0.07) cut = Math.min(cut, -mark.depth * 0.75 * ends * (1 - across / 0.07) * smooth(0, 0.022, across));
   }
   return cut;
 }
@@ -61,13 +61,14 @@ export function gridDistance(x, z) {
 export function ridgeAt(x, z) {
   if (Math.abs(x) > PIT || Math.abs(z) > PIT) return 0;
   const d = gridDistance(x + wave(x * 11, z * 11, 82) * 0.012 + wave(x * 33, z * 33, 182) * 0.006, z + wave(x * 11 + 4, z * 11, 83) * 0.012 + wave(x * 33, z * 33, 183) * 0.006);
-  const uneven = 0.35 + 0.95 * noise(x * 7, z * 7, 84) + 0.3 * wave(x * 29, z * 29, 184);
-  return RIDGE * Math.exp(-((d / (0.015 + 0.012 * noise(x * 13, z * 13, 185))) ** 2)) * uneven;
+  const broken = smooth(0.2, 0.48, noise(x * 6.5, z * 6.5, 84));
+  const uneven = (0.35 + 0.65 * noise(x * 15, z * 15, 186)) * (0.15 + 0.85 * broken) + 0.2 * wave(x * 45, z * 45, 184);
+  return RIDGE * Math.exp(-((d / (0.022 + 0.018 * noise(x * 13, z * 13, 185))) ** 2)) * uneven;
 }
 
 export function soilHeight(x, z) {
   return SOIL + fbm(x * 3.1, z * 3.1, 85) * 0.008 + wave(x * 27, z * 27, 86) * 0.0022 + wave(x * 74, z * 74, 87) * 0.0012
-    + Math.max(clods(x, z, 0.055, 0.5, 0.008, 0.024, 90), clods(x, z, 0.021, 0.55, 0.003, 0.009, 100))
+    + Math.max(clods(x, z, 0.047, 0.55, 0.007, 0.02, 90), clods(x, z, 0.019, 0.62, 0.003, 0.009, 100))
     + spade(x, z) + ridgeAt(x, z);
 }
 

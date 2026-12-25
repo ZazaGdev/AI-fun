@@ -38,7 +38,7 @@ export function createGround(library, sky) {
   const patch = library.layer(MAT, at.add(31.7), 17).color.g.mul(9).clamp(0, 1);
   const flat = new MeshStandardNodeMaterial();
   const both = mix(near.color, wide.color, 0.45);
-  flat.colorNode = mix(both, vec3(1.0, 1.14, 0.55).mul(luminance(both)), 0.7).mul(mix(float(0.75), float(1.3), patch));
+  flat.colorNode = mix(both, vec3(0.98, 1.08, 0.42).mul(luminance(both)), 0.8).mul(mix(float(0.36), float(0.72), patch));
   flat.normalNode = cameraViewMatrix.mul(vec4(normalize(vec3(near.slope.x, 1, near.slope.y.negate())), 0)).xyz;
   flat.roughnessNode = float(0.95);
   flat.metalnessNode = float(0);
@@ -61,8 +61,7 @@ export function createGround(library, sky) {
   const meshes = [sheet(-FAR, FAR, -FAR, -hole), sheet(-FAR, FAR, hole, FAR), sheet(-FAR, -hole, -hole, hole), sheet(hole, FAR, -hole, hole)];
 
   const depth = attribute('aDepth', 'float');
-  const along = positionWorld.x.add(positionWorld.z);
-  const loam = library.layer(WALL, vec2(along, positionWorld.y), 0.34);
+  const loam = library.layer(WALL, vec2(attribute('aAlong', 'float'), positionWorld.y), 0.34);
   const wall = new MeshStandardNodeMaterial();
   wall.side = DoubleSide;
   const earth = mix(loam.color, vec3(1.08, 0.94, 0.76).mul(luminance(loam.color)), 0.65);
@@ -72,8 +71,10 @@ export function createGround(library, sky) {
   wall.metalnessNode = float(0);
   for (const [ux, uz, nx, nz] of [[1, 0, 0, -1], [1, 0, 0, 1], [0, 1, -1, 0], [0, 1, 1, 0]]) {
     const depths = [];
+    const alongs = [];
     const geometry = lattice((u, v) => {
       const s = (u - 0.5) * 2 * hole;
+      alongs.push(s);
       const ragged = v === 0 ? 0 : wave(s * 41 + nx, v * 7 + nz, 79) * 0.008 + wave(s * 13, nx + nz * 3 + v * 2, 80) * 0.012 - v * 0.006;
       const out = hole + ragged;
       const x = ux * s + nx * out;
@@ -82,6 +83,7 @@ export function createGround(library, sky) {
       return [x, v === 0 ? height(x, z) : -0.005 - v * 0.115, z];
     }, 420, 5);
     geometry.setAttribute('aDepth', new BufferAttribute(new Float32Array(depths), 1));
+    geometry.setAttribute('aAlong', new BufferAttribute(new Float32Array(alongs), 1));
     const mesh = new Mesh(geometry, wall);
     Object.assign(mesh, { castShadow: true, receiveShadow: true });
     meshes.push(mesh);

@@ -1,11 +1,12 @@
 import { PCFShadowMap, Raycaster, Scene, Vector2, WebGPURenderer } from 'three/webgpu';
 import './ui/page.css';
 import { createBladeMaterial, createStrips, createTaken } from './field/blades.js';
-import { fieldBlades, meadowTiles, sodRoots, soilRootData, thatch } from './field/blade-data.js';
-import { createCrumbs } from './field/crumbs.js';
+import { fieldBlades, litter, meadowTiles, sodRoots, soilRootData, thatch } from './field/blade-data.js';
+import { createFlora } from './field/flora.js';
+import { createCrumbs, createHeapCrumbs, createSodCrumbs, createWallCrumbs } from './field/crumbs.js';
 import { createGround, intoTheDistance } from './field/ground.js';
-import { PER_SIDE, makeSlots } from './field/heaps.js';
-import { centreOf } from './field/layout.js';
+import { PER_SIDE, createSlotUnder, makeSlots } from './field/heaps.js';
+import { PIT, centreOf } from './field/layout.js';
 import { createPoses } from './field/sod-pose.js';
 import { createSods, hovered } from './field/sods.js';
 import { soilHeight } from './field/soil-height.js';
@@ -33,11 +34,6 @@ const freshSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 async function askCard() {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('This game needs WebGPU: open it in a current Chrome or Edge with hardware acceleration switched on.');
-}
-
-function slotUnder(slots) {
-  const lower = slots.map((slot, index) => ({ slot, index })).filter(({ slot }) => slot.level === 0);
-  return (x, z) => lower.find(({ slot }) => Math.abs(slot.position.x - x) < 0.29 && Math.abs(slot.position.z - z) < 0.3)?.index ?? -1;
 }
 
 async function start() {
@@ -70,7 +66,7 @@ async function start() {
   const taken = createTaken(2 * PER_SIDE);
   scene.add(createSods(library, poses).mesh);
   const soil = await createSoil(library, poses, (part) => say(`Loading: the soil, ${Math.round(part * 100)} %`));
-  scene.add(soil.mesh, ...createCrumbs(poses), ...createGround(library, sky));
+  scene.add(soil.mesh, ...createCrumbs(poses, library), createSodCrumbs(poses), createWallCrumbs(PIT + 0.012), ...createGround(library, sky));
 
   await say('Loading: the grass');
   const field = createBladeMaterial({ kind: 'sod', poses, least: 0.75 });
@@ -78,8 +74,11 @@ async function start() {
   const torn = createBladeMaterial({ kind: 'soil', poses, least: 0.4, shading: 'root' });
   const meadow = createBladeMaterial({ kind: 'meadow', poses, taken });
   meadow.outputNode = intoTheDistance(sky);
-  scene.add(createStrips(fieldBlades(), 4, field), createStrips(thatch(), 3, roots, { casts: false }), createStrips(sodRoots(), 4, roots), createStrips(soilRootData(soilHeight), 4, torn, { casts: false }));
-  for (const tile of meadowTiles(slotUnder(slots))) scene.add(createStrips(tile.data, tile.pieces, meadow, tile));
+  scene.add(createStrips(fieldBlades(), 3, field), createStrips(thatch(), 3, roots, { casts: false }), createStrips(sodRoots(), 4, roots), createStrips(soilRootData(soilHeight), 4, torn, { casts: false }));
+  const under = createSlotUnder(slots);
+  scene.add(createHeapCrumbs(slots, taken));
+  for (const tile of meadowTiles(under)) scene.add(createStrips(tile.data, tile.pieces, meadow, tile));
+  scene.add(createStrips(litter(under), 3, meadow, { casts: false }), ...createFlora(under, taken));
 
   const view = createView(innerWidth, innerHeight);
   const { camera } = view;
