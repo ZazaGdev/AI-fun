@@ -1,0 +1,136 @@
+import { SEED, STEP } from '../sim/feel.js';
+import { createFight } from '../sim/fight.js';
+import { createReplay } from './replay.js';
+import { keep, shownOf } from './shown.js';
+
+export const PRESS_KEPT = 0.15;
+export const REPLAY_AFTER = 0.7;
+const MOST_FRAME = 0.25;
+const DEAF_AFTER_HIT = 0.35;
+
+export function createGame(seed = SEED) {
+  const fight = createFight(seed);
+  let mode = 'start';
+  let record = [];
+  let before = keep(fight);
+  let owed = 0;
+  let pending = null;
+  let replay = null;
+  let score = null;
+  let wonSteps = 0;
+  let ahead = 0;
+  let deadFor = 0;
+  let aim = { yaw: 0, pitch: 0 };
+
+  function again() {
+    fight.restart();
+    mode = 'playing';
+    record = [];
+    before = keep(fight);
+    owed = 0;
+    pending = null;
+    replay = null;
+    score = null;
+    wonSteps = 0;
+    deadFor = 0;
+  }
+
+  function step(input) {
+    before = keep(fight);
+    record.push(input);
+    return fight.step(input);
+  }
+
+  function playStep(input, script) {
+    if (script) {
+      aim = script(fight.steps);
+      return finish(step(aim));
+    }
+    const { player } = fight;
+    let trigger = false;
+    if (pending !== null) {
+      if (player.cooldown <= 0) [trigger, pending] = [true, null];
+      else if ((pending += STEP) > PRESS_KEPT) pending = null;
+    }
+    const { forward = 0, strafe = 0, yaw, pitch } = input;
+    finish(step({ forward, strafe, yaw, pitch, trigger }));
+  }
+
+  function finish() {
+    if (fight.over === 'won' && !wonSteps) {
+      wonSteps = fight.steps;
+      ahead = fight.time;
+    }
+  }
+
+  // After the win nothing can hurt and there is nothing left to wait for, so the world runs on at its own speed instead of crawling while the player looks.
+  function afterStep({ yaw, pitch }) {
+    ahead += STEP;
+    while (fight.time < ahead) step({ forward: 0, strafe: 0, yaw, pitch, trigger: false });
+  }
+
+  function startReplay() {
+    score = { real: wonSteps * STEP, light: fight.wonAt };
+    replay = createReplay(record, seed);
+    mode = 'replay';
+  }
+
+  return {
+    get mode() { return mode; },
+    get fight() { return replay?.fight ?? fight; },
+    get first() { return fight; },
+    get record() { return record; },
+    get replay() { return replay; },
+    get score() { return score; },
+    begin() {
+      if (mode === 'start') mode = 'playing';
+    },
+    pause() {
+      if (mode === 'playing') mode = 'paused';
+      pending = null;
+    },
+    resume() {
+      if (mode === 'paused') mode = 'playing';
+    },
+    restart() {
+      if (mode !== 'start') again();
+    },
+    // True when the click was a command and so must not fire.
+    click() {
+      if (mode === 'start') this.begin();
+      else if (mode === 'paused') this.resume();
+      else if (mode === 'replay' || mode === 'after') again();
+      else if (mode === 'dead') {
+        if (deadFor > DEAF_AFTER_HIT) again();
+      } else return false;
+      return true;
+    },
+    frame(dt, input, press = false, script = null) {
+      const real = Math.min(MOST_FRAME, Math.max(0, dt));
+      aim = { yaw: input.yaw, pitch: input.pitch };
+      if (press && mode === 'playing' && !fight.over) pending = 0;
+      if (mode === 'dead') deadFor += real;
+      if (mode === 'replay') {
+        replay.advance(real);
+        if (replay.done) mode = 'after';
+        return;
+      }
+      if (mode !== 'playing') return;
+      owed += real;
+      while (owed >= STEP - 1e-9 && mode === 'playing') {
+        owed -= STEP;
+        if (fight.over === 'won') afterStep(aim);
+        else playStep(input, script);
+        if (fight.over === 'dead') {
+          mode = 'dead';
+          owed = 0;
+        } else if (fight.over === 'won' && fight.time >= fight.wonAt + REPLAY_AFTER) startReplay();
+      }
+    },
+    shown() {
+      if (replay) return replay.shown();
+      const share = mode === 'playing' ? Math.min(1, Math.max(0, owed / STEP)) : 1;
+      return { ...shownOf(fight, before, share), ...aim };
+    },
+  };
+}

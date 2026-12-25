@@ -8,7 +8,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "node scripts/check.mjs",
+    "look": "node scripts/look.mjs",
+    "frame": "node scripts/serve-frame.mjs"
   },
   "dependencies": {
     "three": "0.188.0"
