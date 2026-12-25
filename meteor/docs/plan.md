@@ -454,6 +454,20 @@ Short: from above the skirt is a soft sheet in which neither puffs nor streaks c
 at the house feet much more than on the road close by; its top along the houses is fairly even; the mist is faint from above and a pale even veil from the terrace.
 No check for the looks of skirt or mist: they are judged by eye.
 
+### Chunk 2e-3b
+
+Plants (`blast/sway.js`, `city/swaying.js`): a damped swing as a formula of the time since the front came, palms bow and stream, crowns lag, undersides are paler. Lamps, poles, road signs
+and wires tremble in the vertex stage (`materials/shaken.js`). Sea: a ragged dark band with torn spray runs out with the front, rougher and duller water behind it.
+99 tests and the full `npm run check` pass, flicker at most 1.83 %. Picture time as before this part (6 to 7 ms at 22 s, 1920 x 1080), plants 0.4 ms of the processor at 22 s.
+Short: moored boats do not rock; there are no hanging shop signs to swing; in views 1 and 2 the trees lean along the line of sight; view 5 shows only a sliver of the band.
+Faint upright streaks of light stand over the water near the harbour at 21.6 to 22.2 s. The picture at pace 1/16 was not compared with pace 1 after the hit for this part.
+
+### Lead check of chunk 2
+
+Stills of all views from 11 to 200 s and strips looked at, all checks run again. Played live the picture stood still for 273 ms at the first hit, because its passes were built only then:
+half a second of the strike is now drawn once while loading, and `first-hit` checks it (16 ms). Live 99 to 129 pictures a second from 17 to 39 s, ready in 9.3 s, no request to the outside.
+While the owner's build is served on port 5210, checks run with `METEOR_PORT=5211`.
+
 ### Lead check up to 2d
 
 Parts 1a to 2d are checked by the lead: 62 tests and `npm run check` run again, contact sheets looked at. The evening, the fall, the hit and the cloud up to
