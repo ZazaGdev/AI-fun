@@ -1,6 +1,7 @@
 import { InstancedBufferAttribute, InstancedBufferGeometry, Sphere, Vector3, Quaternion } from 'three/webgpu';
 import { attribute, cameraViewMatrix, cos, float, mix, normalize, sin, smoothstep, step, varying, vec3, vec4 } from 'three/tsl';
 import { createRandom } from '../rules/random.js';
+import { EMPTIED } from '../blast/crater.js';
 import { clockBefore, clockNow } from '../picture/frame.js';
 import { JERK, poseOf } from '../play/motion.js';
 import { finish, lump } from './crumbs.js';
@@ -8,7 +9,7 @@ import { PIT, SQUARES, THICK } from './layout.js';
 import { HALF_SOD } from './sod-shape.js';
 import { turned } from './sod-pose.js';
 import { dampAt, soilHeight } from './soil-height.js';
-import { earthAt } from './soil.js';
+import { EVER, craterHere, earthAt } from './soil.js';
 
 export const EACH = 36;
 export const NEVER = 1e9;
@@ -111,9 +112,12 @@ export function createFalling(library) {
   const timeAt = (clock) => clock.sub(start.w).clamp(0, velocity.w);
   const fallen = (time) => start.xyz.add(velocity.xyz.mul(time)).add(vec3(0, time.mul(time).mul(-GRAVITY / 2), 0));
   const tumbled = (vector, time) => turned(turned(vector, settled), spinOf(time));
+  // A crumb lying where a crater is dug later goes with it, or it would hang over the hole.
+  const dug = craterHere(fallen(velocity.w).xz, clockNow, float(EVER)).x;
+  const kept = step(EMPTIED, dug).max(step(clockNow, start.w.add(velocity.w)));
   const place = (clock) => {
     const time = timeAt(clock);
-    return tumbled(local, time).mul(look.x.mul(step(start.w, clock))).add(fallen(time));
+    return tumbled(local, time).mul(look.x.mul(step(start.w, clock)).mul(kept)).add(fallen(time)).add(vec3(0, dug.mul(step(velocity.w, time)), 0));
   };
   const facing = attribute('normal', 'vec3');
   // The pictures are taken where the crumb comes to rest, so that they do not swim over it in flight and match the soil there.

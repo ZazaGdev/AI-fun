@@ -2,12 +2,13 @@ import { IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry,
 import { attribute, cameraViewMatrix, float, int, mix, normalize, positionWorld, smoothstep, step, varying, vec3, vec4 } from 'three/tsl';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRandom } from '../rules/random.js';
-import { marked } from '../picture/frame.js';
+import { EMPTIED } from '../blast/crater.js';
+import { clockNow, marked } from '../picture/frame.js';
 import { SQUARES, THICK, centreOf } from './layout.js';
 import { wave } from './noise.js';
 import { HALF_SOD, underDrop, wallAt, warp } from './sod-shape.js';
 import { gridDistance, groundAt, riseAt, soilHeight } from './soil-height.js';
-import { earthAt } from './soil.js';
+import { EVER, craterHere, earthAt } from './soil.js';
 import { bent, poseNode, turned } from './sod-pose.js';
 
 // Low on purpose: on so few points a rough lump grows thorns.
@@ -114,14 +115,16 @@ export function finish(geometry, { position, before, normal, color, roughness, c
 // A first tint below zero stands for "the soil's own colour", because the instances have no attribute left to say it.
 function onSoil(base, data, poses, library, { roughness, casts }) {
   const { place, turn, tint, local, facing } = attributes();
-  const shown = step(0.3, poseNode(poses.now, tint.w).at.w);
-  const position = turned(local, turn).mul(place.w.mul(shown)).add(place.xyz);
+  const made = craterHere(place.xz, clockNow, float(EVER));
+  const crater = varying(made);
+  const shown = step(0.3, poseNode(poses.now, tint.w).at.w).mul(step(EMPTIED, made.x));
+  const position = turned(local, turn).mul(place.w.mul(shown)).add(place.xyz).add(vec3(0, made.x, 0));
   const world = varying(turned(facing, turn));
   const own = varying(tint.xyz);
   const damp = varying(tint.x.negate().sub(1));
   const earth = earthAt(library, positionWorld, normalize(world), vec3(damp.max(0), own.z, 1));
   const isEarth = own.x.lessThan(0);
-  const color = isEarth.select(earth.color.mul(own.y).mul(1.05), own);
+  const color = isEarth.select(earth.color.mul(own.y).mul(1.05), own).mul(crater.z.mul(-0.25).add(1)).mul(crater.y.mul(-0.75).add(1));
   const normal = cameraViewMatrix.mul(vec4(normalize(world).add(earth.bump.mul(isEarth.select(float(1.7), float(0.6)))), 0)).xyz;
   const under = smoothstep(-0.35, 0.4, varying(local.y));
   return finish(instanced(base, data), { position, before: position, normal, color, roughness, casts, occlusion: mix(float(0.4), float(1), under) });

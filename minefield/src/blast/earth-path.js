@@ -15,7 +15,7 @@ export const SUNK = 0.2;
 const HALF_SOD = 0.27;
 const TURF = -0.006;
 // Because a crumb that lies on top of a sod or in the meadow at its own height is lost among 3 cm of grass.
-const IN_THE_GRASS = 0.012;
+const IN_THE_GRASS = 0.005;
 
 export function groundFor({ closed, slots, lift = () => 0, soil = soilHeight }) {
   const heaped = slots.map(({ position, quaternion }) => {

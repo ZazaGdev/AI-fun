@@ -1,6 +1,8 @@
-import { BufferAttribute, BufferGeometry, Mesh, MeshPhysicalNodeMaterial } from 'three/webgpu';
-import { attribute, cameraViewMatrix, cross, dFdx, dFdy, float, fwidth, int, luminance, mix, mx_noise_float, normalWorldGeometry, normalize, positionLocal, positionWorld, sign, smoothstep, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { BufferAttribute, BufferGeometry, Mesh, MeshPhysicalNodeMaterial, Vector4 } from 'three/webgpu';
+import { Fn, If, Loop, attribute, cameraViewMatrix, cross, dFdx, dFdy, float, fwidth, int, luminance, max, mix, mx_noise_float, normalWorldGeometry, normalize, positionGeometry, positionWorld, sign, smoothstep, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { CRATER, FAR, craterNodes, phaseNodes } from '../blast/crater.js';
 import { CRUMB, MUD } from '../materials/library.js';
+import { clockNow, ownSpeed } from '../picture/frame.js';
 import { CELL, COLUMNS, HALF, PIT, ROWS } from './layout.js';
 import { groundAt, soilHeight } from './soil-height.js';
 import { ringHere } from './rings.js';
@@ -8,6 +10,36 @@ import { poseNode } from './sod-pose.js';
 import { hovered } from './sods.js';
 
 const POINTS = 704;
+const MOST_CRATERS = 10;
+
+const craters = uniformArray(Array.from({ length: MOST_CRATERS }, () => new Vector4()), 'vec4');
+const craterCount = uniform(0, 'int');
+let listed = null;
+
+export function setCraters(blasts) {
+  if (blasts === listed) return;
+  listed = blasts;
+  craterCount.value = Math.min(MOST_CRATERS, blasts.length);
+  blasts.slice(0, MOST_CRATERS).forEach(({ x, z, at, strength }, i) => craters.array[i].set(x, z, at, strength));
+}
+
+export const craterHere = Fn(([xz, clock, since]) => {
+  const sum = vec4(0).toVar();
+  Loop({ start: int(0), end: craterCount, type: 'int', condition: '<' }, ({ i }) => {
+    const one = craters.element(i);
+    const dx = xz.x.sub(one.x);
+    const dz = xz.y.sub(one.y);
+    If(dx.mul(dx).add(dz.mul(dz)).lessThan(FAR * FAR).and(one.z.greaterThan(since)), () => {
+      const scale = one.w.mul(0.15).add(0.85);
+      const made = craterNodes(dx.div(scale), dz.div(scale), phaseNodes(one.x, one.y));
+      const grown = clock.sub(one.z).div(CRATER.grows).clamp(0, 1);
+      sum.assign(vec4(sum.x.add(made.height.mul(scale).mul(grown)), max(sum.y, made.scorch.mul(grown)), max(sum.z, made.rim.mul(grown)), max(sum.w, made.thrown.mul(grown))));
+    });
+  });
+  return sum;
+});
+
+export const EVER = -1e9;
 
 async function grid(tick) {
   const span = 2 * (PIT + 0.015);
@@ -152,7 +184,7 @@ function buried(poses) {
 
 // Loose earth stands up in a cut between two closed sods, because 10 cm down a 5 cm cut nothing can be seen but black.
 function filling(poses) {
-  const cell = positionLocal.xz.add(HALF).div(CELL);
+  const cell = positionGeometry.xz.add(HALF).div(CELL);
   const column = cell.x.floor().clamp(0, COLUMNS - 1);
   const row = cell.y.floor().clamp(0, ROWS - 1);
   const inside = cell.sub(vec2(column, row));
@@ -182,13 +214,23 @@ export async function createSoil(library, poses, tick) {
   const shade = varying(attribute('aShade', 'vec4'));
   const fill = filling(poses);
   const filled = varying(fill);
+  const local = positionGeometry;
+  const made = craterHere(local.xz, clockNow, float(EVER));
+  // Worked out at the points of the mesh, whose 8 mm are finer than anything a crater's colours show.
+  const crater = varying(made);
+  const STEP = 0.008;
+  const slope = varying(vec2(craterHere(local.xz.add(vec2(STEP, 0)), clockNow, float(EVER)).x.sub(made.x), craterHere(local.xz.add(vec2(0, STEP)), clockNow, float(EVER)).x.sub(made.x)).div(STEP));
   // The mesh's stored normals know nothing of the filling, so there the facets' own are taken.
   const faceted = normalize(cross(dFdx(positionWorld), dFdy(positionWorld)));
-  const geo = normalize(mix(normalWorldGeometry, faceted.mul(sign(faceted.y)), filled.clamp(0, 1)));
+  const stored = normalize(normalWorldGeometry.add(vec3(slope.x.negate(), 0, slope.y.negate())));
+  const geo = normalize(mix(stored, faceted.mul(sign(faceted.y)), filled.clamp(0, 1)));
+  const scorch = crater.y;
+  const rim = crater.z;
+  const thrown = crater.w;
   // No dry crest along the loose earth in a cut, because that lies between two sods and stays damp.
   const ring = ringHere();
-  const damp = shade.y.max(ring);
-  const dry = mix(shade.z, shade.z.min(0), filled.clamp(0, 1).max(ring));
+  const damp = shade.y.max(ring).max(rim).max(thrown.mul(0.8));
+  const dry = mix(shade.z, shade.z.min(0), filled.clamp(0, 1).max(ring).max(rim));
   const earth = earthAt(library, positionWorld, geo, vec3(damp, dry, shade.w));
   const world = normalize(geo.add(earth.bump.mul(0.95)));
   const covered = buried(poses);
@@ -196,13 +238,27 @@ export async function createSoil(library, poses, tick) {
   // Physical and not standard only for the weak glint: the sun's mirror share on dark earth is the warm light that reads as pink.
   const material = new MeshPhysicalNodeMaterial();
   material.specularIntensityNode = float(0.35);
-  const lumps = mx_noise_float(vec3(positionLocal.x.mul(28), 0, positionLocal.z.mul(28))).mul(0.4).add(mx_noise_float(vec3(positionLocal.x.mul(11), 3, positionLocal.z.mul(11))).mul(0.5)).add(1);
-  material.positionNode = positionLocal.add(vec3(0, fill.mul(0.055).mul(lumps.clamp(0.4, 1.4)), 0));
-  material.colorNode = mix(earth.color.mul(covered.mul(0.6).add(0.4)), earth.color.mul(vec3(1.0, 0.85, 0.72)), filled).mul(ring.mul(-0.18).add(1));
-  material.aoNode = covered.mul(shade.x.min(1)).mul(earth.ao);
+  const lumps = mx_noise_float(vec3(local.x.mul(28), 0, local.z.mul(28))).mul(0.4).add(mx_noise_float(vec3(local.x.mul(11), 3, local.z.mul(11))).mul(0.5)).add(1);
+  const filledY = local.y.add(fill.mul(0.055).mul(lumps.clamp(0.4, 1.4)));
+  // Capped, because a rim that rises under a closed sod would poke up through its grass.
+  const position = vec3(local.x, filledY.add(made.x).min(filledY.max(-0.012)), local.z);
+  material.positionNode = position;
+  const grain = mx_noise_float(positionWorld.mul(120));
+  const fleck = smoothstep(0.45, 0.75, mx_noise_float(positionWorld.mul(71).add(5.1)));
+  const ground = mix(earth.color.mul(covered.mul(0.6).add(0.4)), earth.color.mul(vec3(1.0, 0.85, 0.72)), filled).mul(ring.mul(-0.18).add(1));
+  const fresh = mix(ground, ground.mul(vec3(0.6, 0.5, 0.42)), rim.mul(0.85));
+  // Lighter and redder than what lies around, because it comes up from below the dark top soil.
+  const spread = mix(fresh, earth.color.mul(vec3(1.9, 1.22, 0.74)).mul(grain.mul(0.6).add(1)), thrown.mul(0.9));
+  const burnt = mix(vec3(0.0075, 0.0068, 0.0064), vec3(0.085, 0.076, 0.068), fleck).mul(grain.mul(0.7).add(1));
+  material.colorNode = mix(spread, burnt, scorch.mul(0.92));
+  // Darker the deeper, because a hole takes little of the sky.
+  const hollow = crater.x.negate().div(CRATER.depth).clamp(0, 1);
+  material.aoNode = covered.mul(shade.x.min(1)).mul(earth.ao).mul(hollow.mul(-0.4).add(1));
   material.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz;
-  material.roughnessNode = mix(float(0.97), float(0.7), damp.mul(damp)).max(dry.clamp(0, 1));
+  material.roughnessNode = mix(float(0.97), float(0.7), damp.mul(damp).mul(scorch.oneMinus())).max(dry.clamp(0, 1));
   material.metalnessNode = float(0);
+  // Because three takes a mesh's speed from its unmoved points, and a hole of 14 cm would be smeared by the smoothing.
+  material.mrtNode = ownSpeed(position, position);
 
   const mesh = new Mesh(geometry, material);
   Object.assign(mesh, { castShadow: true, receiveShadow: true });

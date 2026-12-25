@@ -14,7 +14,7 @@ import { PIT, centreOf } from './field/layout.js';
 import { createPoses } from './field/sod-pose.js';
 import { createSods, hovered } from './field/sods.js';
 import { soilHeight } from './field/soil-height.js';
-import { createSoil } from './field/soil.js';
+import { createSoil, setCraters } from './field/soil.js';
 import { loadLibrary } from './materials/library.js';
 import { createView } from './picture/camera.js';
 import { clockBefore, clockNow, setFrame } from './picture/frame.js';
@@ -132,6 +132,7 @@ async function start() {
     mines.update(stage);
     signboard.update(stage);
     falling.update(stage);
+    setCraters(stage.blasts);
     earth.update(stage);
     dust.update(stage);
     words.update(stage);

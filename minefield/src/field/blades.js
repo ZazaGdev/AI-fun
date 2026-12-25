@@ -2,7 +2,9 @@ import { Mesh, Sphere, StorageBufferAttribute, Vector3 } from 'three/webgpu';
 import {
   add, attribute, cameraViewMatrix, cos, cross, float, int, max, mix, mul, normalize, positionGeometry, sin, smoothstep, step, storage, sub, varying, vec3, vec4,
 } from 'three/tsl';
+import { EMPTIED } from '../blast/crater.js';
 import { clockBefore, clockNow, eye, marked, pixelAtOne, sunWorld } from '../picture/frame.js';
+import { EVER, craterHere } from './soil.js';
 import { LeafMaterial } from './leaf-light.js';
 import { bent, poseNode, turned } from './sod-pose.js';
 import { stripGeometry } from './strip.js';
@@ -52,7 +54,9 @@ export function createBladeMaterial({ kind, poses, taken, least = 0.8, shading =
       side = turned(side, pose.turn);
     }
     if (kind === 'soil') {
-      shown = step(0.3, poseNode(buffer, float(-2).sub(tint.w)).at.w);
+      const dug = craterHere(root.xz, clockNow, float(EVER)).x;
+      shown = step(0.3, poseNode(buffer, float(-2).sub(tint.w)).at.w).mul(step(EMPTIED, dug));
+      at = at.add(vec3(0, dug, 0));
     }
     const wind = windNode(base.x, base.z, now);
     const give = float(1).sub(stiff).mul(float(1).sub(flat));

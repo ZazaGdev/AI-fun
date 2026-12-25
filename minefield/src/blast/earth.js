@@ -2,14 +2,16 @@ import { InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferA
 import { attribute, cameraViewMatrix, cos, dot, exp, float, fract, length, mix, mx_noise_float, normalize, sin, smoothstep, step, varying, vec3, vec4 } from 'three/tsl';
 import { finish } from '../field/crumbs.js';
 import { turned } from '../field/sod-pose.js';
-import { earthAt } from '../field/soil.js';
+import { craterHere, earthAt } from '../field/soil.js';
 import { clockBefore, clockNow } from '../picture/frame.js';
+import { EMPTIED, craterAt } from './crater.js';
 import { CLODS, CRUMBS, HOP_AGAIN, STEELS, STRIDE, TUFTED, createJob, groundFor } from './earth-path.js';
 import { clodShape, crumbShape, steelShape, tuftShape } from './earth-shapes.js';
 import { GRAVITY } from './script.js';
 
 export const MOST_BLASTS = 10;
 const PER_PICTURE = 500;
+const whole = () => 1;
 const EACH = { crumbs: CRUMBS, clods: CLODS, tufts: TUFTED, steel: STEELS };
 
 function room(kind, base) {
@@ -94,6 +96,14 @@ function smeared(offset, speed, size, blur) {
   return thinned.add(way.mul(along.mul(rate.div(120)).mul(fast).mul(0.5 * blur)));
 }
 
+// Earth that already lies on the soil takes the craters that are dug after it landed; earlier ones are in its path.
+function laterCraters(flight, where) {
+  const landed = flight.start.w.add(flight.stillAt);
+  const onSoil = step(0, flight.look.w);
+  const dug = craterHere(where.xz, clockNow, landed).x.mul(onSoil);
+  return { kept: step(EMPTIED, dug), lift: vec3(0, dug, 0) };
+}
+
 function material(geometry, library, { grit, blur }) {
   const flight = flightOf();
   const local = attribute('position', 'vec3');
@@ -101,15 +111,16 @@ function material(geometry, library, { grit, blur }) {
   const spin = flight.look.z;
   const size = flight.look.x;
 
+  const rest = flight.at(flight.start.w.add(flight.stillAt));
+  const later = laterCraters(flight, rest.where);
   const place = (clock) => {
     const now = flight.at(clock);
-    const shown = step(flight.start.w, clock);
+    const shown = step(flight.start.w, clock).mul(later.kept);
     const turn = turning(flight, now.time);
     const offset = turn(lumpy(local, spin, float(0.7))).mul(size.mul(shown));
-    return now.where.add(smeared(offset, now.speed, size, blur));
+    return now.where.add(smeared(offset, now.speed, size, blur)).add(later.lift);
   };
 
-  const rest = flight.at(flight.start.w.add(flight.stillAt));
   const turnedRest = turning(flight, flight.stillAt);
   // The pictures are taken where it comes to rest, so that they do not swim over it in flight and match the soil there.
   const at = varying(rest.where.add(turnedRest(lumpy(local, spin, float(0.7))).mul(size)));
@@ -123,7 +134,7 @@ function material(geometry, library, { grit, blur }) {
   const rough = vec3(mx_noise_float(own.mul(3.1)), mx_noise_float(own.mul(3.1).add(7.7)), mx_noise_float(own.mul(3.1).add(19.3)));
   const normal = cameraViewMatrix.mul(vec4(normalize(world).add(earth.bump.mul(1.4)).add(rough.mul(grit)), 0)).xyz;
   // Warmer than the soil's own, because a lump in the air or in shade is lit by the blue sky alone and reads as a grey stone.
-  const color = earth.color.mul(vec3(1.2, 0.96, 0.7)).mul(tone.mul(0.8).add(0.75)).mul(mx_noise_float(own.mul(2.2).add(4.1)).mul(0.5).add(1));
+  const color = earth.color.mul(vec3(1.2, 0.95, 0.68)).mul(tone.mul(0.65).add(0.6)).mul(mx_noise_float(own.mul(2.2).add(4.1)).mul(0.5).add(1));
   const under = smoothstep(-0.35, 0.4, varying(local.y));
   const mesh = finish(geometry, { position: place(clockNow), before: place(clockBefore), normal, color, roughness: 0.96, casts: true, occlusion: mix(float(0.4), float(1), under) });
   mesh.material.envMapIntensity = 0.65;
@@ -139,13 +150,17 @@ function tuftMaterial(geometry) {
   const grass = step(0.5, fract(spin.mul(3.7)));
   const own = step(part.x.sub(grass).abs(), 0.5);
   const size = flight.look.x.div(0.03).clamp(0.7, 1.4).mul(own);
+  const later = laterCraters(flight, flight.at(flight.start.w.add(flight.stillAt)).where);
+  // Tipped over as far as onto its side, because a tuft that stands upright reads as a plant that grows there.
+  const tip = fract(spin.mul(5.3)).sub(0.5).mul(3.4);
+  const tipped = (vector) => turned(vector, vec4(sin(tip.mul(0.5)), 0, 0, cos(tip.mul(0.5))));
   const place = (clock) => {
     const now = flight.at(clock);
     const turn = turning(flight, now.time);
-    const offset = turn(local.mul(size).add(vec3(0, flight.look.x.mul(mix(float(-0.45), float(0.55), grass)), 0))).mul(step(flight.start.w, clock));
-    return now.where.add(offset);
+    const offset = turn(tipped(local.mul(size).add(vec3(0, flight.look.x.mul(mix(float(-0.45), float(0.55), grass)), 0)))).mul(step(flight.start.w, clock).mul(later.kept));
+    return now.where.add(offset).add(later.lift);
   };
-  const world = varying(turning(flight, flight.at(clockNow).time)(facing));
+  const world = varying(turning(flight, flight.at(clockNow).time)(tipped(facing)));
   const hue = varying(fract(spin.mul(9.1).add(part.y.mul(3.3))));
   const kindOf = varying(grass);
   const green = mix(vec3(0.075, 0.1, 0.028), vec3(0.27, 0.2, 0.07), smoothstep(0.55, 0.85, hue));
@@ -163,14 +178,15 @@ function steelMaterial(geometry) {
   const facing = attribute('normal', 'vec3');
   const spin = flight.look.z;
   const size = flight.look.x;
+  const later = laterCraters(flight, flight.at(flight.start.w.add(flight.stillAt)).where);
   const place = (clock) => {
     const now = flight.at(clock);
-    return now.where.add(turning(flight, now.time)(local.mul(size.mul(step(flight.start.w, clock)))));
+    return now.where.add(turning(flight, now.time)(local.mul(size.mul(step(flight.start.w, clock).mul(later.kept))))).add(later.lift);
   };
   const world = varying(turning(flight, flight.at(clockNow).time)(facing));
   const patch = varying(local.x.mul(2.1).add(local.z.mul(3.7)).add(spin));
   const rust = smoothstep(0.2, 0.9, sin(patch.mul(3.1)).mul(sin(patch.mul(1.7).add(local.y))));
-  const color = mix(vec3(0.022, 0.022, 0.021), vec3(0.075, 0.03, 0.01), varying(rust));
+  const color = mix(vec3(0.016, 0.016, 0.015), vec3(0.045, 0.02, 0.008), varying(rust));
   const normal = cameraViewMatrix.mul(vec4(normalize(world), 0)).xyz;
   const mesh = finish(geometry, { position: place(clockNow), before: place(clockBefore), normal, color, roughness: 0.68, casts: true });
   // Low, because a smooth metal face turned to the sky flashes blue white and reads as glass.
@@ -209,7 +225,9 @@ export function createEarth(library, soil) {
   }
 
   function jobFor(i, blast, board, moves) {
-    ground ??= groundFor({ closed: (square) => !board.isOpen(square) && !moves.has(square), slots: [...moves.values()].map((move) => move.slot), soil });
+    // Every crater that was there before a thing landed, whole, because the card adds only those dug after.
+    const lift = (x, z, time) => craterAt(x, z, seen, time, whole);
+    ground ??= groundFor({ closed: (square) => !board.isOpen(square) && !moves.has(square), slots: [...moves.values()].map((move) => move.slot), soil, lift });
     const into = Object.fromEntries(Object.entries(EACH).map(([kind, each]) => [kind, rooms[kind].buffer.array.subarray(i * each * STRIDE, (i + 1) * each * STRIDE)]));
     return createJob({ seed: board.seed, blast, index: i, ground, into });
   }

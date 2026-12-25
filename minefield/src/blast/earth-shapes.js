@@ -2,11 +2,12 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Vector3 } from 'three/web
 import { lump } from '../field/crumbs.js';
 import { createRandom } from '../rules/random.js';
 
-export const crumbShape = () => lump(0, 41, 0.45);
+export const crumbShape = () => edged(lump(0, 41, 0.75));
+export const clodShape = () => edged(lump(2, 43, 0.62));
 
 // Half way between flat faces and smooth, because smooth reads as a pebble and flat as a broken stone.
-export function clodShape() {
-  const geometry = lump(2, 43, 0.62).toNonIndexed();
+function edged(rounded) {
+  const geometry = rounded.toNonIndexed();
   const smooth = geometry.getAttribute('normal').clone();
   geometry.computeVertexNormals();
   const flat = geometry.getAttribute('normal');
