@@ -1,12 +1,12 @@
 import { Color, DataTexture, EquirectangularReflectionMapping, FloatType, LinearFilter, RGBAFormat, RepeatWrapping, Vector3 } from 'three/webgpu';
 import { cameraPosition, equirectUV, float, fog, mix, normalWorldGeometry, normalize, positionWorld, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { SUN_WAY } from '../place/layout.js';
 
-// Ahead and to the left of the walk, so that the light rims the fur.
-export const SUN_AZIMUTH = -2.5;
-export const SUN_LIGHT = 10;
-export const SUN_COLOR = [1, 0.76, 0.52];
-export const AMBIENT = 1.25;
+export const SUN_AZIMUTH = Math.atan2(SUN_WAY[1], SUN_WAY[0]);
+export const SUN_LIGHT = 11;
+export const SUN_COLOR = [1, 0.74, 0.48];
+export const AMBIENT = 1.7;
 const SUN_CAP = 24;
 const GROUND_BOUNCE = [0.16, 0.15, 0.09];
 
@@ -67,19 +67,23 @@ export async function createSky(url) {
   const picture = make(turned);
   const environment = make(lit);
   const sun = new Vector3(Math.cos(SUN_AZIMUTH) * Math.cos(elevation), Math.sin(elevation), Math.sin(SUN_AZIMUTH) * Math.cos(elevation));
-  const haze = uniform(new Color(0.42, 0.42, 0.36));
+  const haze = uniform(new Color(0.11, 0.17, 0.24));
 
   const away = positionWorld.sub(cameraPosition).length();
-  const hazeAmount = float(1).sub(away.sub(2).max(0).div(11).pow(1.3).negate().exp()).mul(0.97);
+  // Thicker low down, so that the valley fills with blue while the crowns stay clear.
+  const low = positionWorld.y.max(-3).mul(-0.11).exp().min(1.5);
+  const hazeAmount = float(1).sub(away.sub(7).max(0).div(62).mul(low).pow(1.15).negate().exp()).mul(0.95);
 
   const direction = normalWorldGeometry.normalize();
   const raised = normalize(vec3(direction.x, direction.y.max(0.004), direction.z));
   const seen = texture(picture, equirectUV(raised), 0).rgb;
   const off = direction.sub(vec3(sun.x, sun.y, sun.z)).length();
-  const glow = off.div(-0.05).exp().mul(5).add(off.div(-0.3).exp().mul(0.7));
-  const background = mix(haze, seen, smoothstep(-0.02, 0.16, direction.y)).add(vec3(...SUN_COLOR).mul(glow));
+  const glow = off.div(-0.05).exp().mul(3).add(off.div(-0.3).exp().mul(0.3));
+  const background = mix(haze, seen.mul(0.7), smoothstep(-0.02, 0.16, direction.y)).add(vec3(...SUN_COLOR).mul(glow));
   const toSun = normalize(positionWorld.sub(cameraPosition)).dot(vec3(sun.x, sun.y, sun.z)).max(0).pow(4);
-  const hazeColor = vec3(haze).add(vec3(...SUN_COLOR).mul(toSun.mul(0.9)));
+  // Thinner colour far off, so that the sun's glow does not wash the valley out.
+  const near = float(1).sub(smoothstep(20, 90, away).mul(0.75));
+  const hazeColor = vec3(haze).add(vec3(...SUN_COLOR).mul(toSun.mul(0.35).mul(near)));
 
   return {
     environment, sun, elevation, sunColor: new Color(...SUN_COLOR),

@@ -4,7 +4,8 @@ import { buildPaw, mirrored } from '../src/body/paw-mesh.js';
 import { ELBOW } from '../src/body/paw-shape.js';
 import { CYCLE, FOV, PITCH_DOWN, SIDES, SPEED, STANCE, forearm, headAt, pawAt } from '../src/body/gait.js';
 import { FORE, newBones, poseBones } from '../src/body/skeleton.js';
-import { PERIOD, groundHeight } from '../src/place/ground-height.js';
+import { groundHeight } from '../src/place/ground-height.js';
+import { LENGTH } from '../src/place/path.js';
 
 const right = buildPaw(0.008);
 const meshes = [mirrored(right), right];
@@ -56,7 +57,7 @@ describe('gait', () => {
   });
 
   it('never puts a paw under the ground', () => {
-    for (let time = 1; time < 1 + PERIOD / SPEED; time += 0.037) {
+    for (let time = 1; time < 1 + LENGTH / SPEED + 2; time += 0.037) {
       for (let paw = 0; paw < 2; paw++) {
         const { points } = posed(paw, time);
         const low = Math.min(...points.filter((p) => p.hand).map((p) => p.point.y - groundHeight(p.point.x, p.point.z)));

@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from 'three/webgpu';
+import { Vector3 } from 'three/webgpu';
 import { attribute, uniform, uniformArray } from 'three/tsl';
 import { BONES, newBones } from './skeleton.js';
 
@@ -15,10 +15,6 @@ export function createPose() {
     keep() {
       for (let i = 0; i < BONES; i++) before[i].copy(now[i]);
       swayBefore.value.copy(sway.value);
-    },
-    shift(dz) {
-      const move = new Matrix4().makeTranslation(0, 0, dz);
-      for (const bone of before) bone.premultiply(move);
     },
   };
 }

@@ -1,10 +1,10 @@
 import { AgXToneMapping, HalfFloatType, NoToneMapping, RGFormat, RenderPipeline } from 'three/webgpu';
-import { Fn, float, fract, luminance, mix, mrt, output, pass, renderOutput, screenCoordinate, screenUV, sin, smoothstep, uniform, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, float, fract, luminance, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenUV, sin, smoothstep, uniform, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 
-export function createPicture(renderer, scene, camera, near, exposure) {
+export function createPicture(renderer, scene, camera, near, exposure, shafts) {
   renderer.toneMapping = NoToneMapping;
   renderer.setClearColor(0x000000, 0);
   const pipeline = new RenderPipeline(renderer);
@@ -13,7 +13,10 @@ export function createPicture(renderer, scene, camera, near, exposure) {
   const main = pass(scene, camera, { type: HalfFloatType });
   main.setMRT(mrt({ output, velocity }));
   Object.assign(main.getTexture('velocity'), { type: HalfFloatType, format: RGFormat });
-  const smooth = traa(main.getTextureNode('output'), main.getTextureNode('depth'), main.getTextureNode('velocity'), camera);
+  const halo = rtt(shafts.node(main.getTextureNode('depth')), null, null, { type: HalfFloatType });
+  halo.setResolutionScale(0.5);
+  const hazed = main.getTextureNode('output').add(vec4(halo.rgb, 0));
+  const smooth = traa(hazed, main.getTextureNode('depth'), main.getTextureNode('velocity'), camera);
 
   const close = pass(near, camera, { type: HalfFloatType });
   const soft = gaussianBlur(close.getTextureNode(), null, 1.1, { resolutionScale: 1 });
@@ -38,6 +41,7 @@ export function createPicture(renderer, scene, camera, near, exposure) {
 
   return {
     exposed, nose,
+    compile: (renderer) => main.compileAsync(renderer),
     render(tick) {
       time.value = tick % 97;
       pipeline.render();

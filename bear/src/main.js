@@ -10,15 +10,14 @@ import { setFrame, viewProj, viewProjBefore } from './picture/frame.js';
 import { createPicture } from './picture/pipeline.js';
 import { createScale } from './picture/scale.js';
 import { AMBIENT, SUN_LIGHT, createSky } from './picture/sky.js';
+import { createShafts } from './picture/shafts.js';
 import { createSun } from './picture/sun.js';
-import { createGround } from './place/ground.js';
-import { PERIOD } from './place/ground-height.js';
-import { createMoss, growMoss } from './place/moss.js';
-import { createScans } from './place/scans.js';
+import { createPlace } from './place/place.js';
+import { createLook } from './ui/look.js';
 import { closeView } from './ui/views.js';
 
 const STEP = 1 / 120;
-const EXPOSURE = 2.1;
+const EXPOSURE = 2.7;
 
 const message = document.getElementById('message');
 const say = async (text) => {
@@ -63,15 +62,11 @@ async function start() {
   scene.environmentIntensity = AMBIENT;
   scene.backgroundNode = sky.background;
   scene.fogNode = sky.fog;
-  createSun(scene, sky);
+  const sun = createSun(scene, sky);
 
-  await say('Loading: the forest floor');
-  const [ground, scans] = await Promise.all([createGround(), createScans()]);
-  scene.add(ground, ...scans);
-  mark('ground');
-  await say('Loading: the moss');
-  scene.add(...createMoss(growMoss()));
-  mark('moss');
+  await say('Loading: the forest');
+  const place = await createPlace(mark);
+  scene.add(...place.meshes);
   const paws = await createPaws(say, growing);
   scene.add(...paws.meshes);
   const shadow = createShadowBear();
@@ -88,7 +83,8 @@ async function start() {
   near.add(...muzzle.meshes);
   mark('muzzle');
 
-  const picture = createPicture(renderer, scene, camera, near, EXPOSURE);
+  const shafts = createShafts(renderer, sky.sun, sky.sunColor);
+  const picture = createPicture(renderer, scene, camera, near, EXPOSURE, shafts);
   const scale = createScale(renderer, camera, picture);
   scale.fit();
   addEventListener('resize', scale.fit);
@@ -96,19 +92,16 @@ async function start() {
   let time = 0;
   let view = 'bear';
   let paused = false;
-  const look = { yaw: 0, pitch: 0 };
-  let offsetWas = 0;
+  const mouse = createLook();
+  const { look } = mouse;
   let drawn = false;
   const before = new Matrix4();
-  const moved = new Matrix4();
   let pictures = 0;
 
   const draw = () => {
-    const offset = Math.floor(walked(time) / PERIOD) * PERIOD;
     before.copy(viewProj.value);
-    paws.update(time, offset);
+    paws.update(time);
     const head = headAt(time);
-    head.z += offset;
     shadow.update(head, time);
     if (view === 'bear') {
       camera.fov = FOV;
@@ -124,11 +117,11 @@ async function start() {
     setFrame(camera, canvas.height);
     muzzle.update(camera, (head.pitch + PITCH_DOWN) * 0.05);
     picture.nose.value = view === 'bear' ? 1 : 0;
-    const dz = offset - offsetWas;
-    offsetWas = offset;
+    place.update(camera.position, head.s, view === 'bear' ? 1 : 0);
+    shafts.update(camera, pictures);
+    sun.renew(pictures, !drawn);
     if (drawn) {
-      viewProjBefore.value.copy(before).multiply(moved.makeTranslation(0, 0, -dz));
-      paws.shift(dz);
+      viewProjBefore.value.copy(before);
     } else {
       viewProjBefore.value.copy(viewProj.value);
       paws.settle();
@@ -138,6 +131,15 @@ async function start() {
   };
 
   await say('Loading: building the picture');
+  const still = [...paws.meshes, ...place.moss, ...muzzle.meshes];
+  await picture.compile(renderer);
+  mark('compiled');
+  draw();
+  await renderer.backend.device.queue.onSubmittedWorkDone();
+  mark('first');
+  await shafts.draw(scene, still);
+  mark('sun');
+  drawn = false;
   draw();
   await renderer.backend.device.queue.onSubmittedWorkDone();
   mark('picture');
@@ -155,20 +157,17 @@ async function start() {
       owed -= steps * STEP;
       time += steps * STEP;
     }
+    mouse.step(seconds);
     draw();
     scale.note(seconds * 1000);
   };
   addEventListener('keydown', (event) => {
     if (event.code === 'Space') paused = !paused;
   });
-  addEventListener('pointermove', (event) => {
-    look.yaw = (0.5 - event.clientX / innerWidth) * 0.7;
-    look.pitch = (0.5 - event.clientY / innerHeight) * 0.45;
-  });
 
   const done = () => renderer.backend.device.queue.onSubmittedWorkDone();
   window.__bear = {
-    ready: true, renderer, scene, camera, picture, paws, furLook, marks, loaded: Math.round(performance.now()),
+    ready: true, renderer, scene, camera, picture, paws, place, shafts, furLook, marks, loaded: Math.round(performance.now()),
     state: () => ({ phase: 'walk', time, walked: SPEED * time, paused, view }),
     pause: () => { paused = true; },
     play: () => { paused = false; byHand = false; },
@@ -179,7 +178,7 @@ async function start() {
       drawn = false;
     },
     input({ yaw = 0, pitch = 0 }) {
-      Object.assign(look, { yaw, pitch });
+      mouse.set(yaw, pitch);
     },
     view(to) {
       view = to;

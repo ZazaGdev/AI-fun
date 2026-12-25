@@ -30,7 +30,7 @@ export async function createPaws(say, growing = growPaws(STRANDS)) {
   return {
     list: paws,
     meshes: paws.flatMap((p) => [p.skin, p.horn, p.fur.mesh]),
-    update(time, offset) {
+    update(time) {
       const landings = recentLandings(time);
       paws.forEach((paw, i) => {
         const state = pawAt(i, time);
@@ -38,7 +38,6 @@ export async function createPaws(say, growing = growPaws(STRANDS)) {
         paw.pose.keep();
         wrist.fromArray(state.wrist);
         elbow.fromArray(end);
-        for (const v of [wrist, elbow]) v.z += offset;
         poseBones(paw.pose.now, paw.side, { ...state, wrist, elbow });
 
         let swing = 0;
@@ -52,9 +51,6 @@ export async function createPaws(say, growing = growPaws(STRANDS)) {
         pawPrints[i].value.set(origin.x, origin.z - 0.01, under, weight);
         paw.state = { ...state, at: [wrist.x, wrist.y, wrist.z], elbow: elbow.toArray() };
       });
-    },
-    shift(dz) {
-      for (const paw of paws) paw.pose.shift(dz);
     },
     settle() {
       for (const paw of paws) paw.pose.keep();

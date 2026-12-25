@@ -1,34 +1,49 @@
-import { hash2, smooth } from './noise.js';
+import { noise2, smooth, clamp, mix } from './noise.js';
+import { END_U, offWay, wayHeight, xAt } from './path.js';
 
-// The ground repeats after this far, a whole number of strides, so that the walk can go round for ever.
-export const PERIOD = 6.96;
+export const POOL = -2.3;
+export const LIP_U = END_U + 1.15;
+const X_END = xAt(END_U);
 
-export function loopNoise(x, z, cells, seed = 0) {
-  const size = PERIOD / cells;
-  const gx = x / size;
-  const gz = z / size;
-  const ix = Math.floor(gx);
-  const iz = Math.floor(gz);
-  const fx = gx - ix;
-  const fz = gz - iz;
-  const u = fx * fx * (3 - 2 * fx);
-  const v = fz * fz * (3 - 2 * fz);
-  const wrap = (k) => ((k % cells) + cells) % cells;
-  const a = hash2(ix, wrap(iz), seed);
-  const b = hash2(ix + 1, wrap(iz), seed);
-  const c = hash2(ix, wrap(iz + 1), seed);
-  const d = hash2(ix + 1, wrap(iz + 1), seed);
-  return 2 * (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) - 1;
-}
+export const riverMiddle = (u) => X_END + (4.5 * Math.sin((u - END_U) / 14) + 1.8 * Math.sin((u - END_U) / 5.3)) * smooth(END_U + 2, END_U + 14, u);
+export const riverHalf = (u) => 6.2 + noise2(u * 0.13, 4, 23) * 2.6 - 2.4 * smooth(END_U + 45, END_U + 110, u);
 
 export function mossNoise(x, z) {
-  return loopNoise(x, z, 9, 11) + loopNoise(x, z, 23, 12) * 0.55 + loopNoise(x, z, 61, 13) * 0.25;
+  return noise2(x * 1.3, z * 1.3, 11) + noise2(x * 3.3, z * 3.3, 12) * 0.55 + noise2(x * 8.8, z * 8.8, 13) * 0.25;
 }
 
-export const mossAt = (x, z) => smooth(-0.38, 0.55, mossNoise(x, z));
+export const trailAt = (x, z) => 1 - smooth(0.32, 0.56, offWay(x, z) + noise2(x * 2.4, z * 2.4, 6) * 0.08);
+
+export function mossAt(x, z) {
+  return smooth(-0.35, 0.6, mossNoise(x, z)) * (1 - trailAt(x, z));
+}
+
+export function riverAt(x, z) {
+  const u = -z;
+  const bank = noise2(x * 0.35, z * 0.35, 21) * 1.2;
+  const half = riverHalf(u);
+  return smooth(END_U - 1.6, END_U - 0.5, u + bank * 0.3) * (1 - smooth(half - 1.8, half + 0.8, Math.abs(x - riverMiddle(u)) + bank));
+}
 
 export function groundHeight(x, z) {
-  const rise = loopNoise(x, z, 5, 1) * 0.028 + loopNoise(x, z, 17, 2) * 0.01 + loopNoise(x, z, 49, 3) * 0.004;
-  const bank = smooth(0.55, 2.6, Math.abs(x)) * (0.14 + 0.16 * (loopNoise(x, z, 7, 4) + 1) / 2);
-  return rise + bank + mossAt(x, z) * (0.022 + loopNoise(x, z, 130, 5) * 0.009);
+  const u = -z;
+  const d = offWay(x, z);
+  const beside = smooth(0.3, 0.95, d);
+  let y = wayHeight(clamp(u, 0, END_U))
+    + noise2(x * 0.8, z * 0.8, 1) * (0.012 + 0.055 * beside)
+    + noise2(x * 2.6, z * 2.6, 2) * (0.006 + 0.028 * beside)
+    + noise2(x * 8, z * 8, 3) * 0.006
+    + mossAt(x, z) * (0.025 + noise2(x * 14, z * 14, 5) * 0.012)
+    - 0.055 * trailAt(x, z);
+  const far = Math.abs(x - mix(xAt(clamp(u, 0, END_U)), riverMiddle(u), smooth(END_U - 2, END_U + 3, u)));
+  const half = riverHalf(u) + noise2(x * 0.4, z * 0.4, 24) * 1.5;
+  const side = smooth(END_U - 3, END_U + 4, u);
+  const rise = mix(clamp((d - 1.3) / 14, 0, 1.5) ** 1.35, clamp((far - half + 0.5) / 17, 0, 1.6) ** 1.05, side);
+  const hill = 1 + noise2(x * 0.09, z * 0.09, 7) * 0.45 + noise2(x * 0.27, z * 0.27, 8) * 0.14;
+  const low = smooth(LIP_U - 0.2, LIP_U + 0.55, u + noise2(x * 0.7, 3, 9) * 0.3 - Math.min(2.5, (x - X_END) ** 2 * 0.09));
+  const wooded = rise * hill * (d > 1.3 ? 3.2 + 4 * side : 0);
+  const drop = low * (POOL - 0.55 - wayHeight(END_U)) * (1 - smooth(half - 2, half + 3.5, far));
+  const humps = low * (noise2(x * 0.55, z * 0.55, 25) * 0.55 + noise2(x * 1.7, z * 1.7, 26) * 0.2) * smooth(half - 3, half, far);
+  y += wooded + drop + humps;
+  return y;
 }

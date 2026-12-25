@@ -2,20 +2,25 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { withPage } from './chrome.mjs';
 
-const EYES = { view: 'bear' };
+const SPEED = 1.25;
+const at = (metres) => metres / SPEED;
+const DEG = Math.PI / 180;
+
 const SHOTS = {
-  'eyes-1': { ...EYES, at: 2.55 },
-  'eyes-2': { ...EYES, at: 2.85 },
-  'eyes-3': { ...EYES, at: 3.15 },
-  'eyes-4': { ...EYES, at: 3.45 },
-  close: { at: 0.9, view: 'close' },
-  side: { at: 0.9, view: 'side' },
-  against: { at: 0.9, view: 'against' },
-  forearm: { at: 0.9, view: 'forearm' },
-  claws: { at: 0.9, view: 'claws' },
-  'bare-front': { at: 0.9, view: 'bare-front', bare: true },
-  'bare-side': { at: 0.9, view: 'bare-side', bare: true },
-  strip: { at: 2.75, view: 'bear', frames: 6 },
+  mouth: { at: at(5.8), view: 'mouth' },
+  'way-1': { at: at(7), view: 'bear' },
+  'way-2': { at: at(10), view: 'bear' },
+  'way-3': { at: at(14), view: 'bear' },
+  bark: { at: at(7.4), view: 'bark' },
+  ground: { at: at(9), view: 'ground' },
+  up: { at: at(9), view: 'up' },
+  side: { at: at(9), view: 'side' },
+  end: { at: 22, view: 'bear', look: { pitch: 14 * DEG } },
+  'paw-close': { at: 6.5, view: 'close' },
+  'paw-against': { at: 6.5, view: 'against' },
+  'paw-claws': { at: 6.5, view: 'claws' },
+  'paw-bare': { at: 6.5, view: 'bare-front', bare: true },
+  strip: { at: at(9), view: 'bear', frames: 6 },
 };
 
 const words = process.argv.slice(2);
@@ -44,6 +49,7 @@ try {
         await b.byHand();
         b.runTo('walk', want.at);
         b.view(want.view);
+        b.input(want.look ?? {});
         b.bare(Boolean(want.bare));
         for (let i = 0; i < gather; i++) await b.byHand();
         const taken = [];
@@ -60,15 +66,17 @@ try {
       }
     }
     if (words.includes('--speed')) {
-      const ms = await page.evaluate(async () => {
+      const ms = await page.evaluate(async (from) => {
         const b = window.__bear;
         b.view('bear');
         b.bare(false);
-        b.runTo('walk', 1);
+        b.input({});
+        b.runTo('walk', from);
         await b.speed(30);
+        b.runTo('walk', from);
         return b.speed(240);
-      });
-      console.log(`one picture: ${ms.toFixed(2)} ms without a limit`);
+      }, at(10) - 2);
+      console.log(`one picture at way-2: ${ms.toFixed(2)} ms without a limit`);
       console.log(JSON.stringify(await page.evaluate(() => {
         window.__bear.renderer.info.reset();
         window.__bear.picture.render(0);

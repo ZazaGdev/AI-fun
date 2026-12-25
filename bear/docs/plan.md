@@ -226,3 +226,23 @@ busy; without that, 0.6 s hardly differed from 0.25 s.
 
 **Made-up players, 200 seeds, days 1, 2, 3.** Full belly: the one who tries 60, 61, 71 % (64 % in all, 21.4 fish a day); the lazy one 14, 3, 0 % (6 %, 17.3 fish); one who only hammers the button 0 % (5.1 fish).
 A day with the one who tries lasts 72 to 82 s.
+
+### Outcome, Chunk 3a (part way, handed back)
+
+**Built.** The way (`src/place/path.js`, 18.75 m, one soft S) with the gait, head, arms and shadow bear following it and coming to a stand on the ledge; ground (`ground-height.js`, `ground.js`) with trail, banks, ledge and a winding river bed;
+firs (`trees.js`: full trunks near, plain trunks and needle cards further off and as young firs), scans strewn by `layout.js` and `scatter.js`, moss and needle strands (`moss.js`), far ridges and dark water (`far.js`), leaf light and bending
+(`foliage.js`), three shadow cascades (2.5, 12, 60 m, the last renewed every 4th picture), shafts (`picture/shafts.js`), mouse look (`ui/look.js`), the new stills in `look.mjs`. `npm test` covers the path, curves and the layout.
+
+**Numbers.** 7.07 ms a picture at `way-2` (1920x1080, RTX 5070 Ti), 25 million triangles counted over all passes, ready after about 8.3 s, `public/` 31 MB. Sun 25 degrees left of the way at the mouth, exposure 2.7 (was 2.1), ambient 1.7 (was 1.25).
+
+**Differs from the plan.** Ambient occlusion is baked into the ground's vertices, no screen pass. The shafts have their own 2048 map over 44 m, drawn once from stand-in materials. Needle cards are drawn smaller into the shadow maps so that sun gets through.
+Far trunks use a made-up bark, because the scan's picture showed bands on a plain trunk. Cones are made by code.
+
+**For 3b and 4.** `pointAt(s)`, `placeBeside(s, side, ahead)`, `uAt`, `offWay`, `eyeAt` in `path.js`; `groundHeight`, `riverMiddle(u)`, `riverHalf(u)`, `POOL` (-2.3), `LIP_U` in `ground-height.js`. New things on the ground go into `KINDS` and `scatter()`;
+new meshes into `createPlace`, before the shafts' map is drawn, with `castShadow` if they are to shade the haze, and `material.mrtNode = ownSpeed(...)`. The cave has its space at s 0 to 5.5 (no tall things there, `inCave`); the sun stands still, so
+`shafts.draw` must run again if the cave is added later than loading. `far.js` water is a placeholder for chunk 4: a ledge plane at y -0.42 and a pool plane.
+
+**Still to do in 3a.** Not looked at after the last edits: `up`, `bark`, `ground`, `side`, `way-1`, `way-3`, the `paw-*` views and the six-picture strip (flicker); the mouse look was never tried with a real pointer. Not done: dew on the ground, roots moss up the trunks by strands.
+
+**Still gives the picture away.** Flat stones and bits of bark that read as placed pieces, with hard dark backs; near trunks' root flare looks like smooth clay under broken light; needle crowns are flat paper up close; the view down the valley ends in a
+straight corridor of trees with pale blocky shapes far off; the near edge of the pool plane shows as a straight line at the ledge.

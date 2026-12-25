@@ -1,13 +1,13 @@
 import { BufferAttribute, BufferGeometry, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardNodeMaterial, NoColorSpace, RGBAFormat, RepeatWrapping, SRGBColorSpace, Vector4 } from 'three/webgpu';
-import { attribute, cameraPosition, float, int, mix, positionLocal, mx_noise_float, normalize, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { attribute, float, int, mix, mx_noise_float, normalize, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { ownSpeed } from '../picture/frame.js';
 import { inView } from '../fur/strands.js';
-import { PERIOD, groundHeight, mossAt } from './ground-height.js';
-import { loopNoise } from './ground-height.js';
+import { groundHeight, mossAt, riverAt, trailAt } from './ground-height.js';
+import { KINDS } from './layout.js';
+import { noise2, smooth } from './noise.js';
+import { offWay } from './path.js';
 
 export const pawPrints = [uniform(new Vector4()), uniform(new Vector4())];
-
-const rise = (p) => smoothstep(7, 24, cameraPosition.z.sub(p.z)).mul(mx_noise_float(vec3(p.x.mul(0.22), 0, p.z.mul(0.9))).mul(0.3).add(1.5));
 
 export const contactShade = (position) => {
   let open = float(1);
@@ -20,13 +20,10 @@ export const contactShade = (position) => {
   return open;
 };
 
-const SETS = [
-  { name: 'mud_forest', tiles: 3, depth: 0.03 },
-  { name: 'brown_mud_leaves_01', tiles: 5, depth: 0.024 },
-  { name: 'moss_wood', tiles: 7, depth: 0.014 },
-  { name: 'river_small_rocks', tiles: 3, depth: 0.04 },
-];
-const SIZE = 2048;
+const SETS = ['mud_forest', 'forrest_ground_03', 'moss_wood', 'river_small_rocks', 'forest_ground_06'];
+const METRES = [1.7, 1.25, 0.9, 1.9, 1.35];
+const DEPTH = [0.022, 0.018, 0.014, 0.05, 0.018];
+const SIZE = 1024;
 
 async function pixels(url) {
   const answer = await fetch(url);
@@ -42,7 +39,7 @@ async function pixels(url) {
 // One array for each kind of map, because a shader may hold only 16 samplers.
 async function stack(kind, colorSpace) {
   const data = new Uint8Array(SIZE * SIZE * 4 * SETS.length);
-  await Promise.all(SETS.map(async (set, i) => data.set(await pixels(`./textures/${set.name}_${kind}.jpg`), i * SIZE * SIZE * 4)));
+  await Promise.all(SETS.map(async (set, i) => data.set(await pixels(`./textures/${set}_${kind}.webp`), i * SIZE * SIZE * 4)));
   const made = new DataArrayTexture(data, SIZE, SIZE, SETS.length);
   Object.assign(made, { format: RGBAFormat, colorSpace, wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 16, needsUpdate: true });
   return made;
@@ -57,14 +54,12 @@ function heights(data) {
 }
 
 export function coverAt(x, z) {
-  const smooth = (a, b, v) => {
-    const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-  };
+  const trail = trailAt(x, z);
   return {
-    leaves: smooth(-0.15, 0.25, loopNoise(x, z, 13, 71) + loopNoise(x, z, 37, 72) * 0.4),
-    stones: smooth(0.42, 0.62, loopNoise(x, z, 11, 73) + loopNoise(x, z, 41, 74) * 0.3),
-    moss: mossAt(x, z),
+    needles: smooth(-0.2, 0.25, noise2(x * 0.8, z * 0.8, 71) + noise2(x * 2.6, z * 2.6, 72) * 0.45),
+    stones: Math.max(riverAt(x, z), smooth(0.55, 0.75, noise2(x * 0.9, z * 0.9, 73) + noise2(x * 3.1, z * 3.1, 74) * 0.3) * (1 - trail) * 0.7),
+    moss: mossAt(x, z) * (1 - riverAt(x, z)),
+    trail: trail * (1 - riverAt(x, z)),
   };
 }
 
@@ -72,35 +67,77 @@ function lines(from, to, fine, step, edge) {
   const out = [];
   for (let k = fine[0]; k < fine[1]; k += step) out.push(k);
   let gap = step;
-  for (let k = fine[1]; k < to; k += gap, gap = Math.min(edge, gap * 1.07)) out.push(k);
-  gap = step * 1.07;
-  for (let k = fine[0] - gap; k > from; k -= gap, gap = Math.min(edge, gap * 1.07)) out.unshift(k);
+  for (let k = fine[1]; k < to; k += gap, gap = Math.min(edge, gap * 1.06)) out.push(k);
+  gap = step * 1.06;
+  for (let k = fine[0] - gap; k > from; k -= gap, gap = Math.min(edge, gap * 1.06)) out.unshift(k);
+  out.push(to);
   return out;
 }
 
-export async function createGround() {
+// Baked, because a screen pass cannot know what the crowns above keep from the sky.
+function openness(x, z, shades) {
+  let open = 1;
+  for (const s of shades.get(`${Math.floor(x / 2)},${Math.floor(z / 2)}`) ?? []) {
+    const far = Math.hypot(x - s.x, z - s.z) / s.reach;
+    if (far < 1) open *= 1 - s.dark * (1 - smooth(0.35, 1, far));
+  }
+  return open;
+}
+
+function shadeMap(wood, things) {
+  const map = new Map();
+  const add = (x, z, reach, dark) => {
+    for (let i = Math.floor((x - reach) / 2); i <= Math.floor((x + reach) / 2); i++) {
+      for (let j = Math.floor((z - reach) / 2); j <= Math.floor((z + reach) / 2); j++) {
+        const key = `${i},${j}`;
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push({ x, z, reach, dark });
+      }
+    }
+  };
+  for (const tree of [...wood.near, ...wood.far, ...wood.young]) {
+    add(tree.x, tree.z, tree.radius * 2.3, 0.75);
+    add(tree.x, tree.z, 1 + 2.6 * tree.size, 0.35);
+  }
+  for (const thing of things) {
+    const k = KINDS[thing.kind];
+    if (thing.kind === 'cone' || thing.kind === 'grass') continue;
+    add(thing.x, thing.z, k.reach * thing.size * (k.soft ? 0.7 : 0.85), k.soft ? 0.35 : 0.6);
+  }
+  return map;
+}
+
+export async function createGround(wood, things) {
   const [colors, normals, arms, ...disps] = await Promise.all([
     stack('diff', SRGBColorSpace), stack('nor', NoColorSpace), stack('arm', NoColorSpace),
-    ...SETS.map((set) => pixels(`./textures/${set.name}_disp.jpg`)),
+    ...SETS.map((set) => pixels(`./textures/${set}_disp.webp`)),
   ]);
-  const maps = SETS.map((set, i) => ({ ...set, height: heights(disps[i]), size: PERIOD / set.tiles }));
+  const maps = disps.map(heights);
+  const shades = shadeMap(wood, things);
 
-  const xs = lines(-22, 22, [-1.2, 1.2], 0.011, 0.9);
-  const zs = lines(-48, 5, [-(PERIOD + 3), 1.2], 0.011, 0.6);
+  const xs = lines(-75, 75, [-2, 2], 0.022, 1.3);
+  const zs = lines(-150, 16, [-20.5, 1.4], 0.022, 1.3);
   const [nx, nz] = [xs.length, zs.length];
   const positions = new Float32Array(nx * nz * 3);
-  const cover = new Float32Array(nx * nz * 3);
+  const cover = new Float32Array(nx * nz * 4);
+  const sky = new Float32Array(nx * nz);
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
       const [x, z] = [xs[i], zs[j]];
-      const c = coverAt(x, z);
-      const lift = (k) => maps[k].height(x / maps[k].size, -z / maps[k].size) * maps[k].depth;
-
-      let relief = lift(0) * (1 - c.leaves) + lift(1) * c.leaves;
-      relief = relief * (1 - c.moss) + lift(2) * c.moss;
-      relief = relief * (1 - c.stones) + lift(3) * c.stones;
-      positions.set([x, groundHeight(x, z) + relief - 0.006, z], (j * nx + i) * 3);
-      cover.set([c.leaves, c.moss, c.stones], (j * nx + i) * 3);
+      const n = j * nx + i;
+      const close = offWay(x, z) < 6;
+      const c = close ? coverAt(x, z) : { needles: smooth(-0.2, 0.3, noise2(x * 0.4, z * 0.4, 71)), stones: riverAt(x, z), moss: smooth(-0.2, 0.5, noise2(x * 0.5, z * 0.5, 75)), trail: 0 };
+      let relief = 0;
+      if (close) {
+        const lift = (k) => maps[k](x / METRES[k], -z / METRES[k]) * DEPTH[k];
+        relief = lift(0) * (1 - c.needles) + lift(1) * c.needles;
+        relief += (lift(2) - relief) * c.moss;
+        relief += (lift(3) - relief) * c.stones;
+        relief += (lift(4) - relief) * c.trail;
+      }
+      positions.set([x, groundHeight(x, z) + relief - 0.006, z], n * 3);
+      cover.set([c.needles, c.moss, c.stones, c.trail], n * 4);
+      sky[n] = openness(x, z, shades);
     }
   }
   const indices = new Uint32Array((nx - 1) * (nz - 1) * 6);
@@ -114,37 +151,52 @@ export async function createGround() {
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  geometry.setAttribute('cover', new BufferAttribute(cover, 3));
+  geometry.setAttribute('cover', new BufferAttribute(cover, 4));
+  geometry.setAttribute('open', new BufferAttribute(sky, 1));
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.computeVertexNormals();
 
-  const has = attribute('cover', 'vec3');
-  const layers = maps.map((set, i) => {
-    const at = vec2(positionWorld.x.div(set.size), positionWorld.z.negate().div(set.size));
-    const bump = texture(normals, at).depth(int(i)).xy.mul(2).sub(1);
+  const has = attribute('cover', 'vec4');
+  const layers = SETS.map((set, i) => {
+    const turn = i * 1.3;
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const flat = vec2(positionWorld.x, positionWorld.z.negate());
+    const at = vec2(flat.x.mul(c).sub(flat.y.mul(s)), flat.x.mul(s).add(flat.y.mul(c))).div(METRES[i]);
+    const map = texture(normals, at).depth(int(i)).xy.mul(2).sub(1);
+    const bump = vec2(map.x.mul(c).add(map.y.mul(s)), map.y.mul(c).sub(map.x.mul(s)));
     const arm = texture(arms, at).depth(int(i));
     return { color: texture(colors, at).depth(int(i)).rgb, bump: vec2(bump.x, bump.y.negate()), ao: arm.r, rough: arm.g };
   });
   const join = (a, b, t) => ({ color: mix(a.color, b.color, t), bump: mix(a.bump, b.bump, t), ao: mix(a.ao, b.ao, t), rough: mix(a.rough, b.rough, t) });
   const fine = texture(colors, vec2(positionWorld.x, positionWorld.z).mul(5.3)).depth(int(2)).rgb;
   const clumps = mx_noise_float(positionWorld.mul(55)).mul(0.45).add(mx_noise_float(positionWorld.mul(17)).mul(0.35)).add(1);
-  const mossy = { ...layers[0], color: mix(mix(vec3(0.03, 0.055, 0.008), vec3(0.085, 0.11, 0.016), mx_noise_float(positionWorld.mul(7)).add(0.5)), vec3(0.06, 0.042, 0.016), smoothstep(0.05, 0.6, mx_noise_float(positionWorld.mul(12.5).add(31)))).mul(clumps).mul(fine.g.mul(3).add(0.55)), rough: float(1) };
-  const ragged = mx_noise_float(positionWorld.mul(38)).mul(0.35);
-  let surface = join(layers[0], layers[1], has.x);
-  surface = join(surface, mossy, smoothstep(0.02, 1.1, has.y.add(ragged.mul(1.3))));
+  const green = mix(vec3(0.02, 0.048, 0.012), vec3(0.085, 0.115, 0.016), mx_noise_float(positionWorld.mul(4)).add(0.5));
+  const mossy = { ...layers[2], color: mix(green, vec3(0.06, 0.042, 0.016), smoothstep(0.15, 0.65, mx_noise_float(positionWorld.mul(9).add(31)))).mul(clumps).mul(fine.g.mul(3).add(0.55)), rough: float(1) };
+  const needles = { ...layers[1], color: layers[1].color.mul(vec3(0.27, 0.215, 0.15)) };
+  const litter = { ...layers[0], color: layers[0].color.mul(1.2) };
+  const trodden = { ...layers[4], color: layers[4].color.mul(vec3(0.8, 0.74, 0.68)).add(layers[1].color.mul(vec3(0.07, 0.045, 0.028))), rough: layers[4].rough.mul(0.8) };
+  const ragged = mx_noise_float(positionWorld.mul(38)).mul(0.35).add(mx_noise_float(positionWorld.mul(9)).mul(0.25));
+  let surface = join(litter, needles, smoothstep(0.15, 0.85, has.x.add(ragged)));
+  surface = join(surface, mossy, smoothstep(0.1, 0.9, has.y.add(ragged.mul(1.2))));
   surface = join(surface, layers[3], smoothstep(0.3, 0.7, has.z.add(ragged)));
+  surface = join(surface, trodden, smoothstep(0.2, 0.9, has.w.add(ragged.mul(0.8))));
 
   const material = new MeshStandardNodeMaterial();
   const contact = contactShade(positionWorld);
-  const dark = mx_noise_float(positionWorld.mul(2.6)).mul(0.22).add(0.92);
-  material.colorNode = surface.color.mul(dark).mul(contact.mul(0.45).add(0.55));
-  material.roughnessNode = surface.rough.mul(0.5).add(0.5);
-  material.aoNode = surface.ao.mul(contact);
-  material.normalNode = inView(normalize(normalWorldGeometry.add(vec3(surface.bump.x, 0, surface.bump.y.negate()).mul(0.75))));
-  material.positionNode = positionLocal.add(vec3(0, rise(positionLocal), 0));
+  const open = attribute('open', 'float');
+  const patches = mx_noise_float(positionWorld.mul(1.7)).mul(0.3).add(mx_noise_float(positionWorld.mul(0.43)).mul(0.25)).add(0.95);
+  const wet = riverShade();
+  material.colorNode = surface.color.mul(patches).mul(contact.mul(0.45).add(0.55)).mul(open.mul(0.45).add(0.55)).mul(float(1).sub(wet.mul(0.5)));
+  material.roughnessNode = surface.rough.mul(0.5).add(0.5).mul(float(1).sub(wet.mul(0.2)));
+  material.aoNode = surface.ao.mul(contact).mul(open.mul(0.7).add(0.3));
+  material.normalNode = inView(normalize(normalWorldGeometry.add(vec3(surface.bump.x, 0, surface.bump.y.negate()).mul(0.9))));
   material.mrtNode = ownSpeed(positionWorld, positionWorld);
 
   const mesh = new Mesh(geometry, material);
   Object.assign(mesh, { receiveShadow: true, castShadow: true, frustumCulled: false });
   return mesh;
+}
+
+function riverShade() {
+  return smoothstep(-0.3, -0.55, positionWorld.y).mul(smoothstep(-17.5, -19, positionWorld.z));
 }
