@@ -348,3 +348,16 @@ lamps; sea glints now sit in cells on the water. `npm test` (28 tests) and `npm 
 - `KIND.glow` things go dark with `fields.lamps.on`, as does the lighthouse (`materials/beacon.js`); the fountain's water runs on event time.
 - Short: views 1 to 4 take 580 to 600 draw calls and 17 to 22 M triangles, over the 10 M aim (the new parts add about 15 calls and 0.2 M of it);
   a faint green fringe in the glitter near the horizon; paving on pier and square looks new and even; hedges and net heaps are weak up close.
+
+### Chunk 1c, the fall
+
+The fall runs from 12 to 23 s: way, light from a spot light with its own 4096 shadow, eye, head with 8 pieces, smoke trail, sky glow, a following camera and a flash at the hit.
+`npm test` (37 tests) and `npm run check` pass, console clean. At 1920 x 1080 it adds at most 0.5 ms (7.5 against 7.0 from view 1), the trail alone 0.2 ms.
+
+- Names: `script.js`: `HIT_AT`, `HIT_POINT`, `UP`, `headAt`, `passedAt`, `distanceLeft`, `lightAt`; `fall.trail.trailAt(p, time)` (TSL, x extinction per m, y heat), made by `createTrailField(noise)`; `createNoise()` (48^3).
+- `sky.head` = `{at, toward, color, power}` uniforms; `exposureAt`, `flashAt` in `picture/eye.js`; `fall.dump()` is in `buffers()`; the light is `GAIN` 2.4 times the table so that lit walls come near white.
+- The smoke is marched at half size (28 steps, jitter from interleaved gradient noise, not a blue noise picture).
+- Short: before the hit view 1 sees the trail nearly end on, mostly above the picture, so the fat double band and its twin rolls hardly read; after it, from below, they read as one lumpy band.
+- Short: the head in the flare is a small soft star, the pieces are dots with faint tails, the second road on the sea is faint.
+- Short: view 1 looks toward the light, so its walls stay in shade; the asphalt's patches show as mottling; the trail ends some 100 m over the square and at 60 s looks like a cloud from view 1.
+- Not watched in motion, only stills and a strip.
