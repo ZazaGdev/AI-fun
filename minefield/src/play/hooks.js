@@ -36,6 +36,20 @@ export function createHooks({ renderer, camera, view, stage, scale, draw, restar
       }
       await finished();
     },
+    // Taken in the same turn as the last draw, because the card's picture is gone once the page has yielded.
+    async shoot(seconds, pictures = 1 / 60) {
+      hand(true);
+      for (let left = seconds; left > pictures + 1e-6; left -= pictures) {
+        stage.pass(pictures);
+        view.update(pictures);
+        draw();
+      }
+      await finished();
+      stage.pass(pictures);
+      view.update(pictures);
+      draw();
+      return canvas.toDataURL('image/png');
+    },
     // Pictures at a standing moment, because the smoothing over time needs a number of them to come to rest.
     async still(count = 24) {
       hand(true);

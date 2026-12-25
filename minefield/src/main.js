@@ -50,6 +50,8 @@ async function start() {
     renderer.setAnimationLoop(null);
     message.textContent = 'The graphics card stopped working for this page: reload it, and close other programs that use the card if it happens again.';
   };
+  // Counted over one whole picture, because the animation loop would zero the counts before a script reads them.
+  renderer.info.autoReset = false;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   const canvas = renderer.domElement;
@@ -105,6 +107,7 @@ async function start() {
     sun.follow(view.target, view.distance);
     picture.focus.value = camera.position.distanceTo(view.target);
     setFrame(camera, Math.round(canvas.height * scale.value));
+    renderer.info.reset();
     picture.render(pictures++);
   };
 
