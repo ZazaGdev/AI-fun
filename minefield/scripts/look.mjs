@@ -1,11 +1,17 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { truthOf } from './checks/shared.mjs';
 import { cardLoad, withPage } from './chrome.mjs';
 
 const SEED = 7;
 const MIDDLE = 40;
 const HOME = { zoom: 0 };
 const OPENED = { clicks: [[MIDDLE, 0]], run: 3 };
+const { mines } = truthOf(SEED);
+const SAFE = Array.from({ length: 81 }, (_, i) => i).filter((i) => !mines.includes(i));
+// Flags on every mine of a half played board.
+const FLAGGED = { clicks: [[MIDDLE, 0]], run: 1.5, later: { clicks: mines.map((square) => [square, 2]), run: 2.6 } };
+const [x, z] = [(42 % 9 - 4) * 0.6, (Math.floor(42 / 9) - 4) * 0.6];
 const SPOTS = {
   fresh: { view: HOME },
   narrow: { view: HOME, width: 480 },
@@ -21,6 +27,10 @@ const SPOTS = {
   horizon: { view: { zoom: 1, target: [0.9, 0, -0.9] }, ...OPENED },
   plate: { view: { zoom: 0.93, target: [0, 0, -0.55] }, ...OPENED },
   plateClose: { view: { zoom: 1, target: [-0.55, 0.05, -0.6] }, ...OPENED },
+  // From behind the flag, towards the sun, which shines through it: the game's own camera cannot look this way.
+  flag: { view: HOME, eye: [[x + 0.55, 0.3, z - 0.8], [x, 0.24, z]], ...FLAGGED },
+  flags: { view: HOME, ...FLAGGED },
+  won: { view: HOME, clicks: [[MIDDLE, 0], ...SAFE.map((square) => [square, 0])], run: 4 },
   signs: { view: { zoom: 0.5, target: [0, 0, -0.3] }, clicks: [[MIDDLE, 0]], strip: { first: 0.25, apart: 0.1, count: 6 } },
 };
 
@@ -53,6 +63,11 @@ async function take(spot) {
   }
   if (spot.film) return t.shoot(spot.film);
   if (spot.run) await t.run(spot.run);
+  if (spot.later) {
+    for (const [square, button] of spot.later.clicks) t.click(square, button);
+    await t.run(spot.later.run);
+  }
+  if (spot.eye) t.eye(...spot.eye);
   const data = await t.still(24);
   if (!spot.width) return data;
   const image = await picture(data);

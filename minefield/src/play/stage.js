@@ -3,6 +3,7 @@ import { PER_SIDE } from '../field/heaps.js';
 import { SQUARES, columnOf } from '../field/layout.js';
 import { POSE } from '../field/sod-pose.js';
 import { RING, WAVE_LONGEST, flightOf, landsAt, poseOf } from './motion.js';
+import { WON_APART } from '../things/flag-pose.js';
 
 const HOVER = 0.015;
 const MINE_GAP = 0.11;
@@ -10,6 +11,7 @@ const MINE_GAP = 0.11;
 export function createStage({ slots, seed }) {
   const clock = createClock();
   const moves = new Map();
+  const flags = new Map();
   const lift = new Float32Array(SQUARES);
   let board = createBoard({ ...BEGINNER, seed });
   const one = new Float32Array(POSE);
@@ -29,6 +31,10 @@ export function createStage({ slots, seed }) {
   function play(events) {
     for (const event of events) {
       if (event.type === 'begun') clock.start();
+      if (event.type === 'flag') flags.set(event.at, { from: now });
+      if (event.type === 'unflag' && flags.has(event.at)) flags.get(event.at).gone = now;
+      if (event.type === 'won') event.flags.forEach((square, k) => flags.set(square, { from: now + k * WON_APART }));
+      if (event.type === 'lost') for (const square of event.wrong) if (flags.has(square)) flags.get(square).falls = now;
       if (event.type === 'open') {
         for (const { at, far } of [...event.squares].sort((a, b) => a.far - b.far || a.at - b.at)) fly(at, now + Math.min(WAVE_LONGEST, far * RING));
       }
@@ -41,6 +47,7 @@ export function createStage({ slots, seed }) {
 
   return {
     moves,
+    flags,
     get board() { return board; },
     get now() { return now; },
     get hover() { return hover; },
@@ -54,6 +61,7 @@ export function createStage({ slots, seed }) {
       board = createBoard({ ...BEGINNER, seed: next });
       clock.reset();
       moves.clear();
+      flags.clear();
       lift.fill(0);
       used.fill(0);
     },

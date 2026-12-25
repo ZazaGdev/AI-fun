@@ -1,10 +1,13 @@
 import { Quaternion, Vector3 } from 'three';
 import { CELL, SOIL, SQUARES, centreOf } from '../field/layout.js';
 import { PLATE_MIDDLE, PLATE_OUT, PLATE_UP, SIGN, restingSign } from '../things/sign-pose.js';
+import { HEIGHT, LENGTH } from '../things/cloth.js';
+import { ROD } from '../things/flag-pose.js';
 
 const HALF_CELL = CELL / 2;
 export const PLATE = { wide: SIGN.wide, high: SIGN.high, deep: 0.024, up: SIGN.up };
-export const FLAG = { high: 0.42, wide: 0.17 };
+const EYE = ROD.upper - ROD.sunk;
+export const FLAG = { high: ROD.long - ROD.sunk, rod: -ROD.left, cloth: { dx: -ROD.left + 0.1, dz: 0.03, up: EYE - HEIGHT / 2 } };
 
 function enters(origin, direction, low, high) {
   let near = 0;
@@ -64,7 +67,12 @@ export function pick(origin, direction, board) {
       if (board.numberAt(square) > 0) take(square, entersPlate(origin, direction, plateOf(board.seed, square)));
     } else {
       tryBox(square, [x - HALF_CELL, SOIL, z - HALF_CELL], [x + HALF_CELL, 0.02, z + HALF_CELL]);
-      if (board.isFlagged(square)) tryBox(square, [x - 0.015, 0, z - 0.015], [x + FLAG.wide, FLAG.high, z + 0.015]);
+      if (board.isFlagged(square)) {
+        const rod = x + FLAG.rod;
+        tryBox(square, [rod - 0.012, 0, z - 0.014], [rod + 0.012, FLAG.high + 0.015, z + 0.014]);
+        // Roomy below and behind, because the cloth hangs in a lull and streams a little towards the viewer.
+        tryBox(square, [rod, EYE - HEIGHT - 0.03, z - 0.025], [rod + LENGTH, EYE + 0.008, z + LENGTH * 0.45]);
+      }
     }
   }
   return best;

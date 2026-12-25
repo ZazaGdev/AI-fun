@@ -60,6 +60,13 @@ export function createHooks({ renderer, camera, view, stage, plates, scale, draw
       return canvas.toDataURL('image/png');
     },
     view: (where) => view.set(where),
+    // An eye the game's own camera cannot take, for a still against the sun; only stills keep it, run() moves it back.
+    eye(from, at) {
+      view.set({ zoom: 0.9, target: at });
+      camera.position.set(...from);
+      camera.lookAt(...at);
+      camera.updateMatrixWorld();
+    },
     point: (square) => stage.point(square),
     force: (numbers) => plates.force(numbers),
     screen(square, dx = 0, dz = 0, up = 0) {

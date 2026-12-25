@@ -3,13 +3,13 @@ import { WIND, windAt } from '../field/wind.js';
 export const COLS = 10;
 export const ROWS = 7;
 export const POINTS = COLS * ROWS;
-export const LENGTH = 0.26;
-export const HEIGHT = 0.18;
+export const LENGTH = 0.3;
+export const HEIGHT = 0.21;
 export const STEP = 1 / 120;
 const ROUNDS = 5;
 const TIP = 0.008;
 // Less than the real 9.8, because cotton this small at this wind would hang in every lull.
-const GRAVITY = 6;
+const GRAVITY = 7;
 // How hard the air pushes on a flat piece per (m/s) squared, and how much it drags it along edge on.
 const PRESS = 5.5;
 const DRAG = 4;
@@ -107,11 +107,11 @@ function pin(cloth, low, high) {
   }
 }
 
-function air(cloth, time, phase) {
+function air(cloth, time, phase, calm) {
   const { at, before, push } = cloth;
   const wind = windAt(at[0], at[2], time);
-  const windX = WIND[0] * STEADY + wind.x * GUSTS;
-  const windZ = WIND[1] * STEADY + wind.z * GUSTS;
+  const windX = (WIND[0] * STEADY + wind.x * GUSTS) * (1 - calm);
+  const windZ = (WIND[1] * STEADY + wind.z * GUSTS) * (1 - calm);
   push.fill(0);
   for (const [a, b, c] of TRIANGLES) {
     const ux = at[b] - at[a];
@@ -130,7 +130,7 @@ function air(cloth, time, phase) {
     nz /= length;
     // Waves that run from the rod to the tip, because an even wind on a mesh this coarse stands still.
     const along = ((a / 3) % COLS) / (COLS - 1);
-    const flutter = Math.sin(time * 19 - along * 7 + phase) * (0.35 + wind.gust) * 1.5 * along;
+    const flutter = Math.sin(time * 19 - along * 7 + phase) * (0.35 + wind.gust) * 1.5 * along * (1 - calm);
     const relX = windX - (WIND[1] * flutter) - (at[a] - before[a]) / STEP;
     const relY = flutter * 0.25 - (at[a + 1] - before[a + 1]) / STEP;
     const relZ = windZ + WIND[0] * flutter - (at[a + 2] - before[a + 2]) / STEP;
@@ -145,10 +145,11 @@ function air(cloth, time, phase) {
   }
 }
 
-export function step(cloth, low, high, ground, phase = 0) {
+// Because a cloth lying on the grass is spared most of the wind, which runs above it.
+export function step(cloth, low, high, ground, phase = 0, calm = 0) {
   const { at, before, push } = cloth;
   cloth.time += STEP;
-  air(cloth, cloth.time, phase);
+  air(cloth, cloth.time, phase, calm);
   for (let k = 0; k < at.length; k += 3) {
     for (let c = 0; c < 3; c++) {
       const now = at[k + c];

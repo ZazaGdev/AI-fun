@@ -26,7 +26,7 @@ import { createStage } from './play/stage.js';
 import { flightOf } from './play/motion.js';
 import { createHooks } from './play/hooks.js';
 import { createPlates } from './things/plates.js';
-import { createStandIns } from './things/stand-ins.js';
+import { createFlags } from './things/flags.js';
 
 const EXPOSURE = 4.1;
 const message = document.getElementById('message');
@@ -88,9 +88,9 @@ async function start() {
 
   const view = createView(innerWidth, innerHeight);
   const { camera } = view;
-  const standIns = createStandIns(scene);
-  await say('Loading: the signs');
+  await say('Loading: the signs and flags');
   const plates = createPlates(scene, library);
+  const flags = createFlags(scene, library);
   const stage = createStage({ slots, seed: freshSeed() });
   const picture = createPicture(renderer, scene, camera, EXPOSURE);
   const falling = createFalling(library);
@@ -115,7 +115,7 @@ async function start() {
     clockNow.value = stage.now;
     before = stage.now;
     hovered.value = stage.board.state === 'fresh' || stage.board.state === 'playing' ? stage.hover : -1;
-    standIns.update(stage, poses.array);
+    flags.update(stage, poses.array);
     plates.update(stage);
     falling.update(stage);
     dust.update(stage);
@@ -200,7 +200,7 @@ async function start() {
   const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
   draw();
   await nextFrame();
-  standIns.warm();
+  flags.warm();
   plates.warm();
   falling.warm(flightOf(1, 40, 0, slots[0], 0));
   dust.warm();

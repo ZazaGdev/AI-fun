@@ -52,8 +52,8 @@ describe('mouse to square', () => {
     for (const square of EVERY) board.flag(square);
     for (const square of EVERY) {
       const [x, z] = centreOf(square);
-      expect(at(x + FLAG.wide / 3, FLAG.high - 0.065, z, board), `cloth of ${square}`).toBe(square);
-      expect(at(x, FLAG.high / 2, z, board), `rod of ${square}`).toBe(square);
+      expect(at(x + FLAG.cloth.dx, FLAG.cloth.up, z + FLAG.cloth.dz, board), `cloth of ${square}`).toBe(square);
+      expect(at(x + FLAG.rod, FLAG.high / 2, z, board), `rod of ${square}`).toBe(square);
     }
   });
 });

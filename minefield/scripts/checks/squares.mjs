@@ -77,7 +77,7 @@ async function inFrontOfThings(page, out) {
 
   const cloth = [];
   for (const square of closed) {
-    await click(page, square, 'right', FLAG.wide / 3, 0, FLAG.high - 0.065);
+    await click(page, square, 'right', FLAG.cloth.dx, FLAG.cloth.dz, FLAG.cloth.up);
     const after = (await state(page)).flagged;
     if (after.includes(square) || after.length !== closed.length - 1) cloth.push(`flag of ${square}: ${closed.length - after.length} flags went`);
     for (const other of closed.filter((i) => !after.includes(i))) await click(page, other, 'right');
