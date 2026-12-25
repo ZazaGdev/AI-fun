@@ -6,6 +6,7 @@ import {
 import { HIT } from '../ground/height.js';
 import { awayAt, jitterOf, rayOf } from '../picture/half.js';
 import { BILLOW_MEAN } from './billows.js';
+import { createSkirt } from './skirt.js';
 import { GRID, RIM } from './street-map.js';
 import { setAt } from './street-phase.js';
 
@@ -40,6 +41,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
   const sunLight = vec3(sky.sunColor.r, sky.sunColor.g, sky.sunColor.b).mul(sky.sunLight);
   const mean = vec4(...BILLOW_MEAN);
   const corner = vec2(GRID.x0, GRID.z0);
+  const skirt = createSkirt({ billows, sunLight, shade });
 
   const uvOf = (xz) => xz.sub(corner).div(SPAN);
   const mapAt = (xz) => texture(street.map, uvOf(xz), 0);
@@ -109,10 +111,13 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
           const p = seen.eye.add(ray.mul(t)).toVar();
           // Longer where little can still be seen, because the reads of the haze and the layers must be paid for.
           const ds = stepAt(t).mul(clear.oneMinus().add(1)).toVar();
+          const kicked = skirt.at(p).toVar();
+          // Finer there, because the skirt is lower than a long step.
+          If(kicked, () => { ds.assign(min(ds, 2.6)); });
           const block = ivec2(floor(p.xz.sub(corner).div(BLOCK))).toVar();
           const tops = textureLoad(street.coarse, clamp(block, ivec2(0), ivec2(BLOCKS - 1))).toVar();
           const empty = tops.x.lessThan(0.08).and(tops.w.lessThan(0.04)).or(p.y.greaterThan(tops.y.add(tops.x.mul(1.1)).add(14))).toVar();
-          If(empty.and(close.lessThanEqual(0)), () => {
+          If(empty.and(close.lessThanEqual(0)).and(kicked.not()), () => {
             leaping.assign(1);
             t.addAssign(max(ds, LEAP));
           }).Else(() => {
@@ -125,6 +130,18 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
               const stretch = min(ds, to.sub(t)).toVar();
               const land = landAt(p.xz).toVar();
               const y = p.y.sub(land.r).toVar();
+              If(kicked, () => {
+                const { sigma, light } = skirt.puff(p, land, phase);
+                // Thin near the eye, because in a street it is low enough to look along the whole skirt.
+                const through = exp(sigma.mul(smoothstep(2, 45, t)).mul(stretch).negate()).toVar();
+                const share = clear.mul(through.oneMinus()).toVar();
+                sum.addAssign(light.mul(share));
+                deep.addAssign(t.mul(share));
+                If(firstAt.equal(0).and(through.lessThan(0.97)), () => { firstAt.assign(t); });
+                clear.mulAssign(through);
+              });
+              // Skipped in empty blocks, because the reads of the flow are the dear part.
+              If(empty.not().or(close.greaterThan(0)), () => {
               const followed = texture(street.carried, uvOf(p.xz), 0).mul(FOLLOWS).toVar();
               // Only one read for torn edges, bands and curtains, because the march has little time to spare.
               const layers = carriedAt(p.xz, y.mul(0.6).sub(since.mul(0.5)), followed, 0.7, 53).toVar();
@@ -234,6 +251,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                   clear.mulAssign(through);
                 });
               });
+              });
               t.addAssign(ds);
               close.subAssign(1);
             });
@@ -252,6 +270,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
   function update(time) {
     const age = Math.max(0, street.since);
     shown.value = street.steps > 0 ? 1 : 0;
+    skirt.update(time);
     since.value = age;
     lead.value = Math.max(0, street.timeAt(street.steps) - time);
     sets.forEach((set, k) => {

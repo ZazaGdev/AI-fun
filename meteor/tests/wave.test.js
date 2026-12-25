@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { arrivalAt, frontAt } from '../src/blast/blast.js';
-import { BEND, JOLT_FOR, MIST, bendAt, joltAt, mistAt, thickAt } from '../src/blast/wave.js';
+import { BEND, JOLT_FOR, MIST, SKIRT, SKIRT_UNTIL, bendAt, joltAt, mistAt, skirtRing, skirtStrength, skirtTable, thickAt } from '../src/blast/wave.js';
 
 describe('the front in the air', () => {
   it('bends the picture most near the strike, weaker as it goes, and not at all past 900 m', () => {
@@ -39,6 +39,18 @@ describe('the front in the air', () => {
     expect(mistAt(MIST.gone).inner).toBeCloseTo(mistAt(MIST.gone).radius + MIST.past, 0);
     expect(mistAt(MIST.gone).amount).toBe(0);
     expect(MIST.gone - MIST.stands).toBeLessThan(0.5);
+  });
+
+  it('raises dust from the streets as it passes, weaker with the distance and over before 24 s', () => {
+    expect(skirtStrength(20)).toBe(0);
+    expect(skirtStrength(60)).toBeGreaterThan(skirtStrength(200));
+    expect(skirtStrength(SKIRT.reach)).toBe(0);
+    expect(SKIRT_UNTIL, 'the skirt must be over 3 s after the hit, or it costs time after 24 s: shorten SKIRT.lasts').toBeLessThan(3);
+    expect(skirtRing(-1)).toEqual([0, 0]);
+    expect(skirtRing(SKIRT_UNTIL)).toEqual([0, 0]);
+    expect(skirtRing(0.3)[1]).toBeCloseTo(frontAt(0.3), 3);
+    const table = skirtTable(16);
+    for (let k = 1; k < 16; k++) expect(table[k * 4]).toBeGreaterThan(table[(k - 1) * 4]);
   });
 
   it('shakes the camera once, for as long as the front takes to pass', () => {

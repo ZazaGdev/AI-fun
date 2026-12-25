@@ -1,4 +1,4 @@
-import { AIR_PRESSURE, arrivalAt, pressureAt } from './blast.js';
+import { AIR_PRESSURE, arrivalAt, frontAt, pressureAt } from './blast.js';
 
 const smooth = (from, to, v) => {
   const k = Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -25,6 +25,28 @@ export function mistAt(since) {
     inner: inside + (radius + MIST.past - inside) * smooth(MIST.stands, MIST.gone, since),
     amount: smooth(MIST.from, 0.42, since) * (1 - smooth(MIST.stands - 0.1, MIST.gone, since)),
   };
+}
+
+export const SKIRT = { inner: 28, weak: 230, reach: 330, hangs: 0.6, lasts: 2.1 };
+// Over before 24 s of event time, because from then on the picture must cost what it did.
+export const SKIRT_UNTIL = arrivalAt(SKIRT.reach) + SKIRT.lasts;
+
+export const skirtStrength = (r) => Math.min(1, Math.sqrt(pressureAt(r) / 40)) * smooth(SKIRT.inner, SKIRT.inner + 14, r) * (1 - smooth(SKIRT.weak, SKIRT.reach, r));
+
+// The distances in which dust still stands, so that the march walks finely nowhere else.
+export function skirtRing(since) {
+  if (since <= 0 || since >= SKIRT_UNTIL) return [0, 0];
+  return [Math.max(SKIRT.inner, frontAt(since - SKIRT.lasts)), Math.min(SKIRT.reach, frontAt(since))];
+}
+
+// A table for the card, because the arrival has no closed form.
+export function skirtTable(many = 128) {
+  const data = new Float32Array(many * 4);
+  for (let k = 0; k < many; k++) {
+    const r = ((k + 0.5) / many) * SKIRT.reach;
+    data.set([arrivalAt(r), skirtStrength(r), 0, 0], k * 4);
+  }
+  return data;
 }
 
 export const JOLT_FOR = 0.07;
