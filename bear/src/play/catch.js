@@ -75,7 +75,7 @@ export function createChomp({ onEffect = () => {} } = {}) {
       off.fov = mix(from.off.fov, u < 0.5 ? -5 * smooth(0, 0.5, u) : mix(-5, 3, smooth(0.5, 1, u)), Math.min(1, u * 4));
       const eyes = moved(view, off);
       const camera = cameraOf(eyes);
-      const target = record.fish ? grip(camera, HELD, -0.9, record.fish.hand) : clap(camera);
+      const target = record.fish ? grip(camera, HELD, -0.9, record.fish.hand, 1) : clap(camera);
       const paws = target.map((to, i) => between(from.paws[i] ?? stones[i], to, go, wayToWorld(camera, [SIDE[i] * 0.24, 0.1, 0])));
       const drawn = record.fish ? { id: record.fish.id, pose: heldFish(camera, 0), weight: smooth(0.1, 1, u) ** 1.5 } : null;
       return { ...idle, view: eyes, paws, drawn, blur: Math.sin(Math.PI * u), nod: 0.014 * ease(u), fill: record.fish ? ease(u) : 0 };
@@ -99,7 +99,7 @@ export function createChomp({ onEffect = () => {} } = {}) {
     const eyes = moved(view, off);
     const camera = cameraOf(eyes);
     const fishAt = lerp(HELD, MOUTH, ease((Math.min(a, TIMES.atMouth) - TIMES.toMouth) / (TIMES.atMouth - TIMES.toMouth)));
-    const held = grip(camera, fishAt, Math.min(a, TIMES.back) * BEAT - 0.9, record.fish.hand);
+    const held = grip(camera, fishAt, Math.min(a, TIMES.back) * BEAT - 0.9, record.fish.hand, 1 - smooth(0.03, 0.17, a));
     const paws = held.map((from, i) => between(from, stones[i], home, wayToWorld(camera, [SIDE[i] * 0.09, 0.07, 0])));
     const fish = a < TIMES.gone ? heldFish(camera, a) : null;
     const nod = 0.014 * (1 - ease((a - 0.5) / 0.3)) + 0.012 * bump(0.28, 0.46, a);
@@ -185,7 +185,7 @@ export function createChomp({ onEffect = () => {} } = {}) {
     const toEye = [view.x - at[0], view.y - at[1], view.z - at[2]];
     // Begun before the hit, so that the drops are already in the air while everything stands still.
     onEffect({ type: 'burst', at, velocity: new Vector3(...toEye).normalize().toArray(), along: wayToWorld(camera, [1, 0.17, 0]), time: state.time - 0.07, length: record.fish.length, seed: record.fish.seed });
-    later(state.time + 0.09, (s) => onEffect({ type: 'eye', time: s.time, count: 14, seed: event.id }));
+    later(state.time + 0.09, (s) => onEffect({ type: 'eye', time: s.time, count: 9, seed: event.id }));
     for (const [k, after] of [0.27, 0.4].entries()) later(state.time + after, (s, l) => splashAtPaws(s.time, s, l, 0.3 + k * 0.27, 0.22, true));
     later(state.time + TIMES.home - 0.04, (s, l) => {
       soak(s.time, 0.1);
@@ -200,7 +200,7 @@ export function createChomp({ onEffect = () => {} } = {}) {
     later(state.time + TIMES.slap, (s, l) => {
       soak(s.time, 0.6);
       splashAtPaws(s.time, s, l, 0.57, 0.6, true);
-      onEffect({ type: 'eye', time: s.time, count: 18, seed: Math.round(s.time * 100) });
+      onEffect({ type: 'eye', time: s.time, count: 10, seed: Math.round(s.time * 100) });
     });
   }
 

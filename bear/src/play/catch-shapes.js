@@ -43,12 +43,18 @@ function paw(camera, side, place, [pitch, yaw, roll, lean = 0], { spread = 2.4, 
 
 // Under and before the two ends of the fish, so that its flank stays in sight and the claws come over it. Lower at the
 // head (`head` is its side), because otherwise the paw hides the eye and the jaws.
-export function grip(camera, fish, beat = 0, head = 1) {
+// `bite` turns the toes up past the flank and lets the claws come back over it, which is what the hit stop has to show.
+export function grip(camera, fish, beat = 0, head = 1, bite = 0) {
   return SIDE.map((side) => {
     const give = Math.sin(beat + (side > 0 ? 2.2 : 0));
     const atHead = side === head;
-    const place = add(fish, [side * (atHead ? 0.35 : 0.39) + 0.008 * give, (atHead ? -0.21 : -0.14) + 0.016 * give, 0.11 + 0.008 * Math.cos(beat)]);
-    return paw(camera, side, place, [1.24 + 0.07 * give, 0, 0.45, (atHead ? 0.54 : 0.82) + 0.04 * give], { curl: 0.42 + 0.1 * give });
+    const place = add(fish, [
+      side * mix(atHead ? 0.35 : 0.39, atHead ? 0.41 : 0.33, bite) + 0.008 * give,
+      mix(atHead ? -0.21 : -0.14, atHead ? -0.22 : -0.21, bite) + 0.016 * give,
+      mix(0.11, 0.13, bite) + 0.008 * Math.cos(beat),
+    ]);
+    const turned = [mix(1.24, 1.75, bite) + 0.07 * give, 0, mix(0.45, 0.1, bite), mix(atHead ? 0.54 : 0.82, atHead ? 0.76 : 0.86, bite) + 0.04 * give];
+    return paw(camera, side, place, turned, { curl: mix(0.42, 0.6, bite) + 0.1 * give });
   });
 }
 

@@ -71,11 +71,12 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const mottle = mx_noise_float(vec3(x.mul(38), arc.mul(60), seed.mul(7)));
   const grain = mx_noise_float(vec3(x.mul(190), arc.mul(230), seed.mul(3)));
   const level = v.add(blotch.mul(0.045)).add(mottle.mul(0.022)).add(one.sub(0.5).mul(0.035).mul(fine));
-  const onBack = smoothstep(0.37, 0.2, level);
+  // The silver fish's back reaches lower, because a pale fish is lost against the foam.
+  const onBack = smoothstep(0.37, 0.2, level.sub(saturate(float(1).sub(kind)).mul(0.13)));
   const onBelly = smoothstep(0.66, 0.84, level);
-  const flank = byKind(kind, [0.27, 0.31, 0.31], [0.27, 0.035, 0.022], [0.78, 0.47, 0.085]);
-  const back = byKind(kind, [0.014, 0.034, 0.027], [0.055, 0.024, 0.014], [0.1, 0.062, 0.01]);
-  const belly = byKind(kind, [0.5, 0.52, 0.47], [0.36, 0.2, 0.16], [0.8, 0.66, 0.32]);
+  const flank = byKind(kind, [0.15, 0.2, 0.215], [0.27, 0.035, 0.022], [0.78, 0.47, 0.085]);
+  const back = byKind(kind, [0.01, 0.028, 0.034], [0.055, 0.024, 0.014], [0.1, 0.062, 0.01]);
+  const belly = byKind(kind, [0.36, 0.39, 0.36], [0.36, 0.2, 0.16], [0.8, 0.66, 0.32]);
   const band = exp(level.sub(0.52).div(0.1).pow(2).negate()).mul(blotch.mul(0.45).add(0.7));
   const banded = mix(flank, byKind(kind, [0.36, 0.16, 0.17], [0.43, 0.028, 0.02], [0.82, 0.3, 0.07]), band.mul(0.75).clamp(0, 1));
   // Dusky patches, because one even colour reads as moulded plastic.
@@ -83,9 +84,9 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const patched = mix(banded, banded.mul(byKind(kind, [0.62, 0.66, 0.6], [0.4, 0.62, 0.75], [0.75, 0.66, 0.5])), dusk.mul(0.8));
   const coat = mix(mix(patched, back, onBack), belly, onBelly);
 
-  const headTop = byKind(kind, [0.035, 0.06, 0.048], [0.04, 0.085, 0.036], [0.16, 0.1, 0.018]);
-  const cheek = byKind(kind, [0.36, 0.39, 0.39], [0.09, 0.14, 0.06], [0.7, 0.45, 0.11]);
-  const jawPale = byKind(kind, [0.45, 0.45, 0.4], [0.28, 0.26, 0.18], [0.7, 0.52, 0.22]);
+  const headTop = byKind(kind, [0.016, 0.038, 0.042], [0.04, 0.085, 0.036], [0.16, 0.1, 0.018]);
+  const cheek = byKind(kind, [0.17, 0.22, 0.23], [0.09, 0.14, 0.06], [0.7, 0.45, 0.11]);
+  const jawPale = byKind(kind, [0.3, 0.31, 0.27], [0.28, 0.26, 0.18], [0.7, 0.52, 0.22]);
   const headSkin = mix(mix(cheek, headTop, smoothstep(0.46, 0.22, level.add(smoothstep(0.1, 0.02, x).mul(-0.12)))), jawPale, smoothstep(0.66, 0.8, level));
   const freckled = headSkin.mul(mottle.mul(0.3).add(blotch.mul(0.25)).add(1));
   const tone = mix(coat, freckled, head);
@@ -134,7 +135,7 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
 
   const material = new MeshPhysicalNodeMaterial();
   const silvered = mix(mix(float(0.62), float(0.2), onBack), float(0.2), onBelly).mul(float(1).sub(head.mul(0.3)));
-  const metal = mix(silvered, silvered.mul(0.4), saturate(kind).mul(saturate(float(2).sub(kind))));
+  const metal = mix(silvered.mul(0.55), silvered.mul(0.4), saturate(kind));
   const soft = step(0.2, part).oneMinus();
   // Less mirroring when lying, because a flank turned to the open sky washes out to plastic.
   const lying = look.w;
@@ -164,7 +165,7 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const glint = smoothstep(0.965, 0.992, dot(normal, normalize(V.add(vec3(-0.35, 0.75, 0.0))))).mul(isEye).mul(0.7);
   const mirrorUp = saturate(dot(tilted, normalize(V.add(sunWorld))));
   const sparkle = pow(mirrorUp, float(60)).mul(step(0.62, two)).mul(fine).mul(soft).mul(float(1).sub(onBack.mul(0.8))).mul(0.9);
-  material.emissiveNode = rimAndBounce(smooth.add(tilted).normalize(), albedo, sunColor, mix(float(0.55), float(1), smoothstep(0.15, 0.4, level).max(float(1).sub(saturate(kind))))).mul(float(1).sub(isEye.mul(0.8))).mul(float(1).sub(isMouth.mul(0.92))).mul(float(1).sub(isTooth.mul(0.9)))
+  material.emissiveNode = rimAndBounce(smooth.add(tilted).normalize(), albedo, sunColor, mix(float(0.55), float(1), smoothstep(0.15, 0.4, level)).mul(mix(float(0.4), float(1), saturate(kind)))).mul(float(1).sub(isEye.mul(0.8))).mul(float(1).sub(isMouth.mul(0.92))).mul(float(1).sub(isTooth.mul(0.9)))
     .mul(float(1).sub(lying.mul(0.7)))
     .add(mix(albedo, vec3(1), 0.45).mul(sparkle)).add(vec3(glint));
   return material;

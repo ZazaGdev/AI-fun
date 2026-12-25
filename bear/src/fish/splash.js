@@ -1,12 +1,13 @@
 import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, Vector4 } from 'three/webgpu';
 import {
   attribute, cameraPosition, cross, dot, float, floor, fract, instanceIndex, int, max, mix, normalize, positionGeometry, positionView, pow,
-  saturate, screenUV, sin, cos, smoothstep, uniform, uniformArray, varying, vec2, vec3,
+  saturate, screenSize, screenUV, sin, cos, smoothstep, uniform, uniformArray, varying, vec2, vec3,
 } from 'three/tsl';
 import { ownSpeed, pixelAtOne, sunWorld } from '../picture/frame.js';
 import { randomFrom } from '../place/noise.js';
 import { GRAVITY, POOL } from '../place/river-shape.js';
 import { viewZAt, waterTime } from '../place/water-kit.js';
+import { inViewSpace } from './water-look.js';
 
 export const SPLASH = { leave: 0, land: 1, slap: 2, burst: 3 };
 export const SLOTS = 18;
@@ -20,7 +21,7 @@ export function dropData(seed = 97) {
   return data;
 }
 
-export function createSplashes(noise, sunColor) {
+export function createSplashes(noise, sunColor, water) {
   const vectors = () => uniformArray(Array.from({ length: SLOTS }, () => new Vector4()), 'vec4');
   const from = vectors();
   const speed = vectors();
@@ -116,29 +117,30 @@ export function createSplashes(noise, sunColor) {
   const centre = burst.select(startBurst, ring.select(ringAt, start)).add(ring.and(burst.not()).select(vec3(0), goAll.mul(t))).sub(vec3(0, ring.and(burst.not()).select(float(0), t.mul(t).mul(GRAVITY * 0.5)), 0));
   const velocity = ring.and(burst.not()).select(flat.mul(0.3), goAll.sub(vec3(0, t.mul(GRAVITY), 0)));
 
-  const thread = burst.and(n.mod(5).lessThan(1));
   const born2 = smoothstep(0, 0.012, age).mul(waterTime.lessThan(A.w.add(born)).select(float(0), float(1))).mul(A.w.add(born).lessThanEqual(end).select(float(1), float(0)));
   const gone = smoothstep(-0.02, 0.05, centre.y.sub(slap.select(A.y.sub(1.4), float(POOL))));
   const life = ring.select(r3.mul(0.9).add(0.7), gout.select(r3.mul(0.4).add(0.5), clump.select(r3.mul(0.3).add(0.3), float(2.4))));
   const plain = born2.mul(ring.or(slap).select(float(1), gone)).mul(smoothstep(life, life.mul(0.55), age))
     .mul(slap.select(smoothstep(-0.1, 0, centre.y.sub(A.y)).mul(last.select(float(0), float(1))), float(1)));
-  const spattered = smoothstep(r3.mul(0.6).add(0.45), r3.mul(0.3).add(0.2), age).mul(n.lessThan(336).select(float(1), float(0))).mul(smoothstep(0.12, 0.3, cameraPosition.sub(centre).length()));
-  const alive = burst.select(spattered.mul(smoothstep(-0.001, 0.0, age)), plain);
+  const spattered = smoothstep(r3.mul(0.6).add(0.45), r3.mul(0.3).add(0.2), age).mul(n.lessThan(230).select(float(1), float(0))).mul(smoothstep(0.12, 0.3, cameraPosition.sub(centre).length()));
+  // Thinned, because drops by the thousand cover the picture like hail.
+  const thinned = slap.and(gout.not()).select(n.mod(4).lessThan(1).select(float(1), float(0)), float(1));
+  const alive = burst.select(spattered.mul(smoothstep(-0.001, 0.0, age)), plain.mul(thinned));
 
   const eye = cameraPosition.sub(centre);
   const far = eye.length();
   const thrown = flight.and(crown);
   const small = r4.mul(r4).mul(r4).mul(rope.or(thrown).select(float(0.02), float(0.011))).add(rope.or(thrown).select(float(0.0055), float(0.0028)));
-  const haze = burst.and(n.greaterThanEqual(320)).and(n.lessThan(336));
-  const soft = gout.or(clump).and(burst.not()).or(haze);
-  const bead3 = n.lessThan(130).select(fract(r4.mul(9.1)).pow(3).mul(0.019).add(0.0045), r4.mul(0.0018).add(0.0014));
-  const size = burst.select(haze.select(t.mul(0.35).add(r4.mul(0.07)).add(0.06), thread.select(float(0.0065), bead3)),
-    gout.select(t.mul(0.3).add(0.06).add(r4.mul(0.09)).mul(slap.select(float(0.6), float(1))), clump.select(t.mul(0.07).add(0.03).add(r4.mul(0.035)), ring.select(r4.mul(r4).mul(0.05).add(0.012), small))));
+  // Nearly all tiny and a few large, as broken water is.
+  const broken = fract(r4.mul(9.1)).pow(7).mul(0.016).add(fract(r4.mul(23.7)).mul(0.0022).add(0.0012));
+  const soft = gout.or(clump).and(burst.not());
+  const size = burst.select(broken,
+    gout.select(t.mul(0.3).add(0.06).add(r4.mul(0.09)).mul(slap.select(float(0.45), float(1))), clump.select(t.mul(0.07).add(0.03).add(r4.mul(0.035)), ring.select(r4.mul(r4).mul(0.05).add(0.012), slap.select(broken, small)))));
   const wide = max(size, far.mul(pixelAtOne).mul(0.9));
   const faint = size.div(wide);
   const lengthwise = normalize(velocity.add(vec3(0, 0.0001, 0)));
   const side = normalize(cross(lengthwise, eye));
-  const stretched = burst.select(velocity.length().mul(thread.select(float(0.058), float(0.012))), velocity.length().mul(rope.or(thrown).select(float(0.03), film.select(float(0.02), float(0.009)))));
+  const stretched = velocity.length().mul(burst.or(slap).select(float(0.008), rope.or(thrown).select(float(0.03), film.select(float(0.02), float(0.009)))));
   const long = soft.select(wide.mul(1.9), max(wide, stretched));
   const card = centre.add(side.mul(positionGeometry.x).mul(wide)).add(lengthwise.mul(positionGeometry.y).mul(long));
   const lying = centre.add(vec3(positionGeometry.x.mul(wide), 0, positionGeometry.y.mul(wide).mul(1.3)));
@@ -146,36 +148,42 @@ export function createSplashes(noise, sunColor) {
 
   const corner = varying(positionGeometry.xy);
   const vSoft = varying(soft.or(ring.and(burst.not())).select(float(1), float(0)));
-  const vNear = varying(smoothstep(2.0, 1.1, far));
-  const vHaze = varying(haze.select(float(1), float(0)));
   const vSeed = varying(r4.add(r1.mul(5)));
   const vAge = varying(t);
-  const vAlpha = varying(alive.mul(soft.select(burst.select(float(0.13), float(0.3)), ring.and(burst.not()).select(float(0.55), faint.sqrt().mul(wide.div(long).pow(0.22)).mul(r2.mul(0.5).add(0.5))))));
-  const toEye = varying(normalize(eye.negate()));
-  const forward = pow(saturate(dot(toEye, sunWorld)), float(4));
+  const pixels = wide.div(far.mul(pixelAtOne));
+  const vPixels = varying(pixels);
+  const vSide = varying(inViewSpace(side).xy);
+  const vAlong = varying(inViewSpace(lengthwise).xy);
+  // Soft at the rim when fast or near the eye, as a lens of the eye's width cannot hold such a drop sharp.
+  const vBlur = varying(long.div(wide).sub(1).mul(0.12).add(smoothstep(0.9, 0.3, far).mul(0.35)).clamp(0, 0.45));
+  const vAlpha = varying(alive.mul(soft.select(float(0.3), ring.and(burst.not()).select(float(0.55), faint.sqrt().mul(wide.div(long).pow(0.3))))));
+  const vWorld = varying(position);
 
   const torn = noise(corner.mul(1.3).add(vec2(vSeed.mul(7), vAge.mul(0.5)))).r;
   const froth = noise(corner.mul(3.1).add(vec2(vSeed.mul(3), vAge.mul(-0.9)))).a;
   const puff = smoothstep(0.5, 0.12, corner.length()).mul(smoothstep(0.48, 0.68, torn.add(froth.sub(0.5).mul(1.1))));
-  // Clear in the middle and dark at the rim, because near the eye a flat bright fleck reads as paper.
-  const rimmed = smoothstep(0.24, 0.45, corner.length());
-  const point = smoothstep(0.17, 0.05, corner.sub(vec2(-0.1, 0.12)).length());
-  const bead = smoothstep(0.5, 0.38, corner.length()).mul(mix(corner.x.abs().mul(1.2).add(0.55), rimmed.mul(0.7).add(0.16).add(point), vNear));
   const clear = smoothstep(0, 0.05, positionView.z.sub(viewZAt(screenUV)));
-  // Round and even, because the torn noise of the crown breaks up into black specks this close.
-  const smoke = smoothstep(0.5, 0.0, corner.length()).pow(2);
-  const alpha = mix(mix(bead, puff.mul(clear), vSoft), smoke, vHaze).mul(vAlpha);
+
+  // Wobbling and never round, because a drop in the air is shaken by its own skin.
+  const p = corner.mul(2);
+  const round = p.div(vec2(sin(vSeed.mul(17).add(vAge.mul(38))).mul(0.14).add(0.86), sin(vSeed.mul(29).add(vAge.mul(31))).mul(0.1).add(0.9)));
+  const bent = round.add(vec2(sin(round.y.mul(3.1).add(vSeed.mul(11))), sin(round.x.mul(2.7).add(vSeed.mul(23)))).mul(0.13));
+  const r = bent.length();
+  const bead = smoothstep(1.0, float(0.82).sub(vBlur), r);
+  const lean = vSide.mul(bent.x).add(vAlong.mul(bent.y));
+  const world = vWorld;
+  const lensed = water.seen(lean, vPixels.div(screenSize.y).mul(1.7), world);
+  const drop = mix(water.fleck(world), lensed, smoothstep(2.5, 7, vPixels));
+  const alpha = mix(bead, puff.mul(clear), vSoft).mul(vAlpha);
 
   const sun = uniform(sunColor.clone());
-  // Sparks, because each drop catches the sun only now and then as it tumbles.
-  const flash = pow(saturate(sin(vAge.mul(31).add(vSeed.mul(47)))), float(12)).mul(float(1).sub(vSoft)).mul(1.6);
-  // Mostly white, because water gives back what is round it and only its sparks take the colour of the sun.
-  const light = sun.mul(forward.mul(0.9).add(flash)).add(vec3(0.42, 0.55, 0.62)).add(vSoft.mul(0.08));
+  const forward = pow(saturate(dot(normalize(world.sub(cameraPosition)), sunWorld)), float(4));
+  // Mostly white, because froth gives back what is round it and only takes the colour of a sun behind it.
+  const froth2 = sun.mul(forward.mul(0.9)).add(vec3(0.42, 0.55, 0.62)).add(0.08);
 
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: 2 });
   material.positionNode = position;
-  const glassy = light.mul(mix(float(0.85), float(0.2), rimmed.mul(smoothstep(-0.35, 0.3, corner.y.negate())))).add(sun.mul(0.5).add(0.9).mul(point));
-  material.colorNode = mix(light, glassy, vNear.mul(float(1).sub(vSoft)));
+  material.colorNode = mix(drop, froth2, vSoft);
   material.opacityNode = alpha;
   material.alphaTest = 0.004;
   material.mrtNode = ownSpeed(position, position.sub(velocity.mul(1 / 60)));

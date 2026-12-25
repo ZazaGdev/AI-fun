@@ -1,6 +1,6 @@
 // Places are in picture heights from the top left, so that a drop stays round on any screen.
 import { Vector4 } from 'three/webgpu';
-import { Fn, Loop, float, length, max, mix, mx_noise_float, screenSize, screenUV, smoothstep, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, Loop, atan, float, length, max, mix, screenSize, screenUV, sin, smoothstep, uniform, uniformArray, vec2, vec4 } from 'three/tsl';
 import { randomFrom } from '../place/noise.js';
 
 export const MOST_DROPS = 28;
@@ -59,32 +59,36 @@ export function createEyeDrops() {
       return Fn(() => {
         const aspect = screenSize.x.div(screenSize.y);
         const at = vec2(screenUV.x.mul(aspect), screenUV.y);
-        const ragged = mx_noise_float(at.mul(55)).mul(0.16);
         const bend = vec2(0, 0).toVar();
         const cover = float(0).toVar();
         const dark = float(0).toVar();
-        const spark = float(0).toVar();
         Loop(MOST_DROPS, ({ i }) => {
           const d = drops.element(i);
           const trail = trails.element(i);
           const off = at.sub(d.xy).toVar();
           // Stretched upwards, because a running drop leaves water behind it.
           const tail = off.y.min(0).abs();
-          const along = vec2(off.x.mul(float(1).add(tail.div(d.z).mul(0.22))), off.y.div(off.y.lessThan(0).select(trail.x.add(1), float(1.08))));
-          const r = length(along).div(d.z).add(ragged);
-          const inside = smoothstep(1.0, 0.82, r).mul(d.w).mul(off.y.lessThan(d.z.negate()).select(trail.y.mul(0.55), float(1)));
+          const along = vec2(off.x.mul(float(1).add(tail.div(d.z).mul(0.22))), off.y.div(off.y.lessThan(0).select(trail.x.add(1), float(1.12))));
+          // Out of round by a different amount for each, so that no two have one outline.
+          const own = d.z.mul(1700);
+          const turn = atan(along.y, along.x);
+          const uneven = sin(turn.mul(2).add(own)).mul(0.11).add(sin(turn.mul(3).add(own.mul(2.3))).mul(0.07)).add(1);
+          const r = length(along).div(d.z.mul(uneven));
+          const streak = mix(float(1), trail.y.mul(0.55), smoothstep(d.z.mul(0.7), d.z.mul(2.6), tail));
+          // Soft all round, because water this near the eye is never sharp.
+          const inside = smoothstep(1.12, 0.68, r).mul(d.w).mul(streak);
           // Pulled from the far side, because a drop is a lens and shows what is behind it turned over.
-          bend.addAssign(off.mul(inside).mul(float(-1.5).add(r.mul(r).mul(0.6))));
+          bend.addAssign(off.mul(inside).mul(float(-2.3).add(r.mul(r).mul(0.9))));
           cover.assign(max(cover, inside));
-          dark.addAssign(smoothstep(0.62, 0.92, r).mul(inside).mul(smoothstep(-0.6, 0.8, off.y.div(d.z).add(0.25))));
-          spark.addAssign(smoothstep(0.34, 0.08, length(off.sub(vec2(d.z.mul(-0.3), d.z.mul(-0.38)))).div(d.z)).mul(inside));
-          spark.addAssign(smoothstep(0.55, 0.75, r).mul(smoothstep(0.95, 0.75, r)).mul(smoothstep(0.35, 0.85, off.y.div(d.z))).mul(inside).mul(0.4));
+          // A thin dark edge below, where the light is thrown out of the drop.
+          dark.addAssign(smoothstep(0.66, 0.9, r).mul(smoothstep(1.1, 0.9, r)).mul(d.w).mul(streak).mul(smoothstep(-0.2, 0.8, off.y.div(d.z))));
+          dark.addAssign(smoothstep(0.55, 0.95, r).mul(inside).mul(0.1));
         });
         const uv = screenUV.add(vec2(bend.x.div(aspect), bend.y));
         const bent = sample(uv).rgb;
         const clear = sample(screenUV).rgb;
-        const lit = mix(clear, bent.mul(1.08).add(0.015), cover.min(1)).mul(float(1).sub(dark.min(1).mul(0.5)));
-        return vec4(lit.add(vec3(spark.min(1).mul(0.75))), 1);
+        const lit = mix(clear, bent.mul(1.1).add(0.012), cover.min(1)).mul(float(1).sub(dark.min(1).mul(0.55)));
+        return vec4(lit, 1);
       })();
     },
   };
