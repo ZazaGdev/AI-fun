@@ -373,3 +373,16 @@ A cloud step costs 1.3 to 2.2 ms and frames at 1920 x 1080 average 4.5 to 9 ms. 
 - The fire lights the town from 22 m over the crater (`fireAt` in `script.js`); the flash is over after 0.05 s.
 - Short: jets end in round dark knobs; from 10 s the lobes read as noise blotches, not rolling cauliflower; late on it is a soft column more than a ring on a stem; the lean with the wind barely shows.
 - Short: inside the cloud it is a flat brown fog; view 1 is swallowed by about 60 s; heights run under target at 0.2 and 60 s, width over at 10 and 30 s; not watched in motion.
+
+### Chunk 2b, the look of the cloud
+
+The noise rides on two carried displacement volumes (`cloud/flow.js`, `drift` in `sim.js`), renewed with the logarithm of the age; size and place are fixed per cycle, or lobes swim as the box grows.
+`cloud/surface.js` turns the matter into a level that a 128-cell billow volume (made on the card at load) cuts into; a gain after 14 s keeps lobes while the fluid thins out.
+Light: three carved samples to the sun plus one above, the coarse volume beyond 6.4 cells. Fire is a temperature from depth and carried smooth noise, with soot veils and cracks.
+First moment: `blastAt`, a high far-reaching lamp, a haze glare, and an eye that stays open after the hit.
+`picture/air.js`: trail and dust share one half size layer with its own history, laid on after `traa`; inside the box the trail is marched with the dust.
+1920 x 1080: 5.4 to 10.5 ms in every view at 24, 31 and 51 s. New volumes 16 MB. `npm test` (47) and `npm run check` pass; flicker at most 1.83 %, paused 0.41 of 255.
+The older pictures-compared checks read the canvas black and passed blind; they now read it through `toDataURL` and refuse a black picture.
+Short: late cloud (81 s) is a pale creamy mass with soft large lobes; view 1 is a heavy dark wall with weak gold rim, near black on its right by 31 to 51 s.
+Short: jets are still smooth strings of beads; inside the cloud depth is faint; a mottled pattern over the sea before the hit comes from the sea and head glow, not the trail.
+Short: the flame has dark outlines in places like marble; not watched in motion, only judged from stills and the flicker numbers.
