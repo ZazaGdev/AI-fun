@@ -227,7 +227,14 @@ busy; without that, 0.6 s hardly differed from 0.25 s.
 **Made-up players, 200 seeds, days 1, 2, 3.** Full belly: the one who tries 60, 61, 71 % (64 % in all, 21.4 fish a day); the lazy one 14, 3, 0 % (6 %, 17.3 fish); one who only hammers the button 0 % (5.1 fish).
 A day with the one who tries lasts 72 to 82 s.
 
-### Outcome, Chunk 3a (part way, handed back)
+### Outcome, Chunk 3a
+
+**Finished by one fix round on the lead's nine points.** Needle cards: mip bias -1.25, a cut that changes each picture (TRAA averages it), three smaller sprays for one within 11 m of the way, deeper green, about half the light through and less yellow
+(`cards.js`). Trunks further back 0.3 to 0.6 m with a foot, a lean, dead twigs and the file's tiling bark, plus bare poles; the near trunks' lower part uses that bark from three sides, and the scan's disc of forest floor is drawn in: it lay as a slab up to
+2.6 m wide on the trail and was the "dish" (`bark.js`, `trees.js`). Moss strands to 4 m, on the flare and round stones, a broken-up moss ground (`moss.js`, `ground.js`); pebbles, cone scales, twigs and leaves (`litter.js`); stones deeper; a cool
+hemisphere light; ridges of pointed firs and a river that bends; nothing of the scans or cards within 0.6 m of the eyes (`clear.js`, with a test).
+
+**Numbers after the round.** 8.4 to 10.5 ms a picture at `way-2` with the card otherwise nearly idle (13 to 17 ms while something else used it), ready after 8.8 to 10.3 s, `public/` 32.5 MB, 48 tests. Both the frame time and the loading are at their limits.
 
 **Built.** The way (`src/place/path.js`, 18.75 m, one soft S) with the gait, head, arms and shadow bear following it and coming to a stand on the ledge; ground (`ground-height.js`, `ground.js`) with trail, banks, ledge and a winding river bed;
 firs (`trees.js`: full trunks near, plain trunks and needle cards further off and as young firs), scans strewn by `layout.js` and `scatter.js`, moss and needle strands (`moss.js`), far ridges and dark water (`far.js`), leaf light and bending
@@ -242,7 +249,7 @@ Far trunks use a made-up bark, because the scan's picture showed bands on a plai
 new meshes into `createPlace`, before the shafts' map is drawn, with `castShadow` if they are to shade the haze, and `material.mrtNode = ownSpeed(...)`. The cave has its space at s 0 to 5.5 (no tall things there, `inCave`); the sun stands still, so
 `shafts.draw` must run again if the cave is added later than loading. `far.js` water is a placeholder for chunk 4: a ledge plane at y -0.42 and a pool plane.
 
-**Still to do in 3a.** Not looked at after the last edits: `up`, `bark`, `ground`, `side`, `way-1`, `way-3`, the `paw-*` views and the six-picture strip (flicker); the mouse look was never tried with a real pointer. Not done: dew on the ground, roots moss up the trunks by strands.
+**Checked.** With a still camera, pictures in a row differ in 0.04 % of pixels (no flicker to speak of; measured before the last moss and bark edits). The mouse look turns left and right with real pointer events and drifts back. Not done: dew on the ground.
 
-**Still gives the picture away.** Flat stones and bits of bark that read as placed pieces, with hard dark backs; near trunks' root flare looks like smooth clay under broken light; needle crowns are flat paper up close; the view down the valley ends in a
-straight corridor of trees with pale blocky shapes far off; the near edge of the pool plane shows as a straight line at the ledge.
+**Still gives the picture away.** Scanned rocks, logs and root plates have soft, blurred surfaces and hard polygon outlines; the moss on the feet of the near trunks and the ground moss further off read as an even green coat; the gravel banks, the flat pool
+and the straight edge of the ledge water at the end of the way are placeholders until chunk 4.
