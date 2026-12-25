@@ -228,8 +228,10 @@ never push). State and lessons go under `## Outcome`, short.
      glitter, stills up close.
    - 1c **The fall.** Way, head, trail, light, turning shadows, the eye, the tilt of the views, `check.mjs` with pause, restart, pace, camera and start.
 2. **The strike.** Blast formulas, crater, simulated cloud, jets, their light and shadow on the town, ray march, fire light, street dust, front in the air, mist dome, ring on the sea.
-3. **The damage.** Plan, support graph, bodies on the card, heaps, cars, glass, tiles, small pieces, trees, settled dust.
-   Then the owner's first look.
+   Built in parts: 2a simulation, 2b look, 2c motion, shadow and camera (all built), 2d the late cloud, 2e crater, street dust, front, mist, sea ring.
+   **Then the owner's first look** (the brief wants it early: one strike from light to dust cloud), while chunk 3 goes on.
+3. **The damage.** First the houses that come apart (moved here from 1b, all other houses are whole boxes of panels without backs and insides), then
+   plan, support graph, bodies on the card, heaps, cars, glass, tiles, small pieces, trees, settled dust.
 4. **The after and the sound.** Fires, embers, lamps, clearing air, sound.
 5. **Up close and ready for the web.** Rounds of stills against the realism list at every distance and time, speed, loading time, the build in a sandboxed subfolder, README, credits.
 
@@ -395,3 +397,27 @@ A torn earth curtain and 104 jets with 3 to 5 clods feed until 8 s. A radial pul
 `camera/film.js`: untouched views 1 and 5 draw back and return, 2 to 4 tilt and shake. Flicker passes (roof at 22 s 1.89 % of 2 %).
 Short: view 3 is inside fire at 22 to 24 s; at 3 s earth covers nearly all the fire; head 540 to 570 m and wider than asked at 60 s;
 late veils are pale and still hide the middle at 100 s; the shadow is faint on flat ground; the skirt is weak after 40 s; not watched in motion.
+
+### Lead check up to 2c, and what comes next
+
+Parts 1a to 2c are checked by the lead: tests (56) run again, contact sheets looked at. The calm evening, the fall, the hit and the first 3 s are good,
+close to film. The calm town runs at 150 to 190 pictures a second at 1920 x 1080, so there is room.
+
+**2d, the late cloud, is next, because 2c made it worse than 2b had it.** From 10 s on (`film-v1` and `film-v5` at 31 to 170 s):
+
+- At 31 to 41 s it is a thin column with a spike on top. In 2b at 31 and 51 s it was a broad, dark, billowing mass: that body has to come back, together
+  with 2c's limits on the ground dust. `git diff 4865f5f 2cef387 -- src/cloud src/blast` shows what changed; take back or soften `beyond` and the settling.
+- From 51 s it looks like combed hair: the carried noise coordinates are drawn out by the shear. Renew a set as soon as it is stretched too far
+  (or let its life follow the shear), and let old dust go over to softer round noise.
+- At 81 to 120 s the head is an open hoop with a hole, 634 m wide against 330 wanted, and pale pink. Wanted: a closed, rolling cap on a stem, brown and grey,
+  gold only where the sun meets it, that thins evenly and lets the ruined middle through from about 90 s.
+- At 3 s a little more fire may show again between the earth (about a third), and view 3 needs a clear moment: its camera may stand further back.
+- Watch it in motion: six pictures half a second apart at 28, 40, 60 and 90 s.
+
+**2e after it**: pressure formulas (`src/blast/blast.js`), crater with patch and cut ground, pieces within about 34 m gone in the flash (church, square), dust that runs through the
+streets, the front that bends the air, skirt of dust under it, mist dome, ring on the sea, lamps and windows out as it passes (`fields.lamps.dark`).
+
+Faults for the last round: green fringe in the sun's glitter far out on the sea (also in the bloom), mottled pattern over the sea in the last tenth of a second before
+the hit, small head in the flare, paving on square and pier too new, asphalt patches like puddles in hard light, flicker at 22 s close to its limit.
+
+Ways that worked: one fresh sonnet high builder per part, a brief with exact files, numbers and a contact sheet of the present state, about 230K tokens each.
