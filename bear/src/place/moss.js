@@ -4,7 +4,7 @@ import { inView, ribbonAt, ribbonGeometry } from '../fur/strands.js';
 import { StrandMaterial } from '../fur/light.js';
 import { ownSpeed, sunWorld } from '../picture/frame.js';
 import { groundHeight, riverAt, trailAt } from './ground-height.js';
-import { coverAt, pawPrints } from './ground.js';
+import { coverAt, furrowAt, pawPrints } from './ground.js';
 import { KINDS } from './layout.js';
 import { hash2, noise2, randomFrom, smooth } from './noise.js';
 import { LENGTH, offWay, placeBeside, sAt } from './path.js';
@@ -119,7 +119,37 @@ export function growMoss(things, feet, seed = 7) {
     }
     pieces.push({ from, data: shuffled(out, random) });
   }
+  pieces.push(bedPiece(seed + 1));
   return pieces;
+}
+
+const BED_REACH = 2.5;
+
+// A piece of its own, because the way has none behind the bed.
+function bedPiece(seed) {
+  const random = randomFrom(seed);
+  const out = [];
+  const { tuft, needle } = grower(out, random);
+  for (let i = 0; i < 34000; i++) {
+    const turn = random() * Math.PI * 2;
+    const far = BED_REACH * random() ** 0.7;
+    const x = Math.cos(turn) * far;
+    const z = -0.3 + Math.sin(turn) * far;
+    const clump = noise2(x * 5, z * 5, 68) + noise2(x * 13, z * 13, 69) * 0.5;
+    if (random() > 0.55 + clump - smooth(1.5, BED_REACH, far) * 0.8) continue;
+    const size = (0.008 + random() ** 2 * 0.022) * (1 + Math.max(0, clump) * 0.5);
+    tuft(x, groundHeight(x, z) - 0.006, z, size, 6, 0.0017);
+    if (random() < 0.2) needle(x, groundHeight(x, z) + size * 0.6, z);
+  }
+  return { from: -PIECE, data: shuffled(out, random) };
+}
+
+export function tuftsOn(points, from, seed = 77) {
+  const random = randomFrom(seed);
+  const out = [];
+  const { tuft } = grower(out, random);
+  for (const { at, up } of points) tuft(at[0], at[1] - 0.006, at[2], 0.014 + random() * 0.03, 5, 0.0032, up);
+  return { from, data: shuffled(out, random) };
 }
 
 export function createMoss(pieces) {
@@ -143,6 +173,7 @@ export function createMoss(pieces) {
       pressed = max(pressed, under);
       away = away.add(normalize(d.add(0.0001)).mul(smoothstep(1.7, 1, far).mul(print.w)));
     }
+    pressed = max(pressed, furrowAt(base).mul(1.3).min(1));
     const length = root.w;
     const up = dir.xyz;
     const droop = vec3(0, -0.22, 0).mul(float(1).sub(lie));

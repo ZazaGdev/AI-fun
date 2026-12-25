@@ -1,5 +1,5 @@
-import { DirectionalLight, HemisphereLight, Matrix4, PCFShadowMap, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
-import { FOV, PITCH_DOWN, SPEED, headAt, walked } from './body/gait.js';
+import { DirectionalLight, Matrix4, PCFShadowMap, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
+import { FOV, PITCH_DOWN, walked } from './body/gait.js';
 import { bare } from './body/materials.js';
 import { createMuzzle } from './body/muzzle.js';
 import { growPaws } from './body/grow.js';
@@ -7,17 +7,20 @@ import { STRANDS, createPaws } from './body/paws.js';
 import { createShadowBear } from './body/shadow-bear.js';
 import { furLook } from './fur/light.js';
 import { setFrame, viewProj, viewProjBefore } from './picture/frame.js';
+import { lids, mist, mistAge } from './picture/lids.js';
 import { createPicture } from './picture/pipeline.js';
 import { createScale } from './picture/scale.js';
 import { AMBIENT, SUN_LIGHT, createSky } from './picture/sky.js';
 import { createShafts } from './picture/shafts.js';
 import { createSun } from './picture/sun.js';
+import { furrows } from './place/ground.js';
+import { InsideHemisphere, insideEnvironment, insideShare, insideTune } from './place/inside-light.js';
 import { createPlace } from './place/place.js';
+import { createClock } from './play/clock.js';
+import { EXPOSURE, poseAt } from './play/pose.js';
+import { createKeys } from './ui/keys.js';
 import { createLook } from './ui/look.js';
 import { closeView } from './ui/views.js';
-
-const STEP = 1 / 120;
-const EXPOSURE = 2.7;
 
 const message = document.getElementById('message');
 const say = async (text) => {
@@ -58,15 +61,15 @@ async function start() {
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV, 1, 0.04, 400);
   camera.rotation.order = 'YXZ';
-  scene.environment = sky.environment;
+  scene.environmentNode = insideEnvironment(sky.environment);
   scene.environmentIntensity = AMBIENT;
   scene.backgroundNode = sky.background;
   scene.fogNode = sky.fog;
   const sun = createSun(scene, sky);
   // The sky's cool light under the crowns, which the baked shade would otherwise leave black.
-  scene.add(new HemisphereLight(0x9dbcec, 0x5a4c38, 3.6));
+  scene.add(new InsideHemisphere(0x9dbcec, 0x5a4c38, 3.6));
 
-  await say('Loading: the forest');
+  await say('Loading: the cave and the forest');
   const place = await createPlace(mark);
   scene.add(...place.meshes);
   const paws = await createPaws(say, growing);
@@ -77,7 +80,6 @@ async function start() {
 
   const near = new Scene();
   near.environment = sky.environment;
-  near.environmentIntensity = AMBIENT;
   const lamp = new DirectionalLight(sky.sunColor, SUN_LIGHT * 0.55);
   lamp.position.copy(sky.sun);
   near.add(lamp);
@@ -91,10 +93,10 @@ async function start() {
   scale.fit();
   addEventListener('resize', scale.fit);
 
-  let time = 0;
+  const clock = createClock();
   let view = 'bear';
-  let paused = false;
   const mouse = createLook();
+  const keys = createKeys(clock);
   const { look } = mouse;
   let drawn = false;
   const before = new Matrix4();
@@ -102,13 +104,19 @@ async function start() {
 
   const draw = () => {
     before.copy(viewProj.value);
-    paws.update(time);
-    const head = headAt(time);
-    shadow.update(head, time);
-    if (view === 'bear') {
+    const { state } = clock.day;
+    const pose = poseAt(state);
+    const { head } = pose;
+    pose.furrows.forEach((f, i) => furrows[i].value.set(f.x, f.far, f.near, f.strength));
+    paws.update(pose.paws, pose.walkTime, state.time);
+    shadow.group.visible = pose.shadowBear;
+    shadow.update(head, pose.walkTime ?? 0);
+    const own = view === 'bear';
+    if (own) {
+      const held = (value, most) => Math.min(most, Math.max(-most, value));
       camera.fov = FOV;
       camera.position.set(head.x, head.y, head.z);
-      camera.rotation.set(head.pitch + look.pitch, head.yaw + look.yaw, head.roll);
+      camera.rotation.set(head.pitch + held(look.pitch, pose.look.pitch), head.yaw + held(look.yaw, pose.look.yaw), head.roll);
     } else {
       const { from, to, fov } = typeof view === 'string' ? closeView(view, paws.list[1], sky.sun) : view;
       camera.fov = fov;
@@ -117,18 +125,27 @@ async function start() {
     }
     camera.updateProjectionMatrix();
     setFrame(camera, canvas.height, pictures);
+    picture.exposed.value = pose.exposure;
+    // The muzzle is lit apart from the scene, so the rock has to be told to it.
+    const share = insideShare([head.x, head.y, head.z], [0, 0.5, -1]);
+    near.environmentIntensity = AMBIENT * share.sky;
+    lamp.intensity = SUN_LIGHT * 0.55 * (1 - share.inside * 0.88);
     muzzle.update(camera, (head.pitch + PITCH_DOWN) * 0.05);
-    picture.nose.value = view === 'bear' ? 1 : 0;
-    place.update(camera.position, head.s, view === 'bear' ? 1 : 0);
+    picture.nose.value = own ? 1 : 0;
+    picture.rest(own && (pose.focus.strength > 0 || pose.lids > 0 || pose.breath > 0));
+    picture.focus.set(pose.focus);
+    lids.value = pose.lids;
+    mist.value = pose.breath;
+    mistAge.value = pose.breathAge;
+    keys.hint(pose.hint);
+    place.update(camera.position, head.s, own && pose.walkTime !== null ? 1 : 0, state.time);
     shafts.update(camera, pictures);
     sun.renew(pictures, !drawn);
-    if (drawn) {
-      viewProjBefore.value.copy(before);
-    } else {
-      viewProjBefore.value.copy(viewProj.value);
+    if (!drawn) {
       paws.settle();
+      viewProjBefore.value.copy(viewProj.value);
       drawn = true;
-    }
+    } else viewProjBefore.value.copy(before);
     picture.render(pictures++);
   };
 
@@ -141,6 +158,9 @@ async function start() {
   mark('first');
   await shafts.draw(scene, still);
   mark('sun');
+  // The walk has its own pipeline, which would otherwise be built in the middle of the first step.
+  picture.rest(false);
+  picture.render(pictures++);
   drawn = false;
   draw();
   await renderer.backend.device.queue.onSubmittedWorkDone();
@@ -148,35 +168,28 @@ async function start() {
 
   let last = null;
   let byHand = false;
-  let owed = 0;
   const loop = (now) => {
     const seconds = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
     last = now;
     if (byHand) return;
-    if (!paused) {
-      owed += seconds;
-      const steps = Math.floor(owed / STEP);
-      owed -= steps * STEP;
-      time += steps * STEP;
-    }
+    clock.pass(seconds, look);
     mouse.step(seconds);
     draw();
     scale.note(seconds * 1000);
   };
-  addEventListener('keydown', (event) => {
-    if (event.code === 'Space') paused = !paused;
-  });
 
   const done = () => renderer.backend.device.queue.onSubmittedWorkDone();
+  const picturesByHand = () => {
+    renderer._nodes.nodeFrame.update();
+    draw();
+  };
   window.__bear = {
-    ready: true, renderer, scene, camera, picture, paws, place, shafts, furLook, marks, loaded: Math.round(performance.now()),
-    state: () => ({ phase: 'walk', time, walked: SPEED * time, paused, view }),
-    pause: () => { paused = true; },
-    play: () => { paused = false; byHand = false; },
+    ready: true, renderer, scene, camera, picture, paws, place, shafts, furLook, insideTune, marks, loaded: Math.round(performance.now()),
+    state: () => ({ ...clock.day.state, walked: walked(poseAt(clock.day.state).walkTime ?? 0), paused: clock.paused, view }),
+    pause: () => { clock.paused = true; },
+    play: () => { clock.paused = false; byHand = false; },
     runTo(phase, seconds) {
-      if (phase !== 'walk') throw new Error(`There is no phase called ${phase} yet: use runTo('walk', seconds).`);
-      paused = true;
-      time = Math.round(seconds / STEP) * STEP;
+      clock.runTo(phase, seconds);
       drawn = false;
     },
     input({ yaw = 0, pitch = 0 }) {
@@ -192,9 +205,8 @@ async function start() {
     },
     async byHand(steps = 0) {
       byHand = true;
-      time += steps * STEP;
-      renderer._nodes.nodeFrame.update();
-      draw();
+      clock.steps(steps);
+      picturesByHand();
       await done();
     },
     async speed(count = 120) {
@@ -202,9 +214,8 @@ async function start() {
       await done();
       const from = performance.now();
       for (let i = 0; i < count; i++) {
-        time += 2 * STEP;
-        renderer._nodes.nodeFrame.update();
-        draw();
+        clock.steps(2);
+        picturesByHand();
         if (i % 4 === 3) await done();
       }
       await done();

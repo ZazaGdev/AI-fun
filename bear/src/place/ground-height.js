@@ -13,10 +13,19 @@ export function mossNoise(x, z) {
   return noise2(x * 1.3, z * 1.3, 11) + noise2(x * 3.3, z * 3.3, 12) * 0.55 + noise2(x * 8.8, z * 8.8, 13) * 0.25;
 }
 
-export const trailAt = (x, z) => 1 - smooth(0.32, 0.56, offWay(x, z) + noise2(x * 2.4, z * 2.4, 6) * 0.08);
+// Nothing has trodden the bed, so the trail only shows towards the mouth.
+export const trailAt = (x, z) => (1 - smooth(0.32, 0.56, offWay(x, z) + noise2(x * 2.4, z * 2.4, 6) * 0.08)) * smooth(1.2, 3.8, -z);
 
 export function mossAt(x, z) {
-  return smooth(-0.35, 0.6, mossNoise(x, z)) * (1 - trailAt(x, z));
+  const bed = 1 - smooth(0.8, 2.2, Math.hypot(x, z + 0.4) + noise2(x * 3, z * 3, 16) * 0.3);
+  return Math.max(bed, smooth(-0.35, 0.6, mossNoise(x, z)) * (1 - trailAt(x, z)));
+}
+
+// The hill that the outcrop of the cave stands out of, so that it is no lone lump on flat ground.
+export function bankAt(x, z) {
+  const beside = smooth(3.3, 5.6, Math.abs(x - 0.1) + noise2(x * 0.5, z * 0.5, 17) * 0.7) * smooth(-6.8, -3.2, z + noise2(x * 0.4, 2, 18) * 0.8);
+  const behind = smooth(3.4, 6.2, z + noise2(x * 0.6, z * 0.6, 19) * 0.6);
+  return Math.max(beside * 1.5, behind * 2.4);
 }
 
 export function riverAt(x, z) {
@@ -45,6 +54,6 @@ export function groundHeight(x, z) {
   const wooded = rise * hill * (d > 1.3 ? 3.2 + 4 * side : 0);
   const drop = low * (POOL - 0.55 - wayHeight(END_U)) * (1 - smooth(half - 2, half + 3.5, far));
   const humps = low * (noise2(x * 0.55, z * 0.55, 25) * 0.55 + noise2(x * 1.7, z * 1.7, 26) * 0.2) * smooth(half - 3, half, far);
-  y += wooded + drop + humps;
+  y += wooded + drop + humps + bankAt(x, z);
   return y;
 }

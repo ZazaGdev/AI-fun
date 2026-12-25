@@ -1,3 +1,5 @@
+import { cavityAt, inRock, rockAt } from './cave.js';
+import { nearEye } from './clear.js';
 import { randomFrom, smooth, noise2 } from './noise.js';
 import { POOL, groundHeight, riverAt, riverHalf, riverMiddle } from './ground-height.js';
 import { CLEARING_END, END_U, LENGTH, MOUTH, offWay, placeBeside, pointAt, sAt, xAt } from './path.js';
@@ -117,7 +119,9 @@ export function trees(seed = 3) {
     if (shadesWay(x, -u, groundHeight(x, -u) + TREE_HEIGHT[kind] * size * 0.5)) continue;
     young.push({ kind, size, x, z: -u, turn: random() * Math.PI * 2, young: true, radius: TRUNK_RADIUS[kind] * size * 0.7, y: groundHeight(x, -u) - (kind === 'a' ? 5 : 3.4) * size });
   }
-  return { near, far, young, poles };
+  // Left out only now, because a tree that was never drawn would shift every later one.
+  const outside = (tree) => !inRock(tree.x, tree.z);
+  return { near, far: far.filter(outside), young: young.filter(outside), poles: poles.filter(outside) };
 }
 
 export const KINDS = {
@@ -239,5 +243,37 @@ export function scatter(wood = trees(), seed = 9) {
   shore('log', 14, -1, 3, [0.8, 1.5]);
   shore('fern', 220, 0, 6, [0.8, 1.7]);
   shore('shrub', 160, -0.3, 5, [1, 2.2]);
+  return [...out.filter((thing) => !swallowed(thing)), ...caveDressing(seed + 1)];
+}
+
+function swallowed(thing) {
+  if (thing.z < -7.5 || Math.abs(thing.x) > 6.2 || thing.z > 6.4) return false;
+  const k = KINDS[thing.kind];
+  const tall = k.tall * thing.size;
+  // Plants would stand in the dark of the cave, and tall things would poke through its wall.
+  return (tall > 0.12 || (k.soft && thing.z > -3.5)) && inRock(thing.x, thing.z);
+}
+
+function caveDressing(seed) {
+  const random = randomFrom(seed);
+  const out = [];
+  const stone = (x, z, size) => put(out, size > 0.5 ? 'rock' : 'pebble', x, z, size > 0.5 ? size * 0.2 : size * 2.4, random() * Math.PI * 2, Math.floor(random() * 64));
+  for (let i = 0; i < 1500 && out.length < 130; i++) {
+    const x = (random() * 2 - 1) * 2.8;
+    const z = -5.6 + random() * 8.4;
+    const wall = cavityAt([x, 0.12, z]);
+    if (wall > -0.02 || wall < -0.5 || Math.hypot(x, z + 0.3) < 0.9 || offWay(x, z) < 0.9) continue;
+    stone(x, z, random() ** 2);
+  }
+  for (let i = 0, made = 0; i < 4000 && made < 90; i++) {
+    const x = (random() * 2 - 1) * 5.2;
+    const z = -6 + random() * 9;
+    let y = 4.4;
+    while (y > 0.5 && rockAt([x, y, z]) > 0) y -= 0.08;
+    if (y <= 0.5 || rockAt([x, y - 0.25, z]) > 0 || nearEye([x, y, z], 0.4)) continue;
+    made++;
+    const kind = random() < 0.6 ? 'fern' : 'grass';
+    out.push({ kind, x, z, y: y - 0.05, size: 0.45 + random() * 0.6, turn: random() * Math.PI * 2, pitch: 0, model: KINDS[kind].models[Math.floor(random() * KINDS[kind].models.length)], onRock: true });
+  }
   return out;
 }

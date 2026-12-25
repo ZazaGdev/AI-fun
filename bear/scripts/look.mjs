@@ -3,10 +3,21 @@ import { join, resolve } from 'node:path';
 import { withPage } from './chrome.mjs';
 
 const SPEED = 1.25;
+// The walk eases in over its first moments, which costs it this much time.
+const LATE = 0.4;
 const at = (metres) => metres / SPEED;
 const DEG = Math.PI / 180;
 
 const SHOTS = {
+  'wake-1': { phase: 'waking', at: 1.05, view: 'bear' },
+  'wake-2': { phase: 'bed', at: 2, view: 'bear' },
+  stretch: { phase: 'stretch', at: 1.2, view: 'bear' },
+  'stretch-peak': { phase: 'stretch', at: 1.55, view: 'bear' },
+  'stretch-drag': { phase: 'stretch', at: 2.3, view: 'bear' },
+  'cave-out': { at: at(3), view: 'bear' },
+  'cave-back': { at: at(3), view: 'cave-back' },
+  'cave-outside': { at: at(8), view: 'cave-outside' },
+  'cave-side': { at: at(8), view: 'cave-side' },
   mouth: { at: at(5.8), view: 'mouth' },
   'way-1': { at: at(7), view: 'bear' },
   'way-2': { at: at(10), view: 'bear' },
@@ -47,7 +58,7 @@ try {
       const pictures = await page.evaluate(async ([want, gather]) => {
         const b = window.__bear;
         await b.byHand();
-        b.runTo('walk', want.at);
+        b.runTo(want.phase ?? 'walk', want.phase ? want.at : want.at + want.late);
         b.view(want.view);
         b.input(want.look ?? {});
         b.bare(Boolean(want.bare));
@@ -58,7 +69,7 @@ try {
           taken.push(document.querySelector('canvas').toDataURL('image/png'));
         }
         return taken;
-      }, [shot, GATHER]);
+      }, [{ ...shot, late: LATE }, GATHER]);
       for (const [k, data] of pictures.entries()) {
         const path = join(out, shot.frames ? `${name}-${k + 1}.png` : `${name}.png`);
         writeFileSync(path, Buffer.from(data.split(',')[1], 'base64'));
@@ -66,17 +77,19 @@ try {
       }
     }
     if (words.includes('--speed')) {
-      const ms = await page.evaluate(async (from) => {
-        const b = window.__bear;
-        b.view('bear');
-        b.bare(false);
-        b.input({});
-        b.runTo('walk', from);
-        await b.speed(30);
-        b.runTo('walk', from);
-        return b.speed(240);
-      }, at(10) - 2);
-      console.log(`one picture at way-2: ${ms.toFixed(2)} ms without a limit`);
+      for (const [name, phase, from] of [['the bed', 'bed', 1], ['way-2', 'walk', at(10) - 2 + LATE]]) {
+        const ms = await page.evaluate(async ([phase, from]) => {
+          const b = window.__bear;
+          b.view('bear');
+          b.bare(false);
+          b.input({});
+          b.runTo(phase, from);
+          await b.speed(30);
+          b.runTo(phase, from);
+          return b.speed(phase === 'bed' ? 200 : 240);
+        }, [phase, from]);
+        console.log(`one picture at ${name}: ${ms.toFixed(2)} ms without a limit`);
+      }
       console.log(JSON.stringify(await page.evaluate(() => {
         window.__bear.renderer.info.reset();
         window.__bear.picture.render(0);

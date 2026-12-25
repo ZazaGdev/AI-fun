@@ -67,6 +67,7 @@ export function poseBones(out, side, pose) {
   const hand = out[HAND].makeTranslation(pose.wrist.x, pose.wrist.y, pose.wrist.z);
   hand.multiply(work.makeRotationY(pose.yaw));
   hand.multiply(work.makeRotationX(pose.pitch));
+  if (pose.roll) hand.multiply(work.makeRotationZ(pose.roll));
   // Flattened towards the ground, not towards the wrist, so that the sole stays where it is under load.
   hand.multiply(work.makeTranslation(0, -WRIST[1] * SIZE, 0));
   hand.multiply(work.makeScale(1 + 0.05 * pose.load, 1 - 0.07 * pose.load, 1 + 0.02 * pose.load));

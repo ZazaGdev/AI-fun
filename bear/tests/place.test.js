@@ -31,6 +31,7 @@ describe('the wood', () => {
 
   it('sinks every thing into the ground and floats none', () => {
     for (const thing of things) {
+      if (thing.onRock) continue;
       const under = groundHeight(thing.x, thing.z);
       expect(thing.y, `${thing.kind} floats: put() in layout.js takes the lowest ground under it`).toBeLessThanOrEqual(under + 0.001);
       expect(under - thing.y).toBeLessThan(1);
@@ -47,6 +48,7 @@ describe('the wood', () => {
         expect(Math.hypot(tree.x - at.x, tree.z - at.z)).toBeGreaterThan(tree.radius + 0.3);
       }
       for (const thing of things) {
+        if (thing.onRock) continue;
         const k = KINDS[thing.kind];
         const near = Math.hypot(thing.x - at.x, thing.z - at.z) < k.reach * thing.size * 0.8 + 0.1;
         if (near) expect(eye, `${thing.kind} at ${s.toFixed(1)} m reaches the eyes`).toBeGreaterThan(thing.y + k.tall * thing.size + 0.05);

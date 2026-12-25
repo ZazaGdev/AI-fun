@@ -2,7 +2,7 @@ import { Vector3 } from 'three/webgpu';
 import { createFur } from '../fur/strands.js';
 import { groundHeight } from '../place/ground-height.js';
 import { pawPrints } from '../place/ground.js';
-import { SIDES, WRIST, pawAt, forearm, recentLandings } from './gait.js';
+import { SIDES, WRIST, recentLandings } from './gait.js';
 import { createHorn, createSkin, geometryOf } from './materials.js';
 import { growPaws } from './grow.js';
 import { buildClaws, mirrored } from './paw-mesh.js';
@@ -30,26 +30,28 @@ export async function createPaws(say, growing = growPaws(STRANDS)) {
   return {
     list: paws,
     meshes: paws.flatMap((p) => [p.skin, p.horn, p.fur.mesh]),
-    update(time) {
-      const landings = recentLandings(time);
+    // `states` as pawAt gives them, with the elbow; walkTime is null while the bear is not walking.
+    update(states, walkTime, clock) {
+      const landings = walkTime === null ? [] : recentLandings(walkTime);
       paws.forEach((paw, i) => {
-        const state = pawAt(i, time);
-        const end = forearm(i, state, time);
+        const state = states[i];
         paw.pose.keep();
         wrist.fromArray(state.wrist);
-        elbow.fromArray(end);
+        elbow.fromArray(state.elbow);
         poseBones(paw.pose.now, paw.side, { ...state, wrist, elbow });
 
         let swing = 0;
         for (const l of landings) if (l.paw === i) swing += Math.exp(-l.ago / 0.13) * Math.sin(l.ago * 31);
-        paw.pose.sway.value.set(Math.sin(time * 1.7 + i * 2) * 0.0012, -swing * 0.006, swing * 0.007 + (state.planted ? 0 : 0.004));
+        paw.pose.sway.value.set(Math.sin(clock * 1.7 + i * 2) * 0.0012, -swing * 0.006, swing * 0.007 + (state.planted ? 0 : 0.004));
         const under = groundHeight(wrist.x, wrist.z - 0.08);
         paw.pose.ground.value = under - 0.004;
         const height = Math.max(0, state.wrist[1] - under - WRIST[1]);
         const weight = state.planted ? Math.min(1, 0.5 + state.since / 0.1) : Math.max(0, 1 - height / 0.07);
         const origin = new Vector3(0, 0.055, 0.01).applyMatrix4(paw.pose.now[HAND]);
-        pawPrints[i].value.set(origin.x, origin.z - 0.01, under, weight);
-        paw.state = { ...state, at: [wrist.x, wrist.y, wrist.z], elbow: elbow.toArray() };
+        // A paw turned far inwards presses the moss beside its wrist and not ahead of it.
+        const turned = state.roll ? state.yaw : 0;
+        pawPrints[i].value.set(origin.x - Math.sin(turned) * 0.09, origin.z - 0.01 + (1 - Math.cos(turned)) * 0.09, under, weight);
+        paw.state = { ...state, at: [wrist.x, wrist.y, wrist.z] };
       });
     },
     settle() {

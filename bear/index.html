@@ -9,10 +9,13 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0a08; }
 canvas { display: block; }
 #message { position: fixed; left: 0; right: 0; top: 46%; margin: 0; text-align: center; color: #e8e0d0; font: 16px system-ui, sans-serif; }
+#hint { position: fixed; left: 0; right: 0; bottom: 14%; margin: 0; text-align: center; color: #e8e0d0; font: 300 17px system-ui, sans-serif; letter-spacing: 0.04em; text-shadow: 0 1px 6px #000; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+#hint.shown { opacity: 0.85; }
 </style>
 </head>
 <body>
 <p id="message">Loading</p>
+<p id="hint">Space or click to get up</p>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

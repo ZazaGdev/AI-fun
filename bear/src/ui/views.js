@@ -30,6 +30,9 @@ function barkView() {
 
 const PLACES = {
   mouth: () => looking(5.8, { up: -7 }),
+  'cave-back': () => looking(3, { turn: 168, up: 14 }),
+  'cave-outside': () => looking(8.4, { turn: 178, up: 6, above: 0.9 }),
+  'cave-side': () => looking(9.5, { side: -3.5, turn: -150, up: 4, above: 1.4 }),
   bark: barkView,
   ground: () => looking(9, { side: 0.4, above: 0.5, up: -35, turn: -12 }),
   up: () => looking(9, { up: 25 }),

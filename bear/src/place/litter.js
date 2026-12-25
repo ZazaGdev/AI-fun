@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Euler, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardNodeMaterial, Quaternion, Vector3 } from 'three/webgpu';
 import { float, mx_noise_float, positionWorld, vec3 } from 'three/tsl';
 import { ownSpeed } from '../picture/frame.js';
+import { cavityAt } from './cave.js';
 import { groundHeight, riverAt, trailAt } from './ground-height.js';
 import { noise2, randomFrom } from './noise.js';
 import { LENGTH, offWay, placeBeside } from './path.js';
@@ -51,6 +52,22 @@ const KINDS = [
   { name: 'leaf', count: 900, size: [0.022, 0.05], colors: [[0.2, 0.11, 0.025], [0.1, 0.05, 0.015], [0.24, 0.17, 0.05]], lift: 0.008 },
 ];
 
+function blownIn(kind, seed = 95) {
+  const random = randomFrom(seed + kind.name.length);
+  const count = { leaf: 1100, twig: 260, pebble: 900 }[kind.name] ?? 0;
+  const out = [];
+  for (let tries = 0; tries < count * 8 && out.length < count; tries++) {
+    const x = (random() * 2 - 1) * 2.8;
+    const z = -5.6 + random() * 8.4;
+    const wall = cavityAt([x, 0.1, z]);
+    if (wall > 0.1 || (wall < -0.55 && random() > 0.1) || Math.hypot(x, z + 0.35) < 0.45) continue;
+    const size = kind.size[0] * 1.2 + random() ** 1.5 * (kind.size[1] - kind.size[0]);
+    const color = kind.name === 'leaf' ? [[0.11, 0.05, 0.018], [0.065, 0.032, 0.014], [0.16, 0.09, 0.03]][Math.floor(random() * 3)] : kind.colors[Math.floor(random() * 3)];
+    out.push({ x, y: groundHeight(x, z) + (kind.name === 'pebble' ? 0 : 0.008 + random() * 0.02), z, size, turn: random() * Math.PI * 2, tilt: [(random() - 0.5) * 0.7, (random() - 0.5) * 0.7], color, light: 0.65 + random() * 0.7 });
+  }
+  return out;
+}
+
 export function createLitter(seed = 91) {
   const random = randomFrom(seed);
   const shapes = { pebble: pebble(random), scale: blade(0.36, 0.7), twig: twig(), leaf: blade(0.3, 0.45) };
@@ -75,6 +92,11 @@ export function createLitter(seed = 91) {
       const size = kind.size[0] + random() ** 2 * (kind.size[1] - kind.size[0]);
       const y = groundHeight(at.x, at.z) + (kind.name === 'pebble' ? size * kind.lift : kind.lift + random() * 0.006) - (trailAt(at.x, at.z) > 0.5 ? 0.002 : 0);
       pieces.get(key).push({ x: at.x, y, z: at.z, size, turn: random() * Math.PI * 2, tilt: [(random() - 0.5) * 0.3, (random() - 0.5) * 0.3], color: kind.colors[Math.floor(random() * 3)], light: 0.65 + random() * 0.7 });
+    }
+    for (const one of blownIn(kind)) {
+      const key = Math.floor(-one.z / PIECE);
+      if (!pieces.has(key)) pieces.set(key, []);
+      pieces.get(key).push(one);
     }
     for (const list of pieces.values()) {
       const mesh = new InstancedMesh(shapes[kind.name], material, list.length);

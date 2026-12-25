@@ -1,6 +1,27 @@
 const BLOCK = 8;
 
-export function surfaceNets(distance, lo, hi, cell) {
+function faceNormals(points, triangles) {
+  const normals = new Float32Array(points.length);
+  for (let f = 0; f < triangles.length; f += 3) {
+    const [a, b, c] = [triangles[f] * 3, triangles[f + 1] * 3, triangles[f + 2] * 3];
+    const ux = points[b] - points[a];
+    const uy = points[b + 1] - points[a + 1];
+    const uz = points[b + 2] - points[a + 2];
+    const vx = points[c] - points[a];
+    const vy = points[c + 1] - points[a + 1];
+    const vz = points[c + 2] - points[a + 2];
+    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    for (const at of [a, b, c]) for (let k = 0; k < 3; k++) normals[at + k] += n[k];
+  }
+  for (let i = 0; i < normals.length; i += 3) {
+    const long = Math.sqrt(normals[i] ** 2 + normals[i + 1] ** 2 + normals[i + 2] ** 2) || 1;
+    for (let k = 0; k < 3; k++) normals[i + k] /= long;
+  }
+  return normals;
+}
+
+// `exact: false` leaves the normals to the faces, for a solid too large to be asked a dozen times at every vertex.
+export function surfaceNets(distance, lo, hi, cell, { exact = true } = {}) {
   const count = [0, 1, 2].map((a) => Math.ceil((hi[a] - lo[a]) / cell / BLOCK) * BLOCK + 1);
   const [nx, ny, nz] = count;
   const values = new Float32Array(nx * ny * nz);
@@ -80,6 +101,7 @@ export function surfaceNets(distance, lo, hi, cell) {
 
   const points = new Float32Array(positions);
   const normals = new Float32Array(points.length);
+  if (!exact) return { positions: points, normals: faceNormals(points, triangles), indices: new Uint32Array(triangles) };
   const e = cell * 0.35;
   for (let n = 0; n < points.length; n += 3) {
     let p = [points[n], points[n + 1], points[n + 2]];

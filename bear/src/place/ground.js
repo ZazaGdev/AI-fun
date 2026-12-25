@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardNodeMaterial, NoColorSpace, RGBAFormat, RepeatWrapping, SRGBColorSpace, Vector4 } from 'three/webgpu';
-import { attribute, float, int, mix, mx_noise_float, normalize, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { attribute, float, int, max, mix, mx_noise_float, normalize, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { ownSpeed } from '../picture/frame.js';
 import { inView } from '../fur/strands.js';
 import { groundHeight, mossAt, riverAt, trailAt } from './ground-height.js';
@@ -8,6 +8,21 @@ import { noise2, smooth } from './noise.js';
 import { offWay } from './path.js';
 
 export const pawPrints = [uniform(new Vector4()), uniform(new Vector4())];
+
+// One vector each because shaders take them whole: x, far z, near z, strength.
+export const furrows = [uniform(new Vector4()), uniform(new Vector4())];
+
+export function furrowAt(position) {
+  let cut = float(0);
+  for (const f of furrows) {
+    const across = position.x.sub(f.x).add(position.z.mul(17).sin().mul(0.006));
+    const lines = smoothstep(0.35, 0.95, across.mul((Math.PI * 2) / 0.031).cos());
+    const wide = smoothstep(0.085, 0.065, across.abs());
+    const long = smoothstep(f.y.sub(0.03), f.y.add(0.05), position.z).mul(smoothstep(f.z.add(0.02), f.z.sub(0.04), position.z));
+    cut = max(cut, lines.mul(wide).mul(long).mul(f.w));
+  }
+  return cut;
+}
 
 export const contactShade = (position) => {
   let open = float(1);
@@ -194,7 +209,7 @@ export async function createGround(wood, things) {
   const open = attribute('open', 'float');
   const patches = mx_noise_float(positionWorld.mul(1.7)).mul(0.3).add(mx_noise_float(positionWorld.mul(0.43)).mul(0.25)).add(0.95);
   const wet = riverShade();
-  material.colorNode = surface.color.mul(patches).mul(contact.mul(0.45).add(0.55)).mul(open.mul(0.45).add(0.55)).mul(float(1).sub(wet.mul(0.5)));
+  material.colorNode = surface.color.mul(patches).mul(contact.mul(0.45).add(0.55)).mul(open.mul(0.45).add(0.55)).mul(float(1).sub(wet.mul(0.5))).mul(float(1).sub(furrowAt(positionWorld).mul(0.65)));
   material.roughnessNode = surface.rough.mul(0.5).add(0.5).mul(float(1).sub(wet.mul(0.2)));
   material.aoNode = surface.ao.mul(contact).mul(open.mul(0.45).add(0.55));
   material.normalNode = inView(normalize(normalWorldGeometry.add(vec3(surface.bump.x, 0, surface.bump.y.negate()).mul(0.9))));
