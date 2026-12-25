@@ -300,7 +300,8 @@ card. Stills go to a folder outside the repo, never into it.
 
 ### Chunk 1a (built, 2e35c05)
 
-The town runs with a clean console, 127 buildings, ready in 5.8 to 7.8 s, 358 draw calls and 8.7 M triangles in view over all passes at 1280 wide.
+The town runs with a clean console, 127 buildings, ready in 5.8 to 7.8 s; 358 draw calls and 8.7 M triangles over all passes for one picture of the
+still `close-harbour` at 1280 wide.
 `npm test` (17 tests) and `npm run check` (keys 1 to 5, Space, T, R, H, W, drag, console, start time) pass. `docs/CREDITS.md` is there. Reported by
 the builder, not yet checked by the lead.
 
