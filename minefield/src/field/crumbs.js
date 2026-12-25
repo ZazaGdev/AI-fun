@@ -1,12 +1,12 @@
 import { IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, Quaternion, Sphere, Vector3 } from 'three/webgpu';
-import { attribute, cameraViewMatrix, float, int, normalize, step, varying, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraViewMatrix, float, int, normalize, positionWorld, step, varying, vec3, vec4 } from 'three/tsl';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRandom } from '../rules/random.js';
 import { marked } from '../picture/frame.js';
 import { SQUARES, THICK, centreOf } from './layout.js';
 import { wave } from './noise.js';
 import { HALF_SOD, warp } from './sod-shape.js';
-import { dampAt, gridDistance, soilHeight } from './soil-height.js';
+import { gridDistance, groundAt, riseAt, soilHeight } from './soil-height.js';
 import { earthAt } from './soil.js';
 import { bent, poseNode, turned } from './sod-pose.js';
 
@@ -46,7 +46,7 @@ function scatter(count, random, sizeOf, tintOf, sink) {
     place.set([x, soilHeight(x, z) + size * sink, z, size], i * 4);
     q.set(random() - 0.5, random() - 0.5, random() - 0.5, random() - 0.5).normalize();
     turn.set([q.x, q.y, q.z, q.w], i * 4);
-    tint.set([...tintOf(random, dampAt(x, z)), square], i * 4);
+    tint.set([...tintOf(random, groundAt(x, z, riseAt(x, z))), square], i * 4);
   }
   return { place, turn, tint };
 }
@@ -89,18 +89,18 @@ function onSoil(base, data, poses, library, { roughness, casts }) {
   const shown = step(0.3, poseNode(poses.now, tint.w).at.w);
   const position = turned(local, turn).mul(place.w.mul(shown)).add(place.xyz);
   const world = varying(turned(facing, turn));
-  const normal = cameraViewMatrix.mul(vec4(world, 0)).xyz;
-  const home = varying(place.xyz);
   const own = varying(tint.xyz);
   const damp = varying(tint.x.negate().sub(1));
-  const earth = earthAt(library, home, vec3(0, 1, 0), damp.max(0));
-  const color = own.x.lessThan(0).select(earth.color.mul(own.y).mul(1.05), own);
+  const earth = earthAt(library, positionWorld, normalize(world), vec3(damp.max(0), own.z, 1));
+  const isEarth = own.x.lessThan(0);
+  const color = isEarth.select(earth.color.mul(own.y).mul(1.05), own);
+  const normal = cameraViewMatrix.mul(vec4(normalize(world).add(earth.bump.mul(isEarth.select(float(0.9), float(0.4)))), 0)).xyz;
   return finish(instanced(base, data), { position, before: position, normal, color, roughness, casts });
 }
 
 export function createCrumbs(poses, library) {
   const random = createRandom(6100);
-  const earth = (next, damp) => [-1 - damp, 0.75 + next() * 0.6, 0];
+  const earth = (next, ground) => [-1 - ground.damp, (0.75 + next() * 0.6) * ground.tone, ground.dry - ground.deep];
   const fine = (next) => 0.0013 + next() ** 2 * 0.0036;
   const coarse = (next) => 0.0042 + next() ** 3 * 0.0064;
   const meshes = [5, 6, 7].map((salt) => onSoil(lump(0, salt, 0.55), scatter(10500, random, fine, earth, 0.05), poses, library, { roughness: 0.95, casts: false }));
@@ -110,7 +110,7 @@ export function createCrumbs(poses, library) {
   const stone = (next) => {
     const k = 0.4 + next() * 0.7;
     const warm = next();
-    return [(0.1 + warm * 0.06) * k, (0.085 + warm * 0.03) * k, 0.065 * k];
+    return [(0.065 + warm * 0.035) * k, (0.056 + warm * 0.02) * k, 0.046 * k];
   };
   meshes.push(onSoil(lump(1, 11, 0.38), scatter(1100, random, (next) => 0.0028 + next() ** 4 * 0.011, stone, -0.1), poses, library, { roughness: 0.82, casts: true }));
   return meshes;

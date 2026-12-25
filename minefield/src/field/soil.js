@@ -1,8 +1,8 @@
-import { BufferAttribute, BufferGeometry, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
-import { attribute, cameraViewMatrix, cross, dFdx, dFdy, float, int, luminance, mix, mx_noise_float, normalWorldGeometry, normalize, positionLocal, positionWorld, sign, smoothstep, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { BufferAttribute, BufferGeometry, Mesh, MeshPhysicalNodeMaterial } from 'three/webgpu';
+import { attribute, cameraViewMatrix, cross, dFdx, dFdy, float, fwidth, int, luminance, mix, mx_noise_float, normalWorldGeometry, normalize, positionLocal, positionWorld, sign, smoothstep, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { CRUMB, MUD } from '../materials/library.js';
 import { CELL, COLUMNS, HALF, PIT, ROWS } from './layout.js';
-import { dampAt, soilHeight } from './soil-height.js';
+import { groundAt, soilHeight } from './soil-height.js';
 import { poseNode } from './sod-pose.js';
 import { hovered } from './sods.js';
 
@@ -26,7 +26,7 @@ async function grid(tick) {
     if (j % 100 === 99) await tick(j / POINTS);
   }
   const normals = new Float32Array(POINTS * POINTS * 3);
-  const shade = new Float32Array(POINTS * POINTS * 2);
+  const shade = new Float32Array(POINTS * POINTS * 4);
   const at = (i, j) => heights[Math.min(POINTS - 1, Math.max(0, j)) * POINTS + Math.min(POINTS - 1, Math.max(0, i))];
   for (let j = 0; j < POINTS; j++) {
     for (let i = 0; i < POINTS; i++) {
@@ -37,8 +37,8 @@ async function grid(tick) {
       const length = Math.hypot(nx, ny, nz);
       normals.set([nx / length, ny / length, nz / length], k * 3);
       const around = (at(i - 3, j) + at(i + 3, j) + at(i, j - 3) + at(i, j + 3)) / 4;
-      shade[k * 2] = Math.min(1.1, Math.max(0.45, 1 + (heights[k] - around) * 80));
-      shade[k * 2 + 1] = dampAt(positions[k * 3], positions[k * 3 + 2]);
+      const ground = groundAt(positions[k * 3], positions[k * 3 + 2], heights[k] - around);
+      shade.set([Math.min(1.1, Math.max(0.45, 1 + (heights[k] - around) * 80)), ground.damp, ground.dry - ground.deep, ground.tone], k * 4);
     }
   }
   const indices = new Uint32Array((POINTS - 1) * (POINTS - 1) * 6);
@@ -53,14 +53,21 @@ async function grid(tick) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new BufferAttribute(normals, 3));
-  geometry.setAttribute('aShade', new BufferAttribute(shade, 2));
+  geometry.setAttribute('aShade', new BufferAttribute(shade, 4));
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.computeBoundingSphere();
   return geometry;
 }
 
+// The mean brightness of farm_soil's colour picture, linear.
+const CRUMB_MEAN = 0.059;
+
 // Laid from the three sides by the normal, because a picture laid only from above is drawn out to streaks on every slope.
-export function earthAt(library, position, normal, damp) {
+// ground is (damp, dry or deep as plus or minus, tone) as groundAt() in soil-height.js says.
+export function earthAt(library, position, normal, ground) {
+  const damp = ground.x;
+  const dry = ground.y.max(0).min(1);
+  const deep = ground.y.negate().max(0).min(1);
   const raw = normal.abs().pow(vec3(6, 3, 6));
   const weight = raw.div(raw.x.add(raw.y).add(raw.z));
   const planes = [
@@ -81,8 +88,29 @@ export function earthAt(library, position, normal, damp) {
     bump = bump.add(u.mul(slope.x).add(v.mul(slope.y)).mul(share));
     ao = ao.add(mix(crumb.ao, mud.ao, 0.45).mul(share));
   }
-  const earth = mix(color, vec3(1.14, 0.96, 0.78).mul(luminance(color)), 0.35);
-  return { color: earth.mul(mix(float(0.8), float(0.38), damp)), bump, ao };
+  const bright = luminance(color);
+  let earth = mix(color, vec3(1.03, 0.98, 0.94).mul(bright), 0.82).mul(mix(float(0.36), float(0.125), damp));
+  earth = mix(earth, vec3(1.07, 0.98, 0.87).mul(bright.mul(0.6)), dry.mul(0.85));
+  earth = earth.mul(mix(vec3(1), vec3(0.4, 0.39, 0.38), deep)).mul(ground.z);
+
+  // The second, finer layer: the pictures again, small and turned, and grain below 2 mm, faded out where a point is larger.
+  const footprint = fwidth(position).length();
+  const fine = smoothstep(0.0042, 0.0014, footprint);
+  const speck = smoothstep(0.0026, 0.0009, footprint);
+  const flatPlane = weight.y.greaterThanEqual(weight.x.max(weight.z));
+  const side = weight.x.greaterThan(weight.z);
+  const uv = flatPlane.select(position.xz, side.select(position.zy, position.xy));
+  const u = flatPlane.select(vec3(1, 0, 0), side.select(vec3(0, 0, 1), vec3(1, 0, 0)));
+  const v = flatPlane.select(vec3(0, 0, -1), vec3(0, -1, 0));
+  const small = library.layer(CRUMB, vec2(uv.x.mul(0.34).sub(uv.y.mul(0.94)), uv.x.mul(0.94).add(uv.y.mul(0.34))).add(1.3), 0.17);
+  const slope = vec2(small.slope.x.mul(0.34).add(small.slope.y.mul(0.94)), small.slope.y.mul(0.34).sub(small.slope.x.mul(0.94)));
+  const relief = luminance(small.color).div(CRUMB_MEAN).clamp(0.35, 1.9);
+  const grain = mx_noise_float(position.mul(560));
+  const coarse = mx_noise_float(position.mul(210).add(5.3));
+  earth = earth.mul(mix(float(1), relief, fine.mul(0.45))).mul(grain.mul(speck.mul(0.24)).add(coarse.mul(fine.mul(0.16))).add(1).max(0.3));
+  const rough = vec3(mx_noise_float(position.mul(430).add(3.1)), grain, mx_noise_float(position.mul(430).add(23.5)));
+  bump = bump.add(u.mul(slope.x).add(v.mul(slope.y)).mul(fine.mul(0.9))).add(rough.mul(speck.mul(0.55)));
+  return { color: earth, bump, ao };
 }
 
 // Reads the sods' own buffer, so that the cuts lighten at the moment a neighbour leaves and not a picture later.
@@ -123,23 +151,26 @@ function filling(poses) {
 
 export async function createSoil(library, poses, tick) {
   const geometry = await grid(tick);
-  const shade = varying(attribute('aShade', 'vec2'));
+  const shade = varying(attribute('aShade', 'vec4'));
   const fill = filling(poses);
   const filled = varying(fill);
   // The mesh's stored normals know nothing of the filling, so there the facets' own are taken.
   const faceted = normalize(cross(dFdx(positionWorld), dFdy(positionWorld)));
   const geo = normalize(mix(normalWorldGeometry, faceted.mul(sign(faceted.y)), filled.clamp(0, 1)));
-  const earth = earthAt(library, positionWorld, geo, shade.y);
+  // No dry crest along the loose earth in a cut, because that lies between two sods and stays damp.
+  const earth = earthAt(library, positionWorld, geo, vec3(shade.y, mix(shade.z, shade.z.min(0), filled.clamp(0, 1)), shade.w));
   const world = normalize(geo.add(earth.bump.mul(0.95)));
   const covered = buried(poses);
 
-  const material = new MeshStandardNodeMaterial();
+  // Physical and not standard only for the weak glint: the sun's mirror share on dark earth is the warm light that reads as pink.
+  const material = new MeshPhysicalNodeMaterial();
+  material.specularIntensityNode = float(0.35);
   const lumps = mx_noise_float(vec3(positionLocal.x.mul(28), 0, positionLocal.z.mul(28))).mul(0.4).add(mx_noise_float(vec3(positionLocal.x.mul(11), 3, positionLocal.z.mul(11))).mul(0.5)).add(1);
   material.positionNode = positionLocal.add(vec3(0, fill.mul(0.055).mul(lumps.clamp(0.4, 1.4)), 0));
   material.colorNode = mix(earth.color.mul(covered.mul(0.6).add(0.4)), earth.color.mul(vec3(1.0, 0.85, 0.72)), filled);
   material.aoNode = covered.mul(shade.x.min(1)).mul(earth.ao);
   material.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz;
-  material.roughnessNode = mix(float(0.97), float(0.72), shade.y.mul(shade.y));
+  material.roughnessNode = mix(float(0.97), float(0.7), shade.y.mul(shade.y)).max(shade.z.clamp(0, 1));
   material.metalnessNode = float(0);
 
   const mesh = new Mesh(geometry, material);

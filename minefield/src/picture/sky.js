@@ -7,7 +7,7 @@ import horizonUrl from '../assets/lilienstein_horizon.jpg?url';
 export const SUN_AZIMUTH = Math.atan2(Math.sin((15 * Math.PI) / 180), -Math.cos((15 * Math.PI) / 180));
 export const SUN_COLOR = [1, 0.73, 0.43];
 export const SUN_LIGHT = 21;
-export const AMBIENT = 1.1;
+export const AMBIENT = 1.65;
 // Cooler than the panorama's own light, so that the shade stands against a warm sun as it does late in a day.
 const SHADE_TINT = [0.87, 0.97, 1.14];
 const SUN_CAP = 20;

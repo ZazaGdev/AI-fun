@@ -124,7 +124,7 @@ export function soilRootData(soilHeight) {
     out.push(
       x, soilHeight(x, z) + 0.001, z, 0.008 + random() * (straw ? 0.05 : 0.026),
       Math.cos(turn) * 1.6, Math.sin(turn) * 1.6, 1.55 + random() * 0.5, straw ? 0.0018 : 0.0006 + random() * 0.0006,
-      (straw ? 0.19 : 0.09) * pale, (straw ? 0.135 : 0.058) * pale, (straw ? 0.062 : 0.032) * pale, -2 - square,
+      (straw ? 0.14 : 0.062) * pale, (straw ? 0.115 : 0.049) * pale, (straw ? 0.068 : 0.034) * pale, -2 - square,
       random() * Math.PI * 2, random(), 1, -1,
     );
   }

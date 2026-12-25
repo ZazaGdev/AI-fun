@@ -64,6 +64,9 @@ export function createPicture(renderer, scene, camera, exposure) {
     const l = luminance(shown).toVar();
     shown.assign(mix(vec3(l), shown, 1.14).max(0));
     shown.assign(mix(shown, shown.mul(shown).mul(float(3).sub(shown.mul(2))), 0.32));
+    // A shoulder of our own, because AgX lets a white enamel in this sun run to 0.97, where it has no shape left.
+    const over = shown.sub(0.78).max(0);
+    shown.assign(shown.min(0.78).add(over.div(-0.135).exp().oneMinus().mul(0.135)));
     const corner = screenUV.sub(0.5).length();
     shown.mulAssign(float(1).sub(smoothstep(0.38, 0.86, corner).mul(0.24)));
     const grain = fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233)).add(time)).mul(43758.5453)).sub(0.5);

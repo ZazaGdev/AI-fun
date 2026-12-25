@@ -23,7 +23,7 @@ import { createStage } from './play/stage.js';
 import { createHooks } from './play/hooks.js';
 import { createStandIns } from './things/stand-ins.js';
 
-const EXPOSURE = 3.5;
+const EXPOSURE = 4.1;
 const message = document.getElementById('message');
 const say = async (text) => {
   message.textContent = text;

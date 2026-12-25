@@ -1,6 +1,6 @@
 import { createRandom } from '../rules/random.js';
 import { CELL, COLUMNS, HALF, PIT, SOIL, SQUARES, centreOf, squareAt } from './layout.js';
-import { fbm, hash, noise, smooth, wave } from './noise.js';
+import { clamp, fbm, hash, noise, smooth, wave } from './noise.js';
 
 export const RIDGE = 0.026;
 
@@ -58,12 +58,42 @@ export function gridDistance(x, z) {
   return Math.min(to(x), to(z));
 }
 
+// Warped, so that the line between two squares wanders as earth does.
+function ridgeLine(x, z) {
+  return {
+    d: gridDistance(x + wave(x * 11, z * 11, 82) * 0.012 + wave(x * 33, z * 33, 182) * 0.006, z + wave(x * 11 + 4, z * 11, 83) * 0.012 + wave(x * 33, z * 33, 183) * 0.006),
+    broken: smooth(0.2, 0.48, noise(x * 6.5, z * 6.5, 84)),
+  };
+}
+
 export function ridgeAt(x, z) {
   if (Math.abs(x) > PIT || Math.abs(z) > PIT) return 0;
-  const d = gridDistance(x + wave(x * 11, z * 11, 82) * 0.012 + wave(x * 33, z * 33, 182) * 0.006, z + wave(x * 11 + 4, z * 11, 83) * 0.012 + wave(x * 33, z * 33, 183) * 0.006);
-  const broken = smooth(0.2, 0.48, noise(x * 6.5, z * 6.5, 84));
-  const uneven = (0.35 + 0.65 * noise(x * 15, z * 15, 186)) * (0.15 + 0.85 * broken) + 0.2 * wave(x * 45, z * 45, 184);
+  const { d, broken } = ridgeLine(x, z);
+  const uneven = (0.55 + 0.45 * noise(x * 15, z * 15, 186)) * (0.45 + 0.55 * broken) + 0.2 * wave(x * 45, z * 45, 184);
   return RIDGE * Math.exp(-((d / (0.022 + 0.018 * noise(x * 13, z * 13, 185))) ** 2)) * uneven;
+}
+
+// What the earth looks like at a place: damp, dry (the lighter crest and clod tops), deep (the foot of the ridge and hollows)
+// and the tone of its square. rise is the height above the ground about 2 cm around.
+export function groundAt(x, z, rise) {
+  const { d, broken } = ridgeLine(x, z);
+  const ragged = noise(x * 38, z * 38, 187);
+  const lumps = noise(x * 90, z * 90, 188);
+  const crest = smooth(0.042, 0.012, d + (ragged - 0.5) * 0.036) * (0.62 + 0.38 * broken) * (0.3 + 1.1 * ragged * lumps + 0.35 * lumps);
+  const top = smooth(0.0015, 0.006, rise) * 0.55;
+  const foot = smooth(0.026, 0.045, d) * smooth(0.092, 0.058, d + (lumps - 0.5) * 0.025) * (0.65 + 0.5 * ragged);
+  const hollow = smooth(0.0005, 0.0042, -rise);
+  const square = squareAt(x, z);
+  return {
+    damp: dampAt(x, z),
+    dry: clamp(Math.max(crest, top), 0, 1),
+    deep: clamp(Math.max(foot, hollow), 0, 1),
+    tone: square < 0 ? 1 : 1 + (hash(square, 1, 191) - 0.5) * 0.15,
+  };
+}
+
+export function riseAt(x, z, step = 0.023) {
+  return soilHeight(x, z) - (soilHeight(x - step, z) + soilHeight(x + step, z) + soilHeight(x, z - step) + soilHeight(x, z + step)) / 4;
 }
 
 export function soilHeight(x, z) {
