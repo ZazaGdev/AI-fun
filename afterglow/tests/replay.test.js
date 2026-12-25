@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { createGame, PRESS_KEPT, REPLAY_AFTER } from '../src/play/loop.js';
+import { createReplay, directionAt, SMOOTH } from '../src/play/replay.js';
+import { PLAYER, SEED, STEP } from '../src/sim/feel.js';
+import { shortestWin } from '../scripts/fights.mjs';
+
+const win = shortestWin(6);
+const STILL = { forward: 0, strafe: 0, yaw: 0, pitch: 0 };
+
+function played(inputs = win.inputs) {
+  const game = createGame();
+  game.begin();
+  const script = (step) => inputs[Math.min(step, inputs.length - 1)];
+  for (let frame = 0; frame < 20000 && game.mode === 'playing'; frame++) game.frame(1 / 60, STILL, false, script);
+  return game;
+}
+
+function toEnd(replay, frame = 1 / 60) {
+  let real = 0;
+  while (!replay.done && real < 600) {
+    replay.advance(frame);
+    real += frame;
+  }
+  return real;
+}
+
+describe('the replay', () => {
+  it('runs the recorded inputs alone and makes the same events', () => {
+    const game = played();
+    expect(game.mode).toBe('replay');
+    expect(game.first.over).toBe('won');
+    toEnd(game.replay);
+    expect(game.replay.fight).not.toBe(game.first);
+    expect(game.replay.fight.events).toEqual(game.first.events);
+  });
+
+  it('is a different fight when one input is changed', () => {
+    const game = played();
+    const shot = game.record.findIndex((input) => input.trigger);
+    const changed = game.record.map((input, i) => (i === shot ? { ...input, yaw: input.yaw + 0.01 } : input));
+    const replay = createReplay(changed, SEED);
+    toEnd(replay);
+    expect(replay.fight.events).not.toEqual(game.first.events);
+  });
+
+  it('lasts as long as the world time of the fight, whatever the player took', () => {
+    const game = played();
+    const real = toEnd(game.replay);
+    expect(game.first.time).toBeGreaterThanOrEqual(game.first.wonAt + REPLAY_AFTER);
+    expect(Math.abs(real / game.first.time - 1)).toBeLessThan(0.05);
+    expect(game.score.light).toBe(game.first.wonAt);
+    expect(game.score.real).toBeGreaterThan(game.score.light);
+  });
+
+  it('looks exactly where each shot went, and smoothly between', () => {
+    const game = played();
+    const { track } = game.replay;
+    expect(track.shots.length).toBeGreaterThan(3);
+    for (const shot of track.shots) {
+      const seen = directionAt(track, shot.time);
+      expect(seen.yaw).toBeCloseTo(shot.yaw, 9);
+      expect(seen.pitch).toBeCloseTo(shot.pitch, 9);
+    }
+    let most = 0;
+    for (let time = 0.1; time < track.end - 0.1; time += 0.002) {
+      most = Math.max(most, Math.abs(directionAt(track, time + 0.002).yaw - directionAt(track, time).yaw));
+    }
+    expect(most).toBeLessThan(0.25);
+    expect(SMOOTH.half).toBe(0.09);
+  });
+});
+
+describe('the button', () => {
+  const start = () => {
+    const game = createGame();
+    game.begin();
+    return game;
+  };
+  const shots = (game) => game.fight.events.filter((event) => event.type === 'shot' && event.by === 'player').length;
+  const walking = { ...STILL, strafe: 1 };
+
+  it('fires once a press, also when held', () => {
+    const game = start();
+    game.frame(STEP, walking, true);
+    for (let i = 0; i < 300; i++) game.frame(STEP, walking, false);
+    expect(shots(game)).toBe(1);
+  });
+
+  it('counts a press shortly before the weapon is ready, and drops an earlier one', () => {
+    for (const [early, fired] of [[PRESS_KEPT - 0.04, 2], [PRESS_KEPT + 0.08, 1]]) {
+      const game = start();
+      game.frame(STEP, walking, true);
+      // Walking to and fro, because only at full rate does the reload take its own length in real time.
+      let flip = 0;
+      while (game.fight.player.cooldown > early) game.frame(STEP, { ...STILL, strafe: Math.floor(flip++ / 40) % 2 ? -1 : 1 }, false);
+      game.frame(STEP, walking, true);
+      for (let i = 0; i < 60; i++) game.frame(STEP, walking, false);
+      expect(shots(game)).toBe(fired);
+    }
+  });
+
+  it('does not fire when the click goes on after a pause', () => {
+    const game = start();
+    game.frame(0.1, STILL);
+    game.pause();
+    expect(game.click()).toBe(true);
+    expect(game.mode).toBe('playing');
+    for (let i = 0; i < 60; i++) game.frame(STEP, STILL, false);
+    expect(shots(game)).toBe(0);
+  });
+
+  it('begins a new try after a hit, and R does at once', () => {
+    const game = start();
+    for (let i = 0; i < 4000 && game.mode === 'playing'; i++) game.frame(1 / 60, { ...STILL, strafe: Math.floor(i / 30) % 2 ? -1 : 1 });
+    expect(game.mode).toBe('dead');
+    const { time } = game.fight;
+    game.frame(1, walking);
+    expect(game.fight.time).toBe(time);
+    game.restart();
+    expect([game.mode, game.fight.steps]).toEqual(['playing', 0]);
+  });
+
+  it('lets no time pass while paused', () => {
+    const game = start();
+    game.frame(0.1, walking);
+    game.pause();
+    const { steps } = game.fight;
+    game.frame(0.2, walking);
+    expect(game.fight.steps).toBe(steps);
+    expect(PLAYER.reload).toBeGreaterThan(PRESS_KEPT);
+  });
+});
