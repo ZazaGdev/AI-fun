@@ -386,3 +386,12 @@ The older pictures-compared checks read the canvas black and passed blind; they 
 Short: late cloud (81 s) is a pale creamy mass with soft large lobes; view 1 is a heavy dark wall with weak gold rim, near black on its right by 31 to 51 s.
 Short: jets are still smooth strings of beads; inside the cloud depth is faint; a mottled pattern over the sea before the hit comes from the sea and head glow, not the trail.
 Short: the flame has dark outlines in places like marble; not watched in motion, only judged from stills and the flicker numbers.
+
+### Chunk 2c
+
+Wind aloft (3.4, 0, 2.6) leans the head (`headDrift` in `cloud/grid.js`); skirt, narrow stem and wide head are held by `beyond` in `cloud/source.js`.
+A torn earth curtain and 104 jets with 3 to 5 clods feed until 8 s. A radial pull is mostly cancelled by the pressure solve, so shape is trimmed by settling.
+`cloud/shade.js`: a 160 x 160 sun map over 1000 m, set as the sun light's `colorNode`; the sky is dimmed by a disc through `scene.environmentNode`.
+`camera/film.js`: untouched views 1 and 5 draw back and return, 2 to 4 tilt and shake. Flicker passes (roof at 22 s 1.89 % of 2 %).
+Short: view 3 is inside fire at 22 to 24 s; at 3 s earth covers nearly all the fire; head 540 to 570 m and wider than asked at 60 s;
+late veils are pale and still hide the middle at 100 s; the shadow is faint on flat ground; the skirt is weak after 40 s; not watched in motion.
