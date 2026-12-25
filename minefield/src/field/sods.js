@@ -1,11 +1,11 @@
 import { BoxGeometry, BufferAttribute, DoubleSide, Mesh, MeshPhysicalNodeMaterial } from 'three/webgpu';
 import { attribute, cameraViewMatrix, dot, float, luminance, mix, mx_noise_float, normalize, smoothstep, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CRUMB, MAT, MUD, WALL } from '../materials/library.js';
+import { CRUMB, MAT, MUD } from '../materials/library.js';
 import { marked } from '../picture/frame.js';
 import { SOD, SQUARES, THICK } from './layout.js';
 import { smooth, wave } from './noise.js';
-import { rootFelt, tornEarth } from './sod-earth.js';
+import { cutEarth, rootFelt } from './sod-earth.js';
 import { outwards, rimDistance, topAt, underDrop, wallPush, warp } from './sod-shape.js';
 import { bent, poseNode, turned } from './sod-pose.js';
 import { turfOfSquare } from './turf.js';
@@ -82,21 +82,12 @@ export function createSods(library, poses) {
   const mat = library.layer(MAT, p.xz.add(offset.mul(2.2)), 0.8);
   const alongX = n.x.abs().greaterThan(n.z.abs());
   const across = alongX.select(p.z, p.x);
-  // On its side, because the picture's streaks run upright and soil lies in layers; its bumps are not used for the same reason.
-  const wall = library.layer(WALL, vec2(p.y.add(offset.y), across.add(offset.x)), 0.34);
   const clods = library.layer(CRUMB, vec2(across.add(offset.x), p.y.add(offset.y)), 0.29);
 
   const depth = float(THICK / 2).sub(p.y).div(THICK).clamp(0, 1);
-  const torn = tornEarth(p, which);
-  const fineWall = library.layer(WALL, vec2(p.y.mul(1.3).add(offset.x), across.sub(offset.y)), 0.13);
-  const earthy = vec3(1.04, 0.98, 0.9).mul(luminance(wall.color).mul(0.55).add(luminance(fineWall.color).mul(0.45)));
+  const { color: cut, earthy, torn } = cutEarth(library, p, across, which, offset, depth);
   const felt = rootFelt(across, p.y, which, depth).mul(top.oneMinus()).mul(under.oneMinus());
-  // Broad patches of browner and darker earth, without which a wall is one stone.
-  const patches = mx_noise_float(vec3(p.x.mul(11), p.y.mul(23).add(which), p.z.mul(11)));
-  // Holes in the colour itself, because a wall that faces the low sun is lit flat whatever its bumps say.
-  const holes = smoothstep(0.02, 0.4, mx_noise_float(vec3(p.x.mul(48), p.y.mul(65), p.z.mul(48)).add(which)));
-  const soily = earthy.mul(mix(vec3(1), vec3(1.25, 0.96, 0.68), patches.mul(1.6).clamp(0, 1))).mul(patches.mul(0.4).add(1)).mul(holes.mul(0.7).oneMinus());
-  const sideColor = mix(soily.mul(mix(float(0.33), float(0.14), smoothstep(0.1, 0.85, depth))).mul(torn.tone), vec3(0.052, 0.038, 0.022).mul(torn.tone), felt.mul(0.55));
+  const sideColor = mix(cut, vec3(0.052, 0.038, 0.022).mul(torn.tone), felt.mul(0.55));
 
   const grey = luminance(mat.color);
   const thatch = mix(vec3(0.66, 0.9, 0.34), vec3(1.3, 1.12, 0.58), turf.x).mul(grey.mul(0.8).add(0.008)).mul(turf.z);

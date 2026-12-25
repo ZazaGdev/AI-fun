@@ -89,8 +89,8 @@ export function earthAt(library, position, normal, ground) {
     ao = ao.add(mix(crumb.ao, mud.ao, 0.45).mul(share));
   }
   const bright = luminance(color);
-  let earth = mix(color, vec3(1.0, 0.985, 0.97).mul(bright), 0.84).mul(mix(float(0.335), float(0.117), damp));
-  earth = mix(earth, vec3(1.05, 0.985, 0.9).mul(bright.mul(0.58)), dry.mul(0.85));
+  let earth = mix(color, vec3(1.08, 0.975, 0.87).mul(bright), 0.84).mul(mix(float(0.335), float(0.117), damp));
+  earth = mix(earth, vec3(1.13, 0.975, 0.82).mul(bright.mul(0.58)), dry.mul(0.85));
   earth = earth.mul(mix(vec3(1), vec3(0.4, 0.39, 0.38), deep)).mul(ground.z);
 
   // The second, finer layer: the pictures again, small and turned, and grain below 2 mm, faded out where a point is larger.
@@ -107,9 +107,13 @@ export function earthAt(library, position, normal, ground) {
   const relief = luminance(small.color).div(CRUMB_MEAN).clamp(0.35, 1.9);
   const grain = mx_noise_float(position.mul(560));
   const coarse = mx_noise_float(position.mul(210).add(5.3));
-  earth = earth.mul(mix(float(1), relief, fine.mul(0.45))).mul(grain.mul(speck.mul(0.24)).add(coarse.mul(fine.mul(0.16))).add(1).max(0.3));
+  const grained = mix(float(1), relief, fine.mul(0.22)).mul(grain.mul(speck.mul(0.12)).add(coarse.mul(fine.mul(0.08))).add(1).max(0.3));
+  // Dark grains tinted brown, because the blue sky alone lights them and they read as mould.
+  const dark = float(1).sub(grained).mul(3).clamp(0, 1).max(smoothstep(0.05, 0.02, bright));
+  earth = earth.mul(grained).mul(mix(vec3(1), vec3(1.14, 0.97, 0.76), dark));
   const rough = vec3(mx_noise_float(position.mul(430).add(3.1)), grain, mx_noise_float(position.mul(430).add(23.5)));
-  bump = bump.add(u.mul(slope.x).add(v.mul(slope.y)).mul(fine.mul(0.9))).add(rough.mul(speck.mul(0.55)));
+  // Gentle, because a facet turned from the low sun is lit by the blue sky alone and speckles the earth like mould.
+  bump = bump.mul(0.6).add(u.mul(slope.x).add(v.mul(slope.y)).mul(fine.mul(0.4))).add(rough.mul(speck.mul(0.22)));
   return { color: earth, bump, ao };
 }
 

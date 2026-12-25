@@ -3,6 +3,7 @@ import { attribute, cameraPosition, cameraViewMatrix, float, luminance, mix, mx_
 import { MAT, WALL } from '../materials/library.js';
 import { PIT } from './layout.js';
 import { wave } from './noise.js';
+import { cutEarth } from './sod-earth.js';
 
 export const intoTheDistance = (sky) => {
   const away = positionWorld.sub(cameraPosition).length();
@@ -71,11 +72,11 @@ export function createGround(library, sky) {
   const meshes = [sheet(-FAR, FAR, -FAR, -hole), sheet(-FAR, FAR, hole, FAR), sheet(-FAR, -hole, -hole, hole), sheet(hole, FAR, -hole, hole)];
 
   const depth = attribute('aDepth', 'float');
-  const loam = library.layer(WALL, vec2(attribute('aAlong', 'float'), positionWorld.y), 0.34);
+  const along = attribute('aAlong', 'float');
+  const loam = library.layer(WALL, vec2(along, positionWorld.y), 0.34);
   const wall = new MeshStandardNodeMaterial();
   wall.side = DoubleSide;
-  const earth = mix(loam.color, vec3(1.08, 0.94, 0.76).mul(luminance(loam.color)), 0.65);
-  wall.colorNode = mix(earth.mul(vec3(0.18, 0.16, 0.12)), earth.mul(vec3(0.36, 0.3, 0.25)), smoothstep(0.1, 0.5, depth));
+  wall.colorNode = cutEarth(library, positionWorld, along, float(3), vec2(0), depth).color;
   wall.aoNode = mix(float(0.75), float(0.3), depth).mul(loam.ao);
   wall.roughnessNode = float(0.96);
   wall.metalnessNode = float(0);

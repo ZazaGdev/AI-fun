@@ -1,4 +1,5 @@
-import { float, fwidth, mx_noise_float, positionWorld, smoothstep, vec3 } from 'three/tsl';
+import { float, fwidth, luminance, mix, mx_noise_float, positionWorld, smoothstep, vec2, vec3 } from 'three/tsl';
+import { WALL } from '../materials/library.js';
 
 const STEP = 0.0016;
 
@@ -27,6 +28,21 @@ export function tornEarth(p, which) {
     slope: slope.mul(0.5).add(grit.mul(0.32)),
     tone: here.broad.mul(0.2).add(here.crumbs.mul(0.5)).sub(here.pits.mul(0.32)).add(finest.mul(0.34)).add(1).max(0.3),
   };
+}
+
+// Shared, because the pit's wall beside the sods' walls must read as the same earth.
+export function cutEarth(library, p, across, which, offset, depth) {
+  // On its side, because the picture's streaks run upright and soil lies in layers; its bumps are not used for the same reason.
+  const wall = library.layer(WALL, vec2(p.y.add(offset.y), across.add(offset.x)), 0.34);
+  const fineWall = library.layer(WALL, vec2(p.y.mul(1.3).add(offset.x), across.sub(offset.y)), 0.13);
+  const torn = tornEarth(p, which);
+  const earthy = vec3(1.04, 0.98, 0.9).mul(luminance(wall.color).mul(0.55).add(luminance(fineWall.color).mul(0.45)));
+  // Broad patches of browner and darker earth, without which a wall is one stone.
+  const patches = mx_noise_float(vec3(p.x.mul(11), p.y.mul(23).add(which), p.z.mul(11)));
+  // Holes in the colour itself, because a wall that faces the low sun is lit flat whatever its bumps say.
+  const holes = smoothstep(0.02, 0.4, mx_noise_float(vec3(p.x.mul(48), p.y.mul(65), p.z.mul(48)).add(which)));
+  const soily = earthy.mul(mix(vec3(1), vec3(1.25, 0.96, 0.68), patches.mul(1.6).clamp(0, 1))).mul(patches.mul(0.4).add(1)).mul(holes.mul(0.7).oneMinus());
+  return { color: soily.mul(mix(float(0.33), float(0.14), smoothstep(0.1, 0.85, depth))).mul(torn.tone), earthy, torn };
 }
 
 export function rootFelt(across, height, which, depth) {

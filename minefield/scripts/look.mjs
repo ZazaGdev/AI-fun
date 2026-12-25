@@ -9,6 +9,7 @@ const OPENED = { clicks: [[MIDDLE, 0]], run: 3 };
 const SPOTS = {
   fresh: { view: HOME },
   narrow: { view: HOME, width: 480 },
+  narrowPlayed: { view: HOME, width: 480, ...OPENED },
   opening: { view: HOME, clicks: [[MIDDLE, 0]], strip: { first: 0.3, apart: 0.1, count: 6 } },
   settling: { view: HOME, clicks: [[MIDDLE, 0]], strip: { first: 0.85, apart: 0.2, count: 6 } },
   landing: { view: { zoom: 0.55, target: [-3.4, 0, 0] }, clicks: [[MIDDLE, 0]], film: 1.0 },

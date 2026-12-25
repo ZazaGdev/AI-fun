@@ -58,6 +58,8 @@ function inCorners(random, i) {
 }
 
 const PER_CORNER = 20;
+// One colour, because the crumbs of the pit's wall and of the sods' walls must read as the same earth.
+const SOD_EARTH = [0.036, 0.029, 0.022];
 
 function scatter(count, random, sizeOf, tintOf, sink, spot = anywhere) {
   const place = new Float32Array(count * 4);
@@ -194,7 +196,7 @@ export function createWallCrumbs(half) {
     q.set(random() - 0.5, random() - 0.5, random() - 0.5, random() - 0.5).normalize();
     turn.set([q.x, q.y, q.z, q.w], i * 4);
     const tone = 0.55 + random() * 0.8;
-    tint.set([0.052 * tone, 0.037 * tone, 0.025 * tone, 0], i * 4);
+    tint.set([...SOD_EARTH.map((c) => c * tone), 0], i * 4);
   }
   const nodes = attributes();
   const position = turned(nodes.local, nodes.turn).mul(nodes.place.w).add(nodes.place.xyz);
@@ -232,7 +234,7 @@ export function createSodCrumbs(poses) {
       q.set(random() - 0.5, random() - 0.5, random() - 0.5, random() - 0.5).normalize();
       turn.set([q.x, q.y, q.z, q.w], i * 4);
       const tone = 0.55 + random() * 0.85;
-      tint.set([0.036 * tone, 0.029 * tone, 0.022 * tone, square], i * 4);
+      tint.set([...SOD_EARTH.map((c) => c * tone), square], i * 4);
     }
   }
   const nodes = attributes();
