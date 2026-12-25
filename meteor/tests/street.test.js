@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { farHouses } from '../src/city/far.js';
 import { createLayout } from '../src/city/layout.js';
 import { phaseOf, setAt, sinceAtStep, sinceOf } from '../src/cloud/street-phase.js';
-import { FEED, GRID, boxesOf, feedAt, feedShape, feedTable, floorAt, landMap, openShares, roughAt } from '../src/cloud/street-map.js';
+import { FEED, GRID, RIM, boxesOf, drizzleAt, feedAt, feedShape, feedTable, floorAt, laidAt, landMap, openShares, rimAt, roughAt } from '../src/cloud/street-map.js';
 import { CRATER } from '../src/blast/crater.js';
 import { CROSS, HIT, LANES, MAIN, groundHeight } from '../src/ground/height.js';
 
@@ -85,6 +85,36 @@ describe('the feed of the street dust', () => {
     expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(0.4);
     expect(Math.abs(feedShape(-Math.PI).uneven - feedShape(Math.PI).uneven)).toBeLessThan(1e-9);
     expect(feedTable(64)).toHaveLength(256);
+  });
+});
+
+describe('the dust that settles', () => {
+  it('lies thick near the hit, thins outward and ends at 300 m', () => {
+    expect(laidAt(0)).toBeCloseTo(0.86, 6);
+    for (const [r, cover] of [[60, 0.8], [150, 0.5], [230, 0.2]]) expect(laidAt(r), `the cover at ${r} m is not what the plan asks: see LAID in src/cloud/street-map.js`).toBeCloseTo(cover, 6);
+    for (const r of [300, 320, 1000]) expect(laidAt(r)).toBe(0);
+    for (let r = 1; r < 320; r++) expect(laidAt(r), `the cover grows again at ${r} m: the distances in LAID must rise and its values fall`).toBeLessThanOrEqual(laidAt(r - 1));
+  });
+
+  it('drifts down over the whole town only after the wall has passed, and more with time', () => {
+    for (const since of [-1, 0, 10, 22]) expect(drizzleAt(since)).toBe(0);
+    expect(drizzleAt(60)).toBeGreaterThan(0.1);
+    expect(drizzleAt(130)).toBeCloseTo(1.1, 6);
+    expect(drizzleAt(400)).toBeCloseTo(1.1, 6);
+    for (let since = 1; since < 200; since++) expect(drizzleAt(since), 'drizzle falls while time runs on, so settled dust would leave the town again').toBeGreaterThanOrEqual(drizzleAt(since - 1));
+  });
+});
+
+describe('the border of the street dust', () => {
+  it('ends before the grid does, ragged, and never shows at the very border', () => {
+    for (const ragged of [-40, 0, 40, 200]) {
+      expect(rimAt(0, ragged), 'dust shows at the border of the grid as a ruled line: rimAt must be 0 there whatever the noise says').toBe(0);
+      expect(rimAt(-1, ragged)).toBe(0);
+    }
+    expect(rimAt(RIM.gone, 0)).toBe(0);
+    expect(rimAt(RIM.full, 0)).toBe(1);
+    expect(rimAt(30, 20), 'the noise does not move the end of the dust').toBeGreaterThan(rimAt(30, -20));
+    expect(rimAt(200, 0)).toBe(1);
   });
 });
 
