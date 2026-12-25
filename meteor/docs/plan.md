@@ -337,3 +337,14 @@ dark hulls. `npm test` (22 tests) and `npm run check` pass; bake 0.4 s, ready 6.
 - Anything electric must multiply `fields.lamps.on(xz)`; the lamp map, windows, lanterns, far windows and rooms already do.
 - Short: shop rooms are bare seen straight on (goods stand on the side walls only); pools and windows hardly show from view 5; the glint grid is
   made for 1280 to 1920 wide, lives in screen angles and reshuffles while the camera flies; lamp light casts no shadow from trees, cars or posts.
+
+### Chunk 1b, places
+
+Church with bell tower, fountain, two cafe terraces, kiosk, market stalls, flower beds, plane trees, a pier with a lighthouse; fewer and weaker
+lamps; sea glints now sit in cells on the water. `npm test` (28 tests) and `npm run check` pass, clean console, ready in about 8 s.
+
+- Names: `writeChurch`, `writeSquare`, `writePier` (each gives `{writer, from, to, lights, blocks, walls}`), `CHURCH_ID` (-2, the church's
+  `building`), `NAVE`, `TOWER`, `createMason` (walls with openings), `walkHeight` (ground or pier), `PIER`; `city.lights`, `.blocks`, `.walls`.
+- `KIND.glow` things go dark with `fields.lamps.on`, as does the lighthouse (`materials/beacon.js`); the fountain's water runs on event time.
+- Short: views 1 to 4 take 580 to 600 draw calls and 17 to 22 M triangles, over the 10 M aim (the new parts add about 15 calls and 0.2 M of it);
+  a faint green fringe in the glitter near the horizon; paving on pier and square looks new and even; hedges and net heaps are weak up close.
