@@ -1,6 +1,7 @@
 import { VIEWS } from '../src/camera/views.js';
 import { PACES } from '../src/event/clock.js';
 import { withPage } from './chrome.mjs';
+import { cloud } from './checks/cloud.mjs';
 import { clean, failed, report } from './checks/report.mjs';
 
 const only = process.argv.slice(2).find((word) => word.startsWith('--only='))?.slice(7).split(',');
@@ -93,11 +94,11 @@ const helpers = () => {
     context.drawImage(document.querySelector('canvas'), 0, 0, 160, 90);
     return Array.from(context.getImageData(0, 0, 160, 90).data);
   };
-  window.__to = (time) => {
+  window.__to = async (time) => {
     const t = window.__meteor;
     t.pause();
     if (t.clock.stepped > time) t.restart();
-    t.runTo(time);
+    await t.runTo(time);
   };
 };
 const unlike = (a, b) => a.reduce((sum, v, k) => sum + Math.abs(v - b[k]), 0) / a.length;
@@ -118,7 +119,7 @@ async function again(page) {
   const run = () => page.evaluate(async () => {
     const t = window.__meteor;
     t.view('terrace');
-    window.__to(19);
+    await window.__to(19);
     await t.byHand();
     return { state: await window.__state(), picture: await window.__small() };
   });
@@ -154,7 +155,7 @@ async function slow(page) {
   report('pace-same', round(full.state) === round(sixteenth.state), `to ${sixteenth.time.toFixed(4)} s at pace 1/16 gives what pace 1 gives at ${full.time.toFixed(4)} s`);
 }
 
-const CHECKS = { start, views, pause, pace, restart, move, bar, still, again, slow };
+const CHECKS = { start, views, pause, pace, restart, move, bar, still, again, slow, cloud };
 const chosen = Object.keys(CHECKS).filter((name) => !only || only.includes(name));
 if (only && chosen.length !== only.length) {
   console.error(`There is no check called ${only.filter((name) => !CHECKS[name])}: use ${Object.keys(CHECKS).join(', ')}.`);
