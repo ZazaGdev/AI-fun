@@ -10,7 +10,7 @@ import { clodShape, crumbShape, steelShape, tuftShape } from './earth-shapes.js'
 import { GRAVITY } from './script.js';
 
 export const MOST_BLASTS = 10;
-const PER_PICTURE = 500;
+const PER_PICTURE = 220;
 const whole = () => 1;
 const EACH = { crumbs: CRUMBS, clods: CLODS, tufts: TUFTED, steel: STEELS };
 
