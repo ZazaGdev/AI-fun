@@ -1,11 +1,15 @@
 import { openPage, serve } from './chrome.mjs';
+import { flags } from './checks/flags.mjs';
 import { games } from './checks/games.mjs';
+import { numbers } from './checks/numbers.mjs';
 import { pageRules } from './checks/page.mjs';
 import { report } from './checks/shared.mjs';
 import { speed } from './checks/speed.mjs';
 import { squares } from './checks/squares.mjs';
 
-const RULES = { squares, games, page: pageRules };
+const RULES = { squares, games, page: pageRules, numbers, flags };
+// The card and the processor are shared with other work on this PC.
+const AT_ONCE = 3;
 const PARTS = [...Object.keys(RULES), 'speed'];
 const SMALL = { width: 1280, height: 720 };
 const FULL = { width: 1920, height: 1080 };
@@ -38,7 +42,10 @@ async function run(origin, name, work, size) {
 
 const server = await serve();
 try {
-  await Promise.all(Object.entries(RULES).filter(([name]) => wanted(name)).map(([name, work]) => run(server.origin, name, work, SMALL)));
+  const waiting = Object.entries(RULES).filter(([name]) => wanted(name));
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) await run(server.origin, ...next, SMALL);
+  }));
   // Alone and last, because the other parts' browsers would be counted as the game's own time.
   if (wanted('speed')) await run(server.origin, 'speed', speed, FULL);
 } finally {

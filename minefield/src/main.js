@@ -215,7 +215,7 @@ async function start() {
   message.textContent = '';
   if (location.hash.includes('check')) {
     window.__minefield = createHooks({
-      renderer, scene, camera, view, stage, plates, scale, draw, restart, centreOf, squareUnder,
+      renderer, scene, sun, camera, view, stage, plates, scale, draw, restart, centreOf, squareUnder,
       hand: (on) => (byHand = on),
       restarted: () => restartMs,
     });

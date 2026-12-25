@@ -1,10 +1,25 @@
-import { Vector3 } from 'three/webgpu';
+import { DoubleSide, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu';
 import { SOIL, SQUARES } from '../field/layout.js';
+import { sunWorld } from '../picture/frame.js';
+import { PLATE_MIDDLE, PLATE_OUT, PLATE_UP, restingSign } from '../things/sign-pose.js';
+
+// A sheet towards the sun that only the shadow's camera sees, so that the whole field lies as in the shadow of a sod.
+function shadeOver(scene, sun) {
+  const sheet = new Mesh(new PlaneGeometry(14, 14), new MeshBasicNodeMaterial({ side: DoubleSide }));
+  sheet.layers.set(1);
+  sheet.castShadow = true;
+  sheet.position.copy(sunWorld.value).multiplyScalar(3);
+  sheet.lookAt(0, 0, 0);
+  sun.light.shadow.camera.layers.enable(1);
+  scene.add(sheet);
+  return sheet;
+}
 
 // For the scripts that check and photograph the page, which must take each moment again step by step.
-export function createHooks({ renderer, camera, view, stage, plates, scale, draw, restart, centreOf, squareUnder, hand, restarted }) {
+export function createHooks({ renderer, scene, sun, camera, view, stage, plates, scale, draw, restart, centreOf, squareUnder, hand, restarted }) {
   const squares = Array.from({ length: SQUARES }, (_, i) => i);
   const canvas = renderer.domElement;
+  let sheet = null;
   const finished = () => renderer.backend.device.queue.onSubmittedWorkDone();
   // Because three draws the scene once per animation frame: a second draw in the same one only repeats the grading.
   const newFrame = () => new Promise((done) => requestAnimationFrame(done));
@@ -69,6 +84,20 @@ export function createHooks({ renderer, camera, view, stage, plates, scale, draw
     },
     point: (square) => stage.point(square),
     force: (numbers) => plates.force(numbers),
+    shade(on) {
+      sheet ??= shadeOver(scene, sun);
+      sheet.visible = on;
+    },
+    plate(square, points) {
+      const position = new Vector3();
+      const quaternion = new Quaternion();
+      restingSign(stage.board.seed, square, position, quaternion);
+      return points.map(([u, v]) => {
+        const at = new Vector3(u, 0, 0).add(PLATE_MIDDLE).addScaledVector(PLATE_UP, v).addScaledVector(PLATE_OUT, 0.004);
+        at.applyQuaternion(quaternion).add(position).project(camera);
+        return [((at.x + 1) / 2) * canvas.width, ((1 - at.y) / 2) * canvas.height];
+      });
+    },
     screen(square, dx = 0, dz = 0, up = 0) {
       const [x, z] = centreOf(square);
       const at = new Vector3(x + dx, (stage.board.isOpen(square) ? SOIL + 0.004 : 0) + up, z + dz).project(camera);

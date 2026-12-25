@@ -13,7 +13,7 @@ import { DROP, PLATE_OUT, PLATE_UP, SIGN, restingSign, signAt, signLands, signSh
 import { CHIP_REACH, LEVELS, SCREWS, WEAR_TEXELS, bakeWear } from './wear.js';
 
 // The well-known colours as linear reflectance, dark enough to stand 4.5 to 1 against the white.
-const INK = [[0.003, 0.009, 0.1], [0.002, 0.034, 0.006], [0.12, 0.003, 0.002], [0.002, 0.003, 0.035], [0.042, 0.002, 0.002], [0.001, 0.03, 0.033], [0.003, 0.003, 0.003], [0.022, 0.022, 0.022]];
+const INK = [[0.002, 0.005, 0.06], [0.001, 0.022, 0.004], [0.034, 0.001, 0.001], [0.002, 0.003, 0.028], [0.014, 0.001, 0.0025], [0.001, 0.019, 0.021], [0.003, 0.003, 0.003], [0.013, 0.013, 0.013]];
 const WHITE = [0.19, 0.178, 0.145];
 const KEPT_CLEAR = 0.008;
 const SETTLED = DROP.after + DROP.falls + DROP.trembles + 0.1;
