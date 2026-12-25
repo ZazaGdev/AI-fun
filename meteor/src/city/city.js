@@ -1,4 +1,6 @@
 import { Mesh, Vector3 } from 'three/webgpu';
+import { struckPieces } from '../blast/strike.js';
+import { HIT_AT } from '../event/script.js';
 import { HARBOUR, WALL_TOP, WALL_X } from '../ground/height.js';
 import { createGlassMaterial } from '../materials/glass.js';
 import { KIND, createSolidMaterial } from '../materials/solid.js';
@@ -6,7 +8,7 @@ import { createCars } from '../cars/cars.js';
 import { writeChurch } from './church.js';
 import { addBuilding } from './buildings.js';
 import { createFar } from './far.js';
-import { createHerd, createPieces } from './pieces.js';
+import { GONE, createHerd, createPieces } from './pieces.js';
 import { writePier } from './pier.js';
 import { createPlants } from './plants.js';
 import { createSignMaterial, createSigns } from './signs.js';
@@ -82,18 +84,19 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
   }
   show(seaWall(pieces), materials.solid);
   const [lights, blocks, walls] = [[], [], []];
-  const landmark = (made, meshes) => {
+  // Their camera walls are marked, because a landmark that is gone must not stop the camera.
+  const landmark = (made, meshes, struck = false) => {
     for (let id = made.from; id < made.to; id++) pieces.list[id].group = meshes;
     lights.push(...made.lights);
     blocks.push(...made.blocks);
-    walls.push(...made.walls);
+    walls.push(...made.walls.map((box) => ({ ...box, struck })));
   };
   await say('Loading: building the church');
   const church = writeChurch(pieces);
-  landmark(church, [show(church.writer, materials.solid)]);
+  landmark(church, [show(church.writer, materials.solid)], true);
   const square = writeSquare(pieces);
   const water = createWaterMaterials(fields, pieces, FOUNTAIN, FALLS);
-  landmark(square, [show(square.writer, materials.solid, { reach: 520 }), show(square.water, water.pool, { shadow: false }), show(square.jets, water.fall, { shadow: false, order: 1 })]);
+  landmark(square, [show(square.writer, materials.solid, { reach: 520 }), show(square.water, water.pool, { shadow: false }), show(square.jets, water.fall, { shadow: false, order: 1 })], true);
 
   const herds = [];
   const tools = {
@@ -120,9 +123,16 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
   }
 
   const forward = new Vector3();
+  const struck = struckPieces(pieces.list);
+  let gone = false;
   return {
     pieces, herds, signs, materials, cars, places, plants, lights, blocks, walls,
     update(camera, time) {
+      fields.strike.update(time);
+      if (gone !== time >= HIT_AT) {
+        gone = !gone;
+        for (const id of struck) pieces.setState(id, gone ? GONE : pieces.list[id].state);
+      }
       camera.updateMatrixWorld();
       camera.getWorldDirection(forward);
       for (const [mesh, reach] of nearOnly) {

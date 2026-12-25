@@ -1,7 +1,10 @@
 import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { abs, attribute, cameraPosition, cross, dFdx, dFdy, dot, float, fract, max, min, mix, normalize, positionWorld, sin, smoothstep, step, texture, transformNormalToView, varying, normalLocal, vec2, vec3 } from 'three/tsl';
-import { CROSS, HARBOUR, LANES, MAIN, ROAD_END, SHORE_ROAD, SQUARE, STREET_HALF, TERRACE, TOWN, WALL_X } from '../ground/height.js';
+import { CUT_REACH } from '../blast/crater.js';
+import { cratered } from '../ground/crater-mesh.js';
+import { CROSS, HARBOUR, HIT, LANES, MAIN, ROAD_END, SHORE_ROAD, SQUARE, STREET_HALF, TERRACE, TOWN, WALL_X } from '../ground/height.js';
 import { dusted } from './dusted.js';
+import { freshEarth } from './earth.js';
 import { lampGlint, lampLight } from './lamplight.js';
 import { ASPHALT, CONCRETE, DAMP, MUD, PAVING, ROCKS, SAND, blend, broken, soak } from './library.js';
 
@@ -79,7 +82,8 @@ function markings(x, z, road) {
   return min(1, max(dashes.mul(float(1).sub(max(road.meet, zebra))), sides.mul(float(1).sub(road.meet))).add(zebra));
 }
 
-export function createGroundMaterial(library, fields) {
+// With crater it is the material of the round patch that stands in the hole cut out of this one, so that no seam shows.
+export function createGroundMaterial(library, fields, { crater = false } = {}) {
   const material = new MeshStandardNodeMaterial();
   const { chop } = fields;
   const p = positionWorld;
@@ -155,14 +159,30 @@ export function createGroundMaterial(library, fields) {
   all.color = mix(all.color, all.color.mul(vec3(0.35, 0.4, 0.36)), quay.mul(smoothstep(-1.5, -2.8, p.y)));
 
   const wet = max(smoothstep(0.35, -0.3, p.y.add(fine.mul(0.06))), float(0)).mul(step(x, WALL_X - 0.1)).toVar();
-  const got = dusted(fields, { p, n: vec3(0, 1, 0), color: soak(all.color, wet).mul(mix(1, all.ao, 0.7)), rough: mix(all.rough, all.rough.mul(0.35), wet) });
   const flat = vec3(all.slope.x, 0, all.slope.y).mul(float(1).sub(steep));
-  const normal = normalize(mix(varying(normalLocal).add(flat.mul(0.9)), up, steep));
+  const smooth = varying(normalLocal);
+  let normal = normalize(mix(smooth.add(flat.mul(0.9)), up, steep));
+  let color = soak(all.color, wet).mul(mix(1, all.ao, 0.7));
+  let rough = mix(all.rough, all.rough.mul(0.35), wet);
+  const dug = crater ? freshEarth(library, fields, p, smooth) : null;
+  if (dug) {
+    normal = normalize(mix(normal, dug.normal, dug.weight));
+    color = mix(color, dug.color, dug.weight);
+    rough = mix(rough, dug.rough, dug.weight);
+  }
+  const got = dusted(fields, { p, n: dug ? smooth : vec3(0, 1, 0), color, rough });
   const lamp = lampLight(fields, p, normal);
+  const lit = got.color.mul(lamp.irradiance).add(lampGlint(lamp, p, normal, got.rough).mul(smoothstep(300, 80, p.sub(cameraPosition).length())));
   material.colorNode = got.color;
   material.roughnessNode = got.rough;
   material.metalnessNode = float(0);
   material.normalNode = transformNormalToView(normal);
-  material.emissiveNode = got.color.mul(lamp.irradiance).add(lampGlint(lamp, p, normal, got.rough).mul(smoothstep(300, 80, p.sub(cameraPosition).length())));
+  material.emissiveNode = dug ? lit.add(dug.glow.mul(dug.weight)) : lit;
+  if (dug) {
+    material.aoNode = mix(float(1), dug.ao, dug.weight);
+    material.positionNode = cratered(fields.strike);
+  } else {
+    material.maskNode = fields.strike.since.lessThan(0).or(p.xz.sub(vec2(HIT.x, HIT.z)).length().greaterThanEqual(CUT_REACH));
+  }
   return material;
 }

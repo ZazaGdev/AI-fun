@@ -1,0 +1,24 @@
+import { uniform } from 'three/tsl';
+import { CHURCH_ID } from '../city/church.js';
+import { HIT_AT } from '../event/script.js';
+import { HIT, SQUARE } from '../ground/height.js';
+import { frontAt } from './blast.js';
+
+export const GONE_REACH = 34;
+
+export function createStrike() {
+  const since = uniform(-1);
+  const front = uniform(0);
+  return {
+    since, front,
+    // From the exact time and not by steps, so that pause, pace, restart and runTo backwards need nothing of their own.
+    update(time) {
+      since.value = time < HIT_AT ? -1 : time - HIT_AT;
+      front.value = frontAt(time - HIT_AT);
+    },
+  };
+}
+
+// Houses stay, also their fronts that stand within reach, because they come apart by their own plan later.
+export const struckPieces = (list) => list.filter(({ building, at: [x, , z] }) => building === CHURCH_ID
+  || (building === -1 && (Math.hypot(x - HIT.x, z - HIT.z) < GONE_REACH || (x > SQUARE.x0 && x < SQUARE.x1 && z > SQUARE.z0 && z < SQUARE.z1)))).map((p) => p.id);

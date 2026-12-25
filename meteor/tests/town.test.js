@@ -1,14 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Color, Scene, Vector3 } from 'three/webgpu';
+import { Color, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
 import { float, uniform, vec2, vec3 } from 'three/tsl';
+import { GONE_REACH, createStrike } from '../src/blast/strike.js';
 import { createCity } from '../src/city/city.js';
 import { createLayout, inside } from '../src/city/layout.js';
-import { NAVE, TOWER } from '../src/city/church.js';
+import { CHURCH_ID, NAVE, TOWER } from '../src/city/church.js';
+import { GONE } from '../src/city/pieces.js';
+import { HIT_AT } from '../src/event/script.js';
 import { PROPS } from '../src/city/props.js';
 import { BEDS, KIOSK, STALLS, TERRACES } from '../src/city/square.js';
 import { FOUNTAIN, propPlaces } from '../src/city/street.js';
 import { createWriter } from '../src/city/writer.js';
-import { walkHeight } from '../src/ground/height.js';
+import { HIT, walkHeight } from '../src/ground/height.js';
 import { createDustMap } from '../src/materials/dusted.js';
 import { createLampField } from '../src/materials/lamplight.js';
 import { LAYERS } from '../src/materials/library.js';
@@ -18,18 +21,42 @@ const context = new Proxy({}, { get: (held, key) => (key in held ? held[key] : (
 beforeAll(() => { globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => context }) }; });
 afterAll(() => { delete globalThis.document; });
 
+function theMiddleGoes(city) {
+  const { pieces } = city;
+  const camera = new PerspectiveCamera(58, 1.7, 0.1, 9000);
+  const state = () => new Float32Array(pieces.dump()).slice();
+  city.update(camera, 0);
+  const first = state();
+  city.update(camera, HIT_AT + 0.05);
+  const near = pieces.list.filter(({ building, at: [x, , z] }) => (building === -1 && Math.hypot(x - HIT.x, z - HIT.z) < GONE_REACH) || building === CHURCH_ID);
+  expect(near.length).toBeGreaterThan(300);
+  const left = near.filter((p) => pieces.where(p.id).state !== GONE);
+  expect(left.map((p) => `${p.kind} at ${p.at.map((v) => v.toFixed(0))}`), 'give it to struckPieces in blast/strike.js').toEqual([]);
+  expect(pieces.list.filter((p) => p.building >= 0 && pieces.where(p.id).state === GONE)).toEqual([]);
+  city.update(camera, 40);
+  city.restart();
+  city.update(camera, 0);
+  expect(state()).toEqual(first);
+  city.update(camera, 40);
+  city.update(camera, 3);
+  expect(state()).toEqual(first);
+}
+
 describe('the whole town', () => {
   it('is built without a fault, and every corner is a number', async () => {
     const scene = new Scene();
     const sun = new Vector3(-0.9, 0.1, 0.3).normalize();
     const sky = { sun, sunNode: uniform(sun), sunLight: 11, haze: uniform(new Color(1, 1, 1)), skyAt: (v) => v };
     const library = { means: LAYERS.map(() => [0.5, 0.5, 0.5]), layer: () => ({ color: vec3(0.5), slope: vec2(0), ao: float(1), rough: float(0.8) }) };
-    const fields = { dust: createDustMap(), lamps: createLampField({ data: new Float32Array(4), width: 1, height: 1 }) };
-    await createCity({ scene, buildings: createLayout(), library, fields, sky, say: async () => {} });
+    const buildings = createLayout();
+    const strike = createStrike();
+    const fields = { dust: createDustMap(), strike, lamps: createLampField({ data: new Float32Array(4), width: 1, height: 1 }, strike, buildings) };
+    const city = await createCity({ scene, buildings, library, fields, sky, say: async () => {} });
     const meshes = scene.children.filter((one) => one.isMesh);
     expect(meshes.length).toBeGreaterThan(100);
     const broken = meshes.filter((mesh) => !mesh.geometry.getAttribute('position').array.every(Number.isFinite));
     expect(broken.length).toBe(0);
+    theMiddleGoes(city);
   }, 60000);
 });
 
