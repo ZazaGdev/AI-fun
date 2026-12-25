@@ -30,8 +30,8 @@ const target = (count = 1) => {
 
 export function createAir({ seen, cloud, trail }) {
   const size = seen.size;
-  const [dust, low, smoke, joined, now, kept] = [target(2), target(2), target(2), target(2), target(), target()];
-  const street = cloud.street;
+  const [dust, low, smoke, misted, joined, now, kept] = [target(2), target(2), target(2), target(2), target(2), target(), target()];
+  const { street, mist } = cloud;
   const share = uniform(1);
   const rest = uniform(0);
   const passed = uniform(0);
@@ -150,7 +150,7 @@ export function createAir({ seen, cloud, trail }) {
       material.fragmentNode = node;
       return new QuadMesh(material);
     };
-    quads = { dust: quad(cloud.march(depth)), low: quad(street.march(depth)), smoke: quad(trail.march(depth)), join: quad(outputStruct(...compose())), resolve: quad(resolve()) };
+    quads = { dust: quad(cloud.march(depth)), low: quad(street.march(depth)), smoke: quad(trail.march(depth)), mist: quad(mist.march(depth)), join: quad(outputStruct(...compose())), resolve: quad(resolve()) };
   }
 
   function fit(renderer) {
@@ -159,7 +159,7 @@ export function createAir({ seen, cloud, trail }) {
     const high = Math.max(1, Math.floor(drawing.y * scale * 0.5));
     size.value.set(wide, high);
     if (now.width === wide && now.height === high) return false;
-    for (const one of [dust, low, smoke, joined, now, kept]) one.setSize(wide, high);
+    for (const one of [dust, low, smoke, misted, joined, now, kept]) one.setSize(wide, high);
     return true;
   }
 
@@ -197,6 +197,7 @@ export function createAir({ seen, cloud, trail }) {
       if (dusty) draw(dust, quads.dust);
       if (street.shown.value > 0) draw(low, quads.low);
       if (smoky) draw(smoke, quads.smoke);
+      if (mist.shown.value > 0) draw(misted, quads.mist);
       draw(joined, quads.join);
       draw(now, quads.resolve);
       renderer.copyTextureToTexture(now.texture, kept.texture);
@@ -212,6 +213,7 @@ export function createAir({ seen, cloud, trail }) {
       const depth = scene.getTextureNode('depth');
       build(depth);
       const layer = passTexture(node, now.texture);
+      const [nearMist, farMist] = misted.textures.map((one) => passTexture(node, one));
       return Fn(() => {
         const base = color.sample(screenUV).toVar();
         const out = base.rgb.toVar();
@@ -229,7 +231,14 @@ export function createAir({ seen, cloud, trail }) {
             for (const one of round) air.addAssign(upsampled(layer, size, seen, depth, one));
             air.divAssign(5);
           });
-          out.assign(out.mul(air.a.oneMinus()).add(air.rgb));
+          const laid = (under, over) => under.mul(over.a.oneMinus()).add(over.rgb);
+          If(mist.shown.greaterThan(0), () => {
+            // In two layers, because the clouds of earth stand inside the dome, so that one side of it lies behind them.
+            const behind = laid(out, upsampled(farMist, size, seen, depth, mine).toVar());
+            out.assign(laid(laid(behind, air), upsampled(nearMist, size, seen, depth, mine).toVar()));
+          }).Else(() => {
+            out.assign(laid(out, air));
+          });
         });
         return vec4(out, base.a);
       })();

@@ -4,6 +4,7 @@ import { createBillows } from './billows.js';
 import { CELLS, boxAt, sinceAt, timeAt } from './grid.js';
 import { createLightVolume } from './light-volume.js';
 import { createMarch } from './march.js';
+import { createMist } from './mist.js';
 import { createProbe } from './probe.js';
 import { createSim } from './sim.js';
 import { createStreet } from './street.js';
@@ -21,6 +22,7 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade, building
   const probe = createProbe(renderer, sim);
   const shading = shade.passesFor(sim.matter);
   const streets = createStreetMarch({ street, billows: billows.map, sky, seen, shade });
+  const mist = createMist({ billows: billows.map, sky, seen });
   const shown = uniform(0);
   let lit = -1;
 
@@ -31,6 +33,7 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade, building
 
   function update(time) {
     streets.update(time);
+    mist.update(time);
     shown.value = sim.steps > 0 ? 1 : 0;
     trail.boxed.value = shown.value;
     shade.follow(sim.steps, Math.max(0, time - HIT_AT));
@@ -60,6 +63,7 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade, building
     shown,
     march: marcher.march,
     street: streets.air,
+    mist,
     speedAt: (p) => texture3D(sim.velocity, surface.uvwOf(p), 0).xyz,
   };
 

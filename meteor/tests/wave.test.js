@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { arrivalAt, frontAt } from '../src/blast/blast.js';
-import { BEND, JOLT_FOR, bendAt, joltAt, thickAt } from '../src/blast/wave.js';
+import { BEND, JOLT_FOR, MIST, bendAt, joltAt, mistAt, thickAt } from '../src/blast/wave.js';
 
 describe('the front in the air', () => {
   it('bends the picture most near the strike, weaker as it goes, and not at all past 900 m', () => {
@@ -19,6 +19,26 @@ describe('the front in the air', () => {
     expect(thickAt(50)).toBe(3);
     expect(thickAt(250)).toBeGreaterThan(thickAt(150));
     expect(thickAt(2000)).toBe(9);
+  });
+
+  it('leaves a skin of mist behind it, between 60 and 260 m, that is gone from the inside out', () => {
+    expect(mistAt(-1).amount).toBe(0);
+    expect(mistAt(MIST.from).amount).toBe(0);
+    let last = 0;
+    for (let since = MIST.from + 0.05; since < MIST.gone; since += 0.05) {
+      const { radius, inner, amount } = mistAt(since);
+      expect(radius, `the mist runs ahead of the front ${since.toFixed(2)} s after the hit`).toBeLessThan(frontAt(since));
+      expect(radius).toBeGreaterThan(last);
+      expect(radius + MIST.past).toBeLessThanOrEqual(MIST.far);
+      expect(inner).toBeGreaterThanOrEqual(MIST.near);
+      expect(amount).toBeGreaterThanOrEqual(0);
+      last = radius;
+    }
+    const { radius, inner } = mistAt(MIST.stands);
+    expect(radius - inner).toBeCloseTo(MIST.skin, 0);
+    expect(mistAt(MIST.gone).inner).toBeCloseTo(mistAt(MIST.gone).radius + MIST.past, 0);
+    expect(mistAt(MIST.gone).amount).toBe(0);
+    expect(MIST.gone - MIST.stands).toBeLessThan(0.5);
   });
 
   it('shakes the camera once, for as long as the front takes to pass', () => {
