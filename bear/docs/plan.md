@@ -241,6 +241,23 @@ busy; without that, 0.6 s hardly differed from 0.25 s.
 **Made-up players, 200 seeds, days 1, 2, 3.** Full belly: the one who tries 60, 61, 71 % (64 % in all, 21.4 fish a day); the lazy one 14, 3, 0 % (6 %, 17.3 fish); one who only hammers the button 0 % (5.1 fish).
 A day with the one who tries lasts 72 to 82 s.
 
+### Outcome, Chunk 4b-2
+
+**Built, not finished.** `src/play/catch.js` (the chomp as a function of the day's time: lunge, hold, mouth, swallow, miss, wet, effects), `catch-shapes.js` (paw and camera poses), `view.js` (the camera with the
+mouse, and `aimOf`), `src/picture/drops.js` (water on the eye, in a third pipeline with the lunge's blur and the snort), `src/ui/hud.js` (ring, combo words, belly bar), A/D and arrows, hit stop in `clock.pass`,
+wet fur with hanging drops, a fill light on the fur while a fish is held, burst splash, the fish fixes (deeper coat when lying, over the edge within 0.66 s, pushed beside the paws, dark mouth, marks, fins faded edge-on).
+New stills in `look.mjs`: `catch-1` to `catch-4`, `catch-drops`, `miss`, `slide`, `catch-strip`, driven by presses.
+
+**Found on the way.** The page passed the mouse's angles straight to the rules, so aiming was mirrored and 12 degrees off.
+
+**Left.** (1) Tests: no jump over 5 cm or 3 degrees between steps outside the lunge, paws end on their stones, held fish between the paws, hit stop leaves the rules' time and result, same inputs same poses.
+(2) `scripts/play.mjs` and `npm run play` (a whole day with real mouse and keys, 5 fish or more). (3) Stills never looked at: `catch-4`, `catch-drops`, `miss`, `catch-strip`; `catch-1` to `catch-3`
+again after the last change (weaker blur, paws earlier in the lunge, longer threads and a haze in the burst, ring hidden while holding). (4) Frame time during a catch and at the first catch, and loading:
+not measured (ready after 13.8 to 17.4 s over the still runs, other work on the machine). (5) `npm test` passes 75 tests, none of them new for the catch.
+
+**Still gives the picture away** (last looked at before the last change). The burst reads as scattered glass beads and rings, not as water thrown from the fish: no sheet, few threads. The paws clamp from
+below and hide the belly at both ends; their backs are round furry clubs with the toes hard to tell apart, and the claws cross under the fish. The fish itself is stiff at the hit stop.
+
 ### Outcome, Chunk 4b-1
 
 **Built** (`src/fish/`): `shape.js` and `fins.js` (the salmon as arrays, two levels of detail, 11,400 triangles near), `motion.js` (pose of a thing from the day's time and its id, the spine with its wave, C and arch),
