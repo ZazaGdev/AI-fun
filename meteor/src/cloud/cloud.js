@@ -6,8 +6,12 @@ import { createLightVolume } from './light-volume.js';
 import { createMarch } from './march.js';
 import { createProbe } from './probe.js';
 import { createSim } from './sim.js';
+import { createStreet } from './street.js';
+import { createStreetMarch } from './street-march.js';
+import { boxesOf } from './street-map.js';
+import { farHouses } from '../city/far.js';
 
-export function createCloud({ renderer, noise, sky, seen, trail, shade }) {
+export function createCloud({ renderer, noise, sky, seen, trail, shade, buildings }) {
   const sim = createSim(renderer, noise);
   const billows = createBillows(renderer);
   const light = createLightVolume(renderer, sim.matter, sky.sun);
@@ -15,14 +19,18 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade }) {
   const { surface } = marcher;
   const probe = createProbe(renderer, sim);
   const shading = shade.passesFor(sim.matter);
+  const street = createStreet(renderer, boxesOf(buildings, farHouses()), sky.sun);
+  const streets = createStreetMarch({ street, billows: billows.map, sky, seen, shade });
   const shown = uniform(0);
   let lit = -1;
 
   function advanceTo(time) {
     while (timeAt(sim.steps) < time - 1e-6) sim.step();
+    street.advanceTo(time);
   }
 
   function update(time) {
+    streets.update(time);
     shown.value = sim.steps > 0 ? 1 : 0;
     trail.boxed.value = shown.value;
     shade.follow(sim.steps, Math.max(0, time - HIT_AT));
@@ -46,6 +54,7 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade }) {
   const air = {
     shown,
     march: marcher.march,
+    street: streets.air,
     entry(ray) {
       const safe = ray.add(vec3(1e-6));
       const t0 = surface.origin.sub(seen.eye).div(safe);
@@ -64,6 +73,7 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade }) {
     shade,
     air,
     probe: probe.read,
+    street,
     advanceTo,
     update,
     warm() {
@@ -72,9 +82,12 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade }) {
       light.update(1.4);
       renderer.compute(shading);
       probe.warm();
+      street.warm();
     },
     restart() {
       sim.clear();
+      street.clear();
+      streets.air.shown.value = 0;
       lit = -1;
       shown.value = 0;
       shade.follow(0, 0);

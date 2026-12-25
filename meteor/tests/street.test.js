@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { farHouses } from '../src/city/far.js';
+import { createLayout } from '../src/city/layout.js';
+import { phaseOf, setAt, sinceAtStep, sinceOf } from '../src/cloud/street-phase.js';
+import { FEED, GRID, boxesOf, feedAt, feedShape, feedTable, floorAt, landMap, openShares } from '../src/cloud/street-map.js';
+import { CRATER } from '../src/blast/crater.js';
+import { CROSS, HIT, LANES, MAIN, groundHeight } from '../src/ground/height.js';
+
+const buildings = createLayout();
+const boxes = boxesOf(buildings, farHouses());
+const shares = openShares(boxes);
+const cellOf = (x, z) => (Math.floor((z - GRID.z0) / GRID.cell) * GRID.cells + Math.floor((x - GRID.x0) / GRID.cell)) * 4;
+const read = (x, z) => [...shares.slice(cellOf(x, z), cellOf(x, z) + 4)];
+
+describe('the open shares of the street dust', () => {
+  it('leaves every street open from end to end', () => {
+    for (let x = 200; x < 300; x += GRID.cell) {
+      const [east, , area] = read(x, MAIN.z);
+      expect([east, area], `the main street is shut at x ${x}: a house box reaches into it`).toEqual([1, 1]);
+    }
+    for (const lane of LANES) {
+      for (let x = 190; x < 290; x += GRID.cell) expect(read(x, lane)[0], `lane z ${lane} is shut at x ${x}`).toBeGreaterThan(0.9);
+    }
+    for (const cross of CROSS) {
+      for (let z = -140; z < 140; z += GRID.cell) expect(read(cross, z)[1], `cross street x ${cross} is shut at z ${z}`).toBeGreaterThan(0.9);
+    }
+  });
+
+  it('closes a house in its middle and lets part through where a wall cuts a cell', () => {
+    const big = buildings.filter((b) => b.x1 - b.x0 > 8 && b.z1 - b.z0 > 8);
+    expect(big.length).toBeGreaterThan(50);
+    for (const b of big) {
+      const [east, south, area, roof] = read((b.x0 + b.x1) / 2 - 1, (b.z0 + b.z1) / 2 - 1);
+      expect([east, south, area], 'a cell in the middle of a house is open: openShares misses its box').toEqual([0, 0, 0]);
+      expect(roof).toBeGreaterThanOrEqual(b.height - 1e-3);
+    }
+    const partly = shares.filter((v, k) => k % 4 === 2 && v > 0.1 && v < 0.9).length;
+    expect(partly, 'no cell is partly open: shares have become yes or no, and alleys will shut').toBeGreaterThan(400);
+  });
+});
+
+describe('the floor and the low sun', () => {
+  const sun = { x: -0.95, y: 0.105, z: 0.294 };
+  const small = { cells: 40, cell: 2, x0: 200, z0: -36 };
+  const land = landMap(boxes, sun, small);
+
+  it('follows the ground, the crater and a level sea', () => {
+    expect(floorAt(250, MAIN.z)).toBeCloseTo(groundHeight(250, MAIN.z), 6);
+    expect(floorAt(HIT.x, HIT.z)).toBeLessThan(groundHeight(HIT.x, HIT.z) - CRATER.depth + 2);
+    expect(floorAt(-60, 0)).toBe(0);
+  });
+
+  it('puts the lane behind a house in shadow and leaves a roof in the sun', () => {
+    let shaded = 0;
+    for (let k = 0; k < small.cells ** 2; k++) {
+      const [floor, lit, roof] = land.slice(k * 4, k * 4 + 3);
+      expect(lit).toBeGreaterThanOrEqual(floor - 1e-4);
+      if (!roof && lit > floor + 3) shaded++;
+    }
+    expect(shaded, 'no open cell lies in a house shadow: landMap looks away from the sun').toBeGreaterThan(100);
+  });
+});
+
+describe('the feed of the street dust', () => {
+  it('throws the wall for about five seconds, then breathes until 40 s', () => {
+    expect(feedAt(0).burst).toBe(0);
+    expect(feedAt(1).burst).toBe(1);
+    expect(feedAt(5.5).burst).toBe(0);
+    expect(feedAt(12).foot).toBe(1);
+    expect(feedAt(FEED.until + 1)).toEqual({ burst: 0, foot: 0 });
+  });
+
+  it('is uneven by angle and has no seam where the angle turns round', () => {
+    const all = Array.from({ length: 360 }, (_, k) => feedShape((k / 360) * Math.PI * 2 - Math.PI).uneven);
+    expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(0.4);
+    expect(Math.abs(feedShape(-Math.PI).uneven - feedShape(Math.PI).uneven)).toBeLessThan(1e-9);
+    expect(feedTable(64)).toHaveLength(256);
+  });
+});
+
+describe('the clock of the street dust', () => {
+  it('steps in thirtieths, then in fifteenths after a minute', () => {
+    expect(sinceAtStep(30)).toBe(1);
+    expect(sinceAtStep(1801) - sinceAtStep(1800)).toBeCloseTo(1 / 15, 9);
+  });
+
+  it('renews each set of carried noise where it does not show', () => {
+    for (const since of [0.4, 3, 15, 21.3, 25, 90]) {
+      expect(sinceOf(phaseOf(since))).toBeCloseTo(since, 6);
+      const [a, b] = [setAt(since, 0), setAt(since, 1)];
+      expect(a.weight + b.weight).toBeCloseTo(1, 9);
+    }
+    for (let step = 1; step < 3000; step++) {
+      for (const set of [0, 1]) {
+        const [before, after] = [setAt(sinceAtStep(step - 1), set), setAt(sinceAtStep(step), set)];
+        if (after.cycle !== before.cycle) expect(Math.max(before.weight, after.weight), 'a set is renewed while it shows').toBeLessThan(0.15);
+      }
+    }
+  });
+});
