@@ -47,7 +47,7 @@ function rods(library) {
 function cloths() {
   const geometry = new BufferGeometry();
   const make = (size) => new BufferAttribute(new Float32Array(SQUARES * FINE_POINTS * size), size);
-  const buffers = { position: make(3), aBefore: make(3), normal: make(3), aTangent: make(3), aCloth: make(4) };
+  const buffers = { position: make(3), aBefore: make(3), normal: make(3), aTangent: make(3), aCloth: make(4), aFold: make(1) };
   for (const [name, buffer] of Object.entries(buffers)) geometry.setAttribute(name, buffer);
   geometry.setIndex(clothIndex(SQUARES));
   geometry.boundingSphere = new Sphere(new Vector3(), 12);
@@ -75,7 +75,7 @@ const PLEATS = Float32Array.from(COORDS, ([u, v]) => [-1, 1].reduce((sum, eye) =
 const SHARE = Float32Array.from(COORDS, ([u]) => (u / LENGTH) ** 0.8);
 
 // Folds too small for points so far apart to make, run along the cloth from the rod to the tip and only drawn.
-function ripple(fine, normals, state, ground, still) {
+function ripple(fine, normals, fold, state, ground, still) {
   const time = state.cloth.time;
   for (let k = 0; k < FINE_POINTS; k++) {
     const [u, v] = COORDS[k];
@@ -83,6 +83,7 @@ function ripple(fine, normals, state, ground, still) {
     const wide = Math.sin(2 * Math.PI * (u / 0.125 - time * 2.8) + v * 13 + state.phase);
     const fine2 = Math.sin(2 * Math.PI * (u / 0.07 - time * 4.1) - v * 26 + state.phase * 1.7);
     const by = share * (0.017 * wide + 0.0055 * fine2) + 0.006 * PLEATS[k];
+    fold[k] = Math.max(-1, Math.min(1, share * (wide + 0.3 * fine2) + 0.8 * PLEATS[k]));
     const at = k * 3;
     fine[at] += normals[at] * by;
     fine[at + 1] = Math.max(ground, fine[at + 1] + normals[at + 1] * by);
@@ -124,7 +125,7 @@ export function createFlags(scene, library) {
     const fine = at.array.subarray(from, from + FINE_POINTS * 3);
     refine(state.cloth.at, fine);
     framesOf(fine, normal.array.subarray(from), aTangent.array.subarray(from));
-    ripple(fine, normal.array.subarray(from), state, ground, still);
+    ripple(fine, normal.array.subarray(from), cloth.buffers.aFold.array.subarray(slot * FINE_POINTS), state, ground, still);
     if (size < 1) for (let k = 0; k < fine.length; k++) fine[k] = foot.getComponent(k % 3) + (fine[k] - foot.getComponent(k % 3)) * size;
     framesOf(fine, normal.array.subarray(from), aTangent.array.subarray(from));
     aBefore.array.set(state.drawn ?? fine, from);
