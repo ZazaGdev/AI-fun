@@ -2,7 +2,7 @@ import { VIEWS } from '../camera/rise.js';
 import { phaseAt } from '../event/script.js';
 
 const find = (id) => document.getElementById(id);
-const SOUND = { on: 'Sound on', off: 'Sound off', waiting: 'Sound off, press to turn on', failed: 'No sound: loading it failed' };
+const SOUND = { on: 'Sound on', off: 'Sound off', waiting: 'Sound off, press to turn on', failed: 'No sound: reload to try again' };
 
 export function createBar({ clock, view, restart, sound }) {
   const bar = find('bar');

@@ -8,6 +8,8 @@ const GESTURES = ['pointerdown', 'pointerup', 'keydown'];
 const FADE = 0.03;
 const FIRST_FADE = 0.35;
 const PATIENCE = 700;
+// A frame scrolled out of view and a lost graphics card end the pictures without hiding the page, and the roar would go on for ever.
+const STILL = 1000;
 
 function guarded(work) {
   try {
@@ -42,8 +44,10 @@ export function createSound({ waterAt, camera, clock }) {
   let fading = 0;
   let begun = false;
   let watcher = null;
+  let ran = false;
+  let drawn = 0;
 
-  const audible = () => on && !document.hidden && !clock.paused;
+  const audible = () => on && !document.hidden && !clock.paused && performance.now() - drawn < STILL;
   const waiting = () => on && refused && !failed;
 
   function quiet(error) {
@@ -86,7 +90,7 @@ export function createSound({ waterAt, camera, clock }) {
     fetchFiles();
     try {
       context = new AudioContext();
-      context.addEventListener('statechange', () => { if (context?.state === 'running') refused = false; });
+      context.addEventListener('statechange', () => { if (context?.state === 'running') [refused, ran] = [false, true]; });
       settle();
       const buffers = new Map(await Promise.all((await files).map(async ([name, data]) => [name, await context.decodeAudioData(data)])));
       if (failed) return;
@@ -107,7 +111,7 @@ export function createSound({ waterAt, camera, clock }) {
 
   function gesture(event) {
     if (!event.isTrusted) return;
-    if (event.type !== 'pointerup') waited = waiting();
+    if (event.type !== 'pointerup') waited = waiting() || (playing && !ran);
     // Kept listening, because the browser stops the sound by itself when the audio device fails or a phone call comes in.
     if (loaded && on && touched() && (!context || refused || (playing && context.state !== 'running'))) wake();
   }
@@ -127,7 +131,11 @@ export function createSound({ waterAt, camera, clock }) {
         return;
       }
       loaded = true;
+      drawn = performance.now();
+      setInterval(() => { if (playing && !audible()) settle(); }, STILL / 2);
       for (const name of GESTURES) window.addEventListener(name, gesture, true);
+      // A screen reader clicks without pointer events, and would find the mark of an earlier press elsewhere.
+      window.addEventListener('click', () => { waited = false; });
       refused = !mayTry();
       if (on) fetchFiles();
       if (!refused) begin();
@@ -152,6 +160,7 @@ export function createSound({ waterAt, camera, clock }) {
       if (!playing) events = [];
     },
     update() {
+      drawn = performance.now();
       if (context && playing !== audible()) settle();
       if (!mixer || !playing) return;
       const { elements } = camera.matrixWorld;

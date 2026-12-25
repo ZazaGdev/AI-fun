@@ -2,6 +2,8 @@
 
 python scripts/sound/loops.py <folder with the recordings> [first letters of the names wanted]
 
+Only for making the files anew: it needs ffmpeg and `pip install numpy scipy`, the scene and its checks do not.
+
 The recordings are the "-hq.ogg" previews of freesound.org, named <number>.ogg. After a change of a length, type it into LOOPS in
 src/sound/mixer.js too, because the scene reads the loops by it (tests/sound.test.js compares the two).
 """

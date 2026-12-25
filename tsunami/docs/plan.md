@@ -770,6 +770,9 @@ The first plan left sound out. The owner asked for it on 2026-12-25, on by itsel
   into a file. `sound.js` holds loading, the first press, pause and the hidden tab.
 - By the time of the event and not by the water: calm sea, gulls, rumble, and how the drain fades. The simulated town still drains fast at 200 s.
 - Files are fetched after the first picture, 1.56 MB. No AudioContext is made before the browser allows it, because Chrome warns about each.
+- Silent one second after the last picture, because a frame scrolled out of view or a lost graphics card ends the pictures without hiding the page.
+- `tests/sound-switch.test.js` holds the first press, pause, hidden tab, end of the pictures and restart, with a made-up browser. `--pace` plays
+  with sound now and fails when it hears none.
 - Loudness over 5 s, in dBFS, rendered from one recorded run of the whole event. Highest peak -2.0 dBFS:
 
   | | calm, 0 s | hit, 45 to 50 s | flood, 90 s | end, 195 s | whole, LUFS |
