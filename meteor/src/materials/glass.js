@@ -44,7 +44,6 @@ function room(at, look, size, seed, daylight, power, glowColor, isScreen) {
     deep.mul(mix(hash(seed.add(0.91)).mul(0.35).add(0.35), float(0.75), isScreen)),
   ).toVar();
   const span = hit.sub(lampAt).toVar();
-  // Furniture between the window and the lamp shows its unlit side.
   const behind = step(hit.z, lampAt.z.sub(0.25)).mul(step(hit.z, deep.sub(0.05))).mul(step(0.05, hit.y)).mul(step(0.05, hit.x)).mul(step(hit.x, size.sub(0.05)));
   const under = step(high - 0.02, hit.y).mul(0.35);
   const lit = float(2.2).div(dot(span, span).mul(0.55).add(1)).add(0.16).mul(float(1).sub(behind.mul(0.7))).mul(float(1).sub(under));
@@ -98,7 +97,6 @@ export function createGlassMaterial(fields, pieces, sky, { clear = false, dark =
       const faint = float(1).sub(max(0, dot(n, vec3(sky.sun.x, sky.sun.y, sky.sun.z))).mul(0.6));
       const power = step(0.1, code).mul(hash(extra.w.add(0.61)).mul(1.1).add(0.65)).mul(faint).mul(fields.lamps.on(p.xz)).mul(WINDOW).toVar();
       const seen = room(extra.xy, look, extra.z, extra.w, daylight, power, glowColor, isScreen).toVar();
-      // What a lamp sends through cloth that hangs in front of it.
       const through = (color, part) => glowColor.mul(color).mul(power).mul(part);
       const drawn = hash(extra.w.add(0.83)).toVar();
       const near = extra.xy.add(look.xy.mul(float(0.09).div(look.z))).toVar();

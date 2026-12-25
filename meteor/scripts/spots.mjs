@@ -14,5 +14,5 @@ export const SPOTS = {
   'close-harbour': { at: 4, from: [72, 7, 91], to: [44, 0.5, 118], fov: 58 },
   'close-lamp': { at: 4, from: [141.5, 7.1, 63], to: [132.5, 7.4, 57.5], fov: 68 },
   'close-window': { at: 4, from: [131, 8.2, 63], to: [131, 8.4, 56], fov: 62 },
-  'close-sea': { at: 4, from: [20, 2.6, -80], to: [-40, 0.4, -61], fov: 55 },
+  'close-sea': { at: 4, from: [3, 2.3, -75], to: [-40, 0, -61.7], fov: 55 },
 };

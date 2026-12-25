@@ -7,6 +7,7 @@ import { createCity } from './city/city.js';
 import { createLayout } from './city/layout.js';
 import { LAMP_SIZE, bakeLamps, lampList } from './city/lamps.js';
 import { farHouses } from './city/far.js';
+import { PROPS } from './city/props.js';
 import { createClock } from './event/clock.js';
 import { groundHeight } from './ground/height.js';
 import { createGround } from './ground/mesh.js';
@@ -26,6 +27,11 @@ const say = async (text) => {
   message.textContent = text;
   await new Promise((done) => setTimeout(done, 0));
 };
+
+const afloat = (places) => places.filter((p) => p.afloat !== undefined).map(({ kind, x, z, yaw }) => {
+  const [wide, high, long] = PROPS[kind].size;
+  return { x, z, yaw, wide, long, high: kind === 'rowboat' ? high * 0.7 : high * 0.45 };
+});
 
 async function askCard() {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
@@ -89,11 +95,11 @@ async function start() {
   const lamps = createLampField({ data: new Float32Array(LAMP_SIZE.width * LAMP_SIZE.height * 4), ...LAMP_SIZE });
   const fields = { chop, dust, lamps };
   for (const mesh of createGround(createGroundMaterial(library, fields))) scene.add(mesh);
-  const sea = createSea({ tiles: createSeaTiles(renderer), chop, sky });
-  scene.add(sea.mesh);
   mark('ground');
   const city = await createCity({ scene, buildings, library, fields, sky, say });
   mark('town');
+  const sea = createSea({ tiles: createSeaTiles(renderer), chop, sky, boats: afloat(city.places) });
+  scene.add(sea.mesh);
   await say('Loading: lighting the lamps');
   const baking = performance.now();
   lamps.fill(bakeLamps(lampList(city.places, buildings), buildings, { sun: { azimuth: SUN_AZIMUTH, elevation: sky.elevation } }).data);
