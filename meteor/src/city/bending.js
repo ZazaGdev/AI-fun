@@ -1,5 +1,5 @@
 import { StorageBufferAttribute } from 'three/webgpu';
-import { attribute, cos, float, mix, normalize, positionGeometry, select, sin, smoothstep, storage, uint, uniform, vec2, vec3 } from 'three/tsl';
+import { attribute, cos, float, mix, normalize, positionGeometry, select, sin, smoothstep, storage, uint, uniform, varying, vec2, vec3 } from 'three/tsl';
 import { STREAMING } from './wood.js';
 
 const MOST_PLANTS = 4096;
@@ -84,6 +84,14 @@ export function createBending(first) {
     return { tall, knee, hold, way, crownWay, crownTurn, stream, low, high, pivot, stiff: shape.w };
   };
 
+  // Element by element, because thousands of plants each picture made the copying of small arrays show in the frame time.
+  const pass = (k) => {
+    for (let j = 0; j < 4; j++) {
+      array[k * WIDTH + 4 + j] = array[k * WIDTH + j];
+      array[k * WIDTH + j] = goal[k * 4 + j];
+    }
+  };
+
   return {
     now, before,
     add(id, { tall, knee, base, pivot = [0, 0, 0], leaves = false, limp = false }) {
@@ -93,9 +101,14 @@ export function createBending(first) {
       array.set([tall, knee, base, limp ? 0 : 1, ...pivot, leaves ? 1 : 0], k * WIDTH + 8);
     },
     set(id, [x, z], [cx, cz]) {
-      goal.set([x, z, cx, cz], (id - first) * 4);
+      const at = (id - first) * 4;
+      goal[at] = x;
+      goal[at + 1] = z;
+      goal[at + 2] = cx;
+      goal[at + 3] = cz;
       touched.add(id - first);
     },
+    thrown: () => varying(table.element(attribute('piece', 'uint').sub(uint(first)).mul(WIDTH / 4)).zw.length()),
     /** What the card draws now, so that a check sees the same bend as the eye. */
     drawn: (id) => [...array.subarray((id - first) * WIDTH, (id - first) * WIDTH + 4)],
     // Turned piece by piece along the stem and never pushed sideways, because a pushed tree grows longer.
@@ -118,11 +131,8 @@ export function createBending(first) {
     },
     show() {
       if (!touched.size && !moving.size) return;
-      for (const k of new Set([...touched, ...moving])) {
-        const at = k * WIDTH;
-        array.copyWithin(at + 4, at, at + 4);
-        array.set(goal.subarray(k * 4, k * 4 + 4), at);
-      }
+      for (const k of touched) pass(k);
+      for (const k of moving) if (!touched.has(k)) pass(k);
       buffer.needsUpdate = true;
       moving = touched;
       touched = new Set();

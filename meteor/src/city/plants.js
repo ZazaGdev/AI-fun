@@ -1,12 +1,13 @@
 import { CanvasTexture, DoubleSide, LinearMipmapLinearFilter, MeshPhysicalNodeMaterial, SRGBColorSpace } from 'three/webgpu';
-import { attribute, cameraPosition, cos, float, fract, max, mix, normalize, positionWorld, sin, step, texture, transformNormalToView, varying, vec2, vec3, dot } from 'three/tsl';
+import { attribute, cameraPosition, cos, float, fract, max, mix, normalize, positionWorld, sin, smoothstep, step, texture, transformNormalToView, varying, vec2, vec3, dot } from 'three/tsl';
 import { SQUARE, groundHeight, isRoad, onTerrace } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
 import { dusted } from '../materials/dusted.js';
 import { inside } from './layout.js';
 import { slopePlan } from './slope.js';
 import { LEAF_TURN, LEAVES, createBending } from './bending.js';
-import { WOOD } from './wood.js';
+import { createSwaying } from './swaying.js';
+import { STREAMING, WOOD } from './wood.js';
 import { createWriter, unit } from './writer.js';
 
 const SIZE = 512;
@@ -86,7 +87,11 @@ export function createLeafMaterial(fields, pieces, sky, bending) {
   // A leaf card is lit as part of its crown, and seen along that surface it would mirror the whole sky and turn white.
   const n = normalize(turned.add(eye.mul(max(0, float(0.55).sub(dot(turned, eye)))))).toVar();
   const paint = look.rgb.mul(look.rgb);
-  const seen = mix(picture.rgb.mul(paint).mul(2.1), paint, plain).mul(nodes.seed.mul(0.35).add(0.8));
+  const flat = mix(picture.rgb.mul(paint).mul(2.1), paint, plain).mul(nodes.seed.mul(0.35).add(0.8));
+  // A crown thrown over shows the paler undersides of part of its leaves.
+  const foliage = step(-0.5, spot.x).max(step(spot.x, -1.02));
+  const turnedUp = smoothstep(0.05, 0.4, bending.thrown()).mul(foliage).mul(step(fract(lot.mul(7.31)), 0.6));
+  const seen = mix(flat, vec3(flat.dot(vec3(0.3, 0.59, 0.11))).mul(vec3(1.05, 1.18, 1.1)), turnedUp.mul(0.7));
   const got = dusted(fields, { p, n: vec3(0, 1, 0), color: mix(seen, vec3(0.1, 0.077, 0.052), nodes.soil.mul(1.6).min(0.94)), rough: float(0.55), hold: 0.72 });
   const through = max(0, dot(n, sky.sunNode).negate()).mul(max(0, dot(eye.negate(), sky.sunNode)).mul(0.7).add(0.3));
   material.colorNode = got.color;
@@ -280,26 +285,30 @@ function grass(random, tint = [1, 1, 1]) {
 const palmShape = (tall, bend) => ({ knee: tall * 0.5, base: tall * 0.985, pivot: palmLine(tall, bend)(1), leaves: true });
 const treeShape = (tall) => ({ knee: tall * 0.42, base: tall * 0.42, pivot: treeFork(tall) });
 
+const bows = (hz, stem, crown) => ({ hz, stem, crown });
+
 export function createPlants({ pieces, fields, herd, buildings }, { sky, places }) {
   const random = randomFrom(33);
   const bending = createBending(pieces.list.length);
   const grown = [];
+  const swaying = createSwaying(pieces, bending);
   const { material, update } = createLeafMaterial(fields, pieces, sky, bending);
-  const plant = (geometry, size, mass, { wood = null, shape = { knee: size[1] * 0.6, base: size[1] * 0.5, limp: true }, ...options } = {}) => {
+  const plant = (geometry, size, mass, { wood = null, shape = { knee: size[1] * 0.6, base: size[1] * 0.5, limp: true }, bow, ...options } = {}) => {
     const flock = herd({ near: [geometry], materials: [material], change: 1e9, reach: 330, ...options });
     return (x, z, up = 0, kind = 'tree') => {
       const id = flock.add({ kind, at: [x, groundHeight(x, z) + size[1] / 2 + up, z], size, mass, yaw: random() * 6.283 });
       bending.add(id, { tall: size[1], ...shape });
+      swaying.add(id, bow);
       grown.push({ id, wood });
     };
   };
   const free = (x, z, room) => !buildings.some((b) => inside({ x0: b.x0 - room, x1: b.x1 + room, z0: b.z0 - room, z1: b.z1 + room }, x, z));
   const clear = (x, z, room) => free(x, z, room) && ![[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]].some(([a, b]) => isRoad(x + a * room, z + b * room));
-  const palms = [[6.8, 0.9], [8, 1.5], [7.3, -0.5]].map(([tall, bend]) => plant(palm(random, tall, bend), [1.2, tall, 1.2], 420, { wood: WOOD.palm(tall), shape: palmShape(tall, bend) }));
+  const palms = [[6.8, 0.9], [8, 1.5], [7.3, -0.5]].map(([tall, bend]) => plant(palm(random, tall, bend), [1.2, tall, 1.2], 420, { wood: WOOD.palm(tall), shape: palmShape(tall, bend), bow: bows(4 / tall, 0.55, STREAMING) }));
   for (let z = -192, k = 0; z < 195; z += 9.5, k++) if (free(64.3, z, 1.2)) palms[k % 3](64.3 + (random() - 0.5) * 0.3, z, 0, 'palm');
-  const trees = [[5.4, 1150], [6.6, 1500], [6, 1300]].map(([tall, count]) => plant(tree(random, tall, count), [1, tall, 1], 380, { wood: WOOD.street(tall), shape: treeShape(tall) }));
+  const trees = [[5.4, 1150], [6.6, 1500], [6, 1300]].map(([tall, count]) => plant(tree(random, tall, count), [1, tall, 1], 380, { wood: WOOD.street(tall), shape: treeShape(tall), bow: bows(5.4 / tall, 0.3, 0.45) }));
   for (const [i, p] of places.filter((one) => one.kind === 'tree').entries()) trees[i % 3](p.x, p.z);
-  const yard = [plant(bush(random, [1.9, 1.5, 1.9], 150, 0.2, [0.42, 0.5, 0.34]), [1.8, 1.5, 1.8], 40, { reach: 190, shadow: false }), plant(tree(random, 4.2, 330), [1, 4.2, 1], 160, { wood: WOOD.yard(4.2), shape: treeShape(4.2) })];
+  const yard = [plant(bush(random, [1.9, 1.5, 1.9], 150, 0.2, [0.42, 0.5, 0.34]), [1.8, 1.5, 1.8], 40, { reach: 190, shadow: false, bow: bows(1.8, 0.5, 0.35) }), plant(tree(random, 4.2, 330), [1, 4.2, 1], 160, { wood: WOOD.yard(4.2), shape: treeShape(4.2), bow: bows(1.2, 0.32, 0.45) })];
   let planted = 0;
   for (let k = 0; k < 2400 && planted < 460; k++) {
     const hill = k % 3 === 0;
@@ -309,26 +318,33 @@ export function createPlants({ pieces, fields, herd, buildings }, { sky, places 
     yard[hill || k % 4 === 0 ? 1 : 0](x, z, 0, 'bush');
     planted++;
   }
-  const pot = plant(bush(random, [0.85, 0.8, 0.85], 60, 0.13, [0.5, 0.56, 0.36]), [0.8, 0.8, 0.8], 6, { reach: 130 });
+  const pot = plant(bush(random, [0.85, 0.8, 0.85], 60, 0.13, [0.5, 0.56, 0.36]), [0.8, 0.8, 0.8], 6, { reach: 130, bow: bows(2.2, 0.3, 0.3) });
   for (const p of places.filter((one) => one.kind === 'planter')) pot(p.x, p.z, 0.4, 'plant');
-  const tuft = plant(grass(random), [0.9, 0.6, 0.9], 1, { reach: 90, shadow: false });
+  const tuft = plant(grass(random), [0.9, 0.6, 0.9], 1, { reach: 90, shadow: false, bow: bows(2.5, 0.9, 0.4) });
   for (let k = 0; k < 400; k++) {
     const [x, z] = [49 + random() ** 0.6 * 10.3, -195 + random() * 390];
     if (Math.sin(z * 0.21) + Math.sin(z * 0.083 + 2) > -0.1 && free(x, z, 0.4) && (z < 90 || z > 152)) tuft(x, z, -0.03, 'grass');
   }
   // Planted last, so that the random numbers of everything above stay as they were.
   const slope = slopePlan();
-  const olives = [[3.3, 620], [3.9, 760], [2.8, 500]].map(([tall, count]) => plant(tree(random, tall, count, [1.5, 1.45, 1.9]), [1, tall, 1], 190, { wood: WOOD.yard(tall), shape: treeShape(tall) }));
+  const olives = [[3.3, 620], [3.9, 760], [2.8, 500]].map(([tall, count]) => plant(tree(random, tall, count, [1.5, 1.45, 1.9]), [1, tall, 1], 190, { wood: WOOD.yard(tall), shape: treeShape(tall), bow: bows(4 / tall, 0.26, 0.4) }));
   for (const [x, z, k] of slope.olives) olives[k](x, z);
-  const cypresses = [7.4, 5.6].map((tall) => plant(cypress(random, tall), [1.3, tall, 1.3], 300, { shape: { knee: tall * 0.6, base: tall * 0.5, limp: true } }));
+  const cypresses = [7.4, 5.6].map((tall) => plant(cypress(random, tall), [1.3, tall, 1.3], 300, { shape: { knee: tall * 0.6, base: tall * 0.5, limp: true }, bow: bows(5 / tall, 0.35, 0.15) }));
   for (const [x, z, k] of slope.cypresses) cypresses[k](x, z);
-  const shrub = plant(bush(random, [1.3, 1, 1.3], 110, 0.17, [0.5, 0.5, 0.33]), [1.2, 1, 1.2], 25, { reach: 190, shadow: false });
+  const shrub = plant(bush(random, [1.3, 1, 1.3], 110, 0.17, [0.5, 0.5, 0.33]), [1.2, 1, 1.2], 25, { reach: 190, shadow: false, bow: bows(1.9, 0.4, 0.3) });
   for (const [x, z] of slope.shrubs) shrub(x, z, -0.12, 'bush');
-  const crop = plant(bush(random, [0.75, 0.55, 0.75], 40, 0.14, [0.42, 0.56, 0.24]), [0.7, 0.5, 0.7], 3, { reach: 130, shadow: false });
+  const crop = plant(bush(random, [0.75, 0.55, 0.75], 40, 0.14, [0.42, 0.56, 0.24]), [0.7, 0.5, 0.7], 3, { reach: 130, shadow: false, bow: bows(2.2, 0.6, 0.3) });
   for (const [x, z] of slope.crops) crop(x, z, -0.08, 'plant');
-  const dry = plant(grass(random, [2.1, 1.55, 1]), [0.9, 0.6, 0.9], 1, { reach: 100, shadow: false });
+  const dry = plant(grass(random, [2.1, 1.55, 1]), [0.9, 0.6, 0.9], 1, { reach: 100, shadow: false, bow: bows(2.5, 0.9, 0.4) });
   for (const [x, z] of slope.tufts) dry(x, z, -0.04, 'grass');
-  const old = [9.6, 11].map((tall) => plant(tree(random, tall, 3400, [1.15, 1.1, 0.8]), [1.5, tall, 1.5], 1400, { wood: WOOD.street(tall), shape: treeShape(tall) }));
+  const old = [9.6, 11].map((tall) => plant(tree(random, tall, 3400, [1.15, 1.1, 0.8]), [1.5, tall, 1.5], 1400, { wood: WOOD.street(tall), shape: treeShape(tall), bow: bows(0.6, 0.16, 0.36) }));
   for (const [i, p] of places.filter((one) => one.kind === 'plane').entries()) old[i % 2](p.x, p.z);
-  return { update(time) { update(time); bending.show(); }, material, bending, grown };
+  return {
+    update(time) {
+      update(time);
+      swaying.update(fields.strike.since.value);
+      bending.show();
+    },
+    material, bending, grown,
+  };
 }
