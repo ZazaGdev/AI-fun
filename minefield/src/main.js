@@ -243,7 +243,7 @@ async function start() {
   plume.warm();
   dust.warm();
   earth.warm();
-  twins.set(true);
+  twins.warm();
   picture.render(pictures++);
   await nextFrame();
   draw();
