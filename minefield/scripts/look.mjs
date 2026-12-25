@@ -64,7 +64,7 @@ const WINDOWS = { '': FULL, Small: { width: 1280, height: 720 }, Narrow: { width
 for (const [tail, size] of Object.entries(WINDOWS)) {
   SPOTS[`words${tail}`] = { view: HOME, size, first: true };
   SPOTS[`wordsWon${tail}`] = { view: HOME, clicks: [[MIDDLE, 0], ...SAFE.map((square) => [square, 0])], run: 4, size };
-  SPOTS[`wordsLost${tail}`] = { view: HOME, ...LOST, size };
+  SPOTS[`wordsLost${tail}`] = { view: HOME, ...LOST, later: { ...LOST.later, run: LAST_BY + 2 }, size };
 }
 
 const args = process.argv.slice(2);

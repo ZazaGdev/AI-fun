@@ -1,6 +1,6 @@
 import { createBoard, createClock, BEGINNER } from '../rules/board.js';
 import { joltAt, joltPlan } from '../blast/jolt.js';
-import { blastsOf } from '../blast/script.js';
+import { blastsOf, stillGoing } from '../blast/script.js';
 import { PER_SIDE } from '../field/heaps.js';
 import { SQUARES, columnOf } from '../field/layout.js';
 import { POSE } from '../field/sod-pose.js';
@@ -74,6 +74,7 @@ export function createStage({ slots, seed }) {
     get rung() { return rung; },
     get blown() { return blown; },
     get blasts() { return blasts; },
+    get going() { return stillGoing(blasts, now); },
     get jolts() { return jolts; },
     ring() {
       rung = now;

@@ -1,9 +1,9 @@
 export const START = ['MINEFIELD', 'Left click opens. Right click sets a flag.', 'M switches the sound.'];
 const AGAIN = 'R or the bell for a new field';
 
-export function endWords({ state, mines }, seconds, blown) {
+export function endWords({ state, mines }, seconds, blown, going) {
   if (state === 'won') return [`Cleared in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`, AGAIN];
-  if (state === 'lost') return [`${blown} of ${mines} mines went off.`, AGAIN];
+  if (state === 'lost' && !going) return [`${blown} of ${mines} mines went off.`, AGAIN];
   return [];
 }
 
@@ -34,9 +34,9 @@ export function createWords(host = document.body) {
       touched = true;
       start.classList.add('gone');
     },
-    update({ board, seconds, blown }) {
+    update({ board, seconds, blown, going }) {
       if (!touched && (board.state !== 'fresh' || board.counter !== board.mines)) this.touch();
-      const lines = endWords(board, seconds, blown);
+      const lines = endWords(board, seconds, blown, going);
       const next = lines.join('\n');
       if (next === said) return;
       said = next;

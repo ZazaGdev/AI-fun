@@ -9,6 +9,10 @@ export const RING_SPEED = 30;
 export const OTHERS_FROM = 1.7;
 export const LAST_BY = 5;
 export const GAP = { widest: 0.5, narrowest: 0.15 };
+// So that the last burst is seen before there is anything to read.
+export const SAID_AFTER = 0.8;
+
+export const stillGoing = (blasts, now) => blasts.length > 0 && now < blasts[blasts.length - 1].at + SAID_AFTER;
 
 export const GRAVITY = 9.8;
 const DEG = Math.PI / 180;
