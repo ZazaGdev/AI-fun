@@ -89,7 +89,7 @@ async function start() {
   const standIns = createStandIns(scene);
   const stage = createStage({ slots, seed: freshSeed() });
   const picture = createPicture(renderer, scene, camera, EXPOSURE);
-  const falling = createFalling();
+  const falling = createFalling(library);
   scene.add(falling.mesh);
   const dust = createDust(picture);
   const scale = createScale(renderer, camera, picture);

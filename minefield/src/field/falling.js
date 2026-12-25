@@ -1,5 +1,5 @@
 import { InstancedBufferAttribute, InstancedBufferGeometry, Sphere, Vector3, Quaternion } from 'three/webgpu';
-import { attribute, cameraViewMatrix, cos, float, sin, step, varying, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraViewMatrix, cos, float, mix, normalize, sin, smoothstep, step, varying, vec3, vec4 } from 'three/tsl';
 import { createRandom } from '../rules/random.js';
 import { clockBefore, clockNow } from '../picture/frame.js';
 import { JERK, poseOf } from '../play/motion.js';
@@ -7,7 +7,8 @@ import { finish, lump } from './crumbs.js';
 import { PIT, SQUARES, THICK } from './layout.js';
 import { HALF_SOD } from './sod-shape.js';
 import { turned } from './sod-pose.js';
-import { soilHeight } from './soil-height.js';
+import { dampAt, soilHeight } from './soil-height.js';
+import { earthAt } from './soil.js';
 
 export const EACH = 36;
 export const NEVER = 1e9;
@@ -24,15 +25,25 @@ const worldAt = (square, t, move, local, into) => {
 
 // Where a crumb that leaves at p with velocity v comes to rest, and after how long: on the soil in the pit, on the turf outside it.
 function fall(p, v, size) {
+  const until = (ground) => Math.max(0, (v.y + Math.sqrt(Math.max(0, v.y * v.y + 2 * GRAVITY * (p.y - ground)))) / GRAVITY);
+  const outside = (time) => Math.abs(p.x + v.x * time) >= PIT || Math.abs(p.z + v.z * time) >= PIT;
+  const turf = 0.004 + size * 0.3;
+  if (p.y > turf && outside(until(turf))) return until(turf);
   let ground = -THICK + 0.006;
-  let time = 0;
   for (let round = 0; round < 2; round++) {
-    time = (v.y + Math.sqrt(Math.max(0, v.y * v.y + 2 * GRAVITY * (p.y - ground)))) / GRAVITY;
-    const x = p.x + v.x * time;
-    const z = p.z + v.z * time;
-    ground = Math.abs(x) < PIT && Math.abs(z) < PIT ? soilHeight(x, z) + size * 0.25 : 0.004 + size * 0.3;
+    const time = until(ground);
+    ground = soilHeight(p.x + v.x * time, p.z + v.z * time) + size * 0.25;
   }
-  return { time: Math.max(0, (v.y + Math.sqrt(Math.max(0, v.y * v.y + 2 * GRAVITY * (p.y - ground)))) / GRAVITY) };
+  const time = until(ground);
+  // Because the pit's wall stands in the way: without this a crumb that leaves below the turf comes to rest inside it.
+  if (outside(time)) {
+    const edge = PIT - 0.008;
+    if (time > 0) {
+      v.x = (Math.min(edge, Math.max(-edge, p.x + v.x * time)) - p.x) / time;
+      v.z = (Math.min(edge, Math.max(-edge, p.z + v.z * time)) - p.z) / time;
+    }
+  }
+  return time;
 }
 
 // The crumbs one flying sod loses: a pure function of the square and its flight, so that a moment can be taken again.
@@ -60,18 +71,19 @@ export function crumbsOf(square, move) {
     v.x += (random() - 0.5) * 0.5;
     v.z += (random() - 0.5) * 0.5;
     v.y += (random() - 0.6) * 0.3;
-    const size = 0.0035 + random() ** 3 * 0.01;
+    const size = 0.0028 + random() ** 3 * 0.0062;
     start.set([at.x, at.y, at.z, released], k * 4);
-    velocity.set([v.x, v.y, v.z, fall(at, v, size).time], k * 4);
-    look.set([size, random() * Math.PI * 2, 8 + random() * 18, 0.6 + random() * 0.8], k * 4);
+    const rest = fall(at, v, size);
+    velocity.set([v.x, v.y, v.z, rest], k * 4);
+    look.set([size, dampAt(at.x + v.x * rest, at.z + v.z * rest), 8 + random() * 18, 0.75 + random() * 0.6], k * 4);
   }
   return { start, velocity, look };
 }
 
-export function createFalling() {
+export function createFalling(library) {
   const count = SQUARES * EACH;
   // Rougher than the crumbs of the soil, because a smooth lump in the air against the grass reads as a pebble.
-  const base = lump(0, 17, 0.45);
+  const base = lump(1, 17, 0.45);
   const geometry = new InstancedBufferGeometry();
   geometry.setIndex(base.index);
   geometry.setAttribute('position', base.getAttribute('position'));
@@ -87,23 +99,32 @@ export function createFalling() {
   const velocity = attribute('fvelocity', 'vec4');
   const look = attribute('flook', 'vec4');
   const local = attribute('position', 'vec3');
-  // A turn about an axis tipped out of the upright, so that a falling crumb tumbles and then lies still.
-  const axis = vec3(cos(look.y).mul(0.8), 0.6, sin(look.y).mul(0.8));
+  const yaw = look.w.mul(37).add(look.z);
+  const settled = vec4(0, sin(yaw.mul(0.5)), 0, cos(yaw.mul(0.5)));
+  // A turn about an axis tipped out of the upright that unwinds to nothing, so that a crumb tumbles and then lies flat.
+  const axis = vec3(cos(yaw.mul(3)).mul(0.8), 0.6, sin(yaw.mul(3)).mul(0.8));
   const spinOf = (time) => {
-    const half = time.mul(look.z).mul(0.5);
+    const half = velocity.w.sub(time).mul(look.z).mul(0.5);
     return vec4(axis.mul(sin(half)), cos(half));
   };
   const timeAt = (clock) => clock.sub(start.w).clamp(0, velocity.w);
+  const fallen = (time) => start.xyz.add(velocity.xyz.mul(time)).add(vec3(0, time.mul(time).mul(-GRAVITY / 2), 0));
+  const tumbled = (vector, time) => turned(turned(vector, settled), spinOf(time));
   const place = (clock) => {
     const time = timeAt(clock);
-    const drop = vec3(0, time.mul(time).mul(-GRAVITY / 2), 0);
-    const shown = step(start.w, clock);
-    return turned(local, spinOf(time)).mul(look.x.mul(shown)).add(start.xyz.add(velocity.xyz.mul(time)).add(drop));
+    return tumbled(local, time).mul(look.x.mul(step(start.w, clock))).add(fallen(time));
   };
-  const facing = turned(attribute('normal', 'vec3'), spinOf(timeAt(clockNow)));
-  const normal = cameraViewMatrix.mul(vec4(varying(facing), 0)).xyz;
-  const color = varying(vec3(0.028, 0.019, 0.012).mul(look.w));
-  const mesh = finish(geometry, { position: place(clockNow), before: place(clockBefore), normal, color, roughness: 0.98, casts: false, occlusion: float(0.55) });
+  const facing = attribute('normal', 'vec3');
+  // The pictures are taken where the crumb comes to rest, so that they do not swim over it in flight and match the soil there.
+  const at = varying(turned(local, settled).mul(look.x).add(fallen(velocity.w)));
+  const resting = varying(turned(facing, settled));
+  const own = varying(vec3(look.y, 0, look.w));
+  const earth = earthAt(library, at, normalize(resting), vec3(own.x, own.y, 1));
+  const world = varying(tumbled(facing, timeAt(clockNow)));
+  const normal = cameraViewMatrix.mul(vec4(normalize(world).add(earth.bump.mul(1.7)), 0)).xyz;
+  const color = earth.color.mul(own.z).mul(1.05);
+  const under = smoothstep(-0.35, 0.4, varying(local.y));
+  const mesh = finish(geometry, { position: place(clockNow), before: place(clockBefore), normal, color, roughness: 0.95, casts: true, occlusion: mix(float(0.4), float(1), under) });
   mesh.visible = false;
 
   const written = new Array(SQUARES).fill(null);
