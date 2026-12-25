@@ -16,7 +16,8 @@ const STEPS = 100;
 const HAZE = 0.14;
 const LEAP = 7;
 const CEILING = 46;
-const ASIDE = 15;
+const LUMP = 31;
+const PUSH = 14;
 const EXTINCTION = 0.42;
 const TILE = 34;
 const RAGGED = 97;
@@ -125,11 +126,12 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
               const land = landAt(p.xz).toVar();
               const y = p.y.sub(land.r).toVar();
               const followed = texture(street.carried, uvOf(p.xz), 0).mul(FOLLOWS).toVar();
-              // Only one read for torn edges, bands, curtains and the push below, because the march has little time to spare.
+              // Only one read for torn edges, bands and curtains, because the march has little time to spare.
               const layers = carriedAt(p.xz, y.mul(0.6).sub(since.mul(0.5)), followed, 0.7, 53).toVar();
-              // The map is read to the side by the noise, because at a corner the flat layer ends as smooth as a pane of glass.
-              const aside = vec2(layers.y.sub(mean.y), layers.w.sub(mean.w).mul(1.5)).mul(ASIDE).toVar();
-              const m = mapAt(p.xz.add(aside)).toVar();
+              // Not carried, because a push that stretches with the flow draws the side out into upright streaks.
+              const lumps = texture3D(billows, vec3(p.x, y.sub(since.mul(1.2)), p.z).div(LUMP), 0).toVar();
+              const q = p.xz.add(vec2(lumps.w.sub(mean.w), lumps.x.sub(mean.x)).mul(PUSH)).toVar();
+              const m = mapAt(q).toVar();
               If(y.greaterThan(-0.6).and(y.lessThan(m.x.mul(2.2).add(18))), () => {
                 const vel = m.zw.toVar();
                 const speed = length(vel).toVar();
@@ -139,7 +141,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                 const large = carriedAt(p.xz, y.mul(0.5).sub(since.mul(1.4)), drift, 0.5, RAGGED).toVar();
                 // Read from further behind higher up, because the flat layer alone cannot hang its face over its foot.
                 const reach = clamp(y.sub(1.8).mul(0.8), -1.5, 6).mul(smoothstep(1, 12, speed));
-                const behind = mapAt(p.xz.sub(way.mul(reach)).add(aside)).toVar();
+                const behind = mapAt(q.sub(way.mul(reach))).toVar();
                 // Because over the open shore the layer is thin and flat, where the billows would show their cells as a grid of balls.
                 const open = smoothstep(95, 55, p.x).mul(smoothstep(45, 130, t)).toVar();
                 const ragged = mix(large.x, large.w.add(0.18), open).toVar();

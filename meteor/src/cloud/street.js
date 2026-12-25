@@ -35,6 +35,10 @@ const TAU = Math.PI * 2;
 const LAY_EVERY = 8;
 const SOAKS = 2.5;
 const CORNERS = 0.2;
+const REACH = 4;
+const THIN = 0.3;
+const DEEP_OWN = 1.5;
+const SIDE = [0.3, 0.95];
 
 const dataMap = (data, type, filter, wide = N, high = N) => {
   const made = new DataTexture(data, wide, high, RGBAFormat, type);
@@ -54,6 +58,8 @@ export function createStreet(renderer, boxes, sun, settled) {
   const [stateA, stateB, driftA, driftB] = Array.from({ length: 4 }, () => instancedArray(COUNT, 'vec4'));
   const fallen = instancedArray(COUNT, 'float');
   const cover = instancedArray(COUNT, 'float');
+  const spreadMoved = instancedArray(COUNT, 'vec4');
+  const spreadWeight = instancedArray(COUNT, 'vec2');
   const map = storage(N);
   const carried = storage(N);
   const coarse = storage(COARSE);
@@ -221,6 +227,24 @@ export function createStreet(renderer, boxes, sun, settled) {
     driftA.element(i).assign(driftB.element(i));
   }, GROUP);
 
+  const nearby = (axis, sum) => {
+    const c = ivec2(globalId.xy).toVar();
+    for (let k = -REACH; k <= REACH; k++) sum(clamp(c.add(ivec2(axis[0] * k, axis[1] * k)), ivec2(0), last), 1 - Math.abs(k) / (REACH + 1));
+  };
+  // Summed along x here and along z in the picture pass, which is far cheaper than a square of reads.
+  const spread = overCells([N, N, 1], () => {
+    const [moved, weights, open] = [vec4(0).toVar(), float(0).toVar(), float(0).toVar()];
+    nearby([1, 0], (at, near) => {
+      const weight = read(stateA, at).x.mul(near).toVar();
+      moved.addAssign(read(driftA, at).mul(weight));
+      weights.addAssign(weight);
+      open.addAssign(shareAt(at).z.mul(near));
+    });
+    const i = indexOf(ivec2(globalId.xy));
+    spreadMoved.element(i).assign(moved);
+    spreadWeight.element(i).assign(vec2(weights, open));
+  }, GROUP);
+
   // Cells under a house take their neighbours' dust, or the dust would thin out before every wall in the picture.
   const picture = overCells([N, N, 1], () => {
     const c = ivec2(globalId.xy).toVar();
@@ -239,8 +263,20 @@ export function createStreet(renderer, boxes, sun, settled) {
       }
       out.assign(mix(sum.div(weights), out, smoothstep(0, 0.6, open)));
     });
+    const [moved, weights, opened] = [vec4(0).toVar(), float(0).toVar(), float(0).toVar()];
+    nearby([0, 1], (at, near) => {
+      moved.addAssign(read(spreadMoved, at).mul(near));
+      weights.addAssign(spreadWeight.element(indexOf(at)).x.mul(near));
+      opened.addAssign(spreadWeight.element(indexOf(at)).y.mul(near));
+    });
+    // Lower beside dry open ground, or the side stands as a cut face. Houses do not count, or every street would slope in from its walls.
+    const inward = weights.div(opened.max(1e-3)).div(out.x.max(DRY));
+    out.x.mulAssign(smoothstep(...SIDE, inward));
     textureStore(map, c, out).toWriteOnly();
-    textureStore(carried, c, driftA.element(indexOf(c))).toWriteOnly();
+    // Because a jump from the wet displacement to none squeezes the noise into upright streaks, dry and thin cells borrow their neighbours'.
+    const stands = driftA.element(indexOf(c)).toVar();
+    const around = mix(stands, moved.div(weights.max(1e-4)), smoothstep(0, THIN, weights));
+    textureStore(carried, c, mix(around, stands, smoothstep(THIN, DEEP_OWN, own.x))).toWriteOnly();
   }, GROUP);
 
   // Each block with a margin round it, so that the march can leap over empty air; and a much wider window, so that a haze lies over the
@@ -296,11 +332,11 @@ export function createStreet(renderer, boxes, sun, settled) {
     textureStore(settled, c, vec4(lies, 0, 0, 1)).toWriteOnly();
   }, GROUP);
 
-  const passes = [flow(stateA, stateB), flow(stateB, stateA), drift, driftBack, picture, tops];
+  const passes = [flow(stateA, stateB), flow(stateB, stateA), drift, driftBack, spread, picture, tops];
   const empty = [
     ...[stateA, stateB, driftA, driftB].map((buffer) => overCells([N, N, 1], () => { buffer.element(indexOf(ivec2(globalId.xy))).assign(vec4(0)); }, GROUP)),
     overCells([N, N, 1], () => { fallen.element(indexOf(ivec2(globalId.xy))).assign(0); }, GROUP),
-    picture, tops, lay,
+    spread, picture, tops, lay,
   ];
   let steps = 0;
 
