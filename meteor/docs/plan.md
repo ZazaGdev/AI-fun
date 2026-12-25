@@ -439,6 +439,21 @@ The trail's weave of dots: the shared `jitterOf` gave the same grain, so the tra
 Short: from 110 to 120 s a rounded tail stands out on the upwind side; late veils look soft, like motion blur, more than frayed; the shadow map is not torn
 (late the shadow falls far inland of the town); the flicker check ends at 40 s, so the veils' flicker is not measured. No check for the tearing: it is judged by eye.
 
+### Chunk 2e-3a
+
+The picture is bent by the front (`picture/shock.js`), with a fine bright and dark line, a faint one along streets and roofs and one jolt of the camera as it passes.
+`wave-runs` finds it bent most at 94, 122, 158 m from the hit with the front at 96, 124, 162 m.
+The mist (`cloud/mist.js`) is two thin shells met where the ray crosses them, without a march: a march gave stripes across so thin a skin, and cell noise drew cauliflower.
+Within some 200 m of the eye it takes larger, unwarped forms and is weaker, because there the warped noise showed as curled ghosts.
+The skirt (`cloud/skirt.js`) is not marched either: four slices are laid along the ray just before what it hits, roofs told from walls by the slope of the surface.
+The first version, sampled by the march's steps behind a hard threshold, drew flat brown stains.
+The picture is all white until 21.03 s; at 21.10 s about 1 % of it is (3 % looking down the streets at the hit).
+`npm test` (92) and `npm run check` pass, flicker at most 1.75 %. Picture time at 21.8 s: the bent picture, mist and skirt together cost 0.11 to 0.20 ms, nothing at 24.5 s.
+The picture at 21.6 s reached at pace 1/16 differs from pace 1 by under 0.8 of 255.
+Short: from above the skirt is a soft sheet in which neither puffs nor streaks can be made out, and the line that runs outward is faint there; in view 2 it shows
+at the house feet much more than on the road close by; its top along the houses is fairly even; the mist is faint from above and a pale even veil from the terrace.
+No check for the looks of skirt or mist: they are judged by eye.
+
 ### Lead check up to 2d
 
 Parts 1a to 2d are checked by the lead: 62 tests and `npm run check` run again, contact sheets looked at. The evening, the fall, the hit and the cloud up to
