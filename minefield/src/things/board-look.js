@@ -1,5 +1,6 @@
 import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, Vector4 } from 'three/webgpu';
-import { attribute, cameraViewMatrix, dFdx, dFdy, float, fwidth, int, length, luminance, mix, mx_noise_float, normalize, positionGeometry, smoothstep, step, texture, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraViewMatrix, dFdx, dFdy, float, fwidth, int, length, luminance, mix, mx_noise_float, normalize, positionGeometry, positionWorld, smoothstep, step, texture, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { earthAt } from '../field/soil.js';
 import { PLANKS as WOOD } from '../materials/library.js';
 import { marked } from '../picture/frame.js';
 import { CASE, DRUM, OUT, UP } from './board-place.js';
@@ -43,7 +44,10 @@ export function woodMaterial(library) {
   const wander = mx_noise_float(vec3(along.mul(34), own, 3)).mul(0.006);
   const width = float(0.0042).mul(smoothstep(0.26, 0, end));
   const split = smoothstep(width, width.mul(0.3), across.sub(middle).sub(wander).abs()).mul(step(0.0008, width));
-  const dark = crack.mul(0.85).max(split);
+  const wavering = across.mul(95).add(mx_noise_float(vec3(along.mul(25), own, 8)).mul(0.3));
+  const reach = mx_noise_float(vec3(across.mul(55), own, 6)).add(0.2).mul(0.16).max(0.001);
+  const checks = smoothstep(0.11, 0.03, mx_noise_float(vec3(wavering, own.mul(5.7), 1)).abs()).mul(smoothstep(reach, reach.mul(0.35), end));
+  const dark = crack.mul(0.85).max(split).max(checks.mul(wood.w.lessThan(0.5).select(float(0.9), float(0))));
 
   const rings = mx_noise_float(vec3(across.mul(160), local.z.mul(310), own)).mul(0.5).add(0.7);
   face = mix(face, silver.mul(0.55).mul(rings), cap);
@@ -128,6 +132,19 @@ export function ironMaterial(library) {
 // x is the place on the drum's ring of faces, y how far it has come since the last picture, z the number of faces.
 export const drums = uniformArray(Array.from({ length: 6 }, () => new Vector4(0, 0, 10, 0)), 'vec4');
 
+export function moundMaterial(library) {
+  const normal = varying(attribute('normal', 'vec3'));
+  const earth = earthAt(library, positionWorld, normalize(normal), vec3(1, 0, 1));
+  const gritty = vec3(mx_noise_float(positionWorld.mul(260)), mx_noise_float(positionWorld.mul(260).add(3.1)), mx_noise_float(positionWorld.mul(260).add(7.3))).mul(1.1);
+  const made = new MeshStandardNodeMaterial();
+  made.colorNode = earth.color.mul(vec3(1.05, 0.9, 0.72)).mul(mx_noise_float(positionWorld.mul(170)).mul(0.25).add(1));
+  made.normalNode = normalize(viewOf(normalize(normal).add(earth.bump.mul(0.8)).add(gritty.mul(0.3))));
+  made.roughnessNode = float(0.98);
+  made.metalnessNode = float(0);
+  made.envMapIntensity = 0.6;
+  return made;
+}
+
 export function drumMaterial(signs) {
   const drum = varying(attribute('aDrum', 'vec3'));
   const state = drums.element(int(drum.z.add(0.5)));
@@ -158,7 +175,8 @@ export function drumMaterial(signs) {
   const crazed = smoothstep(0.07, 0.0, mx_noise_float(vec3(x.mul(95), y.mul(95), face.add(3))).abs())
     .mul(smoothstep(-0.1, 0.4, mx_noise_float(vec3(x.mul(18), y.mul(18), face.add(9)))));
   const freckled = smoothstep(0.5, 0.68, mx_noise_float(vec3(x.mul(230), y.mul(230), face.add(5)))).mul(smoothstep(-0.2, 0.5, mx_noise_float(vec3(x.mul(29), y.mul(29), face))));
-  const scratched = smoothstep(0.5, 0.75, mx_noise_float(vec3(x.mul(760), drum.y.mul(16).add(state.x.mul(4)), drum.z)));
+  const onDrumSurface = drum.y.sub(state.x.mul(DRUM.step));
+  const scratched = smoothstep(0.5, 0.75, mx_noise_float(vec3(x.mul(760), onDrumSurface.mul(16), drum.z)));
   let numeral = mix(vec3(0.43, 0.39, 0.29), vec3(0.3, 0.23, 0.12), yellowed);
   numeral = mix(numeral, vec3(0.14, 0.11, 0.07), crazed.mul(0.75));
   numeral = mix(numeral, vec3(0.1, 0.04, 0.012), freckled.mul(0.85));

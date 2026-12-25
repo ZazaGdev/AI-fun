@@ -2,7 +2,8 @@ import { BufferAttribute, BufferGeometry, SphereGeometry } from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash, noise } from '../field/noise.js';
-import { BELL_HUNG, BOARD, CASE, DRUM, WINDOW, windowAt } from './board-place.js';
+import { createRandom } from '../rules/random.js';
+import { BELL_HUNG, BOARD, CASE, DRUM, FEET, POST as FOOT, WINDOW, postLean, windowAt } from './board-place.js';
 
 export const PLANK = 0;
 export const POST = 1;
@@ -16,7 +17,7 @@ export const NAILS_U = [0.2, 1.075];
 
 const sign = (v) => (v < 0 ? -1 : 1);
 
-function section(wide, deep, radius) {
+function section(wide, deep, radius, across) {
   const points = [];
   const corner = (cx, cy, from) => {
     for (let k = 0; k <= 4; k++) {
@@ -26,7 +27,7 @@ function section(wide, deep, radius) {
   };
   const [w, d] = [wide / 2 - radius, deep / 2 - radius];
   corner(w, d, 0);
-  for (let k = 1; k < 6; k++) points.push([w - (k / 6) * 2 * w, deep / 2]);
+  for (let k = 1; k < across; k++) points.push([w - (k / across) * 2 * w, deep / 2]);
   corner(-w, d, Math.PI / 2);
   corner(-w, -d, Math.PI);
   for (let k = 1; k < 3; k++) points.push([-w + (k / 3) * 2 * w, -deep / 2]);
@@ -34,8 +35,17 @@ function section(wide, deep, radius) {
   return points;
 }
 
-function beam({ length, wide, deep, radius, stations, kind, column, salt, rough, ragged, place }) {
-  const around = section(wide, deep, radius);
+// Not noise along the whole cut, because that reads as a row of teeth: wood breaks along its grain, in one long sliver.
+function sawnEnd(a, wide, salt, side) {
+  const own = Math.round(salt * 10);
+  const t = a / wide;
+  const from = (hash(own, side + 2, 67) - 0.5) * 0.6;
+  const step = Math.min(1, Math.max(0, (t - from) / 0.06)) * (hash(own, side + 2, 68) - 0.5) * 0.017;
+  return (hash(own, side + 2, 66) - 0.5) * 0.012 * t + step + (noise(a * 55 + salt, side * 7, 61) - 0.5) * 0.004;
+}
+
+function beam({ length, wide, deep, radius, stations, kind, column, salt, rough, ragged, sawn = false, place }) {
+  const around = section(wide, deep, radius, sawn ? 16 : 6);
   const ring = around.length;
   const position = [];
   const wood = [];
@@ -43,11 +53,13 @@ function beam({ length, wide, deep, radius, stations, kind, column, salt, rough,
   const caps = [];
   const endOf = (k, side) => {
     const [a, o] = around[k];
+    if (sawn) return length / 2 + sawnEnd(a, wide, salt, side);
     return length / 2 + (noise(a * 22 + salt, o * 40 + side * 7, 61) - 0.5) * ragged + (noise(a * 70, side * 3 + salt, 62) - 0.5) * ragged * 0.25;
   };
   const push = (along, k, cap) => {
     let [a, o] = around[k];
-    const nibble = (noise(along * 23 + salt, k * 0.9, 63) - 0.5) * rough + (noise(along * 90, k * 2.1 + salt, 64) - 0.5) * rough * 0.5;
+    const over = sawn ? (a + o) * 40 : k * 0.9;
+    const nibble = (noise(along * 23 + salt, over, 63) - 0.5) * rough + (noise(along * 90, over * 2.3 + salt, 64) - 0.5) * rough * 0.5;
     a += sign(a) * nibble * Math.abs(a / wide);
     o += sign(o) * nibble * 0.6;
     position.push(...place(along, a, o));
@@ -83,6 +95,55 @@ function beam({ length, wide, deep, radius, stations, kind, column, salt, rough,
   return geometry;
 }
 
+export function moundGeometry() {
+  const position = [];
+  const index = [];
+  const random = createRandom(8100);
+  const RINGS = 9;
+  const AROUND = 30;
+  const push = (x, y, z) => position.push(x, y, z) / 3 - 1;
+  for (const [fx, fz] of FEET) {
+    const ids = [];
+    for (let r = 0; r <= RINGS; r++) {
+      for (let k = 0; k < AROUND; k++) {
+        const angle = (k / AROUND) * Math.PI * 2;
+        const share = r / RINGS;
+        const reach = 0.135 * (0.8 + noise(Math.cos(angle) * 2 + fx * 9, Math.sin(angle) * 2, 90) * 0.5);
+        const x = Math.cos(angle) * reach * share;
+        const z = Math.sin(angle) * reach * share;
+        const lumpy = 0.55 + noise(x * 45 + fx, z * 45, 91) * 0.7 + noise(x * 130, z * 130, 92) * 0.4;
+        // Its rim runs under the ground, or it shows as a sheet lying on it.
+        ids.push(push(fx + x, 0.035 * (1 - share ** 2) * lumpy - 0.012 * share ** 2, fz + z));
+      }
+    }
+    for (let r = 0; r < RINGS; r++) {
+      for (let k = 0; k < AROUND; k++) {
+        const next = (k + 1) % AROUND;
+        const [a, b, c, d] = [ids[r * AROUND + k], ids[r * AROUND + next], ids[(r + 1) * AROUND + next], ids[(r + 1) * AROUND + k]];
+        index.push(a, b, c, a, c, d);
+      }
+    }
+    for (let k = 0; k < 40; k++) {
+      const angle = random() * Math.PI * 2;
+      const reach = 0.05 + random() ** 1.6 * 0.13;
+      const size = 0.003 + random() ** 3 * 0.012;
+      const x = Math.cos(angle) * reach;
+      const z = Math.sin(angle) * reach;
+      const y = Math.max(0.001, 0.035 * (1 - (reach / 0.135) ** 2)) + size * 0.2;
+      const corners = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(([a, b, c]) => {
+        const own = size * (0.65 + random() * 0.7);
+        return push(fx + x + a * own, y + b * own * 0.7, fz + z + c * own);
+      });
+      for (const [a, b, c] of [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [4, 3, 0], [1, 3, 4], [5, 3, 1], [0, 3, 5]]) index.push(corners[a], corners[b], corners[c]);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 export function stood(geometry) {
   const local = geometry.attributes.position.array.slice();
   geometry.setAttribute('aLocal', new BufferAttribute(local, 3));
@@ -93,7 +154,7 @@ export function stood(geometry) {
 export function woodGeometry() {
   const parts = HIGH.map((high, i) => beam({
     length: BOARD.wide + (hash(i, 1, 20) - 0.5) * 0.09,
-    wide: high, deep: BOARD.thick, radius: 0.007, stations: 150, kind: PLANK, column: [2, 5, 0, 6][i], salt: i * 13.7, rough: 0.007, ragged: 0.035,
+    wide: high, deep: BOARD.thick, radius: 0.007, stations: 150, kind: PLANK, column: [2, 5, 0, 6][i], salt: i * 13.7, rough: 0.007, sawn: true,
     place: (along, across, out) => {
       const shift = (hash(i, 2, 21) - 0.5) * 0.04;
       const warp = Math.sin(along * 1.7 + i * 2.2) * 0.004 + Math.sin(along * 4.6 + i) * 0.0018;
@@ -102,10 +163,10 @@ export function woodGeometry() {
     },
   }));
   for (const [side, column] of [[-1, 3], [1, 7]]) {
-    const lean = (hash(side + 2, 4, 23) - 0.5) * 0.05;
+    const lean = postLean(side);
     parts.push(beam({
       length: 0.96, wide: 0.095, deep: 0.085, radius: 0.026, stations: 90, kind: POST, column, salt: side * 31, rough: 0.026, ragged: 0.05,
-      place: (along, across, out) => [side * 1.075 + across + lean * along, 0.085 + along, -BOARD.thick - 0.046 + out],
+      place: (along, across, out) => [side * FOOT.u + across + lean * along, 0.085 + along, FOOT.w + out],
     }));
   }
   for (const [side, column] of [[-1, 1], [1, 4]]) {

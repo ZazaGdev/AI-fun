@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { makeSlots } from '../src/field/heaps.js';
 import { HALF, SOD } from '../src/field/layout.js';
 import { createView } from '../src/picture/camera.js';
-import { BELL_BOX, BOARD, CASE, DRUM, onBoard, onDrum, trodden } from '../src/things/board-place.js';
+import { BELL_BOX, BOARD, CASE, DRUM, FEET as GROUND, onBoard, onDrum, trodden } from '../src/things/board-place.js';
 
 const SIDE = BOARD.wide / 2 + 0.05;
 const CORNERS = [-SIDE, 0, SIDE].flatMap((u) => [0, BOARD.high, CASE.v + CASE.high / 2 + 0.02].flatMap((v) => [0, CASE.deep + 0.03].map((w) => onBoard(u, v, w))));
@@ -47,5 +47,6 @@ describe('the board behind the field', () => {
     expect(trodden(0, BOARD.z + 0.2)).toBeLessThan(0.5);
     expect(trodden(1.9, BOARD.z)).toBe(1);
     expect(trodden(0, 0)).toBe(1);
+    for (const [x, z] of GROUND) expect(trodden(x + 0.1, z)).toBeGreaterThan(1);
   });
 });

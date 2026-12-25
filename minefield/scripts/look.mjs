@@ -38,6 +38,10 @@ const SPOTS = {
   signs: { view: { zoom: 0.5, target: [0, 0, -0.3] }, clicks: [[MIDDLE, 0]], strip: { first: 0.25, apart: 0.1, count: 6 } },
   board: { view: HOME, eye: [[0.45, 1.55, -0.95], [0, 0.48, -3.3]], ...OPENED },
   lost: { view: HOME, ...LOST },
+  // Ten seconds less a tenth after the first click, so that both right-hand drums turn within the strip.
+  tick: { view: { zoom: 0.75, target: [0.7, 0.55, -3.3] }, clicks: [[MIDDLE, 0]], run: 9.9, strip: { first: 0.06, apart: 0.05, count: 6, crop: [560, 340, 800, 450] } },
+  ring: { view: { zoom: 0.75, target: [0, 0.72, -3.3] }, key: 'r', strip: { first: 0.1, apart: 0.1, count: 6, crop: [560, 340, 800, 450] } },
+  post: { view: { zoom: 0.9, target: [1.05, 0.25, -3.2] } },
   mine: { view: HOME, eye: [[mx - 0.15, 0.47, mz + 1.05], [mx, -0.08, mz]], ...LOST },
 };
 
@@ -57,14 +61,16 @@ async function take(spot) {
   if (spot.view) t.view(spot.view);
   for (const [square, button] of spot.clicks ?? []) t.click(square, button);
   const picture = async (data) => createImageBitmap(await (await fetch(data)).blob());
+  if (spot.key) window.dispatchEvent(new KeyboardEvent('keydown', { key: spot.key }));
   if (spot.strip) {
-    const { first, apart, count } = spot.strip;
+    const { first, apart, count, crop } = spot.strip;
+    if (spot.run) await t.run(spot.run);
     const sheet = document.createElement('canvas');
     Object.assign(sheet, { width: 2880, height: 1080 });
     const context = sheet.getContext('2d');
     for (let i = 0; i < count; i++) {
       const image = await picture(await t.shoot(i ? apart : first));
-      context.drawImage(image, (i % 3) * 960, Math.floor(i / 3) * 540, 960, 540);
+      context.drawImage(image, ...(crop ?? [0, 0, image.width, image.height]), (i % 3) * 960, Math.floor(i / 3) * 540, 960, 540);
     }
     return sheet.toDataURL('image/png');
   }

@@ -1,8 +1,8 @@
 import { Mesh } from 'three/webgpu';
 import { clockBefore } from '../picture/frame.js';
 import { createBell } from './bell.js';
-import { drumMaterial, drums, ironMaterial, woodMaterial } from './board-look.js';
-import { drumGeometry, ironGeometry, woodGeometry } from './board-shape.js';
+import { drumMaterial, drums, ironMaterial, moundMaterial, woodMaterial } from './board-look.js';
+import { drumGeometry, ironGeometry, moundGeometry, woodGeometry } from './board-shape.js';
 import { ringsOf, shownAt } from './counter.js';
 
 function standing(scene, geometry, material) {
@@ -13,6 +13,7 @@ function standing(scene, geometry, material) {
 
 export function createSignboard(scene, library, signs) {
   standing(scene, woodGeometry(), woodMaterial(library));
+  standing(scene, moundGeometry(), moundMaterial(library));
   standing(scene, ironGeometry(), ironMaterial(library));
   standing(scene, drumGeometry(), drumMaterial(signs));
   const bell = createBell(scene);
