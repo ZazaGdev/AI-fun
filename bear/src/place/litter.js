@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, E
 import { float, mx_noise_float, positionWorld, vec3 } from 'three/tsl';
 import { ownSpeed } from '../picture/frame.js';
 import { cavityAt } from './cave.js';
-import { fromBed, groundHeight, riverAt, trailAt } from './ground-height.js';
+import { fromBed, groundHeight, riverAt, trailAt, underWater } from './ground-height.js';
 import { noise2, randomFrom } from './noise.js';
 import { LENGTH, offWay, placeBeside } from './path.js';
 
@@ -100,7 +100,7 @@ export function createLitter(seed = 91) {
     }
     // Left out only after all are drawn from the dice, so that the litter of the way stays where it was.
     const crosses = (one) => ['twig', 'leaf'].includes(kind.name) && fromBed(one.x, one.z) < 1.2;
-    for (const list of [...pieces.values()].map((all) => all.filter((one) => !crosses(one))).filter((some) => some.length)) {
+    for (const list of [...pieces.values()].map((all) => all.filter((one) => !crosses(one) && !underWater(one.x, one.z))).filter((some) => some.length)) {
       const mesh = new InstancedMesh(shapes[kind.name], material, list.length);
       list.forEach((one, i) => {
         turn.setFromEuler(euler.set(one.tilt[0], one.turn, one.tilt[1]));

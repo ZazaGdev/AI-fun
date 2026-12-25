@@ -3,6 +3,7 @@ import { attribute, cameraPosition, cameraViewMatrix, cross, float, max, mix, no
 import { skinOf } from '../body/pose-uniforms.js';
 import { ownSpeed, pixelAtOne, sunWorld } from '../picture/frame.js';
 import { StrandMaterial } from './light.js';
+import { wetAt } from '../place/wet.js';
 import { STRIDE } from './roots.js';
 
 export function ribbonGeometry(data, pieces, names, stride = STRIDE) {
@@ -57,12 +58,14 @@ export function createFur(data, pose) {
   const guard = comb.w;
   const side = normalize(cross(normal.xyz, comb.xyz));
   const waves = float(1).sub(guard).mul(length).mul(0.085).add(length.mul(0.006));
+  const soaked = wetAt(skinOf(pose.nowNode, bones, weights).mul(vec4(root.xyz, 1)).xyz);
+  const clumped = mix(clump.w, float(0.94), soaked);
   const local = root.xyz
     .add(comb.xyz.mul(t).add(bend.xyz.mul(t.mul(t))).mul(length))
     .add(side.mul(sin(t.mul(9).add(look.z)).mul(waves).mul(t)))
-    .add(clump.xyz.mul(t.mul(t.sqrt())).mul(clump.w));
+    .add(clump.xyz.mul(t.mul(t.sqrt())).mul(clumped));
   const slope = comb.xyz.add(bend.xyz.mul(t.mul(2))).mul(length)
-    .add(clump.xyz.mul(t.sqrt().mul(1.5)).mul(clump.w))
+    .add(clump.xyz.mul(t.sqrt().mul(1.5)).mul(clumped))
     .add(side.mul(sin(t.mul(9).add(look.z)).mul(waves)));
 
   const place = (skin, sway) => {
@@ -85,12 +88,13 @@ export function createFur(data, pose) {
   const middle = mix(MIDDLE, GREY_MIDDLE, grey);
   const tip = mix(middle.mul(1.5), mix(TIP, GREY_TIP, grey), pale).mul(shade);
   const low = mix(ROOT, middle.mul(shade), smoothstep(0.08, 0.55, t));
-  const color = mix(low, tip, smoothstep(0.45, 0.95, t)).mul(mix(float(0.72), float(1), guard));
+  const color = mix(low, tip, smoothstep(0.45, 0.95, t)).mul(mix(float(0.72), float(1), guard)).mul(mix(float(1), float(0.45), soaked));
 
   const bent = normalize(outward.add(tangent.mul(0.45)));
   const hair = {
     color: varying(color),
-    tip: varying(tip),
+    tip: varying(tip.mul(mix(float(1), float(0.55), soaked))),
+    gloss: varying(mix(float(1), float(3.2), soaked)),
     along: varying(t),
     tangent: varying(inView(tangent)),
     normal: varying(inView(outward)),

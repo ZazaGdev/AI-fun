@@ -7,6 +7,8 @@ export const EXPOSURE = 2.7;
 const INSIDE_GAIN = 1.8;
 const LOOK = { yaw: Math.PI / 3, down: 35 / 180 * Math.PI };
 const IN_BED = 25 / 60;
+const DEG = Math.PI / 180;
+const FISHING = { yaw: 49 * DEG, pitch: -12 * DEG, tilt: [-35 * DEG, 25 * DEG] };
 const EASE = 0.8;
 
 // The walk's own clock starts from a stand, so that the first step is not at full speed at once.
@@ -167,7 +169,13 @@ export function poseAt({ phase, phaseTime, time }) {
   }
   // A fixed time, because the bear has long come to its stand by these phases.
   const walkTime = phase === 'walk' ? walkClock(phaseTime) : walkClock(LENGTHS.walk) + (phase === 'fishing' ? phaseTime : 100);
-  const head = headAt(walkTime);
+  let head = headAt(walkTime);
+  const fishing = phase === 'fishing';
+  if (fishing) {
+    const settled = smooth(0, 1.6, phaseTime);
+    const air = breath(time) * settled;
+    head = { ...head, y: head.y + 0.006 * air, pitch: mix(head.pitch, FISHING.pitch, settled) + 0.004 * air, roll: head.roll + 0.003 * breath(time * 0.63) * settled };
+  }
   return {
     head,
     paws: [walkPaw(0, walkTime), walkPaw(1, walkTime)],
@@ -175,7 +183,8 @@ export function poseAt({ phase, phaseTime, time }) {
     exposure: exposureAt(head.s),
     breath: 0,
     breathAge: 0,
-    look: { yaw: Infinity, pitch: Infinity },
+    look: { yaw: fishing ? FISHING.yaw : Infinity, pitch: Infinity },
+    tilt: fishing ? FISHING.tilt : undefined,
     furrows: furrowsAt(STRETCH),
     shadowBear: true,
   };

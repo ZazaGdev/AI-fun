@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Mesh, MeshPhysicalNodeMaterial, MeshSt
 import { attribute, float, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float, normalize, positionGeometry, smoothstep, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { ownSpeed, sunWorld } from '../picture/frame.js';
 import { inView } from '../fur/strands.js';
+import { wetAt } from '../place/wet.js';
 import { meshBones, skinOf } from './pose-uniforms.js';
 
 export const bare = uniform(0);
@@ -47,10 +48,11 @@ export function createSkin(geometry, pose) {
   const leather = vec3(0.017, 0.012, 0.01).mul(mx_noise_float(at.div(0.009)).mul(0.35).add(1)).mul(float(1).sub(crack.mul(0.6)));
   const under = vec3(0.01, 0.006, 0.004);
   const hide = mix(under, leather, pad);
-  material.colorNode = mix(hide, mix(vec3(0.17), vec3(0.05), pad), bare);
-  material.specularIntensityNode = mix(float(0), float(0.45), pad);
+  const wet = wetAt(varying(position));
+  material.colorNode = mix(hide.mul(mix(float(1), float(0.45), wet)), mix(vec3(0.17), vec3(0.05), pad), bare);
+  material.specularIntensityNode = mix(mix(float(0), float(0.45), pad), float(0.6), wet);
   material.aoNode = mix(float(0.35), float(1), pad.max(bare));
-  material.roughnessNode = mix(float(0.92), mix(float(0.68), float(0.9), crack), pad);
+  material.roughnessNode = mix(mix(float(0.92), mix(float(0.68), float(0.9), crack), pad), float(0.22), wet);
   const leathery = bumped(bumped(normal, at, 0.0024, 0.00045), at, 0.0011, 0.00016);
   material.normalNode = inView(normalize(mix(normal, leathery, pad.max(bare.mul(0.15)))));
   material.castShadowPositionNode = position.add(normal.mul(mix(float(0.009), float(0.001), pad.max(bare))));

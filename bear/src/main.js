@@ -73,7 +73,7 @@ async function start() {
   scene.add(new InsideHemisphere(0x9dbcec, 0x5a4c38, 3.6));
 
   await say('Loading: the cave and the forest');
-  const place = await createPlace(mark, caving);
+  const place = await createPlace(mark, caving, sky.sunColor);
   scene.add(...place.meshes);
   const paws = await createPaws(say, growing);
   scene.add(...paws.meshes);
@@ -119,7 +119,9 @@ async function start() {
       const held = (value, most) => Math.min(most, Math.max(-most, value));
       camera.fov = FOV;
       camera.position.set(head.x, head.y, head.z);
-      camera.rotation.set(head.pitch + held(look.pitch, pose.look.pitch), head.yaw + held(look.yaw, pose.look.yaw), head.roll);
+      const [down, up] = pose.tilt ?? [-Math.PI / 2, Math.PI / 2];
+      const pitch = Math.min(up, Math.max(down, head.pitch + held(look.pitch, pose.look.pitch)));
+      camera.rotation.set(pitch, head.yaw + held(look.yaw, pose.look.yaw), head.roll);
     } else {
       const { from, to, fov } = typeof view === 'string' ? closeView(view, paws.list[1], sky.sun) : view;
       camera.fov = fov;
@@ -141,7 +143,7 @@ async function start() {
     mist.value = pose.breath;
     mistAge.value = pose.breathAge;
     keys.hint(pose.hint);
-    place.update(camera.position, head.s, own && pose.walkTime !== null ? 1 : 0, state.time);
+    place.update(camera.position, head.s, own && pose.walkTime !== null ? 1 : 0, state.time, pose);
     shafts.update(camera, pictures);
     sun.renew(pictures, !drawn);
     if (!drawn) {

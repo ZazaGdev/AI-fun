@@ -2,10 +2,13 @@ import { BufferAttribute, BufferGeometry, DataArrayTexture, LinearFilter, Linear
 import { attribute, float, int, max, mix, mx_noise_float, normalize, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { ownSpeed } from '../picture/frame.js';
 import { inView } from '../fur/strands.js';
+import { fromThreeSides } from './triplanar.js';
+import { wetAt } from './wet.js';
+import { WATER } from './river-shape.js';
 import { BED, groundHeight, mossAt, riverAt, trailAt } from './ground-height.js';
 import { KINDS } from './layout.js';
 import { noise2, smooth } from './noise.js';
-import { offWay } from './path.js';
+import { END_U, offWay } from './path.js';
 
 export const pawPrints = [uniform(new Vector4()), uniform(new Vector4())];
 
@@ -71,14 +74,17 @@ function heights(data) {
   };
 }
 
-export function coverAt(x, z) {
+const bedUnder = (z, y) => (-z > END_U - 2.6 ? smooth(WATER + 0.12, WATER + 0.03, y) : 0);
+
+export function coverAt(x, z, y = groundHeight(x, z)) {
   const trail = trailAt(x, z);
+  const river = Math.max(riverAt(x, z), bedUnder(z, y));
   return {
-    needles: smooth(-0.2, 0.25, noise2(x * 0.8, z * 0.8, 71) + noise2(x * 2.6, z * 2.6, 72) * 0.45),
+    needles: smooth(-0.2, 0.25, noise2(x * 0.8, z * 0.8, 71) + noise2(x * 2.6, z * 2.6, 72) * 0.45) * (1 - bedUnder(z, y)),
     // None in the cave or before its mouth, because seen this low the scan's stones smear into a pale pattern.
-    stones: Math.max(riverAt(x, z), smooth(0.55, 0.75, noise2(x * 0.9, z * 0.9, 73) + noise2(x * 3.1, z * 3.1, 74) * 0.3) * (1 - trail) * 0.7 * smooth(6.5, 8.5, -z)),
-    moss: mossAt(x, z) * (1 - riverAt(x, z)),
-    trail: trail * (1 - riverAt(x, z)),
+    stones: Math.max(river, smooth(0.55, 0.75, noise2(x * 0.9, z * 0.9, 73) + noise2(x * 3.1, z * 3.1, 74) * 0.3) * (1 - trail) * 0.7 * smooth(6.5, 8.5, -z)),
+    moss: mossAt(x, z) * (1 - river),
+    trail: trail * (1 - river),
   };
 }
 
@@ -127,7 +133,7 @@ function shadeMap(wood, things) {
   return map;
 }
 
-export async function createGround(wood, things) {
+export async function createGround(wood, things, rock) {
   const [colors, normals, arms, ...disps] = await Promise.all([
     stack('diff', SRGBColorSpace), stack('nor', NoColorSpace), stack('arm', NoColorSpace),
     ...SETS.map((set) => pixels(`./textures/${set}_disp.webp`)),
@@ -146,7 +152,8 @@ export async function createGround(wood, things) {
       const [x, z] = [xs[i], zs[j]];
       const n = j * nx + i;
       const close = offWay(x, z) < 6;
-      const c = close ? coverAt(x, z) : { needles: smooth(-0.2, 0.3, noise2(x * 0.4, z * 0.4, 71)), stones: riverAt(x, z), moss: smooth(-0.2, 0.5, noise2(x * 0.5, z * 0.5, 75)), trail: 0 };
+      const height = groundHeight(x, z);
+      const c = close ? coverAt(x, z, height) : { needles: smooth(-0.2, 0.3, noise2(x * 0.4, z * 0.4, 71)), stones: Math.max(riverAt(x, z), bedUnder(z, height)), moss: smooth(-0.2, 0.5, noise2(x * 0.5, z * 0.5, 75)), trail: 0 };
       let relief = 0;
       if (close) {
         const lift = (k) => maps[k](x / METRES[k], -z / METRES[k]) * DEPTH[k];
@@ -155,7 +162,7 @@ export async function createGround(wood, things) {
         relief += (lift(3) - relief) * c.stones;
         relief += (lift(4) - relief) * c.trail;
       }
-      positions.set([x, groundHeight(x, z) + relief - 0.006, z], n * 3);
+      positions.set([x, height + relief - 0.006, z], n * 3);
       cover.set([c.needles, c.moss, c.stones, c.trail], n * 4);
       sky[n] = openness(x, z, shades);
     }
@@ -214,21 +221,23 @@ export async function createGround(wood, things) {
   const contact = contactShade(positionWorld);
   const open = attribute('open', 'float');
   const patches = mx_noise_float(positionWorld.mul(1.7)).mul(0.3).add(mx_noise_float(positionWorld.mul(0.43)).mul(0.25)).add(0.95);
-  const wet = riverShade();
+  const wet = wetAt();
   const grown = surface.color.mul(patches).mul(contact.mul(0.45).add(0.55)).mul(open.mul(0.45).add(0.55)).mul(float(1).sub(wet.mul(0.5)));
   // Torn open to the wet soil, because a shade of green alone is not seen as a furrow.
   const soil = vec3(0.026, 0.015, 0.007).mul(mx_noise_float(positionWorld.mul(140)).mul(0.9).add(1));
-  material.colorNode = mix(grown, soil, furrowAt(positionWorld).mul(0.92));
-  material.roughnessNode = surface.rough.mul(0.5).add(0.5).mul(float(1).sub(wet.mul(0.2)));
+  // Steep ground by the river is rock, because bare earth would not stand over falling water.
+  const stone = fromThreeSides(rock.colors, rock.normals, 1.6, 1.4);
+  const beside = smoothstep(END_U - 2, END_U, positionWorld.z.negate()).mul(smoothstep(19, 13, positionWorld.x.abs())).mul(smoothstep(END_U + 70, END_U + 45, positionWorld.z.negate()));
+  const rocky = smoothstep(0.9, 0.66, normalWorldGeometry.y.add(mx_noise_float(positionWorld.mul(1.7)).mul(0.12))).mul(beside).mul(smoothstep(WATER, WATER + 0.12, positionWorld.y));
+  const mossed = smoothstep(0.05, 0.5, mx_noise_float(positionWorld.mul(1.3)).add(mx_noise_float(positionWorld.mul(7)).mul(0.5)));
+  const stony = mix(stone.color.mul(0.42), vec3(0.03, 0.07, 0.008).mul(speckle), mossed.mul(0.8)).mul(float(1).sub(wet.mul(0.45)));
+  material.colorNode = mix(mix(grown, soil, furrowAt(positionWorld).mul(0.92)), stony, rocky);
+  material.roughnessNode = surface.rough.mul(0.5).add(0.5).mul(float(1).sub(wet.mul(0.45)));
   material.aoNode = surface.ao.mul(contact).mul(open.mul(0.45).add(0.55));
-  material.normalNode = inView(normalize(normalWorldGeometry.add(vec3(surface.bump.x, 0, surface.bump.y.negate()).mul(0.9))));
+  material.normalNode = inView(normalize(mix(normalize(normalWorldGeometry.add(vec3(surface.bump.x, 0, surface.bump.y.negate()).mul(0.9))), stone.normal, rocky)));
   material.mrtNode = ownSpeed(positionWorld, positionWorld);
 
   const mesh = new Mesh(geometry, material);
   Object.assign(mesh, { receiveShadow: true, castShadow: true, frustumCulled: false });
   return mesh;
-}
-
-function riverShade() {
-  return smoothstep(-0.3, -0.55, positionWorld.y).mul(smoothstep(-17.5, -19, positionWorld.z));
 }

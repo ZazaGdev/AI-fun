@@ -1,8 +1,9 @@
 import { noise2, smooth, clamp, mix } from './noise.js';
 import { END_U, offWay, wayHeight, xAt } from './path.js';
+import { APEX_U, BED as SILL, POOL, WATER, lipNear, zoneAt } from './river-shape.js';
 
-export const POOL = -2.3;
-export const LIP_U = END_U + 1.15;
+export { POOL };
+export const LIP_U = APEX_U;
 const X_END = xAt(END_U);
 
 export const riverMiddle = (u) => X_END + (8 * Math.sin((u - END_U) / 17) + 2.2 * Math.sin((u - END_U) / 5.3)) * smooth(END_U + 2, END_U + 14, u);
@@ -59,5 +60,26 @@ export function groundHeight(x, z) {
   const drop = low * (POOL - 0.55 - wayHeight(END_U)) * (1 - smooth(half - 2, half + 3.5, far));
   const humps = low * (noise2(x * 0.55, z * 0.55, 25) * 0.55 + noise2(x * 1.7, z * 1.7, 26) * 0.2) * smooth(half - 3, half, far);
   y += wooded + drop + humps + bankAt(x, z);
-  return y;
+  const zone = Math.abs(x) < 16 ? zoneAt(u) : 0;
+  return zone > 0 ? mix(y, riverBed(x, u, y), zone) : y;
+}
+
+function riverBed(x, u, forest) {
+  const { d } = lipNear(x, u);
+  const stones = noise2(x * 3.1, u * 3.1, 61) * 0.02 + noise2(x * 9, u * 9, 62) * 0.008;
+  const side = Math.abs(x) + noise2(x * 0.7, u * 0.7, 63) * 1.1;
+  const shore = smooth(7.4, 10.2, side);
+  const ends = smooth(APEX_U + 6, APEX_U + 9, u) * smooth(5.6, 7.8, side);
+  const upper = SILL + stones + shore * (0.8 + noise2(x * 0.5, u * 0.5, 64) * 0.3) + ends * 0.9 + smooth(-2.7, -3.6, d) * 0.45;
+  const pool = POOL - 0.65 + shore * 2.9 + ends * 3;
+  const made = mix(upper, pool, smooth(-0.04, 0.2, d));
+  // Never below the forest where that already stands high, so the banks keep their hills.
+  return mix(made, Math.max(made, forest), shore);
+}
+
+export function underWater(x, z, above = 0.02) {
+  const u = -z;
+  if (u < END_U - 2.6) return false;
+  const level = u > APEX_U + 8 || lipNear(x, u).d > 0 ? POOL : WATER;
+  return groundHeight(x, z) < level + above;
 }

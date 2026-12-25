@@ -3,7 +3,7 @@ import { attribute, float, max, mix, normalize, positionGeometry, smoothstep, va
 import { inView, ribbonAt, ribbonGeometry } from '../fur/strands.js';
 import { StrandMaterial } from '../fur/light.js';
 import { ownSpeed, sunWorld } from '../picture/frame.js';
-import { BED, fromBed, groundHeight, riverAt, trailAt } from './ground-height.js';
+import { BED, fromBed, groundHeight, riverAt, trailAt, underWater } from './ground-height.js';
 import { coverAt, furrowAt, pawPrints } from './ground.js';
 import { KINDS } from './layout.js';
 import { hash2, noise2, randomFrom, smooth } from './noise.js';
@@ -86,7 +86,7 @@ export function growMoss(things, feet, seed = 7) {
         const { x, z } = somewhere(lo, hi);
         const c = coverAt(x, z);
         const lone = hash2(Math.floor(x / 0.03), Math.floor(z / 0.03), 57) < 0.035 && noise2(x * 2, z * 2, 58) > 0.1 && c.trail < 0.5;
-        if (riverAt(x, z) > 0.2 || (!lone && random() > c.moss ** 1.3 * (1 - c.stones))) continue;
+        if (riverAt(x, z) > 0.2 || underWater(x, z) || (!lone && random() > c.moss ** 1.3 * (1 - c.stones))) continue;
         const size = [0.012, 0.019, 0.031][Math.floor(random() ** 1.6 * 3)] * (lone ? 1.8 : 0.45 + c.moss * 0.85) * big;
         tuft(x, groundHeight(x, z) - 0.008, z, size, strands, 0.0026 * big * big);
         if (random() < 0.12) needle(x, groundHeight(x, z) + size * 0.8, z);
@@ -96,7 +96,7 @@ export function growMoss(things, feet, seed = 7) {
     moss(13000, NEAR_HALF, HALF_WIDTH, 4, 1.6);
     for (let i = 0; i < 24000; i++) {
       const { x, z } = somewhere(0, 2.4);
-      if (riverAt(x, z) > 0.2) continue;
+      if (riverAt(x, z) > 0.2 || underWater(x, z)) continue;
       // Even litter reads as a printed pattern, so it must drift, and no paw sweeps the edges of the trail.
       const edge = 1 - smooth(0.05, 0.3, Math.abs(offWay(x, z) - 0.48));
       const drift = smooth(-0.1, 0.5, noise2(x * 2.4, z * 2.4, 64) + noise2(x * 7, z * 7, 65) * 0.4);

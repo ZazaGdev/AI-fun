@@ -8,6 +8,7 @@ import { LeafMaterial, pushed } from './foliage.js';
 import { fromBed } from './ground-height.js';
 import { KINDS } from './layout.js';
 import { barkMaps } from './bark.js';
+import { wetAt, wetLine } from './wet.js';
 import { coneGeometry, loadModel, loadTexture, stood } from './models.js';
 import { randomFrom } from './noise.js';
 
@@ -33,8 +34,12 @@ function solid(old, model, bark) {
     const steep = smoothstep(0.85, 0.35, normalWorld.y.abs());
     body = mix(body, flat.color.mul(vec3(1.5, 1.25, 1.05)), steep.mul(0.75));
   }
-  material.colorNode = mix(body, moss, green);
-  material.roughnessNode = float(0.92);
+  const wet = wetAt();
+  // Moss stays bright where the spray feeds it.
+  // Under the water the moss is a dull weed and not the bright cushion of the spray.
+  const drowned = smoothstep(wetLine.sub(0.02), wetLine.sub(0.09), positionWorld.y).mul(wet);
+  material.colorNode = mix(body.mul(float(1).sub(wet.mul(0.62))), moss.mul(wet.mul(0.35).add(1)).mul(float(1).sub(drowned.mul(0.8))), green);
+  material.roughnessNode = mix(float(0.92), mix(float(0.45), float(0.85), green), wet);
   material.mrtNode = ownSpeed(positionWorld, positionWorld);
   return material;
 }

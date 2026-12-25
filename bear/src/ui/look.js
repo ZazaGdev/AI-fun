@@ -1,6 +1,6 @@
 const DEG = Math.PI / 180;
 const SIDE = 60 * DEG;
-const UP = 25 * DEG;
+const UP = 37 * DEG;
 const DOWN = 35 * DEG;
 const LEFT_ALONE = 2500;
 

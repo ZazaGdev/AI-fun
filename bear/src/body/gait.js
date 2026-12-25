@@ -14,6 +14,8 @@ export const LAND_AHEAD = 0.73;
 export const STANCE = 0.62;
 export const SIDES = [-1, 1];
 const PAW_X = 0.205;
+// Wider and further out at the end, so that both hands show beside the muzzle.
+const STAND = { x: 0.32, ahead: 1.03, apart: 0.06 };
 const ARC = 0.13;
 const END_AHEAD = 0.04;
 const LONGEST_ARM = 0.85;
@@ -39,9 +41,11 @@ const STANDS = 0.3;
 export function plant(paw, k) {
   const side = SIDES[paw];
   let s = walked(landing(paw, k)) + LAND_AHEAD + (hash2(k, paw, 32) - 0.5) * 0.06;
-  if (k >= lastStep(paw)) s = LENGTH + LAND_AHEAD + 0.14 - paw * 0.11;
-  const at = placeBeside(s, side * (PAW_X + (hash2(k, paw, 31) - 0.5) * 0.04));
-  const toes = placeBeside(s + 0.09, side * PAW_X);
+  const last = k >= lastStep(paw);
+  if (last) s = LENGTH + STAND.ahead - paw * STAND.apart;
+  const wide = last ? STAND.x : PAW_X;
+  const at = placeBeside(s, side * (wide + (hash2(k, paw, 31) - 0.5) * 0.04));
+  const toes = placeBeside(s + 0.09, side * wide);
   return { x: at.x, z: at.z, y: groundHeight(toes.x, toes.z) - 0.004, yaw: at.yaw - side * (0.04 + hash2(k, paw, 33) * 0.09) };
 }
 

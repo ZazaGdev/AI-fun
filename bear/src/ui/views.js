@@ -2,6 +2,7 @@ import { WRIST } from '../body/gait.js';
 import { groundHeight } from '../place/ground-height.js';
 import { trees } from '../place/layout.js';
 import { placeBeside, pointAt } from '../place/path.js';
+import { POOL, strikeAt } from '../place/river-shape.js';
 
 const unit = (v) => {
   const n = Math.hypot(...v);
@@ -28,7 +29,14 @@ function barkView() {
   return { from: [tree.x + away[0] * face, to[1] + 0.05, tree.z + away[2] * face], to, fov: 66 };
 }
 
+function fallsSide() {
+  const foot = strikeAt(-3.3);
+  const to = [foot.x, POOL + 1.25, -foot.u];
+  return { from: [foot.x + foot.nx * 3, POOL + 1.2, -(foot.u + foot.nu * 3)], to, fov: 62 };
+}
+
 const PLACES = {
+  'falls-side': fallsSide,
   mouth: () => looking(5.8, { up: -7 }),
   'cave-back': () => looking(3, { turn: 168, up: 14 }),
   'cave-outside': () => looking(8.4, { turn: 178, up: 6, above: 0.9 }),

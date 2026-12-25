@@ -1,9 +1,13 @@
 import { createCave } from './cave-rock.js';
+import { createFalls } from './falls.js';
 import { createFar } from './far.js';
 import { createGround } from './ground.js';
+import { underWater } from './ground-height.js';
 import { createLitter } from './litter.js';
 import { headNear } from './foliage.js';
 import { scatter, trees } from './layout.js';
+import { inRiver, riverDressing } from './river-dressing.js';
+import { loadRock } from './rock-face.js';
 import { PIECE, createMoss, growMoss, tuftsOn } from './moss.js';
 import { randomFrom } from './noise.js';
 import { createScatter } from './scatter.js';
@@ -19,15 +23,20 @@ function onTheRock({ positions, normals }) {
   return points;
 }
 
-export async function createPlace(mark, growingCave) {
+export async function createPlace(mark, growingCave, sunColor) {
   const caving = createCave(growingCave).then((made) => (mark('cave'), made));
   const wood = trees();
   const things = scatter(wood);
-  const [ground, standing, strewn, cave] = await Promise.all([
-    createGround(wood, things).then((made) => (mark('ground'), made)),
-    createTrees(wood).then((made) => (mark('trees'), made)),
-    createScatter(things).then((made) => (mark('scatter'), made)),
+  // Sorted out only now, because a thing that was never placed would shift every later one.
+  const lying = [...things.filter((thing) => !inRiver(thing)), ...riverDressing()];
+  const dry = { ...wood, young: wood.young.filter((tree) => !underWater(tree.x, tree.z)) };
+  const rock = loadRock();
+  const [ground, standing, strewn, cave, falls] = await Promise.all([
+    rock.then((maps) => createGround(dry, lying, maps)).then((made) => (mark('ground'), made)),
+    createTrees(dry).then((made) => (mark('trees'), made)),
+    createScatter(lying).then((made) => (mark('scatter'), made)),
     caving,
+    rock.then((maps) => createFalls(maps, sunColor)).then((made) => (mark('falls'), made)),
   ]);
   const moss = createMoss([...growMoss(things, standing.feet), tuftsOn(onTheRock(cave.data), PIECE)]);
   const litter = createLitter();
@@ -35,11 +44,13 @@ export async function createPlace(mark, growingCave) {
   const far = createFar();
   return {
     wood, things,
-    meshes: [ground, ...standing, ...strewn, ...litter, ...moss, ...far, ...cave.meshes],
+    meshes: [ground, ...standing, ...strewn, ...litter, ...moss, ...far, ...cave.meshes, ...falls.meshes],
+    falls,
     moss,
     // Strands finer than a pixel cost as much as near ones and show nothing.
-    update(head, walkedTo, moving, time) {
+    update(head, walkedTo, moving, time, pose) {
       cave.update(time);
+      falls.update(pose.paws, pose.walkTime, time);
       for (const piece of moss) piece.visible = piece.userData.from < walkedTo + 9 && piece.userData.from + PIECE > walkedTo - 4;
       for (const mesh of strewn) {
         const { kind } = mesh.userData;
