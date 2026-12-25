@@ -1,3 +1,4 @@
+import { VIEWS } from '../../src/camera/views.js';
 import { report } from './report.mjs';
 
 const TIMES = [22, 26, 40];
@@ -90,7 +91,9 @@ export async function flicker(page) {
         if (t.clock.stepped > goal + 1e-6) t.restart();
         await t.runTo(goal);
       }, time);
-      found.push({ time, view, ...(await page.evaluate(measure, [view, PICTURES, JUMP])) });
+      // Without its follow the camera stands: a picture that moves would count as flicker.
+      const { from, to, fov } = VIEWS[view];
+      found.push({ time, view, ...(await page.evaluate(measure, [{ from, to, fov }, PICTURES, JUMP])) });
     }
   }
   const worst = found.filter((f) => f.share > SHARE || f.cloud === 0);

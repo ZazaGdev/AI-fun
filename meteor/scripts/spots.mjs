@@ -12,7 +12,18 @@ const hit = Object.fromEntries([['v1', 'terrace'], ['v3', 'roof'], ['v5', 'above
   .flatMap(([short, id]) => HIT_TIMES.map((at) => [`hit-${short}-${String(at).replace('.', '_')}`, view(id, at)])));
 const near = Object.fromEntries([21.5, 22, 24].map((at) => [`hit-close-${String(at).replace('.', '_')}`, { at, from: [95, 9, -40], to: [150, 22, 4], fov: 70 }]));
 
+const FILM_TIMES = [22, 24, 31, 41, 51, 81, 120, 170, 230];
+const film = Object.fromEntries([['v1', 'terrace'], ['v5', 'above']]
+  .flatMap(([short, id]) => FILM_TIMES.map((at) => [`film-${short}-${at}`, view(id, at)])));
+
+const head = { from: [-200, 140, 260], to: [190, 250, 40], fov: 48 };
+const roll = Object.fromEntries([0, 1, 2, 3, 4, 5].map((k) => [`roll-${k + 1}`, { at: 45 + k / 2, ...head }]));
+
 export const SPOTS = {
+  ...film,
+  ...roll,
+  'shade-24': { at: 24, from: [430, 330, 300], to: [270, 0, -20], fov: 55 },
+  'shade-51': { at: 51, from: [430, 330, 300], to: [270, 0, -20], fov: 55 },
   ...fall,
   ...hit,
   ...near,

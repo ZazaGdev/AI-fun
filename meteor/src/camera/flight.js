@@ -1,6 +1,7 @@
 import { Euler, Vector3 } from 'three/webgpu';
-import { ease } from '../event/script.js';
+import { HIT_AT, ease } from '../event/script.js';
 import { clamp } from '../ground/noise.js';
+import { shotAt } from './film.js';
 import { VIEWS } from './views.js';
 
 const KEYS = { KeyW: [0, 0, -1], KeyS: [0, 0, 1], KeyA: [-1, 0, 0], KeyD: [1, 0, 0], KeyE: [0, 1, 0], KeyQ: [0, -1, 0] };
@@ -21,12 +22,19 @@ export function createFlight(camera, element, { groundAt, walls }) {
 
   let spot = null;
   let tilt = 0;
-  // The tilt of the moment becomes the viewer's own, so that taking the camera does not make it jump.
+  let aimed = null;
+  // The way it looks at this moment becomes the viewer's own, so that taking the camera does not make it jump.
   const take = () => {
     spot = null;
-    turn.x += tilt;
-    turnTo.x += tilt;
+    if (aimed) {
+      turn.set(aimed.x, aimed.y, 0);
+      Object.assign(turnTo, aimed);
+    } else {
+      turn.x += tilt;
+      turnTo.x += tilt;
+    }
     tilt = 0;
+    aimed = null;
   };
   const look = (x, y) => {
     take();
@@ -66,6 +74,7 @@ export function createFlight(camera, element, { groundAt, walls }) {
   function view(target) {
     spot = typeof target === 'string' ? VIEWS[target] : target;
     tilt = 0;
+    aimed = null;
     if (!spot) throw new Error(`There is no viewpoint "${target}": use ${Object.keys(VIEWS).join(', ')} or {from, to, fov}.`);
     camera.position.set(...spot.from);
     camera.fov = spot.fov ?? 58;
@@ -97,16 +106,31 @@ export function createFlight(camera, element, { groundAt, walls }) {
     camera.quaternion.setFromEuler(turn);
   }
 
+  const widenTo = (fov) => {
+    if (fov === camera.fov) return;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  };
+
   function follow(time) {
     if (!spot?.follow) return;
-    const much = followAt(time);
-    tilt = (spot.follow.tilt * much * Math.PI) / 180;
-    camera.quaternion.setFromEuler(new Euler(turn.x + tilt, turn.y, 0, 'YXZ'));
-    const fov = (spot.fov ?? 58) + spot.follow.widen * much;
-    if (fov !== camera.fov) {
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
+    const since = time - HIT_AT;
+    if (since <= 0) {
+      const much = followAt(time);
+      aimed = null;
+      tilt = (spot.follow.tilt * much * Math.PI) / 180;
+      camera.position.set(...spot.from);
+      camera.quaternion.setFromEuler(new Euler(turn.x + tilt, turn.y, 0, 'YXZ'));
+      widenTo((spot.fov ?? 58) + spot.follow.widen * much);
+      return;
     }
+    const shot = shotAt(spot, since);
+    const { x, y } = anglesOf(shot);
+    aimed = { x: x + shot.tilt, y };
+    tilt = 0;
+    camera.position.set(...shot.from);
+    camera.quaternion.setFromEuler(new Euler(aimed.x + shot.shake[0], aimed.y + shot.shake[1], 0, 'YXZ'));
+    widenTo(shot.fov);
   }
 
   return { view, update, follow };
