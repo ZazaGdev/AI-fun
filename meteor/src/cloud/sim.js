@@ -220,7 +220,8 @@ export function createSim(renderer, noise) {
     source.matter(p, c, m);
     const thin = float(1).sub(clamp(m.x.add(m.y), 0, 1));
     const fades = since.greaterThan(130).select(float(0.012), float(0.0015));
-    const keep = exp(dt.mul(fades).negate());
+    const low = smoothstep(45, 8, p.y.sub(HIT_POINT[1])).mul(smoothstep(8, 20, since));
+    const keep = exp(dt.mul(fades.add(low.mul(0.03))).negate());
     m.assign(vec4(
       m.x.mul(keep),
       m.y.mul(keep),

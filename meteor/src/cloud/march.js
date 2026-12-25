@@ -92,7 +92,8 @@ export function createMarch({ sim, light, noise, sky, seen }) {
                 const albedo = mix(vec3(...EARTH), vec3(...DUST), here.x.div(here.x.add(here.y).max(1e-3))).toVar();
                 const direct = exp(thick.negate()).mul(phase).add(exp(thick.mul(-0.28)).mul(wide).mul(0.3)).add(exp(thick.mul(-0.09)).mul(0.05));
                 const sunlit = mix(sunLight, vec3(sky.sunLight * 0.7), 0.2).mul(direct).mul(0.27);
-                const skylit = vec3(0.42, 0.52, 0.74).mul(lit.y.mul(lit.y).mul(1.25).add(0.12));
+                // Deep in dust the light has been scattered many times and is warm and dim, never black.
+                const skylit = vec3(0.42, 0.52, 0.74).mul(lit.y.mul(lit.y).mul(1.25).add(0.1)).add(vec3(0.42, 0.3, 0.2));
                 const soaked = glowColor(lit.z.mul(1.6)).mul(lit.z).mul(1.6);
                 const scattered = albedo.mul(sunlit.add(skylit).add(soaked)).mul(solid);
                 const burning = glowColor(here.z).mul(fire).mul(flare);
