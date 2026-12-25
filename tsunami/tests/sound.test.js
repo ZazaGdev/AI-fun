@@ -51,6 +51,14 @@ describe('what the event sounds like', () => {
     expect(loud(heard(200))).toBeLessThan(at[3] * 0.25);
   });
 
+  it('ends quietly, also where the water still runs as fast as in the flood', () => {
+    const field = createField(madeUp(60));
+    field.read();
+    const at = (time) => loud(createLevels().update({ field, time, eye: VIEWS.street.from, right: facing(VIEWS.street) }), ['flood', 'trickle']);
+    expect(at(95)).toBeGreaterThan(0.1);
+    expect(at(200)).toBeLessThan(at(95) * 0.35);
+  });
+
   it('is nearly still before the wave', () => expect(loud(heard(23), LAYERS)).toBeLessThan(loud(heard(5), LAYERS) * 0.4));
 
   it('has no gulls once the sea has left, and never again', () => {

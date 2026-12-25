@@ -760,3 +760,22 @@ State of the second round:
 - What stays a compromise: the simulation knows one height for each place, so the thrown-back wave cannot curl over. It is a foaming
   slope and not a breaker. The tumbling is a rule for how momentum spreads and not a simulation of the eddies in it. Between the
   patches of foam that slope is bare brown water in places, seen best at 55 to 63 s.
+
+### Sound (#5473, built)
+
+The first plan left sound out. The owner asked for it on 2026-12-25, on by itself as soon as the browser allows it, without music.
+
+- `src/sound/field.js` reads ten times a second how much the water breaks and runs in cells of 20 m. `levels.js` makes the loudness, tone and
+  side of nine loops from that and from the place of the camera, and picks single sounds for what breaks. `mixer.js` plays them, on the page or
+  into a file. `sound.js` holds loading, the first press, pause and the hidden tab.
+- By the time of the event and not by the water: calm sea, gulls, rumble, and how the drain fades. The simulated town still drains fast at 200 s.
+- Files are fetched after the first picture, 1.56 MB. No AudioContext is made before the browser allows it, because Chrome warns about each.
+- Loudness over 5 s, in dBFS, rendered from one recorded run of the whole event. Highest peak -2.0 dBFS:
+
+  | | calm, 0 s | hit, 45 to 50 s | flood, 90 s | end, 195 s | whole, LUFS |
+  |---|---|---|---|---|---|
+  | beach | -27.7 | -13.3 | -21.7 | -34.0 | -20.8 |
+  | street | -31.6 | -12.9 | -22.0 | -38.6 | -19.1 |
+  | above | -34.9 | -17.5 | -25.7 | -44.4 | -23.1 |
+
+- no check: whether it sounds like a tsunami is judged by ear.

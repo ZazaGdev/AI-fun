@@ -10,6 +10,8 @@ const STORY = {
   surf: [[0, 1], [12, 1], [19, 0.4], [27, 0.05], [31, 0], [112, 0], [165, 0.55]],
   gulls: [[0, 1], [12, 1], [17, 0.45], [23, 0]],
   sand: [[11.5, 0], [16, 1], [21, 0.8], [29, 0]],
+  // The town still drains fast in the simulation at 200 s, and without this the event would have no quiet end.
+  drain: [[95, 1], [130, 0.68], [165, 0.36], [200, 0.2]],
   rumble: [[18, 0], [26, 0.12], [36, 0.35], [44.5, 0.7], [46.5, 1], [62, 0.85], [90, 0.4], [125, 0.14], [165, 0]],
 };
 const SHORE = 4;
@@ -102,8 +104,9 @@ export function createLevels() {
       // Behind the roar nobody hears a street run, and both together would only be more hiss.
       const covered = 1 - 0.6 * roar;
       const wet = bright(0.35 + 0.65 * Math.sqrt(thin.clear));
-      set('flood', share(thin.all, HEARD.flood) * sway('flood', time) * covered, wet, thin.side);
-      set('trickle', share(thin.high, HEARD.trickle) * covered * covered * smooth(60, 120, time), wet, thin.side);
+      const drain = along(STORY.drain, time);
+      set('flood', share(thin.all, HEARD.flood) * sway('flood', time) * covered * drain, wet, thin.side);
+      set('trickle', share(thin.high, HEARD.trickle) * covered * covered * smooth(60, 120, time) * drain, wet, thin.side);
       const away = Math.hypot(TOWN[0] - eye[0], eye[1], TOWN[1] - eye[2]);
       set('rumble', along(STORY.rumble, time) / (1 + away / 420), 220, 0);
       return out;

@@ -30,6 +30,10 @@ takes 10 to 18 seconds, then the event starts by itself.
 | R | start again |
 | 1 to 5 | beach, street, above the town, behind the sea wall, rooftop; before the flood covers it, the camera rises by itself, unless you have moved it |
 | H | hide or show the bar |
+| M | sound on or off, like the button in the bar |
+
+The sound follows the water and the camera: loud and bright beside the wave, soft and dull high above the town. A browser may refuse
+sound until the page is clicked once. The button is yellow then and says so.
 
 ## Checks
 
@@ -42,7 +46,12 @@ takes 10 to 18 seconds, then the event starts by itself.
 
 The checks want an NVIDIA card and port 5200, or another one named in `TSUNAMI_PORT`. Measure speed only while nothing else uses the card.
 
+To hear a change of the sound without playing the event again, record its water once and render from that. The second needs no graphics card:
+
+    node scripts/sound/record.mjs --trace <file>
+    node scripts/sound/record.mjs --render <file> beach <out.wav>
+
 ## Sources
 
-Textures, sky and libraries with their licences are listed in [docs/CREDITS.md](docs/CREDITS.md). How it was planned and
+Textures, sky, sounds and libraries with their licences are listed in [docs/CREDITS.md](docs/CREDITS.md). How it was planned and
 what still gives the picture away is in [docs/plan.md](docs/plan.md).

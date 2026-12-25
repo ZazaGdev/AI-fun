@@ -21,6 +21,26 @@ Every surface is a 1k set of three files: `_diff` (colour), `_nor` (relief), `_a
 | `damaged_plaster` | missing plaster | Amal Kumar | https://polyhaven.com/a/damaged_plaster |
 | `kloofendal_48d_partly_cloudy_puresky_2k.hdr` | sky, light | Greg Zaal, Jarod Guest | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
 
+The sounds in `src/sound/files/` are cut from 12 recordings on [Freesound](https://freesound.org), all CC0 1.0 (public domain,
+http://creativecommons.org/publicdomain/zero/1.0/). The licence was read on the page of each sound on 2026-12-25.
+
+| File | Title | Author | Source |
+|---|---|---|---|
+| `surf` | Soft ocean waves sounds | kapilkant | https://freesound.org/people/kapilkant/sounds/549334/ |
+| `gulls` | Waves and seagulls | JosephSardin | https://freesound.org/people/JosephSardin/sounds/500355/ |
+| `sand`, `trickle` | River with small rapids | Bini_trns | https://freesound.org/people/Bini_trns/sounds/394097/ |
+| `roar` | NIAGARA WATERS ROARING.mp3 | KevinT1001 | https://freesound.org/people/KevinT1001/sounds/379905/ |
+| `breakers`, `slam-big`, `slam-small` | Waves crashing on rocks spray CU storm at sea Irving Nature Park 190929.flac | TRP | https://freesound.org/people/TRP/sounds/574542/ |
+| `flood` | SFX_Outdoor_FloodedWaterFlow_UnderBridge | RIFORKA | https://freesound.org/people/RIFORKA/sounds/801042/ |
+| `rumble` | Earthquake | TheSpiderWriter | https://freesound.org/people/TheSpiderWriter/sounds/353262/ |
+| `rumble` | earth rumble.wav | Reitanna | https://freesound.org/people/Reitanna/sounds/217657/ |
+| `wood-long`, `wood-short` | S37-15 Wooden building collapses quickly.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/675900/ |
+| `planks` | R29-04-Crashing Collapse of Wood Building.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/487142/ |
+| `house` | Building Collapse | craigsmith | https://freesound.org/people/craigsmith/sounds/845932/ |
+| `creak` | Wooden Ship Break | Kodack | https://freesound.org/people/Kodack/sounds/257752/ |
+
+The low tone in `rumble` and the thump in the two slams are made by `scripts/sound/loops.py`.
+
 Libraries, installed by `npm install` and not kept in this repo:
 
 | Library | Used for | Licence | Source |
