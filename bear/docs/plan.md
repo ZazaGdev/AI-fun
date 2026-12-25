@@ -184,6 +184,20 @@ Headless only (`channel: 'chrome'`, the flags of `../meteor/scripts/chrome.mjs`,
 
 Started 2026-12-25, 19:13. Hours, tokens, cost and lines are counted from the session's own log at the end.
 
+### Lead's notes for what comes next
+
+Checked by the lead: chunks 1, 2, 3a and its one fix round. Paws and forest are approved, their look stays. Builders fill up after one narrow part, so each part below gets a fresh one. The owner said: CC0 photos and sounds yes,
+computer first, no blood, no Blender.
+
+- **3b, the cave and waking.** As "Cave" above, in s 0 to 5.5 of the way. Opening picture: lying on the side (view rolled about 70 degrees, eye 0.25 m up), one big paw on the moss 0.35 m before the eyes with the light of the mouth on its
+  hair, the bright forest with its shafts in the mouth beyond, out of focus, then the focus moves there. Lids: two soft dark curves, two slow blinks, then open. Stretch: both paws reach far ahead, toes spread, claws drag through
+  the moss, the head dips, the yawn closes the eyes for a moment, breath in the cold air. Then `walk` begins, all driven by `state` and `events` of `src/day/`. `insideLight(position, normal)` must reach fur, moss and rock alike. The sun reaches in to the bed.
+  Rock sets that suit: rock_face_03, rock_face_04, dark_rock_02, mossy_rock (Poly Haven), scans rock_face_01 and 02 round the mouth, roots of root_cluster_01.
+- **4a, river and falls**, without fish. Horseshoe lip and travel time as flow coordinate, as "Falls" above. Replaces the placeholder water, the pale gravel banks and the straight edge. First judged from the eye at the ledge, looking 12 degrees down.
+- **4b, salmon and the first catch.** A salmon made by code (lofted body, scales, fins with rays, bends as it swims), afternoon light, lunge, both paws, splash, drops on the eye, wet fur. Then the first look of the owner: a local address and four stills.
+- **5 and 6** as below in the plan. Speed is near its limit already: 8.4 to 10.5 ms at `way-2`, 25 million triangles over all passes. Save in the wood (shadow passes, distant strands) before adding more.
+- Still open in the wood, for chunk 6: soft scans of the big fallen trunk and stumps, the even green coat of moss on trunk feet, pale thin trunks far off, dew.
+
 ### Chunk 1 (built)
 
 **Built.** The page on port 5250 (`npm run dev` in `bear/`): two paws from a distance-function solid, each on one drawn forearm (`src/body/`), 150,000 strands a paw with their own lighting model, clumps, sway
