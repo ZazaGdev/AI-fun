@@ -41,11 +41,11 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
   const sunLight = vec3(sky.sunColor.r, sky.sunColor.g, sky.sunColor.b).mul(sky.sunLight);
   const mean = vec4(...BILLOW_MEAN);
   const corner = vec2(GRID.x0, GRID.z0);
-  const skirt = createSkirt({ billows, sunLight, shade });
 
   const uvOf = (xz) => xz.sub(corner).div(SPAN);
   const mapAt = (xz) => texture(street.map, uvOf(xz), 0);
   const landAt = (xz) => texture(street.land, uvOf(xz), 0);
+  const skirt = createSkirt({ billows, sunLight, shade, landAt });
   const lobe = (g, mu) => float(1 - g * g).div(pow(float(1 + g * g).sub(mu.mul(2 * g)), 1.5));
   // The dust stands as a wall where there is any depth of it, or its front would be a low tongue.
   const topOf = (h) => smoothstep(0.25, 2, h).mul(h.add(2.2)).mul(1.15);
@@ -106,18 +106,28 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
         const mu = dot(ray, sun).toVar();
         // Little is thrown back, because dust lit from behind the eye would otherwise turn to cream.
         const phase = lobe(0.6, mu).mul(0.34).add(lobe(-0.2, mu).mul(0.36)).toVar();
+        // Laid in where the march passes it, so that dust in front of it covers it and dust behind it is covered.
+        const under = skirt.sheet({ seen, depth, ray, jitter, phase, mu });
+        const laid = float(0).toVar();
+        const underlay = () => {
+          If(laid.equal(0).and(under.color.a.greaterThan(0.002)), () => {
+            laid.assign(1);
+            sum.addAssign(under.color.rgb.mul(clear));
+            deep.addAssign(under.at.mul(under.color.a).mul(clear));
+            If(firstAt.equal(0).and(under.color.a.greaterThan(0.03)), () => { firstAt.assign(under.at); });
+            clear.mulAssign(under.color.a.oneMinus());
+          });
+        };
         Loop(STEPS, () => {
           If(t.greaterThanEqual(to).or(clear.lessThan(0.025)), () => { Break(); });
+          If(t.greaterThanEqual(under.at), underlay);
           const p = seen.eye.add(ray.mul(t)).toVar();
           // Longer where little can still be seen, because the reads of the haze and the layers must be paid for.
           const ds = stepAt(t).mul(clear.oneMinus().add(1)).toVar();
-          const kicked = skirt.at(p).toVar();
-          // Finer there, because the skirt is lower than a long step.
-          If(kicked, () => { ds.assign(min(ds, 2.6)); });
           const block = ivec2(floor(p.xz.sub(corner).div(BLOCK))).toVar();
           const tops = textureLoad(street.coarse, clamp(block, ivec2(0), ivec2(BLOCKS - 1))).toVar();
           const empty = tops.x.lessThan(0.08).and(tops.w.lessThan(0.04)).or(p.y.greaterThan(tops.y.add(tops.x.mul(1.1)).add(14))).toVar();
-          If(empty.and(close.lessThanEqual(0)).and(kicked.not()), () => {
+          If(empty.and(close.lessThanEqual(0)), () => {
             leaping.assign(1);
             t.addAssign(max(ds, LEAP));
           }).Else(() => {
@@ -130,18 +140,6 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
               const stretch = min(ds, to.sub(t)).toVar();
               const land = landAt(p.xz).toVar();
               const y = p.y.sub(land.r).toVar();
-              If(kicked, () => {
-                const { sigma, light } = skirt.puff(p, land, phase);
-                // Thin near the eye, because in a street it is low enough to look along the whole skirt.
-                const through = exp(sigma.mul(smoothstep(2, 45, t)).mul(stretch).negate()).toVar();
-                const share = clear.mul(through.oneMinus()).toVar();
-                sum.addAssign(light.mul(share));
-                deep.addAssign(t.mul(share));
-                If(firstAt.equal(0).and(through.lessThan(0.97)), () => { firstAt.assign(t); });
-                clear.mulAssign(through);
-              });
-              // Skipped in empty blocks, because the reads of the flow are the dear part.
-              If(empty.not().or(close.greaterThan(0)), () => {
               const followed = texture(street.carried, uvOf(p.xz), 0).mul(FOLLOWS).toVar();
               // Only one read for torn edges, bands and curtains, because the march has little time to spare.
               const layers = carriedAt(p.xz, y.mul(0.6).sub(since.mul(0.5)), followed, 0.7, 53).toVar();
@@ -251,12 +249,12 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                   clear.mulAssign(through);
                 });
               });
-              });
               t.addAssign(ds);
               close.subAssign(1);
             });
           });
         });
+        underlay();
         const covers = clear.oneMinus().toVar();
         const hazed = float(1).sub(exp(firstAt.div(9000).negate())).mul(0.85);
         out.assign(vec4(mix(sum, sky.haze.mul(covers), hazed), covers));

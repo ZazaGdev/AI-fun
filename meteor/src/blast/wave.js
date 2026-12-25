@@ -33,7 +33,7 @@ export const SKIRT_UNTIL = arrivalAt(SKIRT.reach) + SKIRT.lasts;
 
 export const skirtStrength = (r) => Math.min(1, Math.sqrt(pressureAt(r) / 40)) * smooth(SKIRT.inner, SKIRT.inner + 14, r) * (1 - smooth(SKIRT.weak, SKIRT.reach, r));
 
-// The distances in which dust still stands, so that the march walks finely nowhere else.
+// The distances in which dust still stands, so that no other picture point pays for reading it.
 export function skirtRing(since) {
   if (since <= 0 || since >= SKIRT_UNTIL) return [0, 0];
   return [Math.max(SKIRT.inner, frontAt(since - SKIRT.lasts)), Math.min(SKIRT.reach, frontAt(since))];

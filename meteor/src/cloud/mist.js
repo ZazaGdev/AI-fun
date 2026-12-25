@@ -46,10 +46,14 @@ export function createMist({ billows, sky, seen }) {
           const skin = vec3(n.x, n.z, n.y);
           // Only the smooth channel, because the others are cells and would draw the mist as cauliflower.
           const broad = texture3D(billows, skin.mul(1.15).add(vec3(...shell.offset)), 0).w.toVar();
-          const warped = skin.mul(3.1).add(vec3(...shell.offset.map((v) => v * 1.7 + 0.21))).add(broad.mul(0.7));
+          // Close to the eye the warped noise shows as curled ghosts, so it gives way there to soft, larger forms.
+          // Far past the nearest skin, because where a ray only grazes it, some 200 m off, the ghosts show strongest.
+          const close = smoothstep(230, 110, nearest.add(half.mul(side)).abs()).toVar();
+          const large = texture3D(billows, skin.mul(0.9).add(vec3(...shell.offset)), 0).w.toVar();
+          const warped = skin.mul(3.1).add(vec3(...shell.offset.map((v) => v * 1.7 + 0.21))).add(broad.mul(close.oneMinus().mul(0.7)));
           const fine = texture3D(billows, warped, 0).w.toVar();
-          const torn = broad.mul(0.6).add(fine.mul(0.4)).toVar();
-          const lumpy = broad.sub(0.5).mul(50).add(fine.sub(0.5).mul(22)).toVar();
+          const torn = mix(broad.mul(0.6).add(fine.mul(0.4)), large, close).toVar();
+          const lumpy = mix(broad.sub(0.5).mul(50).add(fine.sub(0.5).mul(22)), large.sub(0.5).mul(24), close).toVar();
           const wide = deep.mul(shell.wide).toVar();
           const outer = middle.add(lumpy).add(wide).toVar();
           const under = middle.add(lumpy).sub(wide).max(0).toVar();
@@ -58,12 +62,13 @@ export function createMist({ billows, sky, seen }) {
           const from = max(side < 0 ? nearest.sub(ho) : nearest.add(hi), 0.5).toVar();
           const to = min(side < 0 ? nearest.sub(hi) : nearest.add(ho), wall).toVar();
           // Never longer than this along the rim, or the shell lights up there as a soap bubble does.
-          const long = to.sub(from).max(0).min(deep.mul(0.8)).toVar();
+          const long = to.sub(from).max(0).min(deep.mul(close.mul(-0.35).add(0.8))).toVar();
           // Because the moist air lies low over town and sea, so that the dome must be open on top.
           const low = mix(float(1.5), float(0.35), smoothstep(0.05, 0.8, n.y)).mul(smoothstep(1, 0.6, n.y.add(broad.sub(0.5).mul(0.8))));
-          const tau = long.mul(smoothstep(0.46, 0.7, torn)).mul(low).mul(smoothstep(2, 50, from.add(to).mul(0.5))).mul(amount).mul(THICK).toVar();
+          const patches = smoothstep(mix(float(0.46), float(0.4), close), mix(float(0.7), float(0.82), close), torn);
+          const tau = long.mul(patches).mul(low).mul(smoothstep(2, 50, from.add(to).mul(0.5))).mul(close.mul(-0.55).add(1)).mul(amount).mul(THICK).toVar();
           const share = exp(tau.negate()).oneMinus().toVar();
-          const bright = lit.mul(fine.sub(0.5).mul(0.7).add(1)).add(fire.div(max(length(p).div(150), 0.6)));
+          const bright = lit.mul(fine.sub(0.5).mul(close.oneMinus().mul(0.7)).add(1)).add(fire.div(max(length(p).div(150), 0.6)));
           out.assign(vec4(out.rgb.add(bright.mul(share).mul(out.a.oneMinus())), out.a.add(share.mul(out.a.oneMinus()))));
         };
 
