@@ -2,7 +2,8 @@ import { BufferAttribute, BufferGeometry, Mesh } from 'three/webgpu';
 import { attribute, cameraViewMatrix, exp, float, mix, normalGeometry, normalize, positionGeometry, positionView, positionWorld, screenUV, smoothstep, varying, vec2, vec3, viewportSharedTexture } from 'three/tsl';
 import { inView } from '../fur/strands.js';
 import { ownSpeed } from '../picture/frame.js';
-import { A_FROM, A_TO, flowLine, fluxAt, lipAt } from './river-shape.js';
+import { PAW_STONES } from './river-stones.js';
+import { A_FROM, A_TO, NOTCHES, flowLine, fluxAt, lipAt } from './river-shape.js';
 import { WaterMaterial, mirrored, viewZAt, wading, waterTime } from './water-kit.js';
 
 function columns() {
@@ -55,7 +56,20 @@ export function sheetGeometry() {
 const sq = (v) => v.mul(v);
 const bump = (v) => exp(sq(v).negate());
 
-function paws(p) {
+// Less than 1 is on a stone, a little wobbled so that the collar of water round it is no ellipse.
+function onStones(p) {
+  return PAW_STONES.reduce((nearest, stone) => {
+    const dx = p.x.sub(stone.x);
+    const dz = p.y.sub(stone.z);
+    const [c, s] = [Math.cos(stone.turn), Math.sin(stone.turn)];
+    const off = vec2(dx.mul(c).sub(dz.mul(s)).div(stone.wide), dx.mul(s).add(dz.mul(c)).div(stone.long));
+    return nearest.min(off.length().add(dx.mul(31).add(dz.mul(17)).sin().mul(0.06)).add(dz.mul(43).sub(dx.mul(23)).sin().mul(0.04)));
+  }, float(9));
+}
+
+const notchesAt = (a) => NOTCHES.reduce((most, [at]) => most.max(bump(a.sub(at).div(0.22))), float(0));
+
+function paws(p, noise) {
   let height = float(0);
   let white = float(0);
   for (const paw of wading) {
@@ -69,9 +83,10 @@ function paws(p) {
     const far = vec2(dx, du.sub(0.05)).length();
     const age = paw.w;
     // Out of round, because a perfect circle reads as drawn.
-    const ring = bump(far.add(dx.mul(37).add(du.mul(23)).sin().mul(0.014)).sub(age.mul(0.7).add(0.09)).div(0.05)).mul(exp(age.div(-0.42))).mul(far.sub(age.mul(0.7)).mul(95).cos());
-    height = height.add(heap.mul(0.03).add(wake.mul(0.011)).sub(hollow.mul(0.008)).add(ring.mul(0.02)).mul(paw.z));
-    white = white.add(heap.mul(0.75).add(wake.mul(0.5)).add(hollow.mul(0.3)).add(ring.max(0).mul(0.3)).mul(paw.z));
+    const broken = smoothstep(0.38, 0.68, noise(p.mul(2.7).add(paw.x)).level(1).g);
+    const ring = bump(far.add(dx.mul(37).add(du.mul(23)).sin().mul(0.022)).sub(age.mul(0.7).add(0.09)).div(0.05)).mul(exp(age.div(-0.34))).mul(far.sub(age.mul(0.7)).mul(95).cos()).mul(broken);
+    height = height.add(heap.mul(0.022).add(wake.mul(0.009)).sub(hollow.mul(0.006)).add(ring.mul(0.008)).mul(paw.z));
+    white = white.add(heap.mul(0.6).add(wake.mul(0.45)).add(hollow.mul(0.2)).mul(paw.z));
   }
   return { height, white };
 }
@@ -92,7 +107,10 @@ export function createSheet(geometry, noise) {
   const flat = float(1).sub(smoothstep(0, 0.08, flow.w));
   // Heaped unevenly on the edge, so that its outline is no ruled line.
   const humps = noise(vec2(flow.x.div(1.7), vFlow.div(4))).level(1).g.sub(0.5).mul(0.075).mul(smoothstep(-0.34, -0.04, more.z));
-  const lifted = ripples(vec2(flow.x, more.z), vFlow).add(paws(positionGeometry.xz).height).add(humps).mul(flat);
+  // Swollen before it goes over, because a flat edge reads as a ruled band; most where a notch draws the water off.
+  const bulge = bump(more.z.add(0.11).div(0.085)).mul(notchesAt(flow.x).mul(0.026).add(0.006));
+  const offStone = smoothstep(0.85, 1.3, onStones(positionGeometry.xz));
+  const lifted = ripples(vec2(flow.x, more.z), vFlow).add(paws(positionGeometry.xz, noise).height).add(humps).mul(offStone.mul(0.75).add(0.25)).add(bulge).mul(flat);
   const swing = noise(vec2(flow.x.div(1.9), vFlow.div(0.9))).level(2).g.sub(0.5).mul(0.3)
     .add(noise(vec2(flow.x.div(0.55), vFlow.div(0.33))).level(1).r.sub(0.5).mul(0.11)).mul(smoothstep(0.02, 0.6, flow.w));
   const position = positionGeometry.add(vec3(0, lifted, 0)).add(normalGeometry.mul(swing));
@@ -108,18 +126,26 @@ export function createSheet(geometry, noise) {
   const aerated = smoothstep(0.03, 0.42, fall);
   const falling = smoothstep(0.004, 0.11, fall);
 
+  const notch = notchesAt(a);
   const thick = q.add(wide.sub(0.5).mul(1.1)).add(warp.mul(0.5));
   const low = mix(float(0.2), float(0.62), fall.pow(1.1));
   const cover = smoothstep(low.sub(0.09), low.add(0.11), strands.mul(0.55).add(thick.mul(0.42)));
   const foamy = smoothstep(mix(float(0.7), float(0.42), aerated), mix(float(0.92), float(0.68), aerated), strands.add(q.sub(0.75).mul(0.22)))
-    .mul(smoothstep(0.012, 0.09, fall.add(mid.sub(0.5).mul(0.08))));
+    .mul(smoothstep(0.012, 0.09, fall.add(mid.sub(0.5).mul(0.08))))
+    .mul(float(1).sub(notch.mul(smoothstep(0.3, 0.06, fall))));
 
-  const near = paws(world.xz);
+  const near = paws(world.xz, noise);
   const here = smoothstep(0, -0.45, n);
   const rim = smoothstep(-0.3, -0.02, n).mul(smoothstep(0.66, 0.9, noise(vec2(a.div(0.53).add(warp), s.div(0.7))).g.add(mid.sub(0.5).mul(0.4)))).mul(0.45);
   const parted = smoothstep(0.75, 0.25, q).mul(smoothstep(-0.55, -0.1, n)).mul(smoothstep(0.35, 0.85, mid.mul(0.6).add(fine.mul(0.4)))).mul(0.45).mul(smoothstep(0.05, 0.25, q));
-  const bubbles = near.white.mul(smoothstep(0.3, 0.75, noise(world.xz.mul(vec2(7.5, 4.5)).add(vec2(0, waterTime.mul(2.1)))).a.add(noise(world.xz.mul(2.9).add(vec2(waterTime.mul(0.3), waterTime.mul(0.9)))).g.sub(0.5))));
-  const upperWhite = bubbles.mul(1.1).add(rim).add(parted).clamp(0, 1).mul(float(1).sub(falling));
+  const drifting = noise(world.xz.mul(2.9).add(vec2(waterTime.mul(0.3), waterTime.mul(0.9)))).g;
+  const soft = noise(world.xz.mul(vec2(3.6, 2.4)).add(vec2(0, waterTime.mul(1.3)))).r;
+  const stone = onStones(world.xz);
+  // Only a thin torn collar, because more foam round the stones reads as confetti.
+  const collar = bump(stone.sub(1.1).div(0.09)).mul(smoothstep(0.55, 0.95, soft.add(drifting.sub(0.5).mul(0.7))))
+    .mul(noise(world.xz.mul(11).add(vec2(0, waterTime.mul(2.6)))).a);
+  const bubbles = near.white.mul(smoothstep(0.3, 0.9, soft.add(drifting.sub(0.5)))).mul(smoothstep(0.8, 1.15, stone)).mul(0.6).add(collar.mul(0.55));
+  const upperWhite = bubbles.add(rim.add(parted).mul(float(1).sub(notch))).clamp(0, 1).mul(float(1).sub(falling));
 
   const white = foamy.mul(falling).add(upperWhite).clamp(0, 1);
   const front = smoothstep(0.57, 0.72, strands.add(fine.sub(0.5).mul(0.5))).mul(smoothstep(0.05, 0.25, fall)).mul(q.mul(0.85));
@@ -129,7 +155,7 @@ export function createSheet(geometry, noise) {
   const alpha = mix(sheer.mul(mix(float(1), smoothstep(0.04, 0.3, q), falling)), front, layer).mul(foot).mul(ends);
 
   const E = 0.012;
-  const height = (p, at, from) => ripples(at, from).add(paws(p).height);
+  const height = (p, at, from) => ripples(at, from).mul(float(1).sub(notch.mul(0.7))).add(paws(p, noise).height);
   const h0 = height(world.xz, vec2(a, n), s);
   const hx = height(world.xz.add(vec2(E, 0)), vec2(a.add(E), n), s);
   const hz = height(world.xz.add(vec2(0, E)), vec2(a, n), s.add(E / 0.7));
@@ -146,12 +172,13 @@ export function createSheet(geometry, noise) {
   const through = positionView.z.sub(viewZAt(screenUV.add(bend)));
   const uv = through.greaterThan(0).select(screenUV.add(bend), screenUV);
   const depth = positionView.z.sub(viewZAt(uv)).max(0).min(3);
-  const passed = exp(vec3(-1.5, -0.72, -1.35).mul(depth));
-  const seen = viewportSharedTexture(uv).rgb.mul(passed).add(vec3(0.012, 0.024, 0.01).mul(float(1).sub(passed.g)));
+  // Taken no deeper than a little over a metre, because through the air past the lip it turned a vivid green.
+  const passed = exp(vec3(-0.95, -0.62, -0.82).mul(depth.min(1.1)));
+  const seen = viewportSharedTexture(uv).rgb.mul(passed).add(vec3(0.014, 0.022, 0.015).mul(float(1).sub(passed.g)));
   const mirror = mirrored(normal, noise);
   const clear = mix(seen, mirror.color, mirror.fresnel);
   const glass = vec3(0.022, 0.04, 0.028).mul(mid.mul(1.2).add(0.4)).add(mirror.color.mul(mirror.fresnel.mul(0.8).add(thread.mul(0.06))));
-  const body = mix(clear, glass, smoothstep(0.02, 0.2, fall));
+  const body = mix(clear, glass, smoothstep(0.02, 0.2, fall).max(smoothstep(-0.16, 0.0, n).mul(0.85)));
 
   const material = new WaterMaterial({
     albedo: vec3(0.62, 0.68, 0.7).mul(white).mul(mix(float(0.55), float(1.15), fine)),

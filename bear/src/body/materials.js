@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Mesh, MeshPhysicalNodeMaterial, MeshSt
 import { attribute, float, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float, normalize, positionGeometry, smoothstep, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { ownSpeed, sunWorld } from '../picture/frame.js';
 import { inView } from '../fur/strands.js';
-import { wetAt } from '../place/wet.js';
+import { riverZone, wetAt } from '../place/wet.js';
 import { meshBones, skinOf } from './pose-uniforms.js';
 
 export const bare = uniform(0);
@@ -77,6 +77,8 @@ export function createHorn(geometry, pose) {
   const worn = mix(horn, vec3(0.42, 0.35, 0.24), scratch.mul(0.45).add(smoothstep(0.93, 1, along).mul(0.4)));
   const color = mix(worn.mul(groove.mul(0.4).add(1)), vec3(0.03, 0.02, 0.012), dirt.mul(0.75));
   material.colorNode = mix(color, vec3(0.11), bare);
+  // Horn lets light through, so that claws seen against the bright water are not black spikes.
+  material.emissiveNode = horn.mul(along).mul(riverZone(varying(position))).mul(0.16);
   material.roughnessNode = float(0.34).add(dirt.mul(0.35)).add(scratch.mul(0.15)).add(groove.abs().mul(0.12));
   const lined = bumped(normal, vec3(ring.x.mul(0.001), ring.y.mul(0.001), ring.z.mul(0.0012)), 0.0012, 0.00014);
   material.normalNode = inView(normalize(mix(normal, lined, vec2(0.6).x)));

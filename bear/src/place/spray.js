@@ -5,7 +5,7 @@ import { randomFrom } from './noise.js';
 import { A_FROM, A_TO, GRAVITY, LIP_DROP, POOL, WATER, fluxAt, lipAt, strikeAt, throwAt } from './river-shape.js';
 import { viewZAt, wading, waterTime } from './water-kit.js';
 
-export const COUNTS = { curtain: 17000, splash: 21000, paws: 500, mist: 260 };
+export const COUNTS = { curtain: 17000, splash: 24000, paws: 500, mist: 640 };
 
 const TOP = WATER - LIP_DROP;
 const WHOLE = Math.sqrt((2 * (TOP - POOL)) / GRAVITY);
@@ -57,7 +57,9 @@ export function sprayData(seed = 71) {
     const a = where();
     const foot = strikeAt(a);
     const out = 0.1 + random() * 0.45;
-    add(3, [foot.x + around() * 0.3, POOL + 0.1 + random() * 0.35, -(foot.u + around() * 0.3)], [foot.nx * out * 0.5 + 0.04, 0.08 + random() ** 2 * 0.34, -foot.nu * out * 0.5 - 0.12], 3.5 + random() * 4, random(), 0.35 + random() * 0.55, 0.5 + random() * 0.5);
+    // Mostly small and low, because otherwise the foam meets the curtain in one hard edge.
+    const low = i % 3 > 0;
+    add(3, [foot.x + around() * 0.3, POOL + (low ? random() * 0.14 : 0.1 + random() * 0.35), -(foot.u + around() * 0.3)], [foot.nx * out * 0.5 + 0.04, 0.05 + random() ** 2 * (low ? 0.12 : 0.34), -foot.nu * out * 0.5 - 0.12], low ? 1.2 + random() * 1.5 : 3.5 + random() * 4, random(), low ? 0.28 + random() * 0.3 : 0.35 + random() * 0.55, low ? 1.8 + random() * 0.8 : 0.6 + random() * 0.6);
   }
   return { from, speed, look, total };
 }
@@ -107,7 +109,7 @@ export function createSpray(noise, sunColor) {
   const vWhole = varying(whole);
   const vSeed = varying(L.w);
   const vAlpha = varying(isMist.select(
-    whole.mul(Math.PI).sin().mul(0.25).mul(L.z).mul(smoothstep(0.35, 1.5, far)),
+    whole.mul(Math.PI).sin().mul(0.26).mul(L.z).mul(smoothstep(0.35, 1.5, far)),
     alive.mul(faint.sqrt()).mul(L.z).mul(wide.div(long).pow(0.3)),
   ));
   const toEye = varying(normalize(eye.negate()));
@@ -117,7 +119,7 @@ export function createSpray(noise, sunColor) {
   const soft = noise(corner.mul(0.6).add(vec2(vSeed.mul(7), vWhole.mul(0.25).sub(vSeed.mul(3))))).r;
   const puff = smoothstep(0.5, 0.05, corner.length()).mul(smoothstep(0.25, 0.8, soft));
   const bead = smoothstep(0.5, 0.2, corner.x.abs()).mul(smoothstep(0.5, 0.15, corner.y.abs()));
-  const clear = smoothstep(0, 0.35, positionView.z.sub(viewZAt(screenUV)));
+  const clear = smoothstep(0, 0.14, positionView.z.sub(viewZAt(screenUV)));
   const alpha = mist.select(puff.mul(clear), bead).mul(vAlpha);
 
   const sun = uniform(sunColor.clone());

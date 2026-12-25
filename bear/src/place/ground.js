@@ -235,7 +235,7 @@ export async function createGround(wood, things, rock) {
   const mossed = smoothstep(0.05, 0.5, mx_noise_float(positionWorld.mul(1.3)).add(mx_noise_float(positionWorld.mul(7)).mul(0.5)));
   const stony = mix(stone.color.mul(vec3(0.27, 0.27, 0.24)), vec3(0.028, 0.044, 0.014).mul(speckle), mossed.mul(0.75)).mul(float(1).sub(wet.mul(0.3)));
   material.colorNode = mix(mix(grown, soil, furrowAt(positionWorld).mul(0.92)), stony, rocky);
-  material.roughnessNode = mix(surface.rough.mul(0.5).add(0.5).mul(float(1).sub(wet.mul(0.45))), mix(float(0.3), float(0.85), mossed), rocky);
+  material.roughnessNode = mix(surface.rough.mul(0.5).add(0.5).mul(float(1).sub(wet.mul(0.45))), mix(float(0.62), float(0.9), mossed), rocky);
   material.aoNode = surface.ao.mul(contact).mul(open.mul(0.45).add(0.55));
   material.normalNode = inView(normalize(mix(normalize(normalWorldGeometry.add(vec3(surface.bump.x, 0, surface.bump.y.negate()).mul(0.9))), stone.normal, rocky)));
   material.mrtNode = ownSpeed(positionWorld, positionWorld);

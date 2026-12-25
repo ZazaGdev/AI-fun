@@ -97,7 +97,8 @@ export function createStone(geometry, rock) {
   const seen = fromThreeSides(rock.colors, rock.normals, 0.42, 1.2);
   const material = new MeshStandardNodeMaterial();
   material.colorNode = seen.color.mul(vec3(0.17, 0.165, 0.15)).mul(mx_noise_float(positionWorld.mul(60)).mul(0.35).add(1));
-  material.roughnessNode = mx_noise_float(positionWorld.mul(17)).mul(0.12).add(0.3);
+  // Rougher than other wet rock, because seen along the water the low sun turned a smooth top white.
+  material.roughnessNode = mx_noise_float(positionWorld.mul(17)).mul(0.14).add(0.6);
   material.normalNode = inView(seen.normal);
   material.mrtNode = ownSpeed(positionWorld, positionWorld);
   const mesh = new Mesh(geometry, material);

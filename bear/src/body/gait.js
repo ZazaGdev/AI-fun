@@ -47,7 +47,9 @@ export function plant(paw, k) {
   const wide = last ? STAND.x : PAW_X;
   const at = placeBeside(s, side * (wide + (hash2(k, paw, 31) - 0.5) * 0.04));
   const toes = placeBeside(s + 0.09, side * wide);
-  return { x: at.x, z: at.z, y: footing(toes.x, toes.z, groundHeight(toes.x, toes.z)) - 0.004, yaw: at.yaw - side * (0.04 + hash2(k, paw, 33) * 0.09), spread: last ? 2.2 : 1 };
+  // At the ledge toes out and lifted, because flat and straight ahead the hand hides its own toes and claws.
+  const yaw = at.yaw - side * (last ? 0.3 : 0.04 + hash2(k, paw, 33) * 0.09);
+  return { x: at.x, z: at.z, y: footing(toes.x, toes.z, groundHeight(toes.x, toes.z)) - 0.004, yaw, spread: last ? 2.4 : 1, tip: last ? 0.07 : 0 };
 }
 
 function turned(at, pivot, pitch) {
@@ -64,15 +66,15 @@ const SETTLE = 0.09;
 const ROLL = 0.13;
 
 function stand(at, since) {
-  let pitch = 0;
+  let pitch = at.tip ?? 0;
   let pivot = HEEL;
-  if (since < SETTLE) pitch = LAND_PITCH * (1 - smooth(0, SETTLE, since));
+  if (since < SETTLE) pitch = mix(LAND_PITCH, pitch, smooth(0, SETTLE, since));
   else if (since > STANCE - ROLL) {
     pitch = LEAVE_PITCH * smooth(STANCE - ROLL, STANCE, since) ** 1.3;
     pivot = TOE;
   }
   const load = smooth(0, 0.11, since) * (1 - smooth(STANCE - 0.2, STANCE - 0.02, since));
-  return { wrist: turned(at, pivot, pitch), pitch, yaw: at.yaw, load, spread: mix(at.spread ?? 1, 0.2, smooth(STANCE - 0.25, STANCE, since)), curl: 0.05, lift: 0, planted: true, since };
+  return { wrist: turned(at, pivot, pitch), pitch, yaw: at.yaw, load, spread: mix(at.spread ?? 1, 0.2, smooth(STANCE - 0.25, STANCE, since)), curl: at.tip ? -0.3 : 0.05, lift: 0, planted: true, since };
 }
 
 export function pawAt(paw, time) {
