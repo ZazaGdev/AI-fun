@@ -38,6 +38,8 @@ export function createPicture(renderer, scene, camera, exposure) {
   // Laid over the smoothed picture, because dust has no single depth or speed and would leave trails in the smoothing.
   const airScene = new Scene();
   const air = pass(airScene, camera, { type: HalfFloatType, depthBuffer: false });
+  // Half size, because dust has no edge to lose and its large quads lie over one another many times.
+  air.setResolutionScale(0.5);
   const haze = air.getTextureNode();
 
   const near = uniform(camera.near);
