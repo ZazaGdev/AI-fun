@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three/webgpu';
 import { CELL, SOIL, SQUARES, centreOf } from '../src/field/layout.js';
 import { createView } from '../src/picture/camera.js';
-import { FLAG, PLATE, pick } from '../src/play/pick.js';
+import { FLAG, PLATE, RINGS, pick } from '../src/play/pick.js';
 import { BEGINNER, createBoard } from '../src/rules/board.js';
+import { BELL } from '../src/things/board-place.js';
 
 const { camera } = createView(1920, 1080);
 const EVERY = Array.from({ length: SQUARES }, (_, i) => i);
@@ -45,6 +46,13 @@ describe('mouse to square', () => {
       for (const [dx, dz] of around(0.15)) expect(at(x + dx, SOIL + 0.004, z + dz, board), `square ${square}`).toBe(square);
       if (board.numberAt(square) > 0) expect(at(x, SOIL + PLATE.up, z + 0.012, board), `plate of ${square}`).toBe(square);
     }
+  });
+
+  it('finds the bell before the ground behind it, and nothing beside it', () => {
+    const board = fresh();
+    const [x, y, z] = BELL.pivot;
+    expect(at(x, y - 0.12, z, board)).toBe(RINGS);
+    expect(at(x + 0.3, y - 0.12, z, board)).toBe(-1);
   });
 
   it('gives a flag\'s cloth and rod to its own square, also with flags all round', () => {

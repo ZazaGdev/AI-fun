@@ -3,6 +3,10 @@ import { CELL, SOIL, SQUARES, centreOf } from '../field/layout.js';
 import { PLATE_MIDDLE, PLATE_OUT, PLATE_UP, SIGN, restingSign } from '../things/sign-pose.js';
 import { HEIGHT, LENGTH } from '../things/cloth.js';
 import { ROD } from '../things/flag-pose.js';
+import { BELL_BOX } from '../things/board-place.js';
+
+// -2, because the squares are 0 and up and nothing found is -1.
+export const RINGS = -2;
 
 const HALF_CELL = CELL / 2;
 export const PLATE = { wide: SIGN.wide, high: SIGN.high, deep: 0.024, up: SIGN.up };
@@ -60,6 +64,7 @@ export function pick(origin, direction, board) {
     }
   };
   const tryBox = (square, low, high) => take(square, enters(origin, direction, low, high));
+  tryBox(RINGS, BELL_BOX.low, BELL_BOX.high);
   for (let square = 0; square < SQUARES; square++) {
     const [x, z] = centreOf(square);
     if (board.isOpen(square)) {

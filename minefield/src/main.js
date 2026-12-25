@@ -21,7 +21,7 @@ import { createPicture } from './picture/pipeline.js';
 import { createScale } from './picture/scale.js';
 import { AMBIENT, createSky } from './picture/sky.js';
 import { createSun } from './picture/sun.js';
-import { pick } from './play/pick.js';
+import { RINGS, pick } from './play/pick.js';
 import { createStage } from './play/stage.js';
 import { flightOf } from './play/motion.js';
 import { createHooks } from './play/hooks.js';
@@ -161,6 +161,11 @@ async function start() {
     restartMs = null;
   };
 
+  const again = () => {
+    restart();
+    stage.ring();
+  };
+
   canvas.addEventListener('pointermove', (event) => (pointer = [event.clientX, event.clientY]));
   canvas.addEventListener('pointerleave', () => (pointer = null));
   canvas.addEventListener('pointerdown', (event) => {
@@ -173,8 +178,10 @@ async function start() {
   addEventListener('pointerup', (event) => {
     if (event.button !== 0) return;
     const square = squareUnder(event.clientX, event.clientY);
-    if (square >= 0 && square === pressed) stage.open(square);
+    const same = square === pressed;
     pressed = -1;
+    if (same && square === RINGS) again();
+    if (same && square >= 0) stage.open(square);
   });
   addEventListener('contextmenu', (event) => event.preventDefault());
   canvas.addEventListener('wheel', (event) => {
@@ -184,7 +191,7 @@ async function start() {
     view.wheel(Math.sign(event.deltaY) * Math.min(1, Math.abs(event.deltaY) / 100), anchor);
   }, { passive: false });
   addEventListener('keydown', (event) => {
-    if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey) restart();
+    if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey) again();
   });
 
   let last = null;
@@ -195,6 +202,7 @@ async function start() {
     if (byHand || document.hidden) return;
     if (pointer) stage.point(squareUnder(...pointer));
     else stage.point(-1);
+    canvas.style.cursor = stage.hover === RINGS ? 'pointer' : '';
     stage.pass(seconds);
     view.update(seconds);
     draw();
