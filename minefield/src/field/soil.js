@@ -11,6 +11,8 @@ import { hovered } from './sods.js';
 
 const POINTS = 704;
 const MOST_CRATERS = 10;
+const THROWN_BACK = 0.92;
+const EVEN = 0.012;
 
 const craters = uniformArray(Array.from({ length: MOST_CRATERS }, () => new Vector4()), 'vec4');
 const craterCount = uniform(0, 'int');
@@ -247,13 +249,16 @@ export async function createSoil(library, poses, tick) {
   const fleck = smoothstep(0.45, 0.75, mx_noise_float(positionWorld.mul(71).add(5.1)));
   const ground = mix(earth.color.mul(covered.mul(0.6).add(0.4)), earth.color.mul(vec3(1.0, 0.85, 0.72)), filled).mul(ring.mul(-0.18).add(1));
   const fresh = mix(ground, ground.mul(vec3(0.6, 0.5, 0.42)), rim.mul(0.85));
-  // Lighter and redder than what lies around, because it comes up from below the dark top soil.
-  const spread = mix(fresh, earth.color.mul(vec3(1.9, 1.22, 0.74)).mul(grain.mul(0.6).add(1)), thrown.mul(0.9));
-  const burnt = mix(vec3(0.0075, 0.0068, 0.0064), vec3(0.085, 0.076, 0.068), fleck).mul(grain.mul(0.7).add(1));
-  material.colorNode = mix(spread, burnt, scorch.mul(0.92));
+  // Darker than what lies around, because it comes up damp from below the trodden top soil.
+  const spread = mix(fresh, earth.color.mul(vec3(0.4, 0.31, 0.23)).mul(grain.mul(0.9).add(1)), thrown.mul(0.92));
+  const burnt = mix(vec3(0.009, 0.0095, 0.0105), vec3(0.075, 0.075, 0.077), fleck).mul(grain.mul(0.7).add(1));
+  const color = mix(spread, burnt, scorch.mul(0.94));
+  material.colorNode = color;
   // Darker the deeper, because a hole takes little of the sky.
   const hollow = crater.x.negate().div(CRATER.depth).clamp(0, 1);
-  material.aoNode = covered.mul(shade.x.min(1)).mul(earth.ao).mul(hollow.mul(-0.4).add(1));
+  material.aoNode = covered.mul(shade.x.min(1)).mul(earth.ao).mul(hollow.mul(-0.1).add(1));
+  // The light the lit wall of a hole throws back into it, which no light here works out, and without which it reads as a shaft.
+  material.emissiveNode = mix(color, earth.color, 0.65).add(EVEN).mul(vec3(1.35, 1.0, 0.72)).mul(hollow.sqrt().mul(THROWN_BACK)).mul(earth.ao);
   material.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz;
   material.roughnessNode = mix(float(0.97), float(0.7), damp.mul(damp).mul(scorch.oneMinus())).max(dry.clamp(0, 1));
   material.metalnessNode = float(0);

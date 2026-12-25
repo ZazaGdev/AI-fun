@@ -34,7 +34,7 @@ export function craterShape(ops, dx, dz, phase) {
 
   const fromRim = mul(sub(rr, 0.35), 1 / 0.125);
   const ridge = max(0, sub(1, mul(fromRim, fromRim)));
-  const heaped = add(0.75, mul(mul(around(7.1, 3.3, 1.7), around(-2.9, 8.7, 1)), 0.45));
+  const heaped = add(0.75, mul(mul(around(7.1, 3.3, 1.7), around(-2.9, 8.7, 1)), 0.55));
   const rim = mul(mul(ridge, ridge), heaped);
 
   const wide = mul(sub(rr, 0.38), 1 / 0.24);
@@ -45,8 +45,8 @@ export function craterShape(ops, dx, dz, phase) {
     sin(add(add(mul(dx, 143), mul(dz, 31)), mul(phase, 7))),
     sin(add(sub(mul(dz, 131), mul(dx, 47)), mul(phase, 11))),
   );
-  const height = add(add(add(mul(hole, -CRATER.depth), mul(rim, CRATER.rim)), lumps), mul(torn, mul(add(thrownRing, hole), 0.0055)));
-  const scorch = unit(add(mul(sub(0.34, rr), 1 / 0.13), mul(grit, 0.55)));
+  const height = add(add(add(mul(hole, -CRATER.depth), mul(rim, add(CRATER.rim, mul(min(0, grit), 0.032)))), lumps), mul(torn, mul(add(thrownRing, hole), 0.0055)));
+  const scorch = unit(add(mul(sub(0.36, rr), 1 / 0.11), mul(grit, 0.55)));
   const spoke = mul(sin(add(add(mul(cx, 9), mul(cz, 4)), add(mul(phase, 2), sin(mul(cz, 5))))), sin(add(sub(mul(cz, 11), mul(cx, 3)), mul(phase, 4))));
   const reach = unit(mul(sub(CRATER.rays, rr), 1 / 0.45));
   const past = unit(mul(sub(rr, 0.24), 1 / 0.1));
