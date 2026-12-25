@@ -2,6 +2,7 @@ import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector
 import { attribute, cameraViewMatrix, cos, float, int, max, mix, normalize, positionGeometry, sin, smoothstep, step, varying, vec3, vec4 } from 'three/tsl';
 import { createRandom } from '../rules/random.js';
 import { clockBefore, clockNow, marked, sunWorld } from '../picture/frame.js';
+import { trodden } from '../things/board-place.js';
 import { windNode } from './blades.js';
 import { clover, daisy, dandelion, deadLeaf, dryStalk, puff, seedHead } from './flora-shapes.js';
 import { LeafMaterial } from './leaf-light.js';
@@ -37,6 +38,7 @@ function scatter(kind, seed, slotUnder) {
     if (noise(x * scale, z * scale, salt) < least && random() < 0.97) continue;
     // Because a tall head just before the field would stand in front of the nearest row of squares.
     if (kind.low && z > PIT && z < PIT + 1.6 && Math.abs(x) < PIT + 0.4) continue;
+    if (kind.low && trodden(x, z) < 0.9) continue;
     const size = kind.size[0] + random() * (kind.size[1] - kind.size[0]);
     place.push(x, kind.lift * random() - 0.004, z, size);
     spin.push(random() * Math.PI * 2, random(), slotUnder(x, z), 0.72 + random() * 0.56);

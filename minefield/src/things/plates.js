@@ -187,8 +187,9 @@ function footMaterial(library) {
   return made;
 }
 
-export function createPlates(scene, library) {
-  const signs = arrayTexture(bakeSigns(), TEXELS, SIGNS.length, RedFormat);
+export const signTexture = () => arrayTexture(bakeSigns(), TEXELS, SIGNS.length, RedFormat);
+
+export function createPlates(scene, library, signs) {
   const wear = arrayTexture(bakeWear(), WEAR_TEXELS, LEVELS.length, RGBAFormat);
   const rows = moving(['sLook']);
   const resting = { sFoot: four(), sFootTurn: four() };

@@ -1,4 +1,5 @@
 import { createRandom } from '../rules/random.js';
+import { trodden } from '../things/board-place.js';
 import { PIT, SQUARES, centreOf } from './layout.js';
 import { clamp, mix, noise, smooth, wave } from './noise.js';
 import { HALF_SOD, rimDistance, topAt, wallAt, warp } from './sod-shape.js';
@@ -207,7 +208,7 @@ const inPit = (x, z) => Math.abs(x) < PIT + 0.012 && Math.abs(z) < PIT + 0.012;
 export function heightLimit(x, z) {
   const away = outside(x, z);
   const front = z > PIT ? smooth(0.25, 1.5, z - PIT) : 1;
-  return mix(0.42, 1, smooth(0.02, 0.6, away)) * mix(0.55, 1, front);
+  return mix(0.42, 1, smooth(0.02, 0.6, away)) * mix(0.55, 1, front) * trodden(x, z);
 }
 
 export function meadowHeight(x, z) {

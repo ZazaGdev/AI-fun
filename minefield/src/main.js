@@ -25,7 +25,8 @@ import { pick } from './play/pick.js';
 import { createStage } from './play/stage.js';
 import { flightOf } from './play/motion.js';
 import { createHooks } from './play/hooks.js';
-import { createPlates } from './things/plates.js';
+import { createSignboard } from './things/board.js';
+import { createPlates, signTexture } from './things/plates.js';
 import { createFlags } from './things/flags.js';
 import { createMines } from './things/mines.js';
 
@@ -90,7 +91,9 @@ async function start() {
   const view = createView(innerWidth, innerHeight);
   const { camera } = view;
   await say('Loading: the signs and flags');
-  const plates = createPlates(scene, library);
+  const signs = signTexture();
+  const plates = createPlates(scene, library, signs);
+  const signboard = createSignboard(scene, library, signs);
   const flags = createFlags(scene, library);
   const mines = createMines(scene, library);
   const stage = createStage({ slots, seed: freshSeed() });
@@ -120,6 +123,7 @@ async function start() {
     flags.update(stage, poses.array);
     plates.update(stage);
     mines.update(stage);
+    signboard.update(stage);
     falling.update(stage);
     dust.update(stage);
     sun.follow(view.target, view.distance);

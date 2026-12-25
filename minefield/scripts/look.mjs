@@ -36,6 +36,7 @@ const SPOTS = {
   flags: { view: HOME, ...FLAGGED },
   won: { view: HOME, clicks: [[MIDDLE, 0], ...SAFE.map((square) => [square, 0])], run: 4 },
   signs: { view: { zoom: 0.5, target: [0, 0, -0.3] }, clicks: [[MIDDLE, 0]], strip: { first: 0.25, apart: 0.1, count: 6 } },
+  board: { view: HOME, eye: [[0.45, 1.55, -0.95], [0, 0.48, -3.3]], ...OPENED },
   lost: { view: HOME, ...LOST },
   mine: { view: HOME, eye: [[mx - 0.15, 0.47, mz + 1.05], [mx, -0.08, mz]], ...LOST },
 };

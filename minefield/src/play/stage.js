@@ -17,6 +17,7 @@ export function createStage({ slots, seed }) {
   const one = new Float32Array(POSE);
   let now = 0;
   let hover = -1;
+  let rung = null;
   const used = [0, 0];
 
   function fly(square, start) {
@@ -52,6 +53,10 @@ export function createStage({ slots, seed }) {
     get now() { return now; },
     get hover() { return hover; },
     get seconds() { return clock.shown; },
+    get rung() { return rung; },
+    ring() {
+      rung = now;
+    },
     open: (square) => play(board.open(square)),
     flag: (square) => play(board.flag(square)),
     point(square) {

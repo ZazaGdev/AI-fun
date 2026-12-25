@@ -4,8 +4,8 @@ import { int, texture, vec2 } from 'three/tsl';
 const files = import.meta.glob('../assets/*_{diff,nor,arm}.jpg', { eager: true, query: '?url', import: 'default' });
 
 // All sets sit in three texture arrays, because one shader may hold only 16 samplers.
-export const LAYERS = ['sparse_grass', 'farm_soil', 'brown_mud_03', 'excavated_soil_wall', 'rusty_metal_02'];
-export const [MAT, CRUMB, MUD, WALL, RUST] = LAYERS.map((_, i) => i);
+export const LAYERS = ['sparse_grass', 'farm_soil', 'brown_mud_03', 'excavated_soil_wall', 'rusty_metal_02', 'weathered_planks'];
+export const [MAT, CRUMB, MUD, WALL, RUST, PLANKS] = LAYERS.map((_, i) => i);
 const SIZE = 1024;
 
 async function pixels(name, kind) {
