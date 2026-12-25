@@ -46,7 +46,7 @@ export function plant(paw, k) {
   const wide = last ? STAND.x : PAW_X;
   const at = placeBeside(s, side * (wide + (hash2(k, paw, 31) - 0.5) * 0.04));
   const toes = placeBeside(s + 0.09, side * wide);
-  return { x: at.x, z: at.z, y: groundHeight(toes.x, toes.z) - 0.004, yaw: at.yaw - side * (0.04 + hash2(k, paw, 33) * 0.09) };
+  return { x: at.x, z: at.z, y: groundHeight(toes.x, toes.z) - 0.004, yaw: at.yaw - side * (0.04 + hash2(k, paw, 33) * 0.09), spread: last ? 1.9 : 1 };
 }
 
 function turned(at, pivot, pitch) {
@@ -71,7 +71,7 @@ function stand(at, since) {
     pivot = TOE;
   }
   const load = smooth(0, 0.11, since) * (1 - smooth(STANCE - 0.2, STANCE - 0.02, since));
-  return { wrist: turned(at, pivot, pitch), pitch, yaw: at.yaw, load, spread: mix(1, 0.2, smooth(STANCE - 0.25, STANCE, since)), curl: 0.05, lift: 0, planted: true, since };
+  return { wrist: turned(at, pivot, pitch), pitch, yaw: at.yaw, load, spread: mix(at.spread ?? 1, 0.2, smooth(STANCE - 0.25, STANCE, since)), curl: 0.05, lift: 0, planted: true, since };
 }
 
 export function pawAt(paw, time) {

@@ -107,7 +107,7 @@ export function createSpray(noise, sunColor) {
   const vWhole = varying(whole);
   const vSeed = varying(L.w);
   const vAlpha = varying(isMist.select(
-    whole.mul(Math.PI).sin().mul(0.2).mul(L.z).mul(smoothstep(0.35, 1.5, far)),
+    whole.mul(Math.PI).sin().mul(0.25).mul(L.z).mul(smoothstep(0.35, 1.5, far)),
     alive.mul(faint.sqrt()).mul(L.z).mul(wide.div(long).pow(0.3)),
   ));
   const toEye = varying(normalize(eye.negate()));

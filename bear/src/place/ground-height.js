@@ -7,6 +7,8 @@ export const LIP_U = APEX_U;
 const X_END = xAt(END_U);
 
 export const riverMiddle = (u) => X_END + (8 * Math.sin((u - END_U) / 17) + 2.2 * Math.sin((u - END_U) / 5.3)) * smooth(END_U + 2, END_U + 14, u);
+// The ground bends later than the trees were strewn for, because an early bend puts a bare cliff across the pool.
+export const riverCourse = (u) => X_END + (8 * Math.sin((u - END_U) / 17) + 2.2 * Math.sin((u - END_U) / 5.3)) * smooth(END_U + 11, END_U + 27, u);
 export const riverHalf = (u) => 6.2 + noise2(u * 0.13, 4, 23) * 2.6 - 2.4 * smooth(END_U + 45, END_U + 110, u)
   - 2.6 * smooth(0.05, 0.7, noise2(u * 0.17, 9, 31)) * smooth(END_U + 8, END_U + 14, u);
 
@@ -50,7 +52,7 @@ export function groundHeight(x, z) {
     + noise2(x * 8, z * 8, 3) * 0.006
     + mossAt(x, z) * (0.022 + noise2(x * 14, z * 14, 5) * 0.012 + Math.abs(noise2(x * 6.5, z * 6.5, 14)) * 0.035 * smooth(0.45, 0.8, d))
     - 0.055 * trailAt(x, z);
-  const far = Math.abs(x - mix(xAt(clamp(u, 0, END_U)), riverMiddle(u), smooth(END_U - 2, END_U + 3, u)));
+  const far = Math.abs(x - mix(xAt(clamp(u, 0, END_U)), riverCourse(u), smooth(END_U - 2, END_U + 3, u)));
   const half = riverHalf(u) + noise2(x * 0.4, z * 0.4, 24) * 1.5;
   const side = smooth(END_U - 3, END_U + 4, u);
   const rise = mix(clamp((d - 1.3) / 14, 0, 1.5) ** 1.35, clamp((far - half + 0.5) / 17, 0, 1.6) ** 1.05, side);

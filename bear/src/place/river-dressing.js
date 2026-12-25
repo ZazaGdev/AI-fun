@@ -1,4 +1,4 @@
-import { groundHeight, riverMiddle, underWater } from './ground-height.js';
+import { groundHeight, riverCourse, underWater } from './ground-height.js';
 import { KINDS } from './layout.js';
 import { randomFrom } from './noise.js';
 import { END_U } from './path.js';
@@ -54,7 +54,7 @@ export function riverDressing(seed = 57) {
   for (let i = 0; i < 420; i++) {
     const side = random() < 0.5 ? -1 : 1;
     const u = APEX_U - 2.2 + random() ** 1.3 * 26;
-    const x = riverMiddle(u) + side * between(u < APEX_U + 8 ? 7.3 : 6.4, 10.8);
+    const x = riverCourse(u) + side * between(u < APEX_U + 8 ? 7.3 : 6.4, 10.8);
     const size = 0.35 + random() ** 2.2 * 1.3;
     const kind = random() < 0.2 ? 'boulder' : 'rock';
     // Because on a slope the ground under its middle would leave it hanging in the air.
@@ -65,12 +65,12 @@ export function riverDressing(seed = 57) {
   for (let i = 0; i < 26; i++) {
     const u = APEX_U + between(8, 30);
     const size = between(0.5, 1.3);
-    topped('rock', riverMiddle(u) + between(-5, 5), u, size, POOL + between(0.12, 0.45) * size);
+    topped('rock', riverCourse(u) + between(-5, 5), u, size, POOL + between(0.12, 0.45) * size);
   }
   for (let i = 0, made = 0; i < 2600 && made < 240; i++) {
     const side = random() < 0.5 ? -1 : 1;
     const u = APEX_U + between(-2.6, 18);
-    const x = riverMiddle(u) + side * between(6.2, 11.5);
+    const x = riverCourse(u) + side * between(6.2, 11.5);
     if (underWater(x, -u, 0.12)) continue;
     made++;
     put(random() < 0.65 ? 'fern' : 'grass', x, groundHeight(x, -u) - 0.05, u, between(0.7, 1.5), 0);

@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Mesh } from 'three/webgpu';
 import { abs, attribute, exp, float, fract, mix, normalize, positionGeometry, positionWorld, smoothstep, varying, vec2, vec3 } from 'three/tsl';
 import { inView } from '../fur/strands.js';
 import { ownSpeed } from '../picture/frame.js';
-import { riverMiddle } from './ground-height.js';
+import { riverCourse } from './ground-height.js';
 import { clamp, mix as blend, smooth } from './noise.js';
 import { END_U } from './path.js';
 import { APEX_U, POOL, lipNear } from './river-shape.js';
@@ -32,21 +32,20 @@ export function poolGeometry() {
   const pool = new Float32Array(us.length * xs.length * 4);
   const far = (x, u) => (u < APEX_U + 14 ? lipNear(x, u).d - STRIKE : u - APEX_U);
   us.forEach((u, j) => {
-    const mid = riverMiddle(u);
+    const mid = riverCourse(u);
     xs.forEach((across, i) => {
       const n = j * xs.length + i;
       const x = mid + across;
       positions.set([x, POOL, -u], n * 3);
-      const near = u < APEX_U + 14 ? lipNear(x, u) : { a: 0, d: u - APEX_U };
       // Because past the ends of the lip its distance means nothing.
-      const d = (u < APEX_U + 14 ? near.d - STRIKE : u - APEX_U) + smooth(APEX_U + 4.8, APEX_U + 7.4, u) * 5;
+      const d = (u < APEX_U + 14 ? lipNear(x, u).d - STRIKE : u - APEX_U) + smooth(APEX_U + 4.8, APEX_U + 7.4, u) * 5;
       const away = [far(x + 0.3, u) - far(x - 0.3, u), far(x, u + 0.3) - far(x, u - 0.3)];
       const long = Math.hypot(...away) || 1;
       const share = 1 - smooth(0.6, 4.5, d);
       const dx = (away[0] / long) * share;
       const du = blend(1, away[1] / long, share);
       const size = Math.hypot(dx, du) || 1;
-      pool.set([clamp(d, -1, 60), dx / size, -du / size, near.a], n * 4);
+      pool.set([clamp(d, -1, 60), dx / size, -du / size, 0], n * 4);
     });
   });
   const index = new Uint32Array((us.length - 1) * (xs.length - 1) * 6);
@@ -69,7 +68,7 @@ export function poolGeometry() {
 export function createPool(geometry, noise) {
   const attr = attribute('pool', 'vec4');
   const P = varying(attr);
-  const [d, a] = [P.x, P.w];
+  const d = P.x;
   const dir = vec2(P.y, P.z);
   const T = waterTime;
 
@@ -93,7 +92,7 @@ export function createPool(geometry, noise) {
   const clumps = both((p) => noise(p.div(2.6)).r.mul(0.55).add(noise(p.div(0.85)).g.mul(0.45)));
   const net = both((p) => noise(p.div(1.9).add(noise(p.div(0.9)).rg.mul(0.2))).b);
   const bubbles = both((p) => noise(p.div(0.7)).a);
-  const drawn = noise(vec2(a.div(1.35).add(noise(at.div(1.7)).r.mul(0.5)), d.sub(T.mul(0.55)).div(4.2))).g;
+  const drawn = noise(vec2(at.x.div(1.9).add(noise(at.div(vec2(2.6, 1.9))).r.mul(1.3)), d.sub(T.mul(0.55)).div(2.4))).g;
   const amount = strike.mul(0.9).add(exp(d.max(0).div(-4.5)).mul(0.5));
   const body = smoothstep(float(0.76).sub(amount.mul(0.5)), float(0.98).sub(amount.mul(0.42)), clumps.add(bubbles.sub(0.5).mul(0.3)));
   const torn = mix(smoothstep(0.25, 0.85, net.add(bubbles.sub(0.5).mul(0.7))), float(1), strike.mul(strike));

@@ -68,9 +68,10 @@ function paws(p) {
     const hollow = bump(dx.div(0.07)).mul(bump(du.sub(0.22).div(0.11)));
     const far = vec2(dx, du.sub(0.05)).length();
     const age = paw.w;
-    const ring = bump(far.sub(age.mul(0.7).add(0.09)).div(0.05)).mul(exp(age.div(-0.42))).mul(far.sub(age.mul(0.7)).mul(95).cos());
+    // Out of round, because a perfect circle reads as drawn.
+    const ring = bump(far.add(dx.mul(37).add(du.mul(23)).sin().mul(0.014)).sub(age.mul(0.7).add(0.09)).div(0.05)).mul(exp(age.div(-0.42))).mul(far.sub(age.mul(0.7)).mul(95).cos());
     height = height.add(heap.mul(0.03).add(wake.mul(0.011)).sub(hollow.mul(0.008)).add(ring.mul(0.02)).mul(paw.z));
-    white = white.add(heap.mul(0.75).add(wake.mul(0.5)).add(hollow.mul(0.3)).add(ring.max(0).mul(0.7)).mul(paw.z));
+    white = white.add(heap.mul(0.75).add(wake.mul(0.5)).add(hollow.mul(0.3)).add(ring.max(0).mul(0.3)).mul(paw.z));
   }
   return { height, white };
 }
@@ -116,7 +117,7 @@ export function createSheet(geometry, noise) {
   const near = paws(world.xz);
   const here = smoothstep(0, -0.45, n);
   const rim = smoothstep(-0.3, -0.02, n).mul(smoothstep(0.66, 0.9, noise(vec2(a.div(0.53).add(warp), s.div(0.7))).g.add(mid.sub(0.5).mul(0.4)))).mul(0.45);
-  const parted = smoothstep(0.75, 0.25, q).mul(smoothstep(-0.55, -0.1, n)).mul(smoothstep(0.42, 0.7, fine)).mul(0.8);
+  const parted = smoothstep(0.75, 0.25, q).mul(smoothstep(-0.55, -0.1, n)).mul(smoothstep(0.35, 0.85, mid.mul(0.6).add(fine.mul(0.4)))).mul(0.45).mul(smoothstep(0.05, 0.25, q));
   const bubbles = near.white.mul(smoothstep(0.3, 0.75, noise(world.xz.mul(vec2(7.5, 4.5)).add(vec2(0, waterTime.mul(2.1)))).a.add(noise(world.xz.mul(2.9).add(vec2(waterTime.mul(0.3), waterTime.mul(0.9)))).g.sub(0.5))));
   const upperWhite = bubbles.mul(1.1).add(rim).add(parted).clamp(0, 1).mul(float(1).sub(falling));
 

@@ -29,7 +29,8 @@ export async function createPlace(mark, growingCave, sunColor) {
   const things = scatter(wood);
   // Sorted out only now, because a thing that was never placed would shift every later one.
   const lying = [...things.filter((thing) => !inRiver(thing)), ...riverDressing()];
-  const dry = { ...wood, young: wood.young.filter((tree) => !underWater(tree.x, tree.z)) };
+  const stands = (tree) => !underWater(tree.x, tree.z);
+  const dry = { ...wood, far: wood.far.filter(stands), young: wood.young.filter(stands), poles: wood.poles.filter(stands) };
   const rock = loadRock();
   const [ground, standing, strewn, cave, falls] = await Promise.all([
     rock.then((maps) => createGround(dry, lying, maps)).then((made) => (mark('ground'), made)),
