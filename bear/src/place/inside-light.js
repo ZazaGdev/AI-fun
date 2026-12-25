@@ -80,11 +80,11 @@ export const insideEnvironment = (environment) => pmremTexture(environment).mul(
 const WARM = vec3(1, 0.9, 0.77);
 
 // A patch of sun painted on the bed, because two trunks of the wood stand in the real sun's way to it.
-export const BED_SUN = { at: [0.16, -0.48], half: 0.46, from: [-0.55, 0.75, 0.05] };
+export const BED_SUN = { at: [0.1, -0.66], half: [0.52, 0.56], from: [-0.55, 0.75, 0.05] };
 const bedSunDirection = vec3(...BED_SUN.from).normalize();
 
 function bedSun() {
-  const d = positionWorld.xz.sub(vec2(...BED_SUN.at)).div(BED_SUN.half);
+  const d = positionWorld.xz.sub(vec2(...BED_SUN.at)).div(vec2(...BED_SUN.half));
   const leaves = mx_noise_float(positionWorld.mul(9)).mul(0.6).add(mx_noise_float(positionWorld.mul(23)).mul(0.3)).add(0.8).clamp(0, 1.2);
   return d.dot(d).pow(2).negate().exp().mul(leaves).mul(insideTune.sun);
 }

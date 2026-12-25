@@ -120,7 +120,9 @@ export async function createScatter(things) {
       m.compose(new Vector3(thing.x, thing.y, thing.z), turn, new Vector3(thing.size, thing.size, thing.size));
       // Left out, because dry wood lies as black bars across the moss that the eye rests on.
       const onBed = ['branch', 'roots', 'bark', 'cone'].includes(thing.kind) && fromBed(thing.x, thing.z) < 1.4;
-      mesh.setMatrixAt(i, onBed || inTheWay(part.geometry, m) ? NOTHING : m);
+      // Nor broken bark before the mouth, because from this low it shines as pale rags on the earth.
+      const onFloor = thing.kind === 'bark' && thing.z > -7;
+      mesh.setMatrixAt(i, onBed || onFloor || inTheWay(part.geometry, m) ? NOTHING : m);
       const light = 0.7 + random() * 0.55;
       mesh.setColorAt(i, tone.setRGB(light * (0.9 + random() * 0.25), light, light * (0.85 + random() * 0.2)));
     });

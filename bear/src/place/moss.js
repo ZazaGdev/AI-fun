@@ -190,7 +190,8 @@ export function createMoss(pieces) {
       pressed = max(pressed, under);
       away = away.add(normalize(d.add(0.0001)).mul(smoothstep(1.7, 1, far).mul(print.w)));
     }
-    pressed = max(pressed, furrowAt(base).mul(1.3).min(1));
+    const torn = furrowAt(base).mul(1.3).min(1);
+    pressed = max(pressed, torn);
     const length = root.w;
     const up = dir.xyz;
     const droop = vec3(0, -0.22, 0).mul(float(1).sub(lie));
@@ -200,7 +201,7 @@ export function createMoss(pieces) {
     const position = base.add(reach);
     const tangent = normalize(up.add(droop.mul(t.mul(2))).mul(flat).add(vec3(away.x, 0, away.y).mul(0.6)));
     const shown = ribbonAt(position, tangent, dir.w);
-    const color = look.xyz.mul(mix(float(0.3).add(lie.mul(0.6)), float(1.15), t));
+    const color = look.xyz.mul(mix(float(0.3).add(lie.mul(0.6)), float(1.15), t)).mul(float(1).sub(torn.mul(0.8)));
     const hair = {
       color: varying(color),
       tip: varying(look.xyz.mul(1.3)),
