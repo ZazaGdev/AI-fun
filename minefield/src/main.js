@@ -134,7 +134,7 @@ async function start() {
     mines.update(stage);
     signboard.update(stage);
     falling.update(stage);
-    setCraters(stage.blasts);
+    setCraters(stage.blasts, stage.now);
     earth.update(stage, camera.position);
     plume.update(stage);
     dust.update(stage);

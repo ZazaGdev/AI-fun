@@ -18,26 +18,32 @@ const craters = uniformArray(Array.from({ length: MOST_CRATERS }, () => new Vect
 const craterCount = uniform(0, 'int');
 let listed = null;
 
-export function setCraters(blasts) {
-  if (blasts === listed) return;
-  listed = blasts;
-  craterCount.value = Math.min(MOST_CRATERS, blasts.length);
-  blasts.slice(0, MOST_CRATERS).forEach(({ x, z, at, strength }, i) => craters.array[i].set(x, z, at, strength));
+// Only the mines that have gone off are counted, because at 0 the card skips all the work of craters.
+export function setCraters(blasts, now) {
+  if (blasts !== listed) {
+    listed = blasts;
+    blasts.slice(0, MOST_CRATERS).forEach(({ x, z, at, strength }, i) => craters.array[i].set(x, z, at, strength));
+  }
+  let gone = 0;
+  while (gone < Math.min(MOST_CRATERS, blasts.length) && blasts[gone].at <= now) gone++;
+  craterCount.value = gone;
 }
 
 export const cratersDrawn = () => craterCount.value;
 
 export const craterHere = Fn(([xz, clock, since]) => {
   const sum = vec4(0).toVar();
-  Loop({ start: int(0), end: craterCount, type: 'int', condition: '<' }, ({ i }) => {
-    const one = craters.element(i);
-    const dx = xz.x.sub(one.x);
-    const dz = xz.y.sub(one.y);
-    If(dx.mul(dx).add(dz.mul(dz)).lessThan(FAR * FAR).and(one.z.greaterThan(since)), () => {
-      const scale = one.w.mul(0.15).add(0.85);
-      const made = craterNodes(dx.div(scale), dz.div(scale), phaseNodes(one.x, one.y));
-      const grown = clock.sub(one.z).div(CRATER.grows).clamp(0, 1);
-      sum.assign(vec4(sum.x.add(made.height.mul(scale).mul(grown)), max(sum.y, made.scorch.mul(grown)), max(sum.z, made.rim.mul(grown)), max(sum.w, made.thrown.mul(grown))));
+  If(craterCount.greaterThan(0), () => {
+    Loop({ start: int(0), end: craterCount, type: 'int', condition: '<' }, ({ i }) => {
+      const one = craters.element(i);
+      const dx = xz.x.sub(one.x);
+      const dz = xz.y.sub(one.y);
+      If(dx.mul(dx).add(dz.mul(dz)).lessThan(FAR * FAR).and(one.z.greaterThan(since)), () => {
+        const scale = one.w.mul(0.15).add(0.85);
+        const made = craterNodes(dx.div(scale), dz.div(scale), phaseNodes(one.x, one.y));
+        const grown = clock.sub(one.z).div(CRATER.grows).clamp(0, 1);
+        sum.assign(vec4(sum.x.add(made.height.mul(scale).mul(grown)), max(sum.y, made.scorch.mul(grown)), max(sum.z, made.rim.mul(grown)), max(sum.w, made.thrown.mul(grown))));
+      });
     });
   });
   return sum;
@@ -251,10 +257,16 @@ export async function createSoil(library, poses, tick) {
   const fleck = smoothstep(0.45, 0.75, mx_noise_float(positionWorld.mul(71).add(5.1)));
   const ground = mix(earth.color.mul(covered.mul(0.6).add(0.4)), earth.color.mul(vec3(1.0, 0.85, 0.72)), filled).mul(ring.mul(-0.18).add(1));
   const fresh = mix(ground, ground.mul(vec3(0.6, 0.5, 0.42)), rim.mul(0.85));
-  // Darker than what lies around, because it comes up damp from below the trodden top soil.
-  const spread = mix(fresh, earth.color.mul(vec3(0.4, 0.31, 0.23)).mul(grain.mul(0.9).add(1)), thrown.mul(0.92));
-  const burnt = mix(vec3(0.009, 0.0095, 0.0105), vec3(0.075, 0.075, 0.077), fleck).mul(grain.mul(0.7).add(1));
-  const color = mix(spread, burnt, scorch.mul(0.94));
+  const color = Fn(() => {
+    const made = fresh.toVar();
+    If(craterCount.greaterThan(0), () => {
+      // Darker than what lies around, because it comes up damp from below the trodden top soil.
+      const spread = mix(made, earth.color.mul(vec3(0.4, 0.31, 0.23)).mul(grain.mul(0.9).add(1)), thrown.mul(0.92));
+      const burnt = mix(vec3(0.009, 0.0095, 0.0105), vec3(0.075, 0.075, 0.077), fleck).mul(grain.mul(0.7).add(1));
+      made.assign(mix(spread, burnt, scorch.mul(0.94)));
+    });
+    return made;
+  })();
   material.colorNode = color;
   // Darker the deeper, because a hole takes little of the sky.
   const hollow = crater.x.negate().div(CRATER.depth).clamp(0, 1);
