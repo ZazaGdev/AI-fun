@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meteor</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/ui/bar.css">
+</head>
+<body>
+<p id="message">Loading</p>
+<div id="bar" hidden>
+  <button id="play" type="button" title="Space">Pause</button>
+  <button id="slow" type="button" title="T">Speed 1</button>
+  <button id="restart" type="button" title="R">Restart</button>
+  <span id="views"></span>
+  <span id="phase"></span>
+  <span id="clock"></span>
+  <button id="hide" type="button" title="H">Hide</button>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

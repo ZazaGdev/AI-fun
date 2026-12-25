@@ -1,0 +1,179 @@
+import { DirectionalLight, PCFShadowMap, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
+import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
+import { uniform } from 'three/tsl';
+import { createFlight } from './camera/flight.js';
+import { boxOf, createWalls } from './camera/walls.js';
+import { createCity } from './city/city.js';
+import { createLayout } from './city/layout.js';
+import { farHouses } from './city/far.js';
+import { createClock } from './event/clock.js';
+import { groundHeight } from './ground/height.js';
+import { createGround } from './ground/mesh.js';
+import { createDustMap } from './materials/dusted.js';
+import { createGroundMaterial } from './materials/ground-material.js';
+import { createLampField } from './materials/lamplight.js';
+import { loadLibrary } from './materials/library.js';
+import { createPicture } from './picture/pipeline.js';
+import { createScale } from './picture/scale.js';
+import { AMBIENT, createSky } from './picture/sky.js';
+import { bakeChop, createSeaTiles } from './sea/bake.js';
+import { createSea } from './sea/sea.js';
+import { createBar } from './ui/bar.js';
+
+const message = document.getElementById('message');
+const say = async (text) => {
+  message.textContent = text;
+  await new Promise((done) => setTimeout(done, 0));
+};
+
+async function askCard() {
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) throw new Error('This page needs WebGPU: open it in a current Chrome or Edge with hardware acceleration switched on.');
+  const wanted = { maxStorageBuffersPerShaderStage: 10, maxSampledTexturesPerShaderStage: 32, maxStorageTexturesPerShaderStage: 4, maxComputeInvocationsPerWorkgroup: 256 };
+  const requiredLimits = {};
+  for (const [name, value] of Object.entries(wanted)) requiredLimits[name] = Math.min(value, adapter.limits[name]);
+  return requiredLimits;
+}
+
+function createSun(scene, sky) {
+  const light = new DirectionalLight(sky.sunColor, sky.sunLight);
+  light.position.copy(sky.sun).multiplyScalar(500);
+  light.castShadow = true;
+  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.camera.near = 1;
+  light.shadow.camera.far = 1800;
+  light.shadow.bias = -0.00012;
+  light.shadow.normalBias = 0.09;
+  light.shadow.radius = 2;
+  // A wide margin, because at six degrees a tower throws its shadow from far outside the picture.
+  light.shadow.shadowNode = new CSMShadowNode(light, { cascades: 3, maxFar: 700, mode: 'practical', lightMargin: 420 });
+  scene.add(light, light.target);
+  return light;
+}
+
+async function start() {
+  const requiredLimits = await askCard();
+  const renderer = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true, requiredLimits });
+  await renderer.init();
+  const lost = renderer.onDeviceLost;
+  renderer.onDeviceLost = (info) => {
+    lost.call(renderer, info);
+    renderer.setAnimationLoop(null);
+    message.textContent = 'The graphics card stopped working for this page: reload it, and close other programs that use the card if it happens again.';
+  };
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  const canvas = renderer.domElement;
+  document.body.prepend(canvas);
+
+  const marks = {};
+  const mark = (name) => { marks[name] = Math.round(performance.now()); };
+  await say('Loading: sky and surfaces');
+  const [sky, library] = await Promise.all([createSky('./textures/qwantani_sunset_puresky_2k.hdr'), loadLibrary()]);
+  mark('files');
+  await say('Loading: laying out the town');
+  const buildings = createLayout();
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(58, 1, 0.1, 9000);
+  scene.environment = sky.environment;
+  scene.environmentIntensity = AMBIENT;
+  scene.backgroundNode = sky.background;
+  scene.fogNode = sky.fog;
+  sky.sunNode = uniform(sky.sun);
+  createSun(scene, sky);
+
+  const chop = bakeChop(renderer);
+  const dust = createDustMap();
+  const lamps = createLampField({ data: new Float32Array(4), width: 1, height: 1 });
+  const fields = { chop, dust, lamps };
+  for (const mesh of createGround(createGroundMaterial(library, fields))) scene.add(mesh);
+  const sea = createSea({ tiles: createSeaTiles(renderer), chop, sky });
+  scene.add(sea.mesh);
+  mark('ground');
+  const city = await createCity({ scene, buildings, library, fields, sky, say });
+  mark('town');
+
+  const picture = createPicture(renderer, scene, camera, 0.8);
+  const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) }))]);
+  const world = { groundAt: groundHeight, walls };
+  const flight = createFlight(camera, canvas, world);
+  const scale = createScale(renderer, camera, picture);
+  scale.fit();
+  addEventListener('resize', scale.fit);
+  flight.view('terrace');
+
+  const clock = createClock({ onStep() {}, onRestart() {} });
+  let pictures = 0;
+  let shown = null;
+  const draw = () => {
+    const { time } = clock;
+    if (shown !== time) {
+      sea.update(time);
+      shown = time;
+    }
+    city.update(camera, time);
+    picture.render(pictures++);
+  };
+  const restart = () => {
+    clock.restart();
+    shown = null;
+  };
+  const bar = createBar({ clock, view: flight.view, restart });
+
+  await say('Loading: building the picture');
+  draw();
+  await renderer.backend.device.queue.onSubmittedWorkDone();
+  mark('picture');
+
+  let last = null;
+  let byHand = false;
+  const loop = (now) => {
+    const seconds = last === null ? 0 : Math.min(0.25, (now - last) / 1000);
+    last = now;
+    if (byHand) return;
+    flight.update(seconds);
+    clock.tick(seconds);
+    draw();
+    bar.update();
+    scale.note(seconds * 1000);
+  };
+
+  window.__meteor = {
+    ready: true, renderer, scene, camera, city, buildings, clock, flight, picture, sky, marks, loaded: Math.round(performance.now()),
+    get time() { return clock.time; },
+    pause: clock.pause,
+    play() {
+      byHand = false;
+      clock.play();
+    },
+    pace: (value) => clock.setPace(value),
+    restart,
+    view: flight.view,
+    runTo(goal) {
+      clock.pause();
+      while (clock.stepped < goal - 1e-6) clock.advance(Math.min(60, Math.round((goal - clock.stepped) * 60)));
+      draw();
+      bar.update();
+    },
+    async byHand(steps = 0) {
+      byHand = true;
+      clock.advance(steps);
+      flight.update(0);
+      draw();
+      bar.update();
+      await renderer.backend.device.queue.onSubmittedWorkDone();
+    },
+    async buffers() {
+      return { pieces: city.pieces.dump(), bends: city.plants.bending.dump() };
+    },
+    stats: () => ({ sun: { elevation: sky.elevation * 180 / Math.PI, up: sky.up, haze: sky.rim }, time: clock.time, steps: clock.steps, pace: clock.pace, paused: clock.paused, scale: scale.value, size: [canvas.width, canvas.height], pieces: city.pieces.list.length, calls: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles }),
+  };
+  message.textContent = '';
+  renderer.setAnimationLoop(loop);
+}
+
+start().catch((error) => {
+  console.error(error);
+  message.textContent = error.message;
+});

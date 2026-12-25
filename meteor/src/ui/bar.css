@@ -1,0 +1,14 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2226; font: 14px/1.2 system-ui, sans-serif; color: #eef2f2; }
+canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+#message { position: fixed; inset: 0; margin: auto; width: max-content; max-width: 80vw; height: max-content; font-size: 18px; text-align: center; }
+#message:empty { display: none; }
+#bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 8px; background: rgb(18 24 27 / 0.72); white-space: nowrap; }
+#bar[hidden] { display: none; }
+#bar button { font: inherit; color: inherit; background: transparent; border: 0; border-radius: 5px; padding: 7px 10px; cursor: pointer; }
+#bar button:hover { background: rgb(255 255 255 / 0.14); }
+#bar button:focus-visible { outline: 2px solid #9fd3dc; }
+#play { min-width: 82px; }
+#slow { min-width: 90px; }
+#phase { padding-left: 10px; min-width: 128px; }
+#clock { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }

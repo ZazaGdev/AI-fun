@@ -1,0 +1,164 @@
+import { Mesh, StorageBufferAttribute, Vector3 } from 'three/webgpu';
+import { Fn, attribute, cross, normalize, positionGeometry, positionPrevious, select, storage, varying, vec3 } from 'three/tsl';
+
+export const MOST_PIECES = 65536;
+export const [GONE, BROKEN, WHOLE] = [0, 0.5, 1];
+
+export function slab([nx, nz], slope, long, across, thick) {
+  const angle = Math.atan(slope);
+  const [s, c] = [Math.sin(angle / 2), Math.cos(angle / 2)];
+  const deep = across * Math.hypot(1, slope);
+  const up = [nx * Math.sin(angle), Math.cos(angle), nz * Math.sin(angle)];
+  return { turn: [nz * s, 0, -nx * s, c], size: nx ? [deep, thick, long] : [long, thick, deep], by: up.map((v) => v * -thick / 2) };
+}
+
+const turned = (v, q) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2));
+
+// Vertices read their place from a buffer by piece id, because thousands of separate meshes would cost a draw call each.
+export function createPieces() {
+  const list = [];
+  const make = () => new StorageBufferAttribute(new Float32Array(MOST_PIECES * 8), 4);
+  const [now, before, rest] = [make(), make(), make()];
+  const node = (buffer) => storage(buffer, 'vec4', MOST_PIECES * 2).toReadOnly();
+  const [nowAt, beforeAt, restAt] = [now, before, rest].map(node);
+  const drawn = new Float32Array(MOST_PIECES * 8);
+  let touched = new Set();
+  let moving = new Set();
+  const soiled = new Set();
+
+  const write = (id, [x, y, z], [a, b, c, d], state) => {
+    now.array.set([x, y, z, state, a, b, c, d], id * 8);
+    touched.add(id);
+  };
+  const known = (id) => {
+    if (!list[id]) throw new Error(`There is no piece ${id}: use an id from pieces.list, which has ${list.length} entries.`);
+    return list[id];
+  };
+
+  return {
+    list,
+    // `lay` is the slab a sloping piece really is, because its upright box is up to 3 m high and a falling roof would rest on air.
+    add({ kind, at, size, mass = 0, building = -1, yaw = 0, turn = null, state = WHOLE, lay = null }) {
+      const id = list.length;
+      if (id >= MOST_PIECES) throw new Error(`More than ${MOST_PIECES} pieces: raise MOST_PIECES in pieces.js.`);
+      const quaternion = turn ?? [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+      list.push({ id, kind, at, size, mass, building, turn: quaternion, state, lay, group: null });
+      for (const buffer of [now, before]) buffer.array.set([...at, state, ...quaternion], id * 8);
+      rest.array.set([...at, state, 1, 1, 1, 0], id * 8);
+      drawn.set([...at, state, ...quaternion], id * 8);
+      return id;
+    },
+    tint(id, color) {
+      known(id).tint = color;
+      rest.array.set(color, id * 8 + 4);
+    },
+    // Kept with the piece and not read from the dust map, because a thrown part takes its dirt along.
+    soil(id, amount) {
+      const k = id * 8 + 7;
+      if (Math.abs(rest.array[k] - amount) < 0.02) return;
+      rest.array[k] = amount;
+      rest.addUpdateRange(k, 1);
+      rest.needsUpdate = true;
+      if (amount) soiled.add(id);
+    },
+    of: (building, kind) => list.filter((p) => p.building === building && (!kind || p.kind === kind)),
+    place(id, at, turn, state = now.array[id * 8 + 3]) {
+      known(id).group?.forEach((mesh) => { mesh.frustumCulled = false; });
+      write(id, at, turn, state);
+    },
+    where: (id) => ({ at: [...now.array.subarray(id * 8, id * 8 + 3)], turn: [...now.array.subarray(id * 8 + 4, id * 8 + 8)], state: now.array[id * 8 + 3] }),
+    setState(id, state) {
+      known(id);
+      now.array[id * 8 + 3] = state;
+      touched.add(id);
+    },
+    restart() {
+      for (const id of soiled) this.soil(id, 0);
+      soiled.clear();
+      for (const p of list) {
+        const k = p.id * 8;
+        if ([...p.at, p.state, ...p.turn].every((v, i) => Math.fround(v) === now.array[k + i])) continue;
+        p.group?.forEach((mesh) => { mesh.frustumCulled = true; });
+        write(p.id, p.at, p.turn, p.state);
+      }
+    },
+    dump() {
+      const all = new Float32Array(list.length * 16);
+      all.set(now.array.subarray(0, list.length * 8));
+      all.set(rest.array.subarray(0, list.length * 8), list.length * 8);
+      return all.buffer;
+    },
+    show() {
+      if (!touched.size && !moving.size) return;
+      for (const id of new Set([...touched, ...moving])) {
+        const k = id * 8;
+        before.array.set(drawn.subarray(k, k + 8), k);
+        drawn.set(now.array.subarray(k, k + 8), k);
+        for (const buffer of [now, before]) buffer.addUpdateRange(k, 8);
+      }
+      now.needsUpdate = true;
+      before.needsUpdate = true;
+      moving = touched;
+      touched = new Set();
+    },
+    nodes() {
+      const id = attribute('piece', 'uint').mul(2).toVar();
+      const from = nowAt.element(id).toVar();
+      const turn = nowAt.element(id.add(1)).toVar();
+      const base = restAt.element(id);
+      return {
+        state: varying(from.w), root: from.xyz, rest: varying(positionGeometry.add(base.xyz)),
+        seed: varying(base.xyz.dot(vec3(0.371, 0.713, 0.527)).fract()),
+        soil: varying(restAt.element(id.add(1)).w), high: varying(positionGeometry.y),
+        tint: varying(restAt.element(id.add(1)).xyz), turned: (v) => turned(v, turn),
+        normal: varying(turned(normalize(attribute('normal', 'vec4').xyz), turn)),
+        shade: varying(attribute('normal', 'vec4').w),
+        position: (sway = (p) => p, shape = () => positionGeometry) => Fn((_, builder) => {
+          if (builder.needsPreviousData()) {
+            const was = beforeAt.element(id).toVar();
+            positionPrevious.assign(sway(turned(shape(true), beforeAt.element(id.add(1))).add(was.xyz), true));
+          }
+          return select(from.w.greaterThan(0.01), sway(turned(shape(false), turn).add(from.xyz), false), vec3(0, -900, 0));
+        })(),
+      };
+    },
+  };
+}
+
+export function createHerd(pieces, { near, far = null, materials, change = 45, reach = 600, shadow = true, order = 0 }) {
+  const ids = [];
+  const at = new Vector3();
+  const sets = [near, far].map((shape) => shape && shape.map((geometry, i) => {
+    const mesh = new Mesh(geometry, materials[i]);
+    Object.assign(mesh, { frustumCulled: false, castShadow: shadow && !materials[i].transparent, receiveShadow: true, renderOrder: order });
+    return mesh;
+  }));
+  const fill = (set, chosen) => set?.forEach((mesh) => {
+    mesh.visible = chosen.length > 0;
+    mesh.geometry.instanceCount = chosen.length;
+    const list = mesh.geometry.getAttribute('piece');
+    if (chosen.length === list.last?.length && chosen.every((id, i) => id === list.last[i])) return;
+    list.last = chosen;
+    list.array.set(chosen);
+    list.needsUpdate = true;
+  });
+  return {
+    ids, meshes: sets.flat().filter(Boolean),
+    add: (piece) => { ids.push(pieces.add(piece)); return ids.at(-1); },
+    ready(attributeOf) { for (const set of sets) set?.forEach((mesh) => { mesh.geometry.setAttribute('piece', attributeOf(ids)); }); },
+    update(camera, forward) {
+      const [close, away] = [[], []];
+      for (const id of ids) {
+        const { at: place } = pieces.where(id);
+        at.set(...place).sub(camera.position);
+        const distance = at.length();
+        const size = Math.max(...pieces.list[id].size);
+        // Kept for some way behind the eye, because their shadows still fall into the picture.
+        if (distance > reach || (distance > 40 + size && at.dot(forward) < -size - 20)) continue;
+        (distance < change || !far ? close : away).push(id);
+      }
+      fill(sets[0], close);
+      fill(sets[1], away);
+    },
+  };
+}
