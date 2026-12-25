@@ -5,7 +5,7 @@ import { inView } from '../fur/strands.js';
 import { fromThreeSides } from './triplanar.js';
 import { wetAt } from './wet.js';
 import { WATER } from './river-shape.js';
-import { BED, groundHeight, mossAt, riverAt, trailAt } from './ground-height.js';
+import { BED, bedUnder, coverAt, groundHeight, riverAt } from './ground-height.js';
 import { KINDS } from './layout.js';
 import { noise2, smooth } from './noise.js';
 import { END_U, offWay } from './path.js';
@@ -71,20 +71,6 @@ function heights(data) {
     const x = Math.floor((u - Math.floor(u)) * SIZE);
     const y = Math.floor((v - Math.floor(v)) * SIZE);
     return data[(y * SIZE + x) * 4] / 255 - 0.5;
-  };
-}
-
-const bedUnder = (z, y) => (-z > END_U - 2.6 ? smooth(WATER + 0.12, WATER + 0.03, y) : 0);
-
-export function coverAt(x, z, y = groundHeight(x, z)) {
-  const trail = trailAt(x, z);
-  const river = Math.max(riverAt(x, z), bedUnder(z, y));
-  return {
-    needles: smooth(-0.2, 0.25, noise2(x * 0.8, z * 0.8, 71) + noise2(x * 2.6, z * 2.6, 72) * 0.45) * (1 - bedUnder(z, y)),
-    // None in the cave or before its mouth, because seen this low the scan's stones smear into a pale pattern.
-    stones: Math.max(river, smooth(0.55, 0.75, noise2(x * 0.9, z * 0.9, 73) + noise2(x * 3.1, z * 3.1, 74) * 0.3) * (1 - trail) * 0.7 * smooth(6.5, 8.5, -z)),
-    moss: mossAt(x, z) * (1 - river),
-    trail: trail * (1 - river),
   };
 }
 

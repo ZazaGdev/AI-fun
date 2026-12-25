@@ -8,7 +8,7 @@ import { headNear } from './foliage.js';
 import { scatter, trees } from './layout.js';
 import { inRiver, riverDressing } from './river-dressing.js';
 import { loadRock } from './rock-face.js';
-import { PIECE, createMoss, growMoss, tuftsOn } from './moss.js';
+import { PIECE, createMoss, growMossAside, tuftsOn } from './moss.js';
 import { randomFrom } from './noise.js';
 import { createScatter } from './scatter.js';
 import { createTrees } from './trees.js';
@@ -37,14 +37,18 @@ export async function createPlace(mark, growingCave, sunColor) {
   };
   const dry = { ...wood, far: wood.far.map(ashore), young: wood.young.filter((tree) => !underWater(tree.x, tree.z)), poles: wood.poles.map(ashore) };
   const rock = loadRock();
-  const [ground, standing, strewn, cave, falls] = await Promise.all([
-    rock.then((maps) => createGround(dry, lying, maps)).then((made) => (mark('ground'), made)),
-    createTrees(dry).then((made) => (mark('trees'), made)),
+  const trunks = createTrees(dry).then((made) => (mark('trees'), made));
+  const started = trunks.then((made) => ({ pieces: growMossAside(things, made.feet) }));
+  const [ground, standing, strewn, cave, falls, grown] = await Promise.all([
+    // After the trunks, because its long sum would otherwise hold back the start of the moss's own thread.
+    Promise.all([rock, started]).then(([maps]) => createGround(dry, lying, maps)).then((made) => (mark('ground'), made)),
+    trunks,
     createScatter(lying).then((made) => (mark('scatter'), made)),
     caving,
     rock.then((maps) => createFalls(maps, sunColor)).then((made) => (mark('falls'), made)),
+    started.then(({ pieces }) => pieces),
   ]);
-  const moss = createMoss([...growMoss(things, standing.feet), tuftsOn(onTheRock(cave.data), PIECE)]);
+  const moss = createMoss([...grown, tuftsOn(onTheRock(cave.data), PIECE)]);
   const litter = createLitter();
   mark('moss');
   const far = createFar();

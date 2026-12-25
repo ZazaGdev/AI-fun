@@ -34,6 +34,8 @@ const SHOTS = {
   'ledge-far': { phase: 'fishing', at: 3, view: 'bear', look: { pitch: 12 * DEG } },
   'falls-side': { phase: 'fishing', at: 3, view: 'falls-side' },
   'ledge-strip': { phase: 'fishing', at: 3, view: 'bear', frames: 6 },
+  'ledge-half': { phase: 'fishing', at: 3, view: 'bear', frames: 2, step: 60 },
+  'falls-strip': { phase: 'fishing', at: 3, view: 'falls-side', frames: 6 },
   'paw-close': { at: 6.5, view: 'close' },
   'paw-against': { at: 6.5, view: 'against' },
   'paw-claws': { at: 6.5, view: 'claws' },
@@ -72,7 +74,7 @@ try {
         for (let i = 0; i < gather; i++) await b.byHand();
         const taken = [];
         for (let k = 0; k < (want.frames ?? 1); k++) {
-          if (k) await b.byHand(2);
+          if (k) await b.byHand(want.step ?? 2);
           taken.push(document.querySelector('canvas').toDataURL('image/png'));
         }
         return taken;

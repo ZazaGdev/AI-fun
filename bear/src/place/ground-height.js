@@ -87,3 +87,18 @@ export function underWater(x, z, above = 0.02) {
   const level = u > APEX_U + 9 || lipNear(x, u).d > 0 ? POOL : WATER;
   return groundHeight(x, z) < level + above;
 }
+
+export const bedUnder = (z, y) => (-z > END_U - 2.6 ? smooth(WATER + 0.12, WATER + 0.03, y) : 0);
+
+export function coverAt(x, z, y = groundHeight(x, z)) {
+  const trail = trailAt(x, z);
+  const river = Math.max(riverAt(x, z), bedUnder(z, y));
+  return {
+    needles: smooth(-0.2, 0.25, noise2(x * 0.8, z * 0.8, 71) + noise2(x * 2.6, z * 2.6, 72) * 0.45) * (1 - bedUnder(z, y)),
+    // None in the cave or before its mouth, because seen this low the scan's stones smear into a pale pattern.
+    stones: Math.max(river, smooth(0.55, 0.75, noise2(x * 0.9, z * 0.9, 73) + noise2(x * 3.1, z * 3.1, 74) * 0.3) * (1 - trail) * 0.7 * smooth(6.5, 8.5, -z)),
+    moss: mossAt(x, z) * (1 - river),
+    trail: trail * (1 - river),
+  };
+}
+
