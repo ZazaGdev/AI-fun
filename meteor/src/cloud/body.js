@@ -19,8 +19,10 @@ export function createBody(noise) {
     const rad = length(axis).toVar();
     const middle = top.sub(deep).toVar();
     const dome = length(vec2(rad.div(half), y.sub(middle).div(mix(deep.mul(0.75), deep, smoothstep(deep.negate(), deep, y.sub(middle)))))).toVar();
-    const rim = length(vec2(rad.sub(half.mul(0.7)), y.sub(middle.sub(deep.mul(0.7))))).div(half.mul(0.36)).toVar();
-    const flare = smoothstep(60, 0, y).mul(0.6).add(smoothstep(middle.sub(deep.mul(2.2)), middle.sub(deep.mul(0.6)), y).mul(0.6)).add(1);
+    const rim = length(vec2(rad.sub(half.mul(0.74)), y.sub(middle.sub(deep.mul(0.85))))).div(half.mul(0.34)).toVar();
+    // The neck must narrow late on, otherwise the old head is a ball on a cone with no rim hanging over.
+    const neck = smoothstep(55, 30, since).mul(0.6);
+    const flare = smoothstep(60, 0, y).mul(0.6).add(smoothstep(middle.sub(deep.mul(2.2)), middle.sub(deep.mul(0.6)), y).mul(neck)).add(1);
     const stem = max(rad.div(stemWide.mul(flare).mul(1.1)), y.sub(middle).div(deep).add(1)).toVar();
 
     const inHead = smoothstep(middle.sub(deep.mul(2)), middle.sub(deep), y).toVar();

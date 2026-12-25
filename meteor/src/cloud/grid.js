@@ -69,7 +69,7 @@ export const TARGETS = [[0.05, 12, 45], [0.2, 30, 75], [1, 70, 120], [3, 120, 16
 // In radians a second. The carried noise must follow this too (flow.js), or the roll combs it out.
 export const turnAt = (since) => (0.14 - 0.105 * smooth((since - 30) / 40)) * smooth((since - 2) / 6);
 
-const BODY = [[3, 100, 40, 30], [7, 180, 68, 45], [10, 220, 84, 58], [20, 300, 92, 70], [30, 370, 80, 70], [60, 505, 106, 75], [100, 560, 135, 75]];
+const BODY = [[3, 100, 40, 30], [7, 180, 68, 45], [10, 220, 84, 58], [20, 300, 92, 70], [30, 370, 82, 68], [60, 505, 114, 60], [100, 560, 135, 60]];
 
 export function bodyAt(since) {
   const next = Math.min(BODY.length - 2, Math.max(0, BODY.findLastIndex(([s]) => s <= since)));
