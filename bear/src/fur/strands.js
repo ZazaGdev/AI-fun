@@ -1,5 +1,5 @@
-import { BufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh } from 'three/webgpu';
-import { attribute, cameraPosition, cameraViewMatrix, cross, float, max, mix, normalize, positionGeometry, sin, smoothstep, uniform, varying, vec3, vec4 } from 'three/tsl';
+import { BufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
+import { attribute, cameraPosition, cameraViewMatrix, cross, float, fract, length, max, mix, normalize, positionGeometry, sin, smoothstep, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { skinOf } from '../body/pose-uniforms.js';
 import { ownSpeed, pixelAtOne, sunWorld } from '../picture/frame.js';
 import { StrandMaterial } from './light.js';
@@ -41,6 +41,39 @@ const TIP = vec3(0.235, 0.152, 0.08);
 const GREY_MIDDLE = vec3(0.062, 0.047, 0.035);
 const GREY_TIP = vec3(0.185, 0.148, 0.11);
 
+const BEAD_EVERY = 420;
+
+function createBeads(data, tipOf, pose) {
+  const picked = new Float32Array(Math.floor(data.length / STRIDE / BEAD_EVERY) * STRIDE);
+  for (let i = 0; i < picked.length / STRIDE; i++) picked.set(data.subarray(i * BEAD_EVERY * STRIDE, (i * BEAD_EVERY + 1) * STRIDE), i * STRIDE);
+  const geometry = ribbonGeometry(picked, 1, ['fRoot', 'fNormal', 'fComb', 'fBend', 'fClump', 'fBones', 'fWeights', 'fLook']);
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array([0, -0.5, 0, 0, 0.5, 0, 1, -0.5, 0, 1, 0.5, 0]), 3));
+  const bones = attribute('fBones', 'vec4');
+  const weights = attribute('fWeights', 'vec4');
+  const look = attribute('fLook', 'vec4');
+  const skin = skinOf(pose.nowNode, bones, weights);
+  const centre = tipOf({ skin, sway: pose.sway });
+  const before = tipOf({ skin: skinOf(pose.beforeNode, bones, weights), sway: pose.swayBefore });
+  const corner = vec2(positionGeometry.x.sub(0.5), positionGeometry.y);
+  const forward = normalize(cameraPosition.sub(centre));
+  const side = normalize(cross(vec3(0, 1, 0), forward));
+  const up = cross(forward, side);
+  const size = fract(look.z.mul(13.7)).mul(0.0042).add(0.0032).mul(smoothstep(0.1, 0.6, pose.wet));
+  const position = centre.add(side.mul(corner.y.mul(size))).add(up.mul(corner.x.mul(size).mul(1.35)));
+  const c = varying(corner);
+  const r = length(c);
+  const spark = smoothstep(0.17, 0.05, length(c.sub(vec2(0.13, -0.12))));
+  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: 2 });
+  material.positionNode = position;
+  material.colorNode = mix(vec3(0.16, 0.15, 0.13), vec3(0.02, 0.018, 0.015), smoothstep(0.2, 0.46, r)).add(vec3(1.5, 1.35, 1.1).mul(spark));
+  material.opacityNode = smoothstep(0.5, 0.4, r).mul(smoothstep(0.1, 0.45, r).mul(0.5).add(0.35).add(spark));
+  material.alphaTest = 0.01;
+  material.mrtNode = ownSpeed(position, position.add(before.sub(centre)));
+  const mesh = new Mesh(geometry, material);
+  Object.assign(mesh, { frustumCulled: false, renderOrder: 5, visible: false });
+  return mesh;
+}
+
 export function createFur(data, pose) {
   const geometry = ribbonGeometry(data, 5, ['fRoot', 'fNormal', 'fComb', 'fBend', 'fClump', 'fBones', 'fWeights', 'fLook']);
   const root = attribute('fRoot', 'vec4');
@@ -58,7 +91,8 @@ export function createFur(data, pose) {
   const guard = comb.w;
   const side = normalize(cross(normal.xyz, comb.xyz));
   const waves = float(1).sub(guard).mul(length).mul(0.085).add(length.mul(0.006));
-  const soaked = wetAt(skinOf(pose.nowNode, bones, weights).mul(vec4(root.xyz, 1)).xyz);
+  const wetted = wetAt(skinOf(pose.nowNode, bones, weights).mul(vec4(root.xyz, 1)).xyz);
+  const soaked = wetted.max(pose.wet);
   const clumped = mix(clump.w, float(0.94), soaked);
   const local = root.xyz
     .add(comb.xyz.mul(t).add(bend.xyz.mul(t.mul(t))).mul(length))
@@ -88,12 +122,12 @@ export function createFur(data, pose) {
   const middle = mix(MIDDLE, GREY_MIDDLE, grey);
   const tip = mix(middle.mul(1.5), mix(TIP, GREY_TIP, grey), pale).mul(shade);
   const low = mix(ROOT, middle.mul(shade), smoothstep(0.08, 0.55, t));
-  const color = mix(low, tip, smoothstep(0.45, 0.95, t)).mul(mix(float(0.72), float(1), guard)).mul(mix(float(1), float(0.45), soaked));
+  const color = mix(low, tip, smoothstep(0.45, 0.95, t)).mul(mix(float(0.72), float(1), guard)).mul(mix(float(1), float(0.45), wetted)).mul(mix(float(1), float(0.82), pose.wet));
 
   const bent = normalize(outward.add(tangent.mul(0.45)));
   const hair = {
     color: varying(color),
-    tip: varying(tip.mul(mix(float(1), float(0.55), soaked))),
+    tip: varying(tip.mul(mix(float(1), float(0.55), wetted)).mul(mix(float(1), float(0.9), pose.wet))),
     gloss: varying(mix(float(1), float(3.2), soaked)),
     along: varying(t),
     tangent: varying(inView(tangent)),
@@ -113,8 +147,13 @@ export function createFur(data, pose) {
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
   const most = geometry.instanceCount;
+  const beads = createBeads(data, (names) => {
+    const tip = comb.xyz.add(bend.xyz).mul(root.w).add(clump.xyz.mul(clump.w));
+    return names.skin.mul(vec4(root.xyz.add(tip), 1)).xyz.add(vec3(0, -0.13, 0).mul(root.w)).add(names.sway.mul(root.w).mul(20));
+  }, pose);
+
   return {
-    mesh, grown,
+    mesh, beads, grown,
     thin(share) {
       geometry.instanceCount = Math.round(most * share);
     },

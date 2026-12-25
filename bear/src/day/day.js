@@ -22,7 +22,7 @@
 //   timeUp    {}                       the afternoon ran out
 //   card      { caught, golden, bestCombo, belly }
 //   next      { day }                  the number of the day to make
-import { angleBetween, distanceTo, viewDirection } from './aim.js';
+import { inSight } from './aim.js';
 import { fly, launch, snapshot } from './air.js';
 import { CHOMP, HAZARDS, KINDS, LENGTHS, PHASES, STEPS_PER_SECOND } from './numbers.js';
 import { mix } from '../place/noise.js';
@@ -30,7 +30,7 @@ import { paceOf, planThrows } from './throws.js';
 
 const steps = (seconds) => Math.round(seconds * STEPS_PER_SECOND);
 
-const coneOf = (day) => mix(CHOMP.cone, CHOMP.coneLeast, (Math.min(day, CHOMP.coneLeastDay) - 1) / (CHOMP.coneLeastDay - 1));
+export const coneOf = (day) => mix(CHOMP.cone, CHOMP.coneLeast, (Math.min(day, CHOMP.coneLeastDay) - 1) / (CHOMP.coneLeastDay - 1));
 
 export function createDay({ seed = 1, day = 1, hazards = true } = {}) {
   const throws = planThrows(seed, day, hazards);
@@ -104,23 +104,8 @@ export function createDay({ seed = 1, day = 1, hazards = true } = {}) {
     if (state.doing !== 'lunging' && freeAt - now <= steps(CHOMP.early)) queued = true;
   }
 
-  function inSight(yaw, pitch) {
-    const view = viewDirection(yaw, pitch);
-    let best = null;
-    let nearest = cone;
-    for (const thing of state.things) {
-      if (distanceTo(thing.place) > CHOMP.reach) continue;
-      const angle = angleBetween(view, thing.place);
-      if (angle <= nearest) {
-        best = thing;
-        nearest = angle;
-      }
-    }
-    return best;
-  }
-
   function bite(yaw, pitch) {
-    const thing = inSight(yaw, pitch);
+    const thing = inSight(state.things, yaw, pitch, cone, CHOMP.reach);
     if (!thing) {
       state.combo = 0;
       events.push({ type: 'missed', yaw, pitch });

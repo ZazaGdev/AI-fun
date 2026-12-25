@@ -75,8 +75,13 @@ function ring(x, upper, lower) {
     half.push({ at: [s, y, z * (1 - inward)], phi, part, jaw: weight, kype: [ds, dy] });
   };
   for (let k = 0; k <= upper; k++) put((cut * k) / upper, 1, PART.skin, 0, 0, false);
-  put(cut, 1, open > 0.5 ? PART.mouth : PART.skin, open * 0.55, jaw * 0.5, false);
-  for (let k = 0; k <= lower; k++) put(cut + ((Math.PI - cut) * k) / lower, 1, PART.skin, 0, jaw, true);
+  // Two points inside, one of each jaw, because otherwise the stretched skin between the lips shows as a pale stripe.
+  const inside = open > 0.5 ? PART.mouth : PART.skin;
+  put(cut, 1, inside, open * 0.6, 0, false);
+  // A hair apart from the upper one, because welded together their normals cancel to a white glare.
+  put(cut, 1, inside, open * 0.57, jaw, true);
+  put(cut, 1, PART.skin, 0, jaw, true);
+  for (let k = 1; k <= lower; k++) put(cut + ((Math.PI - cut) * k) / lower, 1, PART.skin, 0, jaw, true);
   return half;
 }
 
@@ -157,7 +162,7 @@ function teeth(out, count) {
         const phi = mouthPhi(x);
         const [s, y, z] = surface(x, phi, side);
         const [ds, dy] = kype(x, lower);
-        const long = (i < 2 ? 0.0105 : 0.006) * (lower ? 1 : -1);
+        const long = (i < 2 ? 0.0095 : 0.0042) * (lower ? 1 : -1);
         const thick = 0.0017;
         const root = [[s - thick, y, z * 0.86], [s + thick, y, z * 0.86], [s, y, z * 0.86 - side * thick * 1.5]];
         const weight = lower ? 1 - smooth(0.1, 0.2, x) : 0;

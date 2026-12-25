@@ -1,6 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { STEPS_PER_SECOND } from '../day/numbers.js';
-import { clamp, hash2, mix } from '../place/noise.js';
+import { clamp, hash2, mix, smooth } from '../place/noise.js';
 import { dayToWorld, turnToWorld } from './space.js';
 
 export const KIND = { silver: 0, red: 1, golden: 2 };
@@ -67,6 +67,20 @@ export function facing(forward, up, roll, out = new Quaternion()) {
 
 export const velocityOf = ({ arc }, time) => [arc.velocity[0], arc.velocity[1] - arc.gravity * (time - arc.from / STEPS_PER_SECOND), arc.velocity[2]];
 
+// Beside the paws and never inside one, because the forepaws stand at these places of the day.
+const PAWS = [-0.28, 0.28];
+const CLEAR = 0.27;
+
+function beside([x, , z]) {
+  const near = smooth(-0.45, -0.75, z) * smooth(-1.6, -1.3, z);
+  let push = 0;
+  for (const paw of PAWS) {
+    const off = x - paw;
+    if (Math.abs(off) < CLEAR) push += (Math.sign(off || -paw) * CLEAR - off) * near;
+  }
+  return push;
+}
+
 export function poseOf(thing, time, slid) {
   const looks = looksOf(thing);
   const { seed, hand } = looks;
@@ -92,6 +106,7 @@ export function poseOf(thing, time, slid) {
   let arch = 0.25 + 0.85 * top + 0.12 * Math.sin(phase);
   const place = [...thing.place];
   let beat = phase;
+  let lying = 0;
   if (slid !== undefined) {
     const since = time - slid;
     const down = thing.sliding ? 1 : Math.exp(-Math.max(0, since - 0.3) / 0.15);
@@ -99,9 +114,11 @@ export function poseOf(thing, time, slid) {
     curl = mix(curl, 2.2 * Math.sin(since * 17 + seed * 5), down);
     wave = mix(wave, 0.5, down);
     beat = since * 34;
+    lying = down * smooth(0, 0.1, since);
     gape = mix(gape, 0.2 + 0.15 * Math.sin(since * 19), down);
     arch = mix(arch, 0, down);
     place[1] += thing.length * (0.2 + 0.07 * Math.abs(Math.sin(since * 17))) * (thing.sliding ? 1 : down);
+    place[0] += beside(place) * smooth(0, 0.12, since) * down;
   }
   return {
     id: thing.id,
@@ -113,6 +130,7 @@ export function poseOf(thing, time, slid) {
     phase: beat,
     gape,
     arch,
+    lying,
     ...looks,
   };
 }

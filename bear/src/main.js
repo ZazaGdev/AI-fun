@@ -5,7 +5,7 @@ import { createMuzzle } from './body/muzzle.js';
 import { growPaws } from './body/grow.js';
 import { STRANDS, createPaws } from './body/paws.js';
 import { createShadowBear } from './body/shadow-bear.js';
-import { furLook } from './fur/light.js';
+import { fillFur, furLook } from './fur/light.js';
 import { setFrame, viewProj, viewProjBefore } from './picture/frame.js';
 import { lids, mist, mistAge } from './picture/lids.js';
 import { createPicture } from './picture/pipeline.js';
@@ -19,6 +19,10 @@ import { growCave } from './place/cave-rock.js';
 import { createPlace } from './place/place.js';
 import { createClock } from './play/clock.js';
 import { createSchool } from './fish/school.js';
+import { SPLASH } from './fish/splash.js';
+import { createChomp } from './play/catch.js';
+import { aimOf, viewOf } from './play/view.js';
+import { createHud } from './ui/hud.js';
 import { EXPOSURE, poseAt } from './play/pose.js';
 import { createKeys } from './ui/keys.js';
 import { createLook } from './ui/look.js';
@@ -101,7 +105,23 @@ async function start() {
   scale.fit();
   addEventListener('resize', scale.fit);
 
-  const clock = createClock(1, { hazards: false, endless: true, onStep: school.note });
+  const chomp = createChomp({
+    onEffect(effect) {
+      if (effect.type === 'clear') picture?.drops.clear();
+      else if (effect.type === 'eye') picture.drops.spawn(effect, camera.aspect);
+      else school.splash({ ...effect, type: SPLASH[effect.type] });
+    },
+  });
+  const clock = createClock(1, {
+    hazards: false,
+    endless: true,
+    aim: (state, look) => aimOf(viewOf(poseAt(state), look)),
+    onStep(events, state, day, look) {
+      school.note(events, state, day);
+      chomp.note(events, state, day, look);
+    },
+  });
+  const hud = createHud();
   let view = 'bear';
   const mouse = createLook();
   const keys = createKeys(clock);
@@ -116,17 +136,19 @@ async function start() {
     const pose = poseAt(state);
     const { head } = pose;
     pose.furrows.forEach((f, i) => furrows[i].value.set(f.x, f.far, f.near, f.strength));
-    paws.update(pose.paws, pose.walkTime, state.time);
+    const made = chomp.frame(state, pose, look);
+    paws.update(made.paws, pose.walkTime, state.time);
+    paws.wet(made.wet);
+    fillFur(made.fill ?? 0);
+    muzzle.wet(made.wet);
     shadow.group.visible = pose.shadowBear;
     shadow.update(head, pose.walkTime ?? 0);
     const own = view === 'bear';
     if (own) {
-      const held = (value, most) => Math.min(most, Math.max(-most, value));
-      camera.fov = FOV;
-      camera.position.set(head.x, head.y, head.z);
-      const [down, up] = pose.tilt ?? [-Math.PI / 2, Math.PI / 2];
-      const pitch = Math.min(up, Math.max(down, head.pitch + held(look.pitch, pose.look.pitch)));
-      camera.rotation.set(pitch, head.yaw + held(look.yaw, pose.look.yaw), head.roll);
+      const eye = made.view;
+      camera.fov = eye.fov;
+      camera.position.set(eye.x, eye.y, eye.z);
+      camera.rotation.set(eye.pitch, eye.yaw, eye.roll);
     } else {
       const { from, to, fov } = typeof view === 'string' ? closeView(view, paws.list[1], sky.sun, school.poses()) : view;
       camera.fov = fov;
@@ -134,14 +156,17 @@ async function start() {
       camera.lookAt(...to);
     }
     camera.updateProjectionMatrix();
-    school.update(state, camera.position);
+    school.hold(made.held ? [made.held] : []);
+    school.update(state, camera.position, made.drawn);
+    picture.effects({ blur: own ? made.blur : 0, wet: picture.drops.update(state.time) && own, snort: made.snort, snortAge: made.snortAge });
+    hud.show(state, own ? aimOf(made.view) : null);
     setFrame(camera, canvas.height, pictures);
     picture.exposed.value = pose.exposure;
     // The muzzle is lit apart from the scene, so the rock has to be told to it.
     const share = insideShare([head.x, head.y, head.z], [0, 0.5, -1]);
     near.environmentIntensity = AMBIENT * share.sky;
     lamp.intensity = SUN_LIGHT * 0.55 * (1 - share.inside * 0.88);
-    muzzle.update(camera, (head.pitch + PITCH_DOWN) * 0.05);
+    muzzle.update(camera, (head.pitch + PITCH_DOWN) * 0.05 + made.nod);
     picture.nose.value = own ? 1 : 0;
     picture.rest(own && (pose.focus.strength > 0 || pose.lids > 0 || pose.breath > 0));
     picture.focus.set(pose.focus);
@@ -149,7 +174,7 @@ async function start() {
     mist.value = pose.breath;
     mistAge.value = pose.breathAge;
     keys.hint(pose.hint);
-    place.update(camera.position, head.s, own && pose.walkTime !== null ? 1 : 0, state.time, pose);
+    place.update(camera.position, head.s, own && pose.walkTime !== null ? 1 : 0, state.time, { ...pose, paws: made.paws });
     shafts.update(camera, pictures);
     sun.renew(pictures, !drawn);
     if (!drawn) {
@@ -175,6 +200,8 @@ async function start() {
   mark('sun');
   // The walk has its own pipeline, which would otherwise be built in the middle of the first step.
   picture.rest(false);
+  picture.render(pictures++);
+  picture.effects({ blur: 0, wet: true, snort: 0, snortAge: 0 });
   picture.render(pictures++);
   drawn = false;
   draw();
@@ -207,8 +234,9 @@ async function start() {
       clock.runTo(phase, seconds);
       drawn = false;
     },
-    input({ yaw = 0, pitch = 0 }) {
+    input({ yaw = 0, pitch = 0, chomp: press = false }) {
       mouse.set(yaw, pitch);
+      if (press) clock.press();
     },
     view(to) {
       view = to;
@@ -220,7 +248,7 @@ async function start() {
     },
     async byHand(steps = 0) {
       byHand = true;
-      clock.steps(steps);
+      clock.steps(steps, look);
       picturesByHand();
       await done();
     },

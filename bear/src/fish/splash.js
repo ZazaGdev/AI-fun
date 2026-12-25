@@ -8,10 +8,10 @@ import { randomFrom } from '../place/noise.js';
 import { GRAVITY, POOL } from '../place/river-shape.js';
 import { viewZAt, waterTime } from '../place/water-kit.js';
 
-export const SPLASH = { leave: 0, land: 1, slap: 2 };
-export const SLOTS = 14;
+export const SPLASH = { leave: 0, land: 1, slap: 2, burst: 3 };
+export const SLOTS = 18;
 export const EACH = 1100;
-const LASTS = { 0: 3.8, 1: 1.9, 2: 1.2 };
+const LASTS = { 0: 3.8, 1: 1.9, 2: 1.2, 3: 1.1 };
 
 export function dropData(seed = 97) {
   const random = randomFrom(seed);
@@ -25,6 +25,7 @@ export function createSplashes(noise, sunColor) {
   const from = vectors();
   const speed = vectors();
   const more = vectors();
+  const axes = vectors();
 
   const geometry = new InstancedBufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0]), 3));
@@ -46,7 +47,8 @@ export function createSplashes(noise, sunColor) {
   const [r1, r2, r3] = [fract(R.x.add(seed)), fract(R.y.add(seed.mul(3.1))), fract(R.z.add(seed.mul(7.7)))];
   const r4 = R.w;
   const flight = type.lessThan(0.5);
-  const slap = type.greaterThan(1.5);
+  const slap = type.greaterThan(1.5).and(type.lessThan(2.5));
+  const burst = type.greaterThan(2.5);
 
   const gout = n.lessThan(46);
   const crown = n.lessThan(400).and(gout.not());
@@ -105,44 +107,64 @@ export function createSplashes(noise, sunColor) {
   const t = age.max(0);
   const spread = length.mul(0.35).add(t.mul(r4.mul(0.45).add(0.35))).add(r2.mul(0.09));
   const ringAt = A.xyz.add(flat.mul(spread)).add(vec3(0, 0.03, 0));
-  const centre = ring.select(ringAt, start.add(go.mul(t)).sub(vec3(0, t.mul(t).mul(GRAVITY * 0.5), 0)));
-  const velocity = ring.select(flat.mul(0.3), go.sub(vec3(0, t.mul(GRAVITY), 0)));
+  const axis = axes.element(slot).xyz;
+  const spray = normalize(around.add(vec3(0.001, 0.12, 0)));
+  const atEye = n.lessThan(34);
+  const goBurst = atEye.select(B.xyz.mul(r2.mul(1.1).add(0.35)).add(spray.mul(r4.mul(0.55).add(0.25))), spray.mul(r2.mul(r2).mul(1.9).add(0.35)).add(vec3(0, r4.mul(0.5), 0)));
+  const startBurst = A.xyz.add(axis.mul(fract(r2.mul(7.3).add(r4)).sub(0.5).mul(length))).add(spray.mul(r3.mul(r3).mul(0.14).add(0.03)));
+  const goAll = burst.select(goBurst, go);
+  const centre = burst.select(startBurst, ring.select(ringAt, start)).add(ring.and(burst.not()).select(vec3(0), goAll.mul(t))).sub(vec3(0, ring.and(burst.not()).select(float(0), t.mul(t).mul(GRAVITY * 0.5)), 0));
+  const velocity = ring.and(burst.not()).select(flat.mul(0.3), goAll.sub(vec3(0, t.mul(GRAVITY), 0)));
 
+  const thread = burst.and(n.mod(5).lessThan(1));
   const born2 = smoothstep(0, 0.012, age).mul(waterTime.lessThan(A.w.add(born)).select(float(0), float(1))).mul(A.w.add(born).lessThanEqual(end).select(float(1), float(0)));
   const gone = smoothstep(-0.02, 0.05, centre.y.sub(slap.select(A.y.sub(1.4), float(POOL))));
   const life = ring.select(r3.mul(0.9).add(0.7), gout.select(r3.mul(0.4).add(0.5), clump.select(r3.mul(0.3).add(0.3), float(2.4))));
-  const alive = born2.mul(ring.or(slap).select(float(1), gone)).mul(smoothstep(life, life.mul(0.55), age))
+  const plain = born2.mul(ring.or(slap).select(float(1), gone)).mul(smoothstep(life, life.mul(0.55), age))
     .mul(slap.select(smoothstep(-0.1, 0, centre.y.sub(A.y)).mul(last.select(float(0), float(1))), float(1)));
+  const spattered = smoothstep(r3.mul(0.6).add(0.45), r3.mul(0.3).add(0.2), age).mul(n.lessThan(336).select(float(1), float(0))).mul(smoothstep(0.12, 0.3, cameraPosition.sub(centre).length()));
+  const alive = burst.select(spattered.mul(smoothstep(-0.001, 0.0, age)), plain);
 
   const eye = cameraPosition.sub(centre);
   const far = eye.length();
   const thrown = flight.and(crown);
   const small = r4.mul(r4).mul(r4).mul(rope.or(thrown).select(float(0.02), float(0.011))).add(rope.or(thrown).select(float(0.0055), float(0.0028)));
-  const soft = gout.or(clump);
-  const size = gout.select(t.mul(0.3).add(0.06).add(r4.mul(0.09)).mul(slap.select(float(0.6), float(1))), clump.select(t.mul(0.07).add(0.03).add(r4.mul(0.035)), ring.select(r4.mul(r4).mul(0.05).add(0.012), small)));
+  const soft = gout.or(clump).and(burst.not()).or(haze);
+  const bead3 = n.lessThan(130).select(fract(r4.mul(9.1)).pow(3).mul(0.019).add(0.0045), r4.mul(0.0018).add(0.0014));
+  const haze = burst.and(n.greaterThanEqual(320)).and(n.lessThan(336));
+  const size = burst.select(haze.select(t.mul(0.35).add(r4.mul(0.07)).add(0.06), thread.select(float(0.0065), bead3)),
+    gout.select(t.mul(0.3).add(0.06).add(r4.mul(0.09)).mul(slap.select(float(0.6), float(1))), clump.select(t.mul(0.07).add(0.03).add(r4.mul(0.035)), ring.select(r4.mul(r4).mul(0.05).add(0.012), small))));
   const wide = max(size, far.mul(pixelAtOne).mul(0.9));
   const faint = size.div(wide);
   const lengthwise = normalize(velocity.add(vec3(0, 0.0001, 0)));
   const side = normalize(cross(lengthwise, eye));
-  const long = soft.select(wide.mul(1.9), max(wide, velocity.length().mul(rope.or(thrown).select(float(0.03), film.select(float(0.02), float(0.009))))));
+  const stretched = burst.select(velocity.length().mul(thread.select(float(0.058), float(0.012))), velocity.length().mul(rope.or(thrown).select(float(0.03), film.select(float(0.02), float(0.009)))));
+  const long = soft.select(wide.mul(1.9), max(wide, stretched));
   const card = centre.add(side.mul(positionGeometry.x).mul(wide)).add(lengthwise.mul(positionGeometry.y).mul(long));
   const lying = centre.add(vec3(positionGeometry.x.mul(wide), 0, positionGeometry.y.mul(wide).mul(1.3)));
-  const position = alive.greaterThan(0).select(ring.select(lying, card), A.xyz);
+  const position = alive.greaterThan(0).select(ring.and(burst.not()).select(lying, card), A.xyz);
 
   const corner = varying(positionGeometry.xy);
-  const vSoft = varying(soft.or(ring).select(float(1), float(0)));
+  const vSoft = varying(soft.or(ring.and(burst.not())).select(float(1), float(0)));
+  const vNear = varying(smoothstep(2.0, 1.1, far));
+  const vHaze = varying(haze.select(float(1), float(0)));
   const vSeed = varying(r4.add(r1.mul(5)));
   const vAge = varying(t);
-  const vAlpha = varying(alive.mul(soft.select(float(0.3), ring.select(float(0.55), faint.sqrt().mul(wide.div(long).pow(0.22)).mul(r2.mul(0.5).add(0.5))))));
+  const vAlpha = varying(alive.mul(soft.select(burst.select(float(0.13), float(0.3)), ring.and(burst.not()).select(float(0.55), faint.sqrt().mul(wide.div(long).pow(0.22)).mul(r2.mul(0.5).add(0.5))))));
   const toEye = varying(normalize(eye.negate()));
   const forward = pow(saturate(dot(toEye, sunWorld)), float(4));
 
   const torn = noise(corner.mul(1.3).add(vec2(vSeed.mul(7), vAge.mul(0.5)))).r;
   const froth = noise(corner.mul(3.1).add(vec2(vSeed.mul(3), vAge.mul(-0.9)))).a;
   const puff = smoothstep(0.5, 0.12, corner.length()).mul(smoothstep(0.48, 0.68, torn.add(froth.sub(0.5).mul(1.1))));
-  const bead = smoothstep(0.5, 0.3, corner.length()).mul(corner.x.abs().mul(1.2).add(0.55));
+  // Clear in the middle and dark at the rim, because near the eye a flat bright fleck reads as paper.
+  const rimmed = smoothstep(0.24, 0.45, corner.length());
+  const point = smoothstep(0.17, 0.05, corner.sub(vec2(-0.1, 0.12)).length());
+  const bead = smoothstep(0.5, 0.38, corner.length()).mul(mix(corner.x.abs().mul(1.2).add(0.55), rimmed.mul(0.7).add(0.16).add(point), vNear));
   const clear = smoothstep(0, 0.05, positionView.z.sub(viewZAt(screenUV)));
-  const alpha = mix(bead, puff.mul(clear), vSoft).mul(vAlpha);
+  // Round and even, because the torn noise of the crown breaks up into black specks this close.
+  const smoke = smoothstep(0.5, 0.0, corner.length()).pow(2);
+  const alpha = mix(mix(bead, puff.mul(clear), vSoft), smoke, vHaze).mul(vAlpha);
 
   const sun = uniform(sunColor.clone());
   // Sparks, because each drop catches the sun only now and then as it tumbles.
@@ -152,7 +174,8 @@ export function createSplashes(noise, sunColor) {
 
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: 2 });
   material.positionNode = position;
-  material.colorNode = light;
+  const glassy = light.mul(mix(float(0.85), float(0.2), rimmed.mul(smoothstep(-0.35, 0.3, corner.y.negate())))).add(sun.mul(0.5).add(0.9).mul(point));
+  material.colorNode = mix(light, glassy, vNear.mul(float(1).sub(vSoft)));
   material.opacityNode = alpha;
   material.alphaTest = 0.004;
   material.mrtNode = ownSpeed(position, position.sub(velocity.mul(1 / 60)));
@@ -165,6 +188,7 @@ export function createSplashes(noise, sunColor) {
       from.array[k].set(...s.at, s.time);
       speed.array[k].set(...s.velocity, s.gravity);
       more.array[k].set(s.type, s.end, s.length, s.seed);
+      axes.array[k].set(...(s.along ?? [1, 0, 0]), 0);
     });
     geometry.instanceCount = list.length * EACH;
     mesh.visible = list.length > 0;
@@ -173,8 +197,8 @@ export function createSplashes(noise, sunColor) {
   return {
     mesh,
     // `at` and `velocity` in the world; `time` is the day's; `key` names the fish, so that its stream can be ended.
-    add({ type, at, velocity, gravity = 0, time, length = 0.5, seed = 0.5, key }) {
-      list.push({ type, at, velocity, gravity, time, length, seed, key, end: 1e6 });
+    add({ type, at, velocity, gravity = 0, time, length = 0.5, seed = 0.5, key, along }) {
+      list.push({ type, at, velocity, gravity, time, length, seed, key, along, end: 1e6 });
       if (list.length > SLOTS) list.shift();
     },
     end(key, time) {

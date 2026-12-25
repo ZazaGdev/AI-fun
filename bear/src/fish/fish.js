@@ -148,7 +148,7 @@ export function createFish(sunColor) {
         const old = last.get(pose.id) ?? pose;
         write(now, k, pose, lagOf(pose));
         write(before, k, old, lagOf(old));
-        looks.array[k].set(pose.kind, pose.seed, pose.arch ?? 0, 0);
+        looks.array[k].set(pose.kind, pose.seed, pose.arch ?? 0, pose.lying ?? 0);
         seen.set(pose.id, pose);
       });
       last.clear();

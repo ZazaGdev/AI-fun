@@ -65,7 +65,8 @@ export function fly(thing, step, gravity, events) {
       place[1] = PLACE.lipHeight;
       thing.sliding = true;
       events.push({ type: 'slide', ...snapshot(thing) });
-      turn(thing, step, [thing.arc.velocity[0] * 0.3, 0, -PLACE.slideSpeed], 0);
+      // Faster from further back, so that no fish lies among the paws for long.
+      turn(thing, step, [thing.arc.velocity[0] * 0.3, 0, -Math.max(PLACE.slideSpeed, (place[2] - PLACE.lipEdge) / PLACE.slideMost)], 0);
     } else {
       place[2] = PLACE.lipEdge;
       turn(thing, step, [thing.arc.velocity[0], vy, 0], gravity);

@@ -66,11 +66,13 @@ export function createMuzzle() {
   }
   geometry.setAttribute('wet', new BufferAttribute(skinAttribute, 1));
   geometry.setAttribute('hole', new BufferAttribute(dark, 1));
+  const pose = createPose();
+  pose.ground.value = -100;
   const material = new MeshStandardNodeMaterial();
   const wet = varying(attribute('wet', 'float'));
   const grain = mx_worley_noise_float(positionGeometry.div(0.0022));
   const bumps = vec3(mx_noise_float(positionGeometry.div(0.0016)), mx_noise_float(positionGeometry.div(0.0016).add(7)), mx_noise_float(positionGeometry.div(0.0016).add(13)));
-  material.colorNode = mix(vec3(0.11, 0.068, 0.036), vec3(0.085, 0.062, 0.048).mul(grain.mul(0.7).add(0.62)), wet)
+  material.colorNode = mix(vec3(0.11, 0.068, 0.036).mul(float(1).sub(pose.wet.mul(0.4))), vec3(0.085, 0.062, 0.048).mul(grain.mul(0.7).add(0.62)), wet)
     .mul(float(1).sub(varying(attribute('hole', 'float')).mul(0.92)));
   material.roughnessNode = mix(float(0.9), smoothstep(0.3, 0.9, grain).mul(0.2).add(0.52), wet);
   material.normalNode = normalize(transformNormalToView(varying(normalGeometry)).add(bumps.mul(wet.mul(0.34))));
@@ -78,8 +80,6 @@ export function createMuzzle() {
   skin.matrixAutoUpdate = false;
   skin.frustumCulled = false;
 
-  const pose = createPose();
-  pose.ground.value = -100;
   const fur = createFur(fuzz(mesh, 24000), pose);
   fur.mesh.material.mrtNode = null;
   fur.mesh.material.receivedShadowPositionNode = null;
@@ -88,6 +88,9 @@ export function createMuzzle() {
   const move = new Matrix4();
   return {
     meshes: [skin, fur.mesh],
+    wet(amount) {
+      pose.wet.value = amount;
+    },
     update(camera, nod) {
       camera.updateMatrixWorld();
       move.makeTranslation(0, nod, 0).premultiply(camera.matrixWorld);

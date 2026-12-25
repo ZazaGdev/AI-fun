@@ -105,12 +105,21 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const pores = mx_noise_float(vec3(x.mul(330), arc.mul(330), seed)).mul(head);
   const plates = mx_noise_float(vec3(x.mul(46), arc.mul(52), seed.mul(11))).mul(head);
 
-  const painted = tone.mul(mottle.mul(0.2).add(1)).mul(grain.mul(0.16).add(1)).mul(one.sub(0.5).mul(0.13).mul(fine).add(1))
+  // Marked unevenly, because an even coat reads as moulded plastic.
+  const scratchAt = vec2(x.mul(34).add(arc.mul(9)), arc.mul(210).sub(x.mul(60)));
+  const scratch = smoothstep(0.075, 0.0, abs(mx_noise_float(scratchAt.add(seed.mul(17))))).mul(smoothstep(0.25, 0.5, mx_noise_float(vec3(x.mul(21), arc.mul(34), seed.mul(3))))).mul(float(1).sub(head.mul(0.6)));
+  const worn = smoothstep(0.22, 0.5, mx_noise_float(vec3(x.mul(26), arc.mul(38), seed.mul(41))).add(grain.mul(0.25))).mul(float(1).sub(head));
+  const blot = smoothstep(0.36, 0.5, mx_noise_float(vec3(x.mul(52), arc.mul(64), seed.mul(53))).add(mottle.mul(0.3))).mul(smoothstep(0.78, 0.45, v));
+  const marked = mix(tone, tone.mul(vec3(0.62, 0.95, 1.1)).add(vec3(0.055, 0.04, 0.03)), worn.mul(0.75)).mul(float(1).sub(blot.mul(0.6))).add(vec3(0.16, 0.13, 0.11).mul(scratch));
+
+  const painted = marked.mul(mottle.mul(0.2).add(1)).mul(grain.mul(0.16).add(1)).mul(one.sub(0.5).mul(0.13).mul(fine).add(1))
     .mul(float(1).sub(rimOfScale.mul(0.24)))
     .mul(float(1).sub(spotted.mul(0.9)))
     .mul(float(1).sub(lateral.mul(mix(float(0.35), float(0.18), fine.mul(step(0.5, fract(x.div(0.0095))))))))
     .mul(float(1).sub(gillLine.mul(0.62))).mul(float(1).sub(preLine.mul(0.25)))
-    .mul(plates.mul(0.3).add(pores.mul(0.22)).add(1))
+    .mul(plates.mul(0.42).add(pores.mul(0.36)).add(1))
+    .mul(float(1).sub(exp(length(at.sub(vec2(0.5 - 0.082, 0.031)).mul(vec2(0.6, 1.8))).div(0.018).pow(2).negate()).mul(0.45)))
+    .mul(float(1).sub(exp(length(at.sub(vec2(0.5 - 0.135, -0.022)).mul(vec2(0.55, 1.1))).div(0.022).pow(2).negate()).mul(head).mul(0.28)))
     .mul(float(1).sub(nostril.mul(0.9))).mul(float(1).sub(eyeSocket.mul(0.45))).mul(float(1).sub(lipLine.mul(0.6)));
 
   const u = vec2(skin.x, skin.y);
@@ -120,18 +129,22 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const iris = mix(mix(vec3(0.001, 0.001, 0.001), ring, smoothstep(0.43, 0.49, r)), vec3(0.03, 0.035, 0.028), smoothstep(0.66, 0.84, r));
 
   const albedo = select(isEye.greaterThan(0.5), iris,
-    select(isMouth.greaterThan(0.5), vec3(0.11, 0.016, 0.012).mul(mottle.mul(0.4).add(1)),
-      select(isTooth.greaterThan(0.5), vec3(0.55, 0.5, 0.36), painted))).toVar();
+    select(isMouth.greaterThan(0.5), vec3(0.052, 0.017, 0.017).mul(mottle.mul(0.5).add(1)),
+      select(isTooth.greaterThan(0.5), vec3(0.34, 0.29, 0.19), painted))).toVar();
 
   const material = new MeshPhysicalNodeMaterial();
   const silvered = mix(mix(float(0.62), float(0.2), onBack), float(0.2), onBelly).mul(float(1).sub(head.mul(0.3)));
   const metal = mix(silvered, silvered.mul(0.4), saturate(kind).mul(saturate(float(2).sub(kind))));
   const soft = step(0.2, part).oneMinus();
-  material.colorNode = albedo;
-  material.metalnessNode = mix(metal, float(0.85), saturate(kind.sub(1)).mul(float(1).sub(head.mul(0.3)))).mul(soft).mul(float(1).sub(spotted));
+  // Less mirroring when lying, because a flank turned to the open sky washes out to plastic.
+  const lying = look.w;
+  material.colorNode = albedo.mul(float(1).sub(lying.mul(0.3)));
+  material.metalnessNode = mix(metal, float(0.85), saturate(kind.sub(1)).mul(float(1).sub(head.mul(0.3)))).mul(soft).mul(float(1).sub(spotted)).mul(float(1).sub(worn.mul(0.6))).mul(float(1).sub(lying.mul(0.85)));
   material.roughnessNode = select(isEye.greaterThan(0.5), float(0.04), mix(float(0.3), float(0.42), onBack).add(one.sub(0.5).mul(0.2).mul(fine)).add(mottle.mul(0.06)));
-  material.clearcoatNode = mix(float(1), float(0.12), isMouth);
-  material.clearcoatRoughnessNode = select(isEye.greaterThan(0.5), float(0.02), float(0.09).add(mx_noise_float(vec3(x.mul(60), arc.mul(60), seed)).mul(0.05)));
+  material.clearcoatNode = mix(float(1), float(0.25), isMouth.add(isTooth)).mul(float(1).sub(lying.mul(0.82)));
+  material.aoNode = float(1).sub(lying.mul(0.55).max(isMouth.mul(0.75)));
+  material.specularIntensityNode = float(1).sub(isMouth.mul(0.88));
+  material.clearcoatRoughnessNode = select(isEye.greaterThan(0.5), float(0.02), float(0.09).add(mx_noise_float(vec3(x.mul(60), arc.mul(60), seed)).mul(0.05)).add(select(isMouth.greaterThan(0.5), float(0.03), one.sub(0.5).mul(0.12).mul(fine))));
 
   const T = normalize(along);
   const B = normalize(normal.cross(T));
@@ -142,7 +155,8 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
     .add(T.mul(gillLine.mul(0.8).add(preLine.mul(0.4))))
     .add(T.mul(pores.mul(0.22).add(plates.mul(0.3)))).add(B.mul(plates.mul(-0.25))));
   material.normalNode = inView(tilted.mul(faceDirection));
-  const smooth = normalize(normal.add(T.mul(mottle.mul(0.05).add(plates.mul(0.12)).add(gillLine.mul(0.5)))).add(B.mul(blotch.mul(0.06).add(plates.mul(-0.08)))));
+  // Broken by the scales, because otherwise the wet highlight is one smooth stripe.
+  const smooth = normalize(normal.add(T.mul(mottle.mul(0.05).add(plates.mul(0.3)).add(pores.mul(0.12)).add(gillLine.mul(0.5)).add(one.sub(0.5).mul(0.16).mul(fine)))).add(B.mul(blotch.mul(0.06).add(plates.mul(-0.22)).add(two.sub(0.5).mul(0.16).mul(fine)))));
   material.clearcoatNormalNode = inView(smooth.mul(faceDirection));
 
   const V = normalize(cameraPosition.sub(world));
@@ -150,7 +164,8 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const glint = smoothstep(0.965, 0.992, dot(normal, normalize(V.add(vec3(-0.35, 0.75, 0.0))))).mul(isEye).mul(0.7);
   const mirrorUp = saturate(dot(tilted, normalize(V.add(sunWorld))));
   const sparkle = pow(mirrorUp, float(60)).mul(step(0.62, two)).mul(fine).mul(soft).mul(float(1).sub(onBack.mul(0.8))).mul(0.9);
-  material.emissiveNode = rimAndBounce(smooth.add(tilted).normalize(), albedo, sunColor, mix(float(0.55), float(1), smoothstep(0.15, 0.4, level).max(float(1).sub(saturate(kind))))).mul(float(1).sub(isEye.mul(0.8))).mul(float(1).sub(isMouth.mul(0.85)))
+  material.emissiveNode = rimAndBounce(smooth.add(tilted).normalize(), albedo, sunColor, mix(float(0.55), float(1), smoothstep(0.15, 0.4, level).max(float(1).sub(saturate(kind))))).mul(float(1).sub(isEye.mul(0.8))).mul(float(1).sub(isMouth.mul(0.92))).mul(float(1).sub(isTooth.mul(0.9)))
+    .mul(float(1).sub(lying.mul(0.7)))
     .add(mix(albedo, vec3(1), 0.45).mul(sparkle)).add(vec3(glint));
   return material;
 }
@@ -190,9 +205,11 @@ export function finMaterial({ world, normal, skin, look }, sunColor) {
   const V = normalize(cameraPosition.sub(world));
   const through = pow(saturate(dot(V.negate(), sunWorld)), float(3)).mul(2.2).add(0.3);
   const glow = vec3(sunColor.r, sunColor.g, sunColor.b).mul(albedo).mul(through).mul(float(1).sub(ray.mul(0.6))).mul(float(1).sub(fleshy.mul(0.7)));
-  material.emissiveNode = glow.add(rimAndBounce(normal.mul(faceDirection), albedo, sunColor, float(0.15)).mul(0.5));
+  material.emissiveNode = glow.add(rimAndBounce(normal.mul(faceDirection), albedo, sunColor, float(0.15)).mul(0.25)).mul(smoothstep(0.04, 0.35, abs(dot(normal, V))));
   const sheer = mix(mix(float(0.92), float(0.42), smoothstep(0.1, 0.85, t)), float(0.93), ray.mul(float(1).sub(t.mul(0.35))).max(fleshy));
-  material.opacityNode = sheer.mul(step(t, edge));
+  // Faded edge-on, because a thin sheet would show as a pale stroke.
+  const broad = smoothstep(0.04, 0.35, abs(dot(normal, V)));
+  material.opacityNode = sheer.mul(step(t, edge)).mul(broad.mul(0.85).add(0.15));
   material.alphaTest = 0.05;
   material.forceSinglePass = true;
   return material;

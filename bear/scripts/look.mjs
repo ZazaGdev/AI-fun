@@ -8,6 +8,8 @@ const LATE = 0.4;
 const at = (metres) => metres / SPEED;
 const DEG = Math.PI / 180;
 
+const CAUGHT = { yaw: -0.03, pitch: 0.26 };
+
 const SHOTS = {
   'wake-1': { phase: 'waking', at: 1.05, view: 'bear' },
   'wake-2': { phase: 'bed', at: 2, view: 'bear' },
@@ -49,6 +51,15 @@ const SHOTS = {
   leap: { phase: 'fishing', at: 16.2, view: 'bear' },
   'leap-strip': { phase: 'fishing', at: 15.85, view: 'bear', frames: 6, step: 12 },
   'fish-slide': { phase: 'fishing', at: 33.42, view: 'bear', look: { pitch: -18 * DEG } },
+  slide: { phase: 'fishing', at: 33.42, view: 'bear', look: { pitch: -18 * DEG } },
+  // Day 1, seed 1, because the stills need a fish in reach (16.1 s) and a moment with none (8 s).
+  'catch-1': { phase: 'fishing', at: 16.1, view: 'bear', press: CAUGHT, steps: 7 },
+  'catch-2': { phase: 'fishing', at: 16.1, view: 'bear', press: CAUGHT, steps: 13 },
+  'catch-3': { phase: 'fishing', at: 16.1, view: 'bear', press: CAUGHT, steps: 37 },
+  'catch-4': { phase: 'fishing', at: 16.1, view: 'bear', press: CAUGHT, steps: 56 },
+  'catch-drops': { phase: 'fishing', at: 16.1, view: 'bear', press: CAUGHT, steps: 75 },
+  miss: { phase: 'fishing', at: 8, view: 'bear', press: {}, steps: 41 },
+  'catch-strip': { phase: 'fishing', at: 16.1, view: 'bear', press: CAUGHT, steps: [4, 9, 13, 30, 45, 56, 75, 100] },
 };
 
 const words = process.argv.slice(2);
@@ -60,7 +71,7 @@ if (!folder) {
 }
 const out = resolve(folder);
 mkdirSync(out, { recursive: true });
-const shots = Object.entries(SHOTS).filter(([name]) => !only || only.some((word) => name.startsWith(word)));
+const shots = Object.entries(SHOTS).filter(([name]) => !only || only.includes(name) || only.some((word) => word.endsWith('-') && name.startsWith(word)));
 if (!shots.length && !words.includes('--speed')) {
   console.error(`No still is called ${only}: use ${Object.keys(SHOTS).join(', ')}.`);
   process.exit(2);
@@ -77,9 +88,13 @@ try {
         await b.byHand();
         b.runTo(want.phase ?? 'walk', want.phase ? want.at : want.at + want.late);
         b.view(want.view);
-        b.input(want.look ?? {});
+        b.input(want.press ?? want.look ?? {});
         b.bare(Boolean(want.bare));
         for (let i = 0; i < gather; i++) await b.byHand();
+        if (want.press) {
+          b.input({ ...want.press, chomp: true });
+          return [];
+        }
         const taken = [];
         for (let k = 0; k < (want.frames ?? 1); k++) {
           if (k) await b.byHand(want.step ?? 2);
@@ -90,6 +105,22 @@ try {
       for (const [k, data] of pictures.entries()) {
         const path = join(out, shot.frames ? `${name}-${k + 1}.png` : `${name}.png`);
         writeFileSync(path, Buffer.from(data.split(',')[1], 'base64'));
+        console.log(`  ${path}`);
+      }
+      if (!shot.press) continue;
+      // The whole page and not the canvas alone, because ring, words and belly bar are HTML.
+      const steps = [shot.steps].flat();
+      let done = 0;
+      for (const [k, to] of steps.entries()) {
+        await page.evaluate(async (count) => {
+          const b = window.__bear;
+          for (let i = 0; i < count; i++) await b.byHand(1);
+          // Gathered without steps, because TRAA needs a few pictures and the moment must not move.
+          for (let i = 0; i < 6; i++) await b.byHand();
+        }, to - done);
+        done = to;
+        const path = join(out, steps.length > 1 ? `${name}-${k + 1}.png` : `${name}.png`);
+        await page.screenshot({ path });
         console.log(`  ${path}`);
       }
     }

@@ -29,7 +29,13 @@ export async function createPaws(say, growing = growPaws(STRANDS)) {
 
   return {
     list: paws,
-    meshes: paws.flatMap((p) => [p.skin, p.horn, p.fur.mesh]),
+    meshes: paws.flatMap((p) => [p.skin, p.horn, p.fur.mesh, p.fur.beads]),
+    wet(amount) {
+      for (const paw of paws) {
+        paw.pose.wet.value = amount;
+        paw.fur.beads.visible = amount > 0.05;
+      }
+    },
     // `states` as pawAt gives them, with the elbow; walkTime is null while the bear is not walking.
     update(states, walkTime, clock) {
       const landings = walkTime === null ? [] : recentLandings(walkTime);

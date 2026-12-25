@@ -1,8 +1,22 @@
+import { Quaternion } from 'three/webgpu';
+import { mix } from '../place/noise.js';
 import { createFish } from './fish.js';
 import { poseOf } from './motion.js';
 import { SPLASH, createSplashes } from './splash.js';
 import { dayToWorld, turnToWorld } from './space.js';
 import { makeNoise } from '../place/water-kit.js';
+
+const from = new Quaternion();
+const to = new Quaternion();
+
+function towards(a, b, t) {
+  if (t <= 0) return a;
+  const made = { ...a };
+  for (const key of ['length', 'curl', 'wave', 'arch', 'gape']) made[key] = mix(a[key], b[key], t);
+  made.position = a.position.map((v, i) => mix(v, b.position[i], t));
+  made.quaternion = from.fromArray(a.quaternion).slerp(to.fromArray(b.quaternion), t).toArray();
+  return made;
+}
 
 export function createSchool(sunColor) {
   const fish = createFish(sunColor);
@@ -53,8 +67,11 @@ export function createSchool(sunColor) {
       }
       note(events, state);
     },
-    update(state, eye) {
-      poses = state.things.filter((thing) => thing.kind === 'salmon' || thing.kind === 'golden').map((thing) => poseOf(thing, state.time, slid.get(thing.id)));
+    update(state, eye, drawn) {
+      poses = state.things.filter((thing) => thing.kind === 'salmon' || thing.kind === 'golden').map((thing) => {
+        const pose = poseOf(thing, state.time, slid.get(thing.id));
+        return drawn?.id === thing.id ? towards(pose, drawn.pose, drawn.weight) : pose;
+      });
       fish.show([...poses, ...extra], eye);
       splashes.update(state.time);
     },
@@ -68,6 +85,7 @@ export function createSchool(sunColor) {
       const sample = { id: -1, position: [0, -30, -18], quaternion: [0, 0, 0, 1], length: 0.5, curl: 0, wave: 0, phase: 0, gape: 0, arch: 0, kind: 0, male: 1, seed: 0.5 };
       fish.show(on ? [sample, { ...sample, id: -2, position: [0, -40, -30] }] : [], { x: 0, y: -30, z: -18 });
       if (on) splashes.add({ type: SPLASH.leave, at: [0, -30, -18], velocity: [0, 1, 0], time: 0, seed: 0.5 });
+      if (on) splashes.add({ type: SPLASH.burst, at: [0, -30, -18], velocity: [0, 1, 0], time: 0, seed: 0.5 });
       if (on) splashes.update(0);
       else splashes.clear();
     },

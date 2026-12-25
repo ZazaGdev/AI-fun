@@ -10,8 +10,9 @@ export function createPose() {
   const sway = uniform(new Vector3());
   const swayBefore = uniform(new Vector3());
   const ground = uniform(0);
+  const wet = uniform(0);
   return {
-    now, before, sway, swayBefore, ground, nowNode, beforeNode,
+    now, before, sway, swayBefore, ground, wet, nowNode, beforeNode,
     keep() {
       for (let i = 0; i < BONES; i++) before[i].copy(now[i]);
       swayBefore.value.copy(sway.value);

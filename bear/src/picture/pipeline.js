@@ -3,8 +3,9 @@ import { Fn, float, fract, luminance, mix, mrt, output, pass, renderOutput, rtt,
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { createEyeDrops } from './drops.js';
 import { createFocus } from './focus.js';
-import { breathMist, throughLids } from './lids.js';
+import { breathMist, mist, mistAge, throughLids } from './lids.js';
 
 export function createPicture(renderer, scene, camera, near, exposure, shafts) {
   renderer.toneMapping = NoToneMapping;
@@ -25,9 +26,11 @@ export function createPicture(renderer, scene, camera, near, exposure, shafts) {
   const time = uniform(0);
   const exposed = uniform(exposure);
   const nose = uniform(1);
+  const blur = uniform(0);
+  const drops = createEyeDrops();
 
   // Two whole pipelines, as a pass that is only switched to nothing would still be paid for.
-  const made = (seen, eyes) => {
+  const made = (seen, eyes, wet = false) => {
     const pipeline = new RenderPipeline(renderer);
     pipeline.outputColorTransform = false;
     const beauty = seen.rgb.max(0).mul(float(1).sub(soft.a.mul(nose))).add(soft.rgb.max(0).mul(nose));
@@ -41,25 +44,47 @@ export function createPicture(renderer, scene, camera, near, exposure, shafts) {
       const corner = screenUV.sub(0.5).length();
       shown.mulAssign(float(1).sub(smoothstep(0.35, 0.85, corner).mul(0.24)));
       if (eyes) shown.assign(throughLids(breathMist(shown)));
+      if (wet) shown.assign(breathMist(shown));
       const grain = fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233)).add(time)).mul(43758.5453)).sub(0.5);
       return vec4(shown.add(grain.mul(0.016)), 1);
     });
-    pipeline.outputNode = graded();
+    if (!wet) pipeline.outputNode = graded();
+    else {
+      // Kept as a picture first, so that the drops and the rush of the lunge can look beside each pixel.
+      const whole = rtt(graded());
+      const rushed = (uv) => {
+        const way = uv.sub(0.5).mul(blur);
+        let sum = whole.sample(uv);
+        for (let i = 1; i < 8; i++) sum = sum.add(whole.sample(uv.sub(way.mul(i / 8))));
+        return sum.div(8);
+      };
+      pipeline.outputNode = drops.through(rushed);
+    }
     return pipeline;
   };
   const walking = made(smooth, false);
   const resting = made(focus.node, true);
+  const splashed = made(smooth, false, true);
   let eyes = false;
+  let wet = false;
 
   return {
-    exposed, nose, focus,
+    exposed, nose, focus, drops,
+    effects({ blur: rush, wet: onEye, snort, snortAge }) {
+      blur.value = rush * 0.035;
+      wet = onEye || rush > 0.01 || snort > 0.01;
+      if (snort > 0.01) {
+        mist.value = snort;
+        mistAge.value = snortAge;
+      }
+    },
     rest(on) {
       eyes = on;
     },
     compile: (renderer) => main.compileAsync(renderer),
     render(tick) {
       time.value = tick % 97;
-      (eyes ? resting : walking).render();
+      (eyes ? resting : wet ? splashed : walking).render();
     },
     setScale(scale) {
       main.setResolutionScale(scale);
@@ -67,6 +92,7 @@ export function createPicture(renderer, scene, camera, near, exposure, shafts) {
     dispose() {
       walking.dispose();
       resting.dispose();
+      splashed.dispose();
     },
   };
 }
