@@ -69,6 +69,26 @@ describe('the camera of an untouched view after the hit', () => {
     }
   });
 
+  it('holds the high head at 60 and 80 s and the town under the late veils on view 1', () => {
+    const projected = (since, point) => {
+      const { from, to, fov } = shotAt(VIEWS.terrace, since);
+      const camera = new PerspectiveCamera(fov, 16 / 9, 1, 9000);
+      camera.position.set(...from);
+      camera.lookAt(...to);
+      camera.updateMatrixWorld();
+      return new Vector3(...point).project(camera);
+    };
+    for (const [since, top] of [[60, 540], [80, 555]]) {
+      const [dx, , dz] = headDrift(since);
+      const seen = projected(since, [HIT_POINT[0] + dx, top, HIT_POINT[2] + dz]);
+      expect(seen.y, `the head is cut at ${since} s: tilt up or widen the terrace keys in camera/film.js`).toBeLessThan(0.85);
+    }
+    for (const since of [100, 130, 150, 170]) {
+      const seen = projected(since, HIT_POINT);
+      expect(Math.max(Math.abs(seen.x), Math.abs(seen.y)), `the town is out of the picture at ${since} s`).toBeLessThan(0.8);
+    }
+  });
+
   it('shakes once as the blast arrives, briefly, and the same every time', () => {
     const { from } = VIEWS.terrace;
     expect(shakeAt(from, 0.5)).toEqual([0, 0]);
