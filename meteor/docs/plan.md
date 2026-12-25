@@ -407,6 +407,13 @@ View 3 at its new place made far tile roofs crawl (flicker 2.05 % at 22 s): the 
 Short: the rim is barely seen to roll; pictures in motion are a little softer than still ones; the head is 488 m at 121 s; the town is small on view 1 at 150 to 190 s.
 Short: on view 4 at 51 and 81 s the dust ends below in a ruler-straight edge above the street; on view 2 and 3 at 81 s it is a flat brown wall with little shape; on view 3 at 51 s the stem shows upright streaks.
 
+### Chunk 2e-1
+
+The crater (`blast/crater.js`), the middle gone, lamps out with the front, 160 torn slabs, 900 stones and clods and 26 blocks (`city/ejecta.js`, 48,612 triangles), thrown earth on what faces up (`materials/dusted.js`), lit fresh earth.
+74 tests; `npm run check` passes with `strike-restart` and `crater-floor`, ready in 9.0 s. 1920 x 1080, views 1 to 5: 5.2 to 6.0 ms at 31 s, 3.7 to 5.6 ms at 110 s, on a card other programs shared.
+The page check's compare of piece and plant buffers was empty (an ArrayBuffer is `{}` in JSON) and passed always; it reads them now.
+Short: the camera walks into slabs and blocks; few blocks lie on the floor; big stones show flat facets close up; upright streaks on the walls; lamps going out show only on shaded fronts, the flash hides the rest; not watched in motion.
+
 ### Lead check up to 2d
 
 Parts 1a to 2d are checked by the lead: 62 tests and `npm run check` run again, contact sheets looked at. The evening, the fall, the hit and the cloud up to
