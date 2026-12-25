@@ -1,8 +1,8 @@
 import {
-  Break, Fn, If, Loop, abs, clamp, dot, exp, float, interleavedGradientNoise, length, max, min, mix, outputStruct, pow, property, screenCoordinate, screenUV, smoothstep, texture3D, uniform, vec3, vec4,
+  Break, Fn, If, Loop, abs, clamp, dot, exp, float, length, max, min, mix, outputStruct, pow, property, screenUV, smoothstep, texture3D, uniform, vec3, vec4,
 } from 'three/tsl';
 import { HIT_POINT, UP } from '../event/script.js';
-import { awayAt, rayOf } from '../picture/half.js';
+import { awayAt, jitterOf, rayOf } from '../picture/half.js';
 import { EXTINCTION, createSurface } from './surface.js';
 
 const STEPS = 96;
@@ -45,7 +45,7 @@ export function createMarch({ sim, light, billows, sky, seen, trail }) {
       const to = min(min(min(farther.x, farther.y), farther.z), awayAt(seen, depth, screenUV, ray)).toVar();
       If(to.greaterThan(from), () => {
         const fine = max(cell.mul(1.05), to.sub(from).div(100)).toVar();
-        const jitter = interleavedGradientNoise(screenCoordinate.xy.add(seen.tick.mul(5.588238))).toVar();
+        const jitter = jitterOf(seen).toVar();
         const t = from.add(fine.mul(jitter)).toVar();
         const clear = float(1).toVar();
         const sum = vec3(0).toVar();

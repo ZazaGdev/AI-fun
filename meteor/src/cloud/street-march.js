@@ -1,10 +1,10 @@
 import { Vector3 } from 'three/webgpu';
 import {
-  Break, Fn, If, Loop, atan, clamp, dot, exp, float, floor, interleavedGradientNoise, inverseSqrt, int, ivec2, length, max, min, mix, normalize, outputStruct, pow, property, screenCoordinate, screenUV, smoothstep,
+  Break, Fn, If, Loop, atan, clamp, dot, exp, float, floor, inverseSqrt, int, ivec2, length, max, min, mix, normalize, outputStruct, pow, property, screenUV, smoothstep,
   texture, texture3D, textureLoad, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { HIT } from '../ground/height.js';
-import { awayAt, rayOf } from '../picture/half.js';
+import { awayAt, jitterOf, rayOf } from '../picture/half.js';
 import { BILLOW_MEAN } from './billows.js';
 import { GRID } from './street-map.js';
 import { setAt } from './street-phase.js';
@@ -83,7 +83,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
       const from = max(max(max(nearer.x, nearer.y), nearer.z), 0.4).toVar();
       const to = min(min(min(farther.x, farther.y), farther.z), awayAt(seen, depth, screenUV, ray)).toVar();
       If(to.greaterThan(from), () => {
-        const jitter = interleavedGradientNoise(screenCoordinate.xy.add(seen.tick.mul(5.588238))).toVar();
+        const jitter = jitterOf(seen).toVar();
         const stepAt = (t) => clamp(t.mul(0.018), 0.7, 8);
         const t = from.add(stepAt(from).mul(jitter)).toVar();
         const clear = float(1).toVar();

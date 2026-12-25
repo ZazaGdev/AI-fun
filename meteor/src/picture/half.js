@@ -1,4 +1,7 @@
-import { Fn, Loop, float, floor, fract, mix, perspectiveDepthToViewZ, screenUV, vec2, vec4 } from 'three/tsl';
+import { Fn, Loop, float, floor, fract, interleavedGradientNoise, mix, perspectiveDepthToViewZ, screenCoordinate, screenUV, vec2, vec4 } from 'three/tsl';
+
+// Stepped on in time by the golden ratio, because moving the pattern across the picture instead leaves a fine weave that the smoothing cannot average out.
+export const jitterOf = (seen) => fract(interleavedGradientNoise(screenCoordinate.xy).add(seen.tick.mul(0.618034)));
 
 export const rayOf = (seen, uv) => seen.forward.add(seen.right.mul(uv.x.mul(2).sub(1))).add(seen.up.mul(float(1).sub(uv.y.mul(2)))).normalize();
 
