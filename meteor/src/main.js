@@ -103,8 +103,8 @@ async function start() {
 
   const chop = bakeChop(renderer);
   const dust = createDustMap();
-  const lamps = createLampField({ data: new Float32Array(LAMP_SIZE.width * LAMP_SIZE.height * 4), ...LAMP_SIZE });
   const strike = createStrike();
+  const lamps = createLampField({ data: new Float32Array(LAMP_SIZE.width * LAMP_SIZE.height * 4), ...LAMP_SIZE }, strike, buildings);
   const fields = { chop, dust, lamps, strike };
   for (const mesh of createGround(createGroundMaterial(library, fields))) scene.add(mesh);
   const crater = createCraterPatch(createGroundMaterial(library, fields, { crater: true }));
