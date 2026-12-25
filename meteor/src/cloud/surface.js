@@ -64,7 +64,7 @@ export function createSurface({ sim, billows }) {
     origin.value.set(...box.origin);
     cell.value = box.cell;
     since.value = shownSince;
-    gather.value = 1 + 1.6 * ease(14, 45, age) - 1.2 * ease(70, 130, age);
+    gather.value = 1 + 1.6 * ease(14, 45, age) + 1.8 * ease(58, 120, age) - 2.4 * ease(155, 235, age);
     let width = 0;
     let total = 0;
     sets.forEach((set, k) => {

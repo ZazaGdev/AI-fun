@@ -1,13 +1,14 @@
 import {
-  If, Loop, abs, clamp, dot, exp, float, instancedArray, int, length, max, mix, normalize, smoothstep, texture3D, uniform, vec2, vec3, vec4,
+  If, Loop, abs, clamp, dot, exp, float, instancedArray, int, length, max, min, mix, normalize, sin, smoothstep, texture3D, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
-import { JETS, LUMPS, createJets, createLumps, piecesBetween } from '../blast/jets.js';
+import { Vector2 } from 'three/webgpu';
+import { FEEDS_FOR, JETS, LUMPS, createJets, createLumps, piecesBetween } from '../blast/jets.js';
 import { HIT_POINT } from '../event/script.js';
-import { CELLS, WIND, boxAt, headRing, sinceAt } from './grid.js';
+import { CELLS, WIND, boxAt, headDrift, headRing, sinceAt, skirtAt, stemAt } from './grid.js';
 
 const BIN = 8;
 const BINS = CELLS.map((n) => n / BIN);
-const SLOTS = 16;
+const SLOTS = 32;
 const PER_BIN = SLOTS + 1;
 
 const DOME = [22, 9, 22];
@@ -16,7 +17,7 @@ const EXPAND_FOR = 0.35;
 
 export function createSource(noise) {
   const jets = [...createJets(), ...createLumps()];
-  const heads = instancedArray((JETS + LUMPS) * 3, 'vec4');
+  const heads = instancedArray((JETS + LUMPS) * 4, 'vec4');
   const bins = instancedArray(BINS[0] * BINS[1] * BINS[2] * PER_BIN, 'uint');
   const since = uniform(0);
   const dt = uniform(1 / 60);
@@ -24,6 +25,9 @@ export function createSource(noise) {
   const ringHigh = uniform(35);
   const ringRise = uniform(20);
   const ringWide = uniform(20);
+  const carriedTo = uniform(new Vector2());
+  const skirtWide = uniform(100);
+  const stemWide = uniform(30);
 
   function update(step) {
     const from = sinceAt(step);
@@ -35,6 +39,10 @@ export function createSource(noise) {
     ringHigh.value = ring.height;
     ringRise.value = ring.rise;
     ringWide.value = ring.radius;
+    const [driftX, , driftZ] = headDrift(from);
+    carriedTo.value.set(driftX, driftZ);
+    skirtWide.value = skirtAt(from);
+    stemWide.value = stemAt(from);
 
     const { origin, cell } = boxAt(to);
     const list = bins.value.array;
@@ -42,8 +50,9 @@ export function createSource(noise) {
     list.fill(0);
     const pieces = piecesBetween(jets, from, to);
     pieces.forEach((piece, j) => {
-      const radius = Math.max(piece.radius, cell * 0.9);
-      data.set([...piece.a, radius, ...piece.b, piece.earth, ...piece.speed, piece.heat], j * 12);
+      const own = Math.max(piece.radius, cell * 0.9);
+      data.set([...piece.a, own, ...piece.b, piece.earth, ...piece.speed, piece.heat, piece.spread, piece.seed, piece.clods, 0], j * 16);
+      const radius = own + piece.spread * 1.7;
       const low = [0, 1, 2].map((k) => Math.max(0, Math.floor((Math.min(piece.a[k], piece.b[k]) - radius - origin[k]) / cell / BIN)));
       const high = [0, 1, 2].map((k) => Math.min(BINS[k] - 1, Math.floor((Math.max(piece.a[k], piece.b[k]) + radius - origin[k]) / cell / BIN)));
       for (let z = low[2]; z <= high[2]; z++) {
@@ -67,7 +76,7 @@ export function createSource(noise) {
     return smoothstep(1.15, 0.7, d);
   };
 
-  const skirtAt = (q) => {
+  const skirtOf = (q) => {
     const rad = length(q.xz).max(0.1).toVar();
     const out = q.xz.div(rad).toVar();
     const gust = rough(vec3(out.x.mul(1.7), since.mul(0.12), out.y.mul(1.7))).g.toVar();
@@ -83,20 +92,55 @@ export function createSource(noise) {
     return disc.mul(puff.mul(puff).mul(2.4));
   };
 
+  const curtainAt = (q) => {
+    const rad = length(q.xz).max(0.1).toVar();
+    const out = q.xz.div(rad).toVar();
+    const rag = rough(vec3(out.x.mul(2.3), q.y.div(46).sub(since.mul(0.55)), out.y.mul(2.3))).toVar();
+    const tall = float(1).sub(exp(since.div(-1.2))).mul(rag.g.mul(110).add(6));
+    const at = float(1).sub(exp(since.div(-1.1))).mul(22).add(14).add(q.y.mul(0.5)).add(rag.r.sub(0.45).mul(16)).toVar();
+    const shell = smoothstep(9, 3, abs(rad.sub(at))).mul(smoothstep(tall, tall.mul(0.6), q.y)).mul(smoothstep(0.3, 0.7, since)).mul(smoothstep(3.6, 2.4, since));
+    const torn = smoothstep(0.52, 0.7, rough(vec3(out.x.mul(5.1), q.y.div(24).sub(since.mul(1.1)), out.y.mul(5.1))).r);
+    return vec4(out.x, shell.mul(torn), out.y, rad);
+  };
+
+  const fromAxis = (q) => q.xz.sub(carriedTo.mul(clamp(q.y.div(ringHigh), 0, 1.15)));
+
+  const beyond = (q) => {
+    const rel = fromAxis(q).toVar();
+    const rad = length(rel).max(0.5).toVar();
+    const out = rel.div(rad).toVar();
+    const gust = rough(vec3(out.x.mul(1.3), q.y.div(120).sub(since.mul(0.03)), out.y.mul(1.3))).g.sub(0.5);
+    const low = mix(skirtWide, stemWide, smoothstep(14, 70, q.y));
+    const head = smoothstep(ringHigh.sub(ringWide.mul(1.7)), ringHigh.sub(ringWide.mul(0.7)), q.y);
+    const wide = mix(low, ringWide.mul(2.2), head).mul(gust.mul(0.5).add(1)).toVar();
+    return vec4(out.x, smoothstep(wide, wide.mul(1.4), rad), out.y, rad.sub(wide).max(0));
+  };
+
   const eachHead = (p, cellId, use) => {
     const b = cellId.div(BIN).toVar();
     const base = b.x.add(b.y.mul(BINS[0])).add(b.z.mul(BINS[0] * BINS[1])).mul(PER_BIN).toVar();
     const count = int(bins.element(base)).toVar();
     Loop(count, ({ i }) => {
-      const j = bins.element(base.add(i).add(1)).mul(3).toVar();
+      const j = bins.element(base.add(i).add(1)).mul(4).toVar();
       const a = heads.element(j).toVar();
       const e = heads.element(j.add(1)).toVar();
+      const g = heads.element(j.add(3)).toVar();
       const way = e.xyz.sub(a.xyz).toVar();
-      const k = clamp(dot(p.sub(a.xyz), way).div(dot(way, way).max(1e-4)), 0, 1);
-      const gap = length(p.sub(a.xyz).sub(way.mul(k))).toVar();
-      If(gap.lessThan(a.w), () => {
-        const c = heads.element(j.add(2)).toVar();
-        use(smoothstep(a.w, a.w.mul(0.45), gap).toVar(), c.xyz, e.w, c.w);
+      const rel = p.sub(a.xyz).toVar();
+      const k = clamp(dot(rel, way).div(dot(way, way).max(1e-4)), 0, 1);
+      const off = rel.sub(way.mul(k)).toVar();
+      If(length(off).lessThan(a.w.mul(1.2).add(g.x.mul(1.75))), () => {
+        const most = float(0).toVar();
+        Loop(int(g.z), ({ i: clod }) => {
+          const n = float(clod).add(g.y).toVar();
+          const aside = vec3(sin(n.mul(2.4)), sin(n.mul(4.1).add(1.7)), sin(n.mul(1.3).add(4.2))).mul(g.x);
+          const size = a.w.mul(sin(n.mul(5.3)).mul(0.3).add(0.85));
+          most.assign(max(most, smoothstep(size, size.mul(0.45), length(off.sub(aside)))));
+        });
+        If(most.greaterThan(0), () => {
+          const c = heads.element(j.add(2)).toVar();
+          use(most, c.xyz, e.w, c.w);
+        });
       });
     });
   };
@@ -116,38 +160,64 @@ export function createSource(noise) {
         v.assign(mix(v, way.mul(speed), body));
       });
       If(since.lessThan(5).and(q.y.lessThan(20)), () => {
-        const skirt = skirtAt(q);
+        const skirt = skirtOf(q);
         v.assign(mix(v, vec3(skirt.x.mul(skirt.w), 1.5, skirt.z.mul(skirt.w)), skirt.y.mul(0.4)));
       });
       If(since.lessThan(30), () => {
         v.y.addAssign(craterAt(q).mul(exp(since.div(-9))).mul(dt).mul(14));
       });
+      If(since.greaterThan(0.3).and(since.lessThan(3.6)).and(q.y.lessThan(130)), () => {
+        const curtain = curtainAt(q).toVar();
+        const outward = exp(since.div(-1.1)).mul(20).add(9);
+        const up = exp(since.div(-1.6)).mul(52).add(6);
+        v.assign(mix(v, vec3(curtain.x.mul(outward), up, curtain.z.mul(outward)), curtain.y.mul(0.8)));
+      });
       // A thermal in so coarse a box smears into a column: the ring is held rolling, so that the head stays a head.
       If(since.greaterThan(1.5).and(since.lessThan(150)), () => {
-        // Higher up the wind is faster, so the whole column leans.
-        const lean = q.y.max(0).div(250).add(1).min(2.6).mul(since);
-        const rel = q.sub(vec3(lean.mul(WIND[0]), 0, lean.mul(WIND[2]))).toVar();
-        const rad = length(rel.xz).max(0.5).toVar();
-        const out = rel.xz.div(rad).toVar();
+        const axis = fromAxis(q).toVar();
+        const rad = length(axis).max(0.5).toVar();
+        const out = axis.div(rad).toVar();
         const uneven = rough(vec3(out.x.mul(0.9), since.mul(0.025), out.y.mul(0.9))).g.sub(0.5).toVar();
-        const wide = ringWide.mul(uneven.mul(1.3).add(1)).toVar();
+        const wide = ringWide.mul(uneven.mul(1.1).add(0.82)).toVar();
         const core = ringWide.mul(0.9).toVar();
-        const off = vec2(rad.sub(wide), rel.y.sub(ringHigh.add(uneven.mul(core).mul(2)))).div(core).toVar();
-        const near = exp(dot(off, off).negate()).toVar();
-        const hold = dt.mul(mix(float(1), float(0.55), smoothstep(8, 30, since))).toVar();
+        const off = vec2(rad.sub(wide), q.y.sub(ringHigh.add(uneven.mul(core).mul(1.3)))).div(core).toVar();
+        const near = exp(dot(off, off).mul(-0.75)).toVar();
+        const turn = mix(float(0.27), float(0.045), smoothstep(36, 70, since)).mul(smoothstep(2, 8, since)).toVar();
+        const carried = carriedTo.div(since.max(20)).add(vec2(WIND[0], WIND[2]).mul(smoothstep(30, 10, since))).toVar();
         If(near.greaterThan(0.03), () => {
-          const roll = ringRise.mul(1.2).add(exp(since.div(-40)).mul(3));
-          const radial = off.y.mul(roll);
-          const target = vec3(out.x.mul(radial).add(WIND[0]), ringRise.sub(off.x.mul(roll)), out.y.mul(radial).add(WIND[2]));
-          v.assign(mix(v, target, near.mul(hold)));
+          const roll = core.mul(turn).add(exp(since.div(-40)).mul(3));
+          // Old heads hardly spread any more, or the middle empties and a hard ring is left.
+          const radial = off.y.mul(roll).mul(smoothstep(0, wide.mul(0.7), rad)).mul(mix(float(1), float(0.3), smoothstep(34, 60, since)));
+          const target = vec3(out.x.mul(radial).add(carried.x), ringRise.sub(off.x.mul(roll)), out.y.mul(radial).add(carried.y));
+          const firmness = mix(float(1.7), float(0.25), smoothstep(36, 70, since)).mul(smoothstep(110, 70, since).mul(0.8).add(0.2));
+          v.assign(mix(v, target, near.mul(dt).mul(firmness).min(1)));
         });
         // The stem climbs faster the higher up, or the head tears off it.
-        const inStem = smoothstep(1.3, 0.3, rad.div(ringWide)).mul(smoothstep(ringHigh, ringHigh.sub(core), rel.y));
-        const climb = ringRise.mul(clamp(rel.y.div(ringHigh), 0.15, 1));
-        v.y.assign(mix(v.y, climb, inStem.mul(hold).mul(1.4).min(1)));
+        const inStem = smoothstep(1.4, 0.4, rad.div(stemWide)).mul(smoothstep(ringHigh, ringHigh.sub(core), q.y));
+        const climb = ringRise.mul(clamp(q.y.div(ringHigh), 0.15, 1)).add(turn.mul(core).mul(smoothstep(0, ringHigh, q.y)));
+        v.y.assign(mix(v.y, climb, inStem.mul(dt).mul(1.2).min(1)));
       });
-      If(since.lessThan(3.1), () => {
-        eachHead(p, cellId, (w, speed) => { v.assign(mix(v, speed, w)); });
+      // Fine dust keeps its warmth long enough to shoot past the head without this.
+      If(since.greaterThan(7), () => {
+        const ceiling = smoothstep(ringHigh, ringHigh.add(ringWide.mul(0.7)), q.y);
+        v.y.subAssign(v.y.sub(ringRise.mul(0.2)).max(0).mul(ceiling).mul(dt.mul(3).min(1)));
+      });
+      If(since.greaterThan(7), () => {
+        const shape = beyond(q).toVar();
+        // A field drawn inward loses matter, which the lookup back cannot gather up: gentle once the cloud is old.
+        const aloft = smoothstep(ringHigh.sub(ringWide.mul(1.8)), ringHigh.sub(ringWide), q.y);
+        const firm = shape.y.mul(smoothstep(7, 12, since)).mul(mix(float(1), float(0.12), smoothstep(38, 60, since).mul(aloft).mul(0.8))).toVar();
+        If(firm.greaterThan(0), () => {
+          const out = vec2(shape.x, shape.z).toVar();
+          const low = smoothstep(60, 25, q.y).toVar();
+          const back = dot(v.xz, out).max(0).add(shape.w.mul(low.mul(0.25).add(0.08)).min(10)).mul(firm).mul(dt.mul(low.mul(3).add(2)).min(1)).toVar();
+          v.x.subAssign(out.x.mul(back));
+          v.z.subAssign(out.y.mul(back));
+        });
+      });
+      If(since.lessThan(FEEDS_FOR + 0.1), () => {
+        // Slower than the head, so that what is left behind hangs back, widens and falls.
+        eachHead(p, cellId, (w, speed) => { v.assign(mix(v, speed.mul(0.7), w)); });
       });
     },
 
@@ -159,7 +229,7 @@ export function createSource(noise) {
         m.assign(max(m, vec4(body.mul(0.2), body.mul(dark.mul(2.6).add(0.1)), body.mul(1.25), body.mul(mix(float(2.4), float(0.9), dark)))));
       });
       If(since.lessThan(5).and(q.y.lessThan(20)), () => {
-        const skirt = skirtAt(q);
+        const skirt = skirtOf(q);
         const lumps = rough(q.div(19)).r;
         m.x.assign(max(m.x, skirt.y.mul(lumps.mul(2.2).sub(0.2).max(0)).mul(exp(since.div(-5)))));
       });
@@ -168,17 +238,40 @@ export function createSource(noise) {
         const early = exp(since.div(-9));
         m.addAssign(vec4(hot.mul(early).mul(2.4), hot.mul(early).mul(1.7), hot.mul(exp(since.div(-3))).mul(2), hot.mul(exp(since.div(-3.5))).mul(3)));
       });
-      If(since.greaterThan(1.5).and(since.lessThan(45)).and(q.y.lessThan(5)), () => {
+      // The skirt has to be fed, because the updraft of the stem draws the dust on the ground away.
+      If(since.greaterThan(1.5).and(since.lessThan(55)).and(q.y.lessThan(24)), () => {
         const rad = length(q.xz);
-        const ring = smoothstep(18, 32, rad).mul(smoothstep(85, 55, rad));
-        const patch = smoothstep(0.45, 0.75, rough(vec3(q.x.div(31), since.mul(0.05), q.z.div(31))).r);
-        m.x.addAssign(ring.mul(patch).mul(dt).mul(0.3).mul(float(1).sub(m.x).max(0)));
+        const ring = smoothstep(16, 30, rad).mul(smoothstep(skirtWide, skirtWide.mul(0.6), rad));
+        const patch = smoothstep(0.38, 0.7, rough(vec3(q.x.div(31), since.mul(0.05), q.z.div(31))).r);
+        const flat = smoothstep(24, 6, q.y);
+        m.x.addAssign(ring.mul(patch).mul(flat).mul(dt).mul(0.4).mul(float(1.3).sub(m.x).max(0)));
       });
-      If(since.lessThan(3.1), () => {
+      If(since.greaterThan(0.3).and(since.lessThan(3.6)).and(q.y.lessThan(130)), () => {
+        const dark = curtainAt(q).y.toVar();
+        m.assign(vec4(max(m.x, dark.mul(0.2)), max(m.y, dark.mul(1.7)), m.z, m.w.mul(dark.mul(dt).mul(4).oneMinus())));
+      });
+      // Earth torn up into the fire itself, so that it never burns like petrol.
+      If(since.greaterThan(0.5).and(since.lessThan(3.6)).and(m.w.greaterThan(0.05)), () => {
+        const torn = smoothstep(0.47, 0.64, rough(vec3(q.x, q.y.sub(since.mul(12)), q.z).div(12)).r).toVar();
+        m.y.assign(max(m.y, torn.mul(min(m.w.mul(3), 1)).mul(1.3)));
+      });
+      If(since.lessThan(FEEDS_FOR + 0.1), () => {
         eachHead(p, cellId, (w, speed, earth, heat) => {
-          const torn = w.mul(smoothstep(0.2, 0.75, rough(p.div(7)).r).mul(1.5).add(0.1)).toVar();
-          m.assign(max(m, vec4(torn.mul(earth).mul(heat.mul(0.25).add(0.25)), torn.mul(earth), w.mul(heat), torn.mul(smoothstep(1.2, 0.05, since)).mul(heat.add(0.25)).mul(1.6))));
+          const torn = w.mul(smoothstep(0.2, 0.75, rough(p.div(7)).r).mul(1.1).add(0.35)).toVar();
+          m.assign(max(m, vec4(torn.mul(earth).mul(heat.mul(0.25).add(0.12)), torn.mul(earth), w.mul(heat), torn.mul(smoothstep(1.2, 0.05, since)).mul(heat.add(0.25)).mul(1.6))));
         });
+      });
+      If(since.greaterThan(2).and(since.lessThan(10)), () => {
+        const gone = exp(dt.mul(smoothstep(26, 50, length(q.xz))).mul(-0.2)).toVar();
+        m.x.mulAssign(gone);
+        m.y.mulAssign(gone);
+      });
+      If(since.greaterThan(8), () => {
+        // Only the thick stuff on the ground settles fast: aloft the roll throws matter out and takes it back in.
+        const rate = smoothstep(70, 30, q.y).mul(0.14).add(smoothstep(80, 50, since).mul(0.02));
+        const gone = exp(dt.mul(beyond(q).y).mul(smoothstep(8, 14, since)).mul(rate).negate()).toVar();
+        m.x.mulAssign(gone);
+        m.y.mulAssign(gone);
       });
     },
 

@@ -1,8 +1,8 @@
 import { HIT_POINT } from '../event/script.js';
 
-export const JETS = 72;
+export const JETS = 104;
 export const LUMPS = 48;
-export const FEEDS_FOR = 3;
+export const FEEDS_FOR = 8;
 const GRAVITY = 9.81;
 
 function seeded(seed) {
@@ -19,24 +19,27 @@ export function createJets(seed = 5474) {
   const random = seeded(seed);
   const between = (from, to) => from + (to - from) * random();
   // Bundles and gaps: an even fan looks like a firework and not like torn earth.
-  const bundles = Array.from({ length: 11 }, () => between(0, Math.PI * 2));
+  const bundles = Array.from({ length: 13 }, () => between(0, Math.PI * 2));
   return Array.from({ length: JETS }, (_, k) => {
-    const large = k % 12 === 0;
+    const large = k % 13 === 0;
     const angle = random() < 0.62 ? bundles[Math.floor(random() * bundles.length)] + between(-0.16, 0.16) : between(0, Math.PI * 2);
     const ring = between(6, 20);
-    const steep = (between(35, 75) * Math.PI) / 180;
-    const speed = large ? between(65, 95) : between(30, 82);
+    const steep = (between(38, 80) * Math.PI) / 180;
+    const speed = large ? between(70, 98) : between(24, 84);
     const out = Math.cos(steep) * speed;
-    const size = large ? between(2.4, 3.1) : between(1, 2.1);
+    // Squared, so that most are small and a few are big.
+    const size = large ? between(2.2, 3.2) : 0.6 + 1.5 * random() ** 2;
     return {
       from: [HIT_POINT[0] + Math.cos(angle) * ring, HIT_POINT[1] + 1, HIT_POINT[2] + Math.sin(angle) * ring],
       speed: [Math.cos(angle) * out, Math.sin(steep) * speed, Math.sin(angle) * out],
-      drag: 0.75 / size + between(0, 0.1),
+      // Held back enough that the earth rains down round the crater and not over half the town.
+      drag: 0.3 + 0.4 / size + between(0, 0.12),
       radius: size,
-      earth: large ? 3.4 : between(1.6, 3),
+      earth: large ? 3.6 : between(1.8, 3.4),
       heat: 0.05,
       knots: random() * 1000,
-      feeds: large ? FEEDS_FOR : between(0.6, FEEDS_FOR),
+      clods: 3 + Math.floor(random() * 3),
+      feeds: large ? FEEDS_FOR : between(1.5, FEEDS_FOR),
     };
   });
 }
@@ -59,6 +62,7 @@ export function createLumps(seed = 61) {
       earth: between(0.7, 2.4),
       heat: between(0.7, 1.5),
       knots: random() * 1000,
+      clods: 1,
       feeds: between(0.5, 1.8),
     };
   });
@@ -85,7 +89,8 @@ export function piecesBetween(jets, from, to, ground = HIT_POINT[1]) {
     const left = Math.min(1, (jet.feeds - from) / (jet.feeds * 0.45));
     // Torn earth comes in knots: an even feed draws a smooth stick.
     const knot = 0.5 + 0.5 * Math.sin(jet.knots + from * 23) * Math.sin(jet.knots * 3.7 + from * 9.3);
-    pieces.push({ a: a.at, b: b.at, speed: b.speed, radius: jet.radius * (0.55 + 0.45 * left) * (0.7 + 0.65 * knot), earth: jet.earth * (0.35 + 0.65 * left) * (0.45 + 1.1 * knot), heat: jet.heat });
+    const spread = jet.clods > 1 ? Math.min(9, from * (1.4 + jet.radius * 0.5)) : 0;
+    pieces.push({ a: a.at, b: b.at, speed: b.speed, radius: jet.radius * (0.55 + 0.45 * left) * (0.7 + 0.65 * knot), earth: jet.earth * (0.35 + 0.65 * left) * (0.45 + 1.1 * knot), heat: jet.heat, clods: jet.clods, spread, seed: jet.knots });
   }
   return pieces;
 }

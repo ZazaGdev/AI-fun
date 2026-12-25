@@ -100,9 +100,11 @@ export function createMarch({ sim, light, billows, sky, seen, trail }) {
                   const veil = smoothstep(0.5, 0.3, n.w.add(depthIn.mul(0.22)).add(d.w.sub(0.7).mul(0.25)));
                   heat.mulAssign(veil.mul(smoothstep(0.08, 0.45, since).mul(0.85)).oneMinus());
                   const cracks = smoothstep(0.82, 0.3, d.w).mul(swirl).mul(1.7).add(0.05);
-                  heat.mulAssign(mix(float(1), cracks, smoothstep(2.2, 8, since)));
+                  heat.mulAssign(mix(float(1), cracks, smoothstep(1.5, 5.5, since)));
                   heat.assign(max(heat, blast.mul(depthIn.mul(1.4).add(1.4))));
                   fire.assign(clamp(heat.sub(0.12).mul(0.5), 0, 0.3).mul(clamp(g.mul(5), 0, 1)));
+                  // Where there is much earth it lies over the fire and the glow stays behind it.
+                  fire.mulAssign(smoothstep(0.55, 0.9, d.y).mul(smoothstep(0.35, 1.1, since)).mul(0.6).oneMinus());
                   solid.mulAssign(smoothstep(0.45, 1.5, heat).mul(d.y.oneMinus()).mul(0.75).oneMinus());
                   burning.assign(flame(heat).mul(fire).mul(blast.mul(9).add(1)));
                 });

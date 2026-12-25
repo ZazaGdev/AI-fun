@@ -3,7 +3,7 @@ import {
   Fn, If, clamp, cross, exp, float, floor, globalId, instancedArray, int, ivec3, length, max, min, mix, smoothstep, texture3D, texture3DLoad, textureStore, uint, uniform, uvec3, vec3, vec4,
 } from 'three/tsl';
 import { HIT_POINT } from '../event/script.js';
-import { CELLS, WIND, WIND_TOP, boxAt, sinceAt } from './grid.js';
+import { ALOFT, CELLS, WIND, WIND_TOP, boxAt, sinceAt } from './grid.js';
 import { cycleOf } from './flow.js';
 import { createSource } from './source.js';
 
@@ -93,7 +93,7 @@ export function createSim(renderer, noise) {
   const index = (c) => c.x.add(c.y.mul(NX)).add(c.z.mul(NX * NY));
   const faceGap = (c) => min(min(min(c.x, int(NX - 1).sub(c.x)), min(c.z, int(NZ - 1).sub(c.z))), int(NY - 1).sub(c.y));
 
-  const windAt = (y) => vec3(...WIND).mul(clamp(y.sub(HIT_POINT[1]).div(WIND_TOP), 0, 1).mul(2).add(1));
+  const windAt = (y) => mix(vec3(...WIND), vec3(...ALOFT), smoothstep(30, WIND_TOP, y.sub(HIT_POINT[1])).mul(smoothstep(4, 20, since)));
 
   const curl = overCells(CELLS, (id) => {
     const c = ivec3(id);
@@ -115,11 +115,20 @@ export function createSim(renderer, noise) {
     const m = sample(matA, from).toVar();
     const dust = m.x.add(m.y).toVar();
 
-    v.y.addAssign(m.z.mul(LIFT).sub(min(m.x.mul(DUST_WEIGHT).add(m.y.mul(EARTH_WEIGHT)), 8)).mul(dt));
+    // Once the clods have rained out, what stays aloft is fine dust, which hardly weighs.
+    const height = p.y.sub(HIT_POINT[1]).toVar();
+    const lofted = smoothstep(35, 90, height).mul(smoothstep(4, 9, since)).mul(0.85).oneMinus();
+    const lying = smoothstep(30, 6, height).mul(smoothstep(8, 16, since)).toVar();
+    // The heat has done its work after half a minute: left on, it throws the head out into a flat plume.
+    v.y.addAssign(m.z.mul(LIFT).mul(mix(float(1), float(0.2), smoothstep(12, 36, since))).sub(min(m.x.mul(DUST_WEIGHT).add(m.y.mul(EARTH_WEIGHT)), 8).mul(lofted).mul(lying.oneMinus())).mul(dt));
+    // What lies on the ground must not sink on: the floor has nothing to give back, and the skirt would drain away.
+    v.y.subAssign(min(v.y, 0).mul(lying).mul(dt.mul(4).min(1)));
 
     const wind = windAt(p.y).toVar();
     const rel = v.sub(wind).toVar();
-    v.assign(wind.add(rel.div(length(rel).mul(0.0045).add(0.05).mul(dt).add(1))));
+    // Stirred for minutes in cells this wide, the old cloud would spread itself out to nothing.
+    const calm = mix(float(1), float(0.15), smoothstep(40, 75, since)).toVar();
+    v.assign(wind.add(rel.div(length(rel).mul(0.0045).add(mix(float(0.22), float(0.05), calm)).mul(dt).add(1))));
 
     const w = sample(spin, from).toVar();
     If(w.w.greaterThan(0.02), () => {
@@ -127,14 +136,15 @@ export function createSim(renderer, noise) {
       const at = (x, y, z) => sample(spin, from.add(vec3(x, y, z).mul(step))).w;
       const rise = vec3(at(1, 0, 0).sub(at(-1, 0, 0)), at(0, 1, 0).sub(at(0, -1, 0)), at(0, 0, 1).sub(at(0, 0, -1))).toVar();
       const n = rise.div(length(rise).add(1e-5));
-      v.addAssign(cross(n, w.xyz).mul(oldCell).mul(SWIRL).mul(dt));
+      v.addAssign(cross(n, w.xyz).mul(oldCell).mul(SWIRL).mul(calm).mul(dt));
     });
 
     If(dust.greaterThan(0.05), () => {
-      const at = p.sub(wind.mul(since)).div(newCell.mul(22));
+      const at = p.sub(vec3(...WIND).mul(since)).div(newCell.mul(22));
       const coarse = sample(swirls, at.add(vec3(0, since.mul(-0.09), 0))).xyz.sub(0.5);
       const fine = sample(swirls, at.mul(2.6).add(vec3(since.mul(0.07), since.mul(-0.21), 0.37))).xyz.sub(0.5);
-      v.addAssign(coarse.add(fine.mul(0.8)).mul(min(dust, 1)).mul(BREAK_UP).mul(float(1).add(m.z.mul(2))).mul(dt).mul(2));
+      const torn = mix(float(2), float(0.3), smoothstep(36, 70, since));
+      v.addAssign(coarse.add(fine.mul(0.8)).mul(min(dust, 1)).mul(BREAK_UP).mul(float(1).add(m.z.mul(2))).mul(dt).mul(torn));
     });
 
     source.velocity(p, c, v);
@@ -224,9 +234,12 @@ export function createSim(renderer, noise) {
     const m = load(matB, c).toVar();
     source.matter(p, c, m);
     const thin = float(1).sub(clamp(m.x.add(m.y), 0, 1));
-    const fades = since.greaterThan(130).select(float(0.012), float(0.0015));
-    const low = smoothstep(45, 8, p.y.sub(HIT_POINT[1])).mul(smoothstep(8, 20, since));
-    const keep = exp(dt.mul(fades.add(low.mul(0.03))).negate());
+    const fades = mix(float(0.0008), float(0.0025), smoothstep(100, 130, since)).add(smoothstep(180, 220, since).mul(0.018));
+    // Near the ground it clears first, so that the ruined middle comes in sight.
+    const height = p.y.sub(HIT_POINT[1]);
+    const low = smoothstep(45, 8, height).mul(smoothstep(8, 20, since)).mul(0.012);
+    const clearing = smoothstep(100, 30, height).mul(smoothstep(40, 65, since)).mul(0.012);
+    const keep = exp(dt.mul(fades.add(low).add(clearing)).negate());
     m.assign(vec4(
       m.x.mul(keep),
       m.y.mul(keep),

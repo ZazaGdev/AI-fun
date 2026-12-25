@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createJets, createLumps, jetAt, piecesBetween } from '../src/blast/jets.js';
-import { CELLS, TARGETS, boxAt, cellAt, dtOf, sinceAt } from '../src/cloud/grid.js';
+import { FEEDS_FOR, createJets, createLumps, jetAt, piecesBetween } from '../src/blast/jets.js';
+import { CELLS, TARGETS, boxAt, cellAt, dtOf, sinceAt, skirtAt } from '../src/cloud/grid.js';
 import { HIT_POINT } from '../src/event/script.js';
 
 describe('the box of the cloud', () => {
@@ -46,8 +46,32 @@ describe('the clods that draw the jets', () => {
     }
   });
 
-  it('feed for three seconds at most', () => {
+  it('feed for eight seconds at most', () => {
     expect(piecesBetween(all(), 0, 1 / 60).length).toBe(all().length);
-    expect(piecesBetween(all(), 3, 3 + 1 / 30)).toEqual([]);
+    expect(piecesBetween(all(), FEEDS_FOR, FEEDS_FOR + 1 / 30)).toEqual([]);
+  });
+
+  it('are about a hundred, unequal, most of them small, each head of three to five clods', () => {
+    const jets = createJets();
+    expect(jets.length).toBeGreaterThanOrEqual(90);
+    expect(jets.filter((jet) => jet.radius < 1.4).length).toBeGreaterThan(jets.length / 2);
+    expect(Math.max(...jets.map((jet) => jet.radius))).toBeGreaterThan(2.5);
+    expect(jets.every((jet) => jet.clods >= 3 && jet.clods <= 5)).toBe(true);
+  });
+
+  it('rain down round the crater', () => {
+    const far = createJets().map((jet) => {
+      let since = 1;
+      while (jetAt(jet, since).at[1] > HIT_POINT[1] && since < 30) since += 0.1;
+      const { at } = jetAt(jet, since);
+      return Math.hypot(at[0] - HIT_POINT[0], at[2] - HIT_POINT[2]);
+    }).sort((a, b) => a - b);
+    expect(far[Math.floor(far.length * 0.9)]).toBeLessThan(170);
+  });
+});
+
+describe('the skirt of dust', () => {
+  it('keeps the thick dust round the foot', () => {
+    for (const [since, most] of [[10, 110], [30, 140], [60, 160]]) expect(skirtAt(since)).toBeLessThan(most);
   });
 });
