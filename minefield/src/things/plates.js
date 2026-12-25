@@ -10,6 +10,7 @@ import { clockBefore, clockNow, marked } from '../picture/frame.js';
 import { REACH, SIGNS, SPAN, TEXELS, bakeSigns } from './numerals.js';
 import { BACK, EDGE, footGeometry, plateGeometry, stakeGeometry } from './plate-shape.js';
 import { leanPlate, plateBlown } from '../blast/lean.js';
+import { twinned } from '../blast/twin.js';
 import { DROP, PLATE_OUT, PLATE_UP, SIGN, restingSign, signAt, signLands, signShows } from './sign-pose.js';
 import { CHIP_REACH, LEVELS, SCREWS, WEAR_TEXELS, bakeWear } from './wear.js';
 
@@ -54,7 +55,7 @@ export function rustAt(library, uv, size = 0.11) {
   return { color, slope: layer.slope.add(vec2(pitted, pitted.mul(-0.7)).mul(0.35)), rough: layer.rough };
 }
 
-function plateMaterial(library, signs, wear) {
+function plateMaterial(library, signs, wear, hit) {
   const { position, before } = stands(attribute('position', 'vec3'));
   const plate = varying(attribute('aPlate', 'vec3'));
   const uv = plate.xy;
@@ -108,30 +109,35 @@ function plateMaterial(library, signs, wear) {
   // Broken up by grains, because an even spot reads as printed.
   const clumps = mx_noise_float(vec3(uv.mul(105), own.y.mul(53)));
   face = mix(face, soilColor, dirt.mul(grains.mul(0.8).add(clumps.mul(1.1)).add(1.05)).clamp(0, 0.97));
-  const struck = own.w;
-  const way = own.z.div(struck.max(0.001));
-  const flung = mx_noise_float(vec3(uv.mul(110), own.y.mul(91))).add(mx_noise_float(vec3(uv.mul(330), own.y.mul(7))).mul(0.7));
-  const side = uv.x.mul(way).div(0.15).mul(0.75).sub(uv.y.div(0.15).mul(0.4));
-  const spat = smoothstep(0.42, 0.56, side.mul(0.45).add(flung.mul(0.75))).mul(struck.mul(1.3).min(1)).mul(clear.mul(0.55).add(0.45));
-  const dusted = mix(face, face.mul(vec3(0.72, 0.62, 0.5)), struck.mul(back.oneMinus()));
-  face = mix(dusted, soilColor.mul(0.3), spat.mul(0.95));
+  let spat = float(0);
+  if (hit) {
+    const struck = own.w;
+    const way = own.z.div(struck.max(0.001));
+    const flung = mx_noise_float(vec3(uv.mul(110), own.y.mul(91))).add(mx_noise_float(vec3(uv.mul(330), own.y.mul(7))).mul(0.7));
+    const side = uv.x.mul(way).div(0.15).mul(0.75).sub(uv.y.div(0.15).mul(0.4));
+    spat = smoothstep(0.42, 0.56, side.mul(0.45).add(flung.mul(0.75))).mul(struck.mul(1.3).min(1)).mul(clear.mul(0.55).add(0.45));
+    const dusted = mix(face, face.mul(vec3(0.72, 0.62, 0.5)), struck.mul(back.oneMinus()));
+    face = mix(dusted, soilColor.mul(0.3), spat.mul(0.95));
+  }
 
   let rough = float(0.24).add(dull.mul(0.34)).add(back.mul(0.14)).add(grime.mul(0.16));
   rough = mix(rough, float(0.55), chipped);
   rough = mix(rough, rust.rough.mul(0.3).add(0.62), bare);
   rough = mix(rough, float(0.92), run.mul(0.5));
-  rough = mix(rough, float(0.95), dirt.max(spat));
+  rough = mix(rough, float(0.95), hit ? dirt.max(spat) : dirt);
   const metal = bare.mul(0.2);
 
   // Enamel is glass fired on: the numeral stands a hair proud of the white, and a chip is a step down.
   const height = (shift) => {
     const distance = numeral(shift);
     const proud = smoothstep(-0.0011, 0.0011, distance).oneMinus().mul(0.00028).mul(back.oneMinus());
+    const chipped = proud.sub(smoothstep(-0.0005, 0.0007, chipOf(marksAt(shift), distance)).mul(0.00055));
+    if (!hit) return chipped;
     const spot = uv.add(shift);
     const way = own.z.sign();
     const dent = (x, y, size) => spot.sub(vec2(way.mul(x), y)).length().div(size).oneMinus().max(0).pow(2);
     const dented = dent(0.085, own.y.sub(0.5).mul(0.16), float(0.045)).add(dent(0.11, own.y.mul(7).fract().sub(0.5).mul(0.2), float(0.028)).mul(0.6)).mul(own.w).mul(0.006);
-    return proud.sub(smoothstep(-0.0005, 0.0007, chipOf(marksAt(shift), distance)).mul(0.00055)).sub(dented);
+    return chipped.sub(dented);
   };
   const here = height(vec2(0, 0));
   const slopeU = height(vec2(E, 0)).sub(here).div(E);
@@ -210,7 +216,7 @@ export function createPlates(scene, library, signs) {
   const plate = instanced(plateGeometry(), rows.attributes);
   const stake = instanced(stakeGeometry(), rows.attributes);
   const foot = instanced(footGeometry(), resting);
-  const meshes = [meshOf(plate, plateMaterial(library, signs, wear)), meshOf(stake, stakeMaterial(library)), meshOf(foot, footMaterial(library))];
+  const meshes = [meshOf(plate, twinned(plateMaterial(library, signs, wear, false), plateMaterial(library, signs, wear, true))),meshOf(stake, stakeMaterial(library)), meshOf(foot, footMaterial(library))];
   scene.add(...meshes);
 
   const position = new Vector3();

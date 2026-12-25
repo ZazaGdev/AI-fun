@@ -9,8 +9,9 @@ import { createDust } from './field/dust.js';
 import { createEarth } from './blast/earth.js';
 import { createPlume } from './blast/plume.js';
 import { setRing } from './blast/ring.js';
+import { createTwins } from './blast/twin.js';
 import { createFalling } from './field/falling.js';
-import { createGround, intoTheDistance } from './field/ground.js';
+import { createGround } from './field/ground.js';
 import { PER_SIDE, createSlotUnder, makeSlots } from './field/heaps.js';
 import { PIT, centreOf } from './field/layout.js';
 import { createPoses } from './field/sod-pose.js';
@@ -84,8 +85,7 @@ async function start() {
   const field = createBladeMaterial({ kind: 'sod', poses, least: 0.75 });
   const roots = createBladeMaterial({ kind: 'sod', poses, least: 0.3, shading: 'root' });
   const torn = createBladeMaterial({ kind: 'soil', poses, least: 0.4, shading: 'root' });
-  const meadow = createBladeMaterial({ kind: 'meadow', poses, taken });
-  meadow.outputNode = intoTheDistance(sky);
+  const meadow = createBladeMaterial({ kind: 'meadow', poses, taken, sky });
   const [casting, bare] = halves(fieldBlades());
   scene.add(createStrips(casting, 3, field), createStrips(bare, 3, field, { casts: false }), createStrips(thatch(), 3, roots, { casts: false }), createStrips(sodRoots(), 4, roots), createStrips(soilRootData(soilHeight), 4, torn, { casts: false }));
   const under = createSlotUnder(slots);
@@ -109,6 +109,7 @@ async function start() {
   scene.add(...earth.meshes);
   const plume = createPlume(picture);
   const dust = createDust(picture);
+  const twins = createTwins(scene);
   const scale = createScale(renderer, camera, picture);
   scale.fit();
   addEventListener('resize', scale.fit);
@@ -137,6 +138,7 @@ async function start() {
     falling.update(stage);
     setCraters(stage.blasts, stage.now);
     setRing(stage.blasts, stage.now);
+    twins.set(cratersDrawn() > 0);
     earth.update(stage, camera.position);
     plume.update(stage);
     dust.update(stage);
@@ -241,6 +243,7 @@ async function start() {
   plume.warm();
   dust.warm();
   earth.warm();
+  twins.set(true);
   picture.render(pictures++);
   await nextFrame();
   draw();

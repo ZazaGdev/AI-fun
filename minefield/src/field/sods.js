@@ -1,6 +1,7 @@
 import { BoxGeometry, BufferAttribute, DoubleSide, Mesh, MeshPhysicalNodeMaterial } from 'three/webgpu';
 import { Fn, If, attribute, cameraViewMatrix, dot, float, luminance, mix, mx_noise_float, normalize, smoothstep, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { twinned } from '../blast/twin.js';
 import { CRUMB, MAT, MUD } from '../materials/library.js';
 import { marked } from '../picture/frame.js';
 import { SOD, SQUARES, THICK } from './layout.js';
@@ -58,13 +59,19 @@ function sodGeometry(square) {
 export function createSods(library, poses) {
   const geometry = mergeGeometries(Array.from({ length: SQUARES }, (_, square) => sodGeometry(square)));
   geometry.computeBoundingSphere();
+  const material = twinned(sodMaterial(library, poses, false), sodMaterial(library, poses, true));
+  const mesh = new Mesh(geometry, material);
+  Object.assign(mesh, { castShadow: true, receiveShadow: true, frustumCulled: false });
+  return { mesh };
+}
 
+function sodMaterial(library, poses, struck) {
   const square = attribute('aSquare', 'float');
   const local = attribute('position', 'vec3');
   const facing = attribute('normal', 'vec3');
   const { turn, bend } = poseNode(poses.now, square);
   // The side towards a crater breaks off ragged, because a clean cut there looks as if nothing had happened.
-  const bitten = Fn(() => {
+  const bitten = !struck ? local : Fn(() => {
     const whole = vec3(local).toVar();
     const much = bend.zw.length();
     If(much.greaterThan(0.01), () => {
@@ -117,13 +124,16 @@ export function createSods(library, poses) {
   const damp = mix(loam.color, clay.color, smoothstep(0.3, 0.7, mx_noise_float(vec3(p.x.mul(9), which, p.z.mul(9))).add(0.5)));
   const underColor = mix(damp, vec3(1.04, 0.98, 0.88).mul(luminance(damp)), 0.7).mul(0.3).mul(torn.tone);
   const whole = mix(mix(sideColor, underColor, under), topColor, top);
-  const burn = varying(bend.zw);
-  const hurt = burn.length().mul(1.6).min(1);
-  const towards = dot(p.xz, burn.div(burn.length().max(0.001))).add(mx_noise_float(vec3(p.x.mul(31), which, p.z.mul(31))).mul(0.07));
-  const singed = smoothstep(-0.05, 0.2, towards).mul(hurt).clamp(0, 1);
-  const charred = smoothstep(0.14, 0.25, towards).mul(hurt).clamp(0, 1);
-  const scorched = mix(whole, whole.mul(vec3(0.48, 0.36, 0.3)).add(vec3(0.006, 0.0045, 0.003)), singed);
-  const color = mix(scorched, vec3(0.01, 0.009, 0.0085).mul(mx_noise_float(p.mul(130)).add(1)), charred.mul(0.92));
+  let color = whole;
+  if (struck) {
+    const burn = varying(bend.zw);
+    const hurt = burn.length().mul(1.6).min(1);
+    const towards = dot(p.xz, burn.div(burn.length().max(0.001))).add(mx_noise_float(vec3(p.x.mul(31), which, p.z.mul(31))).mul(0.07));
+    const singed = smoothstep(-0.05, 0.2, towards).mul(hurt).clamp(0, 1);
+    const charred = smoothstep(0.14, 0.25, towards).mul(hurt).clamp(0, 1);
+    const scorched = mix(whole, whole.mul(vec3(0.48, 0.36, 0.3)).add(vec3(0.006, 0.0045, 0.003)), singed);
+    color = mix(scorched, vec3(0.01, 0.009, 0.0085).mul(mx_noise_float(p.mul(130)).add(1)), charred.mul(0.92));
+  }
 
   const bumps = mix(mix(clods.slope.mul(0.8), mat.slope, top), loam.slope.mul(1.3), under);
   const flatten = top.max(under);
@@ -147,8 +157,5 @@ export function createSods(library, poses) {
   material.metalnessNode = float(0);
   material.aoNode = occlusion.mul(mix(mix(clods.ao, mat.ao, top), loam.ao, under));
   material.mrtNode = marked(position, place(poses.before), viewNormal, float(1));
-
-  const mesh = new Mesh(geometry, material);
-  Object.assign(mesh, { castShadow: true, receiveShadow: true, frustumCulled: false });
-  return { mesh };
+  return material;
 }
