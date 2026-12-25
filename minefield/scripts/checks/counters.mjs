@@ -1,3 +1,5 @@
+import { LAST_BY } from '../../src/blast/script.js';
+import { SHAKES_FOR } from '../../src/blast/shake.js';
 import { DRUM } from '../../src/things/board-place.js';
 import { digitsOf } from '../../src/things/counter.js';
 import { SIGNS } from '../../src/things/numerals.js';
@@ -48,6 +50,7 @@ export async function counters(page, out) {
   const closed = await page.evaluate(() => Array.from({ length: 81 }, (_, i) => i).filter((i) => !window.__minefield.state().open.includes(i)));
   await clickAll(page, closed.filter((square) => !mines.includes(square)).slice(0, 12), 2);
   await clickAll(page, [mines[0]], 0);
-  await page.evaluate(() => window.__minefield.run(2.5));
+  // Past the last mine, because the picture shakes until then and the places to read are worked out for a camera at rest.
+  await page.evaluate((seconds) => window.__minefield.run(seconds), LAST_BY + SHAKES_FOR);
   await both(page, out, 'after a lost game with two flags more than mines');
 }
