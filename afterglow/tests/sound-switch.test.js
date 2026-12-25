@@ -95,6 +95,18 @@ describe('the switch of the sound', () => {
   });
 });
 
+describe('the pitch', () => {
+  it('follows the rate of time, but being hit stays high enough to be heard as a hit', async () => {
+    const { sound, contexts } = await playing();
+    sound.play({ name: 'shot' });
+    sound.play({ name: 'hit' });
+    sound.frame(0.03, true);
+    const [shot, hit] = contexts[0].started.slice(-2).map((node) => node.playbackRate.value);
+    expect(shot).toBeLessThan(0.5);
+    expect(hit).toBe(0.8);
+  });
+});
+
 describe('what stops the sound', () => {
   it('is a pause', async () => {
     const { run, contexts } = await playing();

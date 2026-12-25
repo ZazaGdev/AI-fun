@@ -9,8 +9,7 @@ export function createRibbons() {
   const vertices = MOST_TRAILS * (CUTS + 1) * 2;
   const position = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage);
   const colour = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage);
-  const side = new BufferAttribute(new Float32Array(vertices), 1);
-  for (let i = 0; i < vertices; i++) side.setX(i, i % 2 ? 1 : -1);
+  const side = new BufferAttribute(new Float32Array(vertices), 1).setUsage(DynamicDrawUsage);
   const index = [];
   for (let t = 0; t < MOST_TRAILS; t++) {
     for (let c = 0; c < CUTS; c++) {
@@ -33,18 +32,23 @@ export function createRibbons() {
       attribute float side;
       varying vec3 vColour;
       varying float vSide;
+      varying float vWide;
       void main() {
         vColour = colour;
         vSide = side;
+        vWide = abs(side);
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: `
       varying vec3 vColour;
       varying float vSide;
+      varying float vWide;
       void main() {
-        float core = exp(-vSide * vSide * 6.0);
-        float halo = max(exp(-vSide * vSide * 3.2) - 0.04, 0.0);
+        // Divided here and not before, because a piece that gets narrower is two unlike triangles, and the middle of the trail would bend at each.
+        float across = vSide / vWide;
+        float core = exp(-across * across * 6.0);
+        float halo = max(exp(-across * across * 3.2) - 0.04, 0.0);
         float white = core * min(max(vColour.r, max(vColour.g, vColour.b)) * 0.18, 0.7);
         gl_FragColor = vec4(vColour * (core + halo * 0.16) + white, 1.0);
       }
@@ -88,14 +92,16 @@ export function createRibbons() {
           const v = (t * (CUTS + 1) + c) * 2;
           position.setXYZ(v, at[0] - sx, at[1] - sy, at[2] - sz);
           position.setXYZ(v + 1, at[0] + sx, at[1] + sy, at[2] + sz);
+          side.setX(v, -wide);
+          side.setX(v + 1, wide);
           colour.setXYZ(v, tint[0] * gain, tint[1] * gain, tint[2] * gain);
           colour.setXYZ(v + 1, tint[0] * gain, tint[1] * gain, tint[2] * gain);
         }
       }
       geometry.setDrawRange(0, shown * CUTS * 6);
-      for (const attribute of [position, colour]) {
+      for (const attribute of [position, colour, side]) {
         attribute.clearUpdateRanges();
-        attribute.addUpdateRange(0, shown * (CUTS + 1) * 6);
+        attribute.addUpdateRange(0, shown * (CUTS + 1) * 2 * attribute.itemSize);
         attribute.needsUpdate = true;
       }
     },

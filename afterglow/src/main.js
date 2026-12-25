@@ -1,6 +1,7 @@
 import { createInput } from './play/input.js';
 import { createGame } from './play/loop.js';
 import { createPicture } from './picture/picture.js';
+import { shownOfScene, sixteenTrails } from './picture/scenes.js';
 import { createCues } from './sound/cues.js';
 import { createSound } from './sound/sound.js';
 import { createCheckHook } from './check-hook.js';
@@ -24,6 +25,8 @@ function start() {
   const sound = createSound();
   const ui = createUi(root);
   const cues = createCues();
+  // Behind the title hangs a fight in full light, because the first moment of a real one is almost dark.
+  const behindTitle = shownOfScene(sixteenTrails());
   let cold = 0;
   let last = null;
   let restarted = null;
@@ -40,6 +43,7 @@ function start() {
 
   const input = createInput(canvas, {
     mayLock: () => !sandboxed || allowed,
+    turns: () => game.mode === 'playing',
     onClick() {
       sound.click();
       const was = game.mode;
@@ -48,9 +52,10 @@ function start() {
       return used;
     },
     onAgain() {
-      if (game.mode === 'start') return;
+      if (game.mode === 'start') return false;
       game.restart();
       again();
+      return true;
     },
     onSound: () => sound.toggle(),
     onPause: () => game.pause(),
@@ -69,11 +74,10 @@ function start() {
     const read = input.read(Math.min(dt, 0.05), game.mode === 'playing');
     game.frame(dt, read.input, read.press, hook?.script());
 
-    const shown = game.shown();
+    const shown = game.mode === 'start' ? behindTitle : game.shown();
     if (game.mode === 'start') {
-      // Turned aside, so that the first bullet does not hang behind the title.
-      shown.yaw = 0.36 + Math.sin(now / 5200) * 0.07;
-      shown.pitch = -0.05 + Math.sin(now / 7300) * 0.02;
+      shown.yaw = Math.sin(now / 5200) * 0.07;
+      shown.pitch = -0.08 + Math.sin(now / 7300) * 0.02;
     }
     cold = game.mode === 'dead' ? Math.min(1, cold + dt * 3) : 0;
     picture.render(shown, { cold, armed: game.mode === 'playing' || game.mode === 'paused' || game.mode === 'replay' });

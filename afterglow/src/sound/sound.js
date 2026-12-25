@@ -4,6 +4,8 @@ const KEY = 'afterglow-sound';
 const FADE = 0.03;
 // A frame scrolled out of view and a lost graphics card end the pictures without hiding the page, and the hum would go on for ever.
 const STILL = 1000;
+// Being hit mostly happens in standing time, where the pitch of the rate would make it a rumble.
+const LEAST_PITCH = { hit: 0.8 };
 const LOUD = { shot: 0.6, theirShot: 0.55, pass: 0.7, wall: 0.3, ember: 0.4, hit: 0.8 };
 
 function guarded(work) {
@@ -29,7 +31,7 @@ export function createSound() {
   let drawn = 0;
   let fading = 0;
   let pitch = pitchOf(0);
-  const voices = new Set();
+  const voices = new Map();
 
   const audible = () => on && wanted && !document.hidden && performance.now() - drawn < STILL;
 
@@ -85,7 +87,7 @@ export function createSound() {
   }
 
   function silence() {
-    for (const voice of voices) guarded(() => voice.stop());
+    for (const voice of voices.keys()) guarded(() => voice.stop());
     voices.clear();
   }
 
@@ -95,6 +97,7 @@ export function createSound() {
   return {
     get on() { return on; },
     get context() { return context; },
+    get master() { return master; },
     get voices() { return voices.size; },
     // The first context must come from a click, otherwise the browser refuses it and says so in the console.
     click() {
@@ -116,20 +119,21 @@ export function createSound() {
       if (playing !== audible()) settle();
       if (!playing) return;
       for (const { oscillator, hz } of hum) oscillator.frequency.setTargetAtTime(hz * pitch, context.currentTime, 0.04);
-      for (const voice of voices) voice.playbackRate.setTargetAtTime(pitch, context.currentTime, 0.02);
+      for (const [voice, least] of voices) voice.playbackRate.setTargetAtTime(Math.max(pitch, least), context.currentTime, 0.02);
     },
     play({ name, gain = 1, pan = 0 }) {
       if (!context || !playing) return;
       const source = context.createBufferSource();
       source.buffer = buffers.get(name);
-      source.playbackRate.value = name === 'hit' ? Math.max(pitch, 0.8) : pitch;
+      const least = LEAST_PITCH[name] ?? 0;
+      source.playbackRate.value = Math.max(pitch, least);
       const level = context.createGain();
       level.gain.value = LOUD[name] * gain;
       const side = context.createStereoPanner();
       side.pan.value = Math.max(-1, Math.min(1, pan));
       source.connect(level).connect(side).connect(master);
       source.onended = () => voices.delete(source);
-      voices.add(source);
+      voices.set(source, least);
       source.start();
     },
     restart: silence,

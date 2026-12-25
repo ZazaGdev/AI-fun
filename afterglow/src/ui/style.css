@@ -151,15 +151,6 @@ body[data-mode="playing"] .dot {
   display: block;
 }
 
-body[data-mode="playing"],
-body[data-mode="replay"] {
-  cursor: crosshair;
-}
-
-body[data-mode="replay"] {
-  cursor: default;
-}
-
 .sound {
   position: fixed;
   right: 16px;

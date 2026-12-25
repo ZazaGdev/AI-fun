@@ -2,8 +2,8 @@ import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { cardLoad, requireCard, SIZE, withBrowser } from './chrome.mjs';
 import { fullestStep, shortestWin, quickLoss } from './fights.mjs';
-import { sixteenTrails, trail } from './scenes.mjs';
 import { GAME } from './serve-frame.mjs';
+import { sixteenTrails, trail } from '../src/picture/scenes.js';
 import { createFight } from '../src/sim/fight.js';
 
 const folder = process.argv[2];

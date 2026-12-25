@@ -6,12 +6,13 @@ import { shortestWin } from '../scripts/fights.mjs';
 
 const win = shortestWin(6);
 const STILL = { forward: 0, strafe: 0, yaw: 0, pitch: 0 };
+const AHEAD = { yaw: 0, pitch: 0 };
 
 function played(inputs = win.inputs) {
   const game = createGame();
   game.begin();
   const script = (step) => inputs[Math.min(step, inputs.length - 1)];
-  for (let frame = 0; frame < 20000 && game.mode === 'playing'; frame++) game.frame(1 / 60, STILL, false, script);
+  for (let frame = 0; frame < 20000 && game.mode === 'playing'; frame++) game.frame(1 / 60, STILL, null, script);
   return game;
 }
 
@@ -81,22 +82,35 @@ describe('the button', () => {
 
   it('fires once a press, also when held', () => {
     const game = start();
-    game.frame(STEP, walking, true);
-    for (let i = 0; i < 300; i++) game.frame(STEP, walking, false);
+    game.frame(STEP, walking, AHEAD);
+    for (let i = 0; i < 300; i++) game.frame(STEP, walking);
     expect(shots(game)).toBe(1);
   });
 
   it('counts a press shortly before the weapon is ready, and drops an earlier one', () => {
     for (const [early, fired] of [[PRESS_KEPT - 0.04, 2], [PRESS_KEPT + 0.08, 1]]) {
       const game = start();
-      game.frame(STEP, walking, true);
+      game.frame(STEP, walking, AHEAD);
       // Walking to and fro, because only at full rate does the reload take its own length in real time.
       let flip = 0;
-      while (game.fight.player.cooldown > early) game.frame(STEP, { ...STILL, strafe: Math.floor(flip++ / 40) % 2 ? -1 : 1 }, false);
-      game.frame(STEP, walking, true);
-      for (let i = 0; i < 60; i++) game.frame(STEP, walking, false);
+      while (game.fight.player.cooldown > early) game.frame(STEP, { ...STILL, strafe: Math.floor(flip++ / 40) % 2 ? -1 : 1 });
+      game.frame(STEP, walking, AHEAD);
+      for (let i = 0; i < 60; i++) game.frame(STEP, walking);
       expect(shots(game)).toBe(fired);
     }
+  });
+
+  it('sends the shot where the player looked at the press, and one that waited where they look by then', () => {
+    const yawOf = (game) => game.record.filter((input) => input.trigger).map((input) => input.yaw);
+    const game = start();
+    game.frame(STEP / 2, walking, { yaw: 0.2, pitch: 0 });
+    game.frame(STEP * 2, { ...walking, yaw: 0.3 });
+    expect(yawOf(game)).toEqual([0.2]);
+    let flip = 0;
+    while (game.fight.player.cooldown > 0.05) game.frame(STEP, { ...STILL, strafe: Math.floor(flip++ / 40) % 2 ? -1 : 1 });
+    game.frame(STEP, { ...walking, yaw: 0.5 }, { yaw: 0.5, pitch: 0 });
+    for (let i = 0; i < 60; i++) game.frame(STEP, { ...walking, yaw: 0.7 });
+    expect(yawOf(game)).toEqual([0.2, 0.7]);
   });
 
   it('does not fire when the click goes on after a pause', () => {
@@ -105,7 +119,7 @@ describe('the button', () => {
     game.pause();
     expect(game.click()).toBe(true);
     expect(game.mode).toBe('playing');
-    for (let i = 0; i < 60; i++) game.frame(STEP, STILL, false);
+    for (let i = 0; i < 60; i++) game.frame(STEP, STILL);
     expect(shots(game)).toBe(0);
   });
 

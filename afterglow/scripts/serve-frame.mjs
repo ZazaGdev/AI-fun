@@ -15,7 +15,8 @@ export async function serve() {
     const html = (body) => response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(body);
     if (url.pathname === '/') {
       const lock = url.searchParams.has('lock');
-      const src = `${GAME}#check${lock ? '&lock' : ''}`;
+      const words = ['check', 'lock'].filter((word) => url.searchParams.has(word));
+      const src = `${GAME}${words.length ? `#${words.join('&')}` : ''}`;
       return html(`<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>Afterglow in a frame</title><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style><iframe sandbox="allow-scripts${lock ? ' allow-pointer-lock' : ''}" src="${src}"></iframe>`);
     }
     if (url.pathname !== GAME && url.pathname !== `${GAME}index.html`) return response.writeHead(404).end('Not here. The game is at /a/b/game/ and the framed page at /.');

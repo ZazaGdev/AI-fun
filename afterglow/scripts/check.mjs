@@ -2,13 +2,19 @@ import { stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { cardLoad, requireCard, SIZE, withBrowser } from './chrome.mjs';
 import { quickLoss, shortestWin } from './fights.mjs';
-import { sixteenTrails } from './scenes.mjs';
 import { GAME } from './serve-frame.mjs';
+import { sixteenTrails } from '../src/picture/scenes.js';
 import { seen } from '../src/picture/shadow.js';
 
 const MOST_BYTES = 2 * 1024 * 1024;
 const MOST_PICTURE_MS = 12;
 const MOST_RESTART_MS = 100;
+
+const PARTS = ['page', 'frame', 'speed'];
+const asked = process.argv.slice(2).filter((word) => !word.startsWith('--'));
+const wrong = asked.find((word) => !PARTS.includes(word));
+if (wrong) throw new Error(`There is no part "${wrong}". Name one or more of ${PARTS.join(', ')}, or none for all.`);
+const wanted = (part) => !asked.length || asked.includes(part);
 
 let failed = 0;
 function expect(name, good, got = '') {
@@ -33,12 +39,15 @@ async function until(frame, test, seconds = 5) {
 
 async function playByHand(page, where, locked) {
   await page.waitForTimeout(1200);
+  await page.mouse.move(SIZE.width * 0.15, SIZE.height * 0.2);
+  await page.mouse.move(SIZE.width * 0.8, SIZE.height * 0.7, { steps: 12 });
   // Before anything is evaluated in the frame, because Chrome counts that as a press of the visitor.
   await page.mouse.click(SIZE.width / 2, SIZE.height / 2);
   await page.waitForTimeout(600);
   const frame = page.frames()[where === 'frame' ? 1 : 0];
   let state = await stateOf(frame);
   expect(`${where}: a click begins, without a shot`, state.mode === 'playing' && state.shots === 0, `${state.mode}, ${state.shots} shots`);
+  expect(`${where}: the fight begins looking at the first bullet, wherever the mouse was before`, Math.abs(state.player.yaw) < 0.05, state.player.yaw.toFixed(2));
   expect(`${where}: the sound begins with the click`, state.audio === 'running', state.audio);
   if (locked !== null) expect(`${where}: mouse lock ${locked ? 'taken' : 'not there'}`, state.locked === locked, state.locked);
   else console.log(`     ${where}: mouse lock ${state.locked ? 'taken' : 'refused'}`);
@@ -66,7 +75,10 @@ async function playByHand(page, where, locked) {
   }
 
   await page.mouse.down();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(120);
+  state = await stateOf(frame);
+  expect(`${where}: the shot is heard, louder than the hum`, state.voices > 0 && state.heard.peak > 0.2, `${state.voices} voices, peak ${state.heard.peak.toFixed(2)}`);
+  await page.waitForTimeout(400);
   await page.mouse.up();
   next = await stateOf(frame);
   expect(`${where}: a click fires once, also when held`, next.shots === 1, `${next.shots} shots`);
@@ -75,16 +87,27 @@ async function playByHand(page, where, locked) {
   await page.waitForTimeout(500);
   state = await stateOf(frame);
   expect(`${where}: Esc pauses`, state.mode === 'paused', state.mode);
-  expect(`${where}: silent when paused`, state.audio === 'suspended', state.audio);
+  expect(`${where}: silent when paused`, state.audio === 'suspended' && state.heard.now < 0.01, `${state.audio}, ${state.heard.now.toFixed(3)}`);
+  await page.mouse.move(SIZE.width / 2 + 400, SIZE.height / 2, { steps: 8 });
   await page.waitForTimeout(1200);
   await page.mouse.click(SIZE.width / 2, SIZE.height / 2);
   await page.waitForTimeout(400);
   next = await stateOf(frame);
+  expect(`${where}: the view stands while paused`, Math.abs(next.player.yaw - state.player.yaw) < 0.05, (next.player.yaw - state.player.yaw).toFixed(2));
   expect(`${where}: a click goes on without a shot`, next.mode === 'playing' && next.shots === state.shots && next.audio === 'running', `${next.mode}, ${next.shots} shots, ${next.audio}`);
 
   await page.keyboard.press('r');
   next = await until(frame, (s) => s.restartMs !== null);
   expect(`${where}: R restarts within ${MOST_RESTART_MS} ms`, next.restartMs !== null && next.restartMs < MOST_RESTART_MS && next.shots === 0, `${next.restartMs?.toFixed(1)} ms`);
+
+  const before = next.locked;
+  await page.keyboard.press('Escape');
+  // Chrome refuses the lock for a good second after Esc.
+  await page.waitForTimeout(1700);
+  await page.keyboard.press('r');
+  await page.waitForTimeout(400);
+  next = await stateOf(frame);
+  expect(`${where}: R out of the pause plays with the mouse as before`, next.mode === 'playing' && next.locked === before, `${next.mode}, ${next.locked ? 'locked' : 'not locked'}`);
 
   await page.keyboard.press('m');
   await page.waitForTimeout(500);
@@ -182,26 +205,36 @@ await withBrowser(async ({ open, problems, strangers }) => {
   const bytes = (await stat(fileURLToPath(new URL('../dist/index.html', import.meta.url)))).size;
   expect('the build is under 2 MB', bytes < MOST_BYTES, `${(bytes / 1024).toFixed(0)} KB in one file`);
 
-  let page = await open(`${GAME}#check`);
-  let frame = await playByHand(page, 'page', null);
-  await page.mouse.click(SIZE.width / 2, SIZE.height / 2);
-  await fightAndReplay(page, frame);
-  await lightAndSpeed(page);
-  await page.context().close();
+  if (wanted('page')) {
+    const page = await open(`${GAME}#check`);
+    const frame = await playByHand(page, 'page', null);
+    await page.mouse.click(SIZE.width / 2, SIZE.height / 2);
+    await fightAndReplay(page, frame);
+    await page.context().close();
+  }
 
-  page = await open('/');
-  await playByHand(page, 'frame', false);
-  const origin = await page.frames()[1].evaluate(() => window.origin);
-  expect('the frame is locked (no origin of its own)', origin === 'null', origin);
-  await page.context().close();
+  if (wanted('frame')) {
+    let page = await open('/?check');
+    await playByHand(page, 'frame', false);
+    const origin = await page.frames()[1].evaluate(() => window.origin);
+    expect('the frame is locked (no origin of its own)', origin === 'null', origin);
+    await page.context().close();
 
-  page = await open('/?lock');
-  await page.waitForTimeout(1200);
-  await page.mouse.click(SIZE.width / 2, SIZE.height / 2);
-  await page.waitForTimeout(600);
-  const state = await stateOf(page.frames()[1]);
-  console.log(`     frame with allow-pointer-lock: mouse lock ${state.locked ? 'taken' : 'refused by this headless browser'}`);
-  await page.context().close();
+    page = await open('/?check&lock');
+    await page.waitForTimeout(1200);
+    await page.mouse.click(SIZE.width / 2, SIZE.height / 2);
+    await page.waitForTimeout(600);
+    const state = await stateOf(page.frames()[1]);
+    console.log(`     frame with allow-pointer-lock: mouse lock ${state.locked ? 'taken' : 'refused by this headless browser'}`);
+    await page.context().close();
+  }
+
+  if (wanted('speed')) {
+    const page = await open(`${GAME}#check`);
+    await page.waitForTimeout(900);
+    await lightAndSpeed(page);
+    await page.context().close();
+  }
 
   expect('no request to another address', strangers.length === 0, strangers.slice(0, 3).join(', '));
   expect('nothing in the console', problems.length === 0, [...new Set(problems)].slice(0, 4).join(' | '));

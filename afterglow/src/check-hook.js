@@ -1,10 +1,25 @@
 import { OrthographicCamera, WebGLRenderTarget } from 'three';
 import { createFight } from './sim/fight.js';
 import { setLines, setPoints } from './picture/lighting.js';
+import { shownOfScene } from './picture/scenes.js';
 
 export function createCheckHook({ game, picture, sound, input, restarted }) {
   let fed = null;
   let held = false;
+  let ear = null;
+
+  const heard = () => {
+    if (!sound.context) return { peak: 0, now: 0 };
+    if (!ear) {
+      ear = sound.context.createAnalyser();
+      ear.fftSize = 8192;
+      sound.master.connect(ear);
+    }
+    const samples = new Float32Array(ear.fftSize);
+    ear.getFloatTimeDomainData(samples);
+    const loudest = (some) => some.reduce((most, one) => Math.max(most, Math.abs(one)), 0);
+    return { peak: loudest(samples), now: loudest(samples.subarray(-512)) };
+  };
 
   const hook = {
     held: () => held,
@@ -13,18 +28,8 @@ export function createCheckHook({ game, picture, sound, input, restarted }) {
 
   const stage = (scene, options) => {
     held = true;
-    const events = scene.events ?? [];
-    const fight = {
-      events,
-      bullets: scene.bullets ?? [],
-      bots: (scene.bots ?? []).map((bot, id) => ({ id, alive: true, state: 'wait', facing: 0, ...bot })),
-      player: { cooldown: scene.cooldown ?? 0, sinceShot: scene.sinceShot ?? 10 },
-      time: scene.time,
-      rate: 0.03,
-    };
-    const shown = { fight, time: scene.time, x: scene.x, z: scene.z, yaw: scene.yaw, pitch: scene.pitch, bots: fight.bots.map(({ x, z }) => ({ x, z })) };
     document.body.dataset.mode = scene.mode ?? 'playing';
-    picture.render(shown, options);
+    picture.render(shownOfScene(scene), options);
   };
 
   window.__afterglow = {
@@ -39,6 +44,8 @@ export function createCheckHook({ game, picture, sound, input, restarted }) {
         locked: input.locked,
         audio: sound.context?.state ?? 'none',
         soundOn: sound.on,
+        voices: sound.voices,
+        heard: heard(),
         restartMs: restarted()?.pictured ?? null,
         score: game.score,
         replayClock: replay?.clock ?? null,

@@ -46,13 +46,17 @@ export function createGame(seed = SEED) {
       aim = script(fight.steps);
       return finish(step(aim));
     }
-    const { player } = fight;
+    const { forward = 0, strafe = 0 } = input;
+    let { yaw, pitch } = input;
     let trigger = false;
-    if (pending !== null) {
-      if (player.cooldown <= 0) [trigger, pending] = [true, null];
-      else if ((pending += STEP) > PRESS_KEPT) pending = null;
+    if (pending) {
+      if (fight.player.cooldown <= 0) {
+        trigger = true;
+        // A press that had to wait for the weapon goes where the player looks by then.
+        if (!pending.waited) ({ yaw, pitch } = pending.at);
+        pending = null;
+      } else if ((pending.waited += STEP) > PRESS_KEPT) pending = null;
     }
-    const { forward = 0, strafe = 0, yaw, pitch } = input;
     finish(step({ forward, strafe, yaw, pitch, trigger }));
   }
 
@@ -105,10 +109,10 @@ export function createGame(seed = SEED) {
       } else return false;
       return true;
     },
-    frame(dt, input, press = false, script = null) {
+    frame(dt, input, press = null, script = null) {
       const real = Math.min(MOST_FRAME, Math.max(0, dt));
       aim = { yaw: input.yaw, pitch: input.pitch };
-      if (press && mode === 'playing' && !fight.over) pending = 0;
+      if (press && mode === 'playing' && !fight.over) pending = { at: press, waited: 0 };
       if (mode === 'dead') deadFor += real;
       if (mode === 'replay') {
         replay.advance(real);

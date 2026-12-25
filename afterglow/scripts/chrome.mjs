@@ -17,7 +17,8 @@ export function cardLoad() {
 }
 
 export async function withBrowser(work) {
-  await build({ root: fileURLToPath(new URL('..', import.meta.url)), logLevel: 'error' });
+  // Left out for parts that run side by side, because they would write the same build at the same time.
+  if (!process.argv.includes('--built')) await build({ root: fileURLToPath(new URL('..', import.meta.url)), logLevel: 'error' });
   const server = await serve();
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: FLAGS });
   const problems = [];

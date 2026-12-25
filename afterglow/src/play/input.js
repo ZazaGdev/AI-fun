@@ -13,11 +13,11 @@ export function edgePull(at, size) {
   return 0;
 }
 
-export function createInput(surface, { onClick, onAgain, onSound, onPause, mayLock = () => true }) {
+export function createInput(surface, { onClick, onAgain, onSound, onPause, turns = () => true, mayLock = () => true }) {
   const held = new Set();
   let yaw = 0;
   let pitch = 0;
-  let pressed = false;
+  let pressed = null;
   let mouse = null;
   let locked = false;
 
@@ -45,7 +45,7 @@ export function createInput(surface, { onClick, onAgain, onSound, onPause, mayLo
       event.preventDefault();
     }
     if (event.repeat) return;
-    if (event.code === 'KeyR') onAgain();
+    if (event.code === 'KeyR' && onAgain()) lock();
     if (event.code === 'KeyM') onSound();
     if (event.code === 'Escape') onPause();
   });
@@ -55,12 +55,14 @@ export function createInput(surface, { onClick, onAgain, onSound, onPause, mayLo
     event.preventDefault();
     // In a frame the keys go elsewhere until the frame is focused, and the line above stops the browser from doing it.
     window.focus();
-    mouse ={ x: event.clientX, y: event.clientY };
+    mouse = { x: event.clientX, y: event.clientY };
     lock();
-    if (!onClick()) pressed = true;
+    // With its direction, because the mouse moves on before the next picture asks for the press.
+    if (!onClick()) pressed = { yaw, pitch };
   });
   window.addEventListener('mousemove', (event) => {
     mouse = { x: event.clientX, y: event.clientY };
+    if (!turns()) return;
     yaw -= event.movementX * RADIANS_PER_PIXEL;
     pitch -= event.movementY * RADIANS_PER_PIXEL;
     clampPitch();
@@ -80,7 +82,7 @@ export function createInput(surface, { onClick, onAgain, onSound, onPause, mayLo
     reset() {
       yaw = 0;
       pitch = 0;
-      pressed = false;
+      pressed = null;
     },
     face(to) {
       yaw = to.yaw;
@@ -99,7 +101,7 @@ export function createInput(surface, { onClick, onAgain, onSound, onPause, mayLo
         strafe += MOVES[code][1];
       }
       const press = pressed;
-      pressed = false;
+      pressed = null;
       return { input: { forward: Math.sign(forward), strafe: Math.sign(strafe), yaw, pitch }, press };
     },
   };

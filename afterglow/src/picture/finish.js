@@ -1,4 +1,4 @@
-// The last pass: the bright light folded into what a screen can show, the violet of a lost fight, and a dither against bands in the dark.
+// The noise at the end is there because slow gradients in the dark show bands on a screen of 8 bits.
 export const FinishShader = {
   uniforms: {
     tDiffuse: { value: null },

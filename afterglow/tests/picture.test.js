@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { brightness, colourAt } from '../src/picture/colours.js';
 import { hash } from '../src/picture/hash.js';
 import { createScaler } from '../src/picture/scaler.js';
+import { sixteenTrails } from '../src/picture/scenes.js';
 import { adaptOf, brightestLines, createHistory, MOST_LINES, reachOf } from '../src/picture/trails.js';
 import { edgePull, EDGE } from '../src/play/input.js';
 import { createFight } from '../src/sim/fight.js';
 import { length, minus } from '../src/sim/geometry.js';
 import { createCues } from '../src/sound/cues.js';
 import { samplesOf, SOUNDS } from '../src/sound/synth.js';
-import { sixteenTrails } from '../scripts/scenes.mjs';
 
 describe('trails', () => {
   it('lose half their light in 1.1 s of world time and stay white at the bullet', () => {
@@ -64,15 +64,31 @@ describe('trails', () => {
 });
 
 describe('a slow card', () => {
-  it('gets a smaller picture, and a fast one keeps the full one', () => {
-    const slow = createScaler();
-    const fast = createScaler();
-    for (let i = 0; i < 400; i++) {
-      slow.took(1 / 30);
-      fast.took(1 / 60);
+  const play = (scaler, seconds, screen, card) => {
+    for (let time = 0, i = 0; time < seconds; i++) {
+      const took = Math.max(screen, card(scaler.scale ** 2)) + (i % 2 ? 0.0002 : -0.0002);
+      scaler.took(took);
+      time += took;
     }
-    expect(fast.scale).toBe(1);
-    expect(slow.scale).toBeLessThan(0.75);
+    return scaler.scale;
+  };
+
+  it('is not what a slow screen is: the picture stays full when the screen sets the pace', () => {
+    for (const rate of [144, 60, 50, 48, 30]) expect(play(createScaler(), 60, 1 / rate, () => 0.005), `${rate} Hz`).toBe(1);
+  });
+
+  it('gets a smaller picture, just as small as it needs', () => {
+    const scale = play(createScaler(), 60, 1 / 60, (share) => 0.004 + 0.02 * share);
+    expect(scale).toBeLessThan(1);
+    expect(scale).toBeGreaterThan(0.6);
+    expect(play(createScaler(), 60, 1 / 50, (share) => 0.003 + 0.035 * share)).toBeLessThan(1);
+  });
+
+  it('is helped within a minute also at three pictures a second, and a hidden tab changes nothing', () => {
+    expect(play(createScaler(), 60, 1 / 60, (share) => 0.33 * share)).toBe(0.5);
+    const scaler = createScaler();
+    for (let i = 0; i < 1000; i++) scaler.took(i % 100 ? 1 / 60 : 30);
+    expect(scaler.scale).toBe(1);
   });
 });
 

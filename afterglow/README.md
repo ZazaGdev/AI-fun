@@ -42,6 +42,9 @@ frame refuses would write an error into the console.
     npm run check         builds, then plays the page with real keys in headless Chrome, by itself and in a locked frame
     npm run look -- DIR   stills of the start, the first bullet, a full room, a bot, a hit, being hit and the replay
 
+`check` has three parts, `page`, `frame` and `speed`. After `npm run build` they can run side by side, each with a port of its
+own, such as `AFTERGLOW_PORT=5221 npm run check -- frame --built`. Run `speed` alone, because it measures the card.
+
 `check` and `look` need Chrome and an NVIDIA card; the speed limit in `check` is set for an RTX 5070 Ti. They end with a
 line per check, and a failed line names what went wrong.
 
