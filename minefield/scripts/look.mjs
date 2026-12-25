@@ -26,7 +26,7 @@ const SPOTS = {
   near: { view: { zoom: 0.5, target: [HIT[0], 0, HIT[1]] }, ...BLAST },
   // Twelve seconds after the last mine, which goes off before LAST_BY.
   after: { view: HOME, ...LOST, later: { clicks: [[42, 0]], run: LAST_BY + 12 } },
-  crater: { view: { zoom: 1, target: [HIT[0], -0.1, HIT[1]] }, ...LOST, later: { clicks: [[42, 0]], run: LAST_BY + 12 } },
+  crater: { view: HOME, eye: [[HIT[0] - 0.25, 1.25, HIT[1] + 0.75], [HIT[0], -0.1, HIT[1]]], ...LOST, later: { clicks: [[42, 0]], run: LAST_BY + 12 } },
   fresh: { view: HOME },
   narrow: { view: HOME, width: 480 },
   narrowPlayed: { view: HOME, width: 480, ...OPENED },
