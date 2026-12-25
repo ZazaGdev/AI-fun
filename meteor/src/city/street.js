@@ -1,4 +1,5 @@
-import { CROSS, HARBOUR, KERB, LANES, MAIN, PIER, ROAD_END, SHORE_ROAD, SQUARE, STREET_HALF, TERRACE, WALL_X, cityHeight, groundHeight, isRoad } from '../ground/height.js';
+import { CRATER } from '../blast/crater.js';
+import { CROSS, HARBOUR, HIT, KERB, LANES, MAIN, PIER, ROAD_END, SHORE_ROAD, SQUARE, STREET_HALF, TERRACE, WALL_X, cityHeight, groundHeight, isRoad } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
 import { inside } from './layout.js';
@@ -139,8 +140,9 @@ function turnOf(yaw, roll = 0) {
   return [a * c, a * d, b * c, b * d];
 }
 
-function kerbsAndCovers(still, kerbs) {
+function kerbsAndCovers(still, kerbs, struck) {
   const random = randomFrom(3);
+  const penAt = (x, z) => (Math.hypot(x - HIT.x, z - HIT.z) < CRATER.reach ? struck : kerbs);
   const grey = () => { const v = 0.8 + random() * 0.28; return [0.35 * v, 0.345 * v, 0.33 * v]; };
   const edge = (axis, at, out, from, to) => {
     for (let v = from; v < to - 0.5; v += 1) {
@@ -149,7 +151,7 @@ function kerbsAndCovers(still, kerbs) {
       if (isRoad(px, pz)) continue;
       const y = cityHeight(px);
       const [a, b] = out > 0 ? [at - 0.02, at + 0.13] : [at - 0.13, at + 0.02];
-      still.set({ ...kerbs, color: grey(), kind: KIND.concrete, shade: 1 });
+      still.set({ ...penAt(px, pz), color: grey(), kind: KIND.concrete, shade: 1 });
       const top = y + 0.012 + random() * 0.006;
       if (axis === 'x') still.box([v + 0.006, y - KERB - 0.05, a], [v + 0.994, top, b], 'xXYzZ');
       else still.box([a, y - KERB - 0.05, v + 0.006], [b, top, v + 0.994], 'xXYzZ');
@@ -164,7 +166,7 @@ function kerbsAndCovers(still, kerbs) {
   const cover = (x, z, square) => {
     const y = groundHeight(x, z) + 0.012;
     // Not the metal surface, which mirrors the low sky and leaves pale ovals on the road.
-    still.set({ ...kerbs, color: [0.075, 0.07, 0.065], kind: KIND.concrete, shade: 0.9 });
+    still.set({ ...penAt(x, z), color: [0.075, 0.07, 0.065], kind: KIND.concrete, shade: 0.9 });
     if (square) {
       still.box([x - 0.3, y - 0.05, z - 0.22], [x + 0.3, y, z + 0.22], 'Y');
       still.set({ color: [0.012, 0.012, 0.012], shade: 0.2 });
@@ -231,7 +233,9 @@ export function createStreet({ pieces, herd, show, materials, buildings, signs }
   const still = createWriter();
   const wires = createWriter();
   const fixed = (kind, at, size) => ({ piece: pieces.add({ kind, at, size, mass: 0 }), middle: at });
-  kerbsAndCovers(still, fixed('kerbs', [190, 6, 0], [220, 1, 400]));
+  // A piece of their own at the hit, so that the strike takes them with the ground they lie on.
+  const atHit = fixed('kerbs at the hit', [HIT.x, 6, HIT.z], [CRATER.reach * 2, 1, CRATER.reach * 2]);
+  kerbsAndCovers(still, fixed('kerbs', [190, 6, 0], [220, 1, 400]), atHit);
   hillWalls(still, fixed('hill walls', [370, 30, 10], [110, 20, 50]));
   writeSlope(still, fixed('garden walls', [363, 27, 12], [70, 24, 128]), slopePlan());
 
