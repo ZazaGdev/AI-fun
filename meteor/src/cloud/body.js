@@ -57,7 +57,9 @@ export function createBody(noise) {
       const share = mix(drawn, m.y.div(held.max(1e-3)), held.mul(1.5).min(0.6)).clamp(0.2, 0.85);
       const outside = smoothstep(1.05, 1.5, away).mul(smoothstep(20, 45, q.y));
       const hanging = smoothstep(top.sub(deep), top.sub(deep.mul(2.2)), q.y).add(1);
-      const keep = exp(outside.mul(hanging).mul(trim).mul(dt).mul(-THIN));
+      // The old stem leans off the line it is held on, so that trimming it late takes all of it at once.
+      const spared = smoothstep(38, 58, since).mul(smoothstep(170, 110, length(axis))).mul(smoothstep(top.sub(deep.mul(2)), top.sub(deep.mul(2.6)), q.y));
+      const keep = exp(outside.mul(hanging).mul(spared.oneMinus()).mul(trim).mul(dt).mul(-THIN));
       return vec4(m.x.add(add.mul(share.oneMinus())).mul(keep), m.y.add(add.mul(share)).mul(keep), m.z, m.w);
     },
   };

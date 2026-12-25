@@ -48,7 +48,7 @@ export function headDrift(since) {
 export function boxAt(since) {
   const cell = cellAt(since);
   const [x, , z] = headDrift(since);
-  const share = 0.55 + 0.45 * smooth((since - 65) / 40);
+  const share = 0.55 + 0.45 * smooth((since - 90) / 45);
   return {
     cell,
     origin: [HIT_POINT[0] + x * share - (CELLS[0] / 2) * cell, FLOOR, HIT_POINT[2] + z * share - (CELLS[2] / 2) * cell],

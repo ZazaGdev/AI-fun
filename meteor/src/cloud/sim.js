@@ -239,8 +239,11 @@ export function createSim(renderer, noise) {
     // Near the ground it clears first, so that the ruined middle comes in sight.
     const height = p.y.sub(HIT_POINT[1]);
     const low = smoothstep(45, 8, height).mul(smoothstep(8, 20, since)).mul(0.012);
-    const torn = texture3D(noise, p.sub(HIT_POINT_NODE).div(260).add(0.53), 0).g.sub(0.5).mul(260);
-    const clearing = smoothstep(420, 120, height.add(torn)).mul(smoothstep(55, 85, since)).mul(0.04);
+    const torn = texture3D(noise, p.sub(HIT_POINT_NODE).div(260).add(0.53), 0).g.sub(0.5).mul(160);
+    // The stem goes from the ground up and in rags, so that it still ties the head to the town while the middle comes in sight.
+    const front = since.sub(48).max(0).mul(7).add(40).toVar();
+    const rags = smoothstep(0.38, 0.62, texture3D(noise, p.sub(HIT_POINT_NODE).sub(vec3(0, since.mul(4), 0)).div(vec3(80, 170, 80)), 0).r).mul(1.7).add(0.25);
+    const clearing = smoothstep(front.add(60), front.sub(60), height.add(torn)).mul(smoothstep(48, 62, since)).mul(rags).mul(0.075);
     const keep = exp(dt.mul(fades.add(low).add(clearing)).negate());
     m.assign(vec4(
       m.x.mul(keep),
@@ -249,9 +252,12 @@ export function createSim(renderer, noise) {
       m.w.mul(exp(dt.mul(thin.mul(0.55).add(0.22)).negate())),
     ));
     m.assign(clamp(m, vec4(0), vec4(5, 5, 1.6, 2.8)));
-    // The margin is wide and torn late on so that veils reaching a side of the box never end in a straight cut.
-    const margin = texture3D(noise, p.sub(HIT_POINT_NODE).div(170), 0).g.mul(34).mul(smoothstep(55, 90, since)).add(6);
-    put(matA, id, m.mul(smoothstep(2.5, margin, float(faceGap(c)).add(0.5))));
+    // Veils reaching a side of the box must not end in a straight cut, so that they fade round and torn, and by time and
+    // not by step, or a wide margin eats whatever stands in it within seconds: the foot of the stem and the edge of the head.
+    const round = length(vec3(c).xz.add(0.5).div(size.xz).mul(2).sub(1));
+    const ragged = texture3D(noise, p.sub(HIT_POINT_NODE).div(170), 0).g.sub(0.5).mul(0.5);
+    const rim = smoothstep(0.74, 0.96, round.add(ragged)).mul(smoothstep(40, 60, since));
+    put(matA, id, m.mul(exp(dt.mul(rim).mul(-0.7))).mul(smoothstep(2.5, 6, float(faceGap(c)).add(0.5))));
   });
 
   const carry = drift.flatMap((map, set) => [

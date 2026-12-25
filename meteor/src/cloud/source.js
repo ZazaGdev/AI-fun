@@ -206,6 +206,13 @@ export function createSource(noise) {
         const climb = ringRise.mul(clamp(q.y.div(ringHigh), 0.15, 1)).add(turn.mul(core).mul(smoothstep(0, ringHigh, q.y)).mul(0.35));
         v.y.assign(mix(v.y, climb, inStem.mul(dt).mul(1.2).min(1)));
       });
+      // The stem must be stilled, because stirring sums up in barely damped air to an updraft that empties it in seconds.
+      If(since.greaterThan(45), () => {
+        const stilled = smoothstep(45, 58, since).mul(smoothstep(ringHigh.sub(70), ringHigh.sub(170), q.y)).mul(dt).toVar();
+        const carried = carriedTo.div(since).mul(clamp(q.y.div(ringHigh), 0, 1));
+        v.y.assign(mix(v.y, ringRise.mul(0.7), stilled.mul(1.5).min(1)));
+        v.xz.assign(mix(v.xz, carried, stilled.min(1)));
+      });
       // Fine dust keeps its warmth long enough to shoot past the head without this.
       If(since.greaterThan(7), () => {
         const ceiling = smoothstep(ringHigh, ringHigh.add(ringWide.mul(0.7)), q.y);
