@@ -1,0 +1,185 @@
+# POV: You Are a Bear (#5484)
+
+Helper: sonnet medium (the design is written out here; the lead judges every picture)
+
+The owner's words: "What I want is to showcase a day in a life of bear from bear's eyes. as a fun ultra realistic game cycle". And: "must be playable
+fully in browser, no need of blender. No need for phone version for start".
+
+**Realism is what the owner judges, and the paws are in every picture.** Fur that looks like a carpet, a smooth brown glove, or a low-poly toy is a fail. After
+that it has to be fun: it is allowed to be silly.
+
+## Goal
+
+On http://localhost:5250/ one day of a brown bear, seen through its own eyes, 60 to 90 seconds long, that starts again every morning:
+
+1. **Morning.** Eyelids open on a mossy cave, lying on the side, one big paw on the moss right in front of the eyes, low sun in the mouth of the cave. Space or click: stretch and
+   yawn. A heavy walk out of the cave through a sunlit fir clearing to the ledge of a waterfall. The mouse looks round. The body walks by itself.
+2. **Afternoon.** The bear stands in shallow water on the lip of the falls and looks downstream. Salmon leap up at it in different arcs, now and then a fast golden one, and between them
+   driftwood, an old rubber boot and a snapping crab. Aim with the mouse, A/D or arrows. Click or Space to chomp.
+3. **Evening.** Time is up or the belly is full: sunset, stars, fireflies, waddle home, pat the moss, tilt sideways, eyes close, crickets, snoring. A card: fish caught, best combo, belly,
+   "Next Morning (Day 2)". Each day is a little faster and different.
+
+Title "POV: You Are a Bear" with the button "Wake Up", which starts the sound. Runs at 60 pictures a second on a desktop PC.
+
+## Out of scope
+
+- Phone and touch, WebGL fallback (without WebGPU: one clear sentence), more places, a map, scores online, a web page around it, posts, `git push`.
+- Blender and any model not made here or CC0. Blood. People. Real place names or brands.
+- Every other folder of this repo. `../tsunami/` and `../meteor/` may be read and files copied from them, never edited: other sessions work there right now.
+
+## Files
+
+Folder `bear/`, laid out like `../meteor/`: `package.json`, `vite.config.js`, `index.html`, own `.gitignore` (`node_modules`, `dist*`), port 5250 (`BEAR_PORT`), `base: './'`. Same exact versions of three (0.188.0), vite,
+vitest, playwright. Plain JavaScript modules, each under 500 lines. three only from `three/webgpu`, `three/tsl`, `three/addons/...`; look names up in `node_modules/three/`, not from memory.
+
+| Folder | Job |
+|---|---|
+| `src/main.js`, `src/ui/` | start, title, small HUD, card |
+| `src/day/` | pure code, no three: the clock of the day, phases, salmon arcs, chomp rules, belly, combo, how days differ, seeded random |
+| `src/body/` | the shape of the paw, skeleton, gait, reach, stretch, chomp, pat, head movement, eyelids |
+| `src/fur/` | strands: roots, curve, light. Also used for moss and grass |
+| `src/place/` | the one path, ground height, cave, clearing, trees, river, falls |
+| `src/fish/` | salmon, boot, driftwood, crab, splashes |
+| `src/picture/` | sky, sun, shadows, passes, grading, haze and shafts, drops on the eye |
+| `src/sound/` | sound |
+| `public/textures/`, `public/models/` | CC0 files only, at most 45 MB in all, listed in `docs/CREDITS.md` |
+| `scripts/look.mjs`, `scripts/check.mjs` | stills and checks in headless Chrome |
+
+Comments only say why. No long dashes. No local paths, names or addresses in any file: the repo is public.
+
+### Space, time, body
+
+Metres, y up. The path runs towards -z. One curve, about 27 m: bed (0, 0, 0), mouth of the cave at 7 m, clearing 7 to 19 m, bank, ledge at 27 m. The ground is one height function; upper river and ledge at y = 0
+to -0.3, pool below the falls at y = -2.3.
+
+One clock with fixed steps of 1/120 s. No `Math.random`, no wall clock in anything that moves: seeded numbers and day time, so that two runs with the same inputs match. `window.__bear` for the
+scripts: `ready`, `state()`, `pause()`, `play()`, `runTo(phase, seconds)`, `input({yaw, pitch, chomp})`, `view(name | {from, to, fov})`, `stats()`.
+
+Eye height 0.78 m while walking (bears carry the head low), 1.0 m at the falls, field of view 68 degrees upright, looking 13 degrees down on the walk. The lower edge of the picture then meets the ground 0.7 m ahead.
+
+- **Gait.** Cycle 1.2 s at 1.45 m/s, left and right half a cycle apart. A paw lands 1.0 m ahead of the eye and **stays nailed to that point of the ground**, toes spreading under the weight, until it leaves the picture below; then it
+  swings forward again in an arc 0.2 m high, wrist first, toes hanging, claws last to land. So at least one paw is in the picture for 90 % of the walk. Each landing: a dull thump, the head sinks 3 cm on a damped
+  spring, leaves and moss spring aside. Sway 4 cm and roll 2 degrees at the step rate, nod at twice the rate. Heavy, never bouncy.
+- **Arms.** Shoulders at (+-0.24, -0.28, +0.12) from the eye, two bones each to the wrist, elbow outwards and below the picture. The visible forearm is long enough that its upper end never shows.
+- **Muzzle.** The top of the own muzzle with the wet black nose stands in the lower middle, out of focus, about 7 % of the picture's height, more when the head dips or chomps.
+- **Shadow.** The bear throws a real bear's shadow: a simple smooth body with head, round ears and four legs that walk, drawn only into the shadow maps.
+
+### The paw (`src/body/paw-shape.js`)
+
+A solid made of distance functions, turned into a mesh once at load (surface nets, 4 mm cells, about 0.3 s, normals from the gradient). Paw space: wrist at the origin, toes to -z, up +y. Sizes of a big brown bear:
+
+- Forearm: round cone from the elbow (0, 0.34, 0.20) radius 0.082 to the wrist (0, 0.055, 0.01) radius 0.060, a slight bulge of muscle on the upper third.
+- Back of the paw: ellipsoid at (0, 0.047, -0.06), half axes (0.080, 0.040, 0.078), joined to the wrist with a smooth union of 3 cm. The wrist shows as a soft fold.
+- Five toes at x = -0.064, -0.034, 0, 0.034, 0.064, the middle ones 1.2 cm further ahead, the inner one smallest. Each a chain of two round cones: knuckle (0.92 x, 0.052, -0.108) r 0.0215, middle joint (x, 0.049, -0.140) r 0.0205, tip (1.04 x, 0.028, -0.163) r 0.0185.
+  Smooth union between toes only 5 mm, so that clear furrows stay between them; toes to the back of the paw 2 cm.
+- Pads below: one wide pad under the ball, five round toe pads, one small pad at the wrist, 6 mm proud, black-brown cracked leather, no fur.
+- Claws: one each, own mesh, 6.5 cm along the curve, oval section taller than wide (13 by 9 mm at the root), curved down on a radius of 6 cm, blunt worn tip, coming out of the top of the toe tip from under a tuft of fur. Horn: dark
+  grey-brown at the root to pale yellowish at the tip, fine lengthwise grooves, scratches, some dirt, roughness 0.35 to 0.5.
+- The left paw is the mirror image with other random numbers, so that no tuft is mirrored.
+- Skeleton: forearm, hand, and for each toe a base and a tip bone (12). Weights by distance to the bones, smoothed. Movements: spread, curl, claws out, flat under load.
+
+### The fur (`src/fur/`): the heart of the picture
+
+Real strands, not shells and not a texture. Per paw 70,000 strands, each one ribbon of 5 pieces that turns to the eye, thinned at random by lowering the instance count.
+
+- **Data.** One interleaved instanced buffer per paw: root, length, skin normal, comb direction, colour, seed, bone numbers and weights, offset to the root of its clump. Roots are spread by triangle area and a density map: none on pads and claws,
+  full on forearm and back of the paw.
+- **Kinds.** 45 % underfur: 50 to 60 % as long, thin, wavy, dull, darker. 55 % guard hair: straight, slightly bent, shiny, tips lighter.
+- **Length.** Forearm 4 to 5.5 cm, wrist 3 cm, back of the paw 2 to 2.5 cm, toes 1.2 to 1.6 cm, tufts of 2.5 cm between the toes and over the roots of the claws. Every length times a random 0.75 to 1.2, and slow noise so that the coat is uneven.
+- **Comb.** From the elbow to the wrist and on to the toes, a little outwards at the sides, laid on the skin, turned by two sizes of noise (4 cm and 1.2 cm) by up to 25 degrees. Hair leaves the skin at 25 to 35 degrees.
+- **Curve** in skin space, then moved by the bones: `P(t) = root + L * (T0 * t + (comb * 0.55 - normal * 0.25 + gravity * 0.15) * t^2)`, T0 between normal and comb. Then drawn to the tip of its clump with `t^1.5` times `clump`: about 900 clumps per paw, 0.25 dry, 0.85 wet.
+  Then `sway * t^2`: one spring per paw, driven by the acceleration of the paw, plus a little wind. Never through the ground: height at least that of the ground under the paw.
+- **Width.** 0.30 to 0.42 mm at the root, tapering to a point, never under 0.75 of a pixel at its distance. If it is widened, its colour stays and the count may fall with distance.
+- **Colour.** Root nearly black-brown, middle warm brown, tips honey to pale gold ("grizzled"), in patches of 3 to 8 cm; legs and paws darker than the upper arm. Each strand its own shade, +-15 %. In linear light about: root (0.018, 0.010, 0.006), middle (0.085, 0.045, 0.022), tips (0.30, 0.18, 0.085).
+- **Light.** An own `LightingModel` (class exported by `three/webgpu`), so that sun, shadow maps and environment work as for everything else. Per light: diffuse `sin(T, L)` times a soft wrap of the skin normal; a white highlight and a second, coloured, wider one, both along the strand (Kajiya-Kay with shifts of -6 and +9 degrees, shift
+  jittered per strand); light from behind that glows through the tips (`pow(dot(-L, V), 6)`, tip-coloured), which makes the golden rim against the morning sun. All times the shade of the coat: `exp(-k * (1 - t) * depth / max(dot(N, L), 0.15))`. Environment: irradiance of the sky at the normal bent
+  towards the comb, times `mix(0.12, 1, t)`. Highlights stay sharp enough to show single hairs.
+- **Skin below:** the mesh itself, dark brown, in the colour of the roots, so that nothing pale shines through.
+- **Shadow.** The mesh, blown up by a third of the hair length, casts the shadow; the strands only receive. No shadow of the mesh on its own strands (offset along the light by the length of the hair).
+- **Wet.** `wet` 0 to 1 per strand by height above the wading line and after splashes: darker (times 0.45), clumps 0.85, highlights 3 times stronger and narrower, drops that run off after a shake. Dries slowly.
+- **Speed vectors.** `material.mrtNode` gives the velocity from this and the last picture's bones, sway and camera, otherwise TRAA smears.
+- Moss and grass use the same strands, without bones: short, green, three sizes, bent aside by the paws.
+
+### The places
+
+- **Cave.** Solid of distance functions with noise at three sizes, a low vault 5 m wide and 2.4 m high that narrows to a mouth 3.2 m wide. Rock from CC0 sets, mapped from three sides, darker and damp in the low corners, moss on everything that looks up, real moss strands
+  within 2.5 m of the bed, roots hanging at the mouth, drops falling. Light inside is only what comes through the mouth: a shared function `insideLight(position, normal)` gives the share of sky and the soft light from the mouth as a disc (falling with the distance, warm from the sunlit ground
+  outside); it multiplies the environment light of **every** material, the fur too. Dust in the shafts.
+- **Clearing.** Firs all round, sun low ahead and to the left through the trunks, shafts, haze over the ground, dew. Ground of moss, needles, earth and a trodden trail, with real height. Ferns, grass, mossy stones, stumps, fallen trunks, cones, twigs, roots: CC0 scans with fewer triangles.
+  Near trees as geometry, further ones as pictures of the same trees, mountains beyond in blue haze.
+- **Falls.** The lip is a horseshoe: the bear stands at its deepest point and the arms run downstream on both sides, so that the bear sees the falling water left and right, the boiling pool below ahead, then rapids, wooded banks, a valley and the sky. 2.3 m of fall over dark, stepped, mossy rock.
+  - Water is one surface along the flow: upper river, lip, free fall, pool. The flow coordinate is **travel time**, so that every streak speeds up and stretches as it falls, as real water does. Clear and green-brown over the lip, tearing into white strands, holes that show wet rock.
+  - Threads and drops on the card (about 40,000), stretched along their speed; soft mist where it hits, lit by the sun, with a faint rainbow in the afternoon.
+  - Pool: white boiling foam that spreads, tears and drifts off in streaks; standing waves; reflections of trees and sky.
+  - Round the paws the water parts, piles up in front and leaves a wake. The fur is wet up to the wrist.
+
+### Chomping (`src/day/`)
+
+- A fish starts in the pool and flies as a thrown body, so that near the top of its arc it passes through a window 1.0 to 1.7 m ahead of the eyes, 1.3 m to either side, -0.5 to +0.45 m high. Day 1: one every 1.5 s, gravity 7.4 (a touch slow), later days faster, up to 9.8, one every 0.75 s, sometimes two.
+- A chomp looks at the thing nearest to the middle of the view, within 13 degrees (day 1: 16) and 1.9 m, 0.10 s after the press. Hit: head and paws are drawn to it. Miss: paws clap on water, 0.45 s to recover. Next chomp possible 0.55 s after a hit.
+- Salmon +8 % belly, golden +20 %. Combo counts hits in a row; a miss or a hazard ends it. From 2 on the words "CHOMP x2!". Boot: 1.4 s dazed, slow head shake, the boot flies off. Driftwood: crunch, splinters, 1.0 s. Crab: pinches the nose, hangs there, shaken off, 1.6 s.
+- The afternoon ends when the belly is full or after 38 s (day 1). A person who tries fills the belly in about two of three days.
+- Seen: the lunge takes 0.10 s, both paws close on the fish from the sides, water bursts, everything stops for 60 ms, the fish beats in the paws, goes to the mouth at the lower edge, the head shakes, drops fly onto the eye. No blood.
+
+### Light of the day and the picture
+
+Three CC0 skies (morning, afternoon, sunset) and a night of code (stars, moon), each with the exact direction and colour of its sun, blended over a few seconds, also in the environment light. HDR, `RenderPipeline`, shadows in cascades (first one 2.5 m, for the paws), ambient occlusion, TRAA with
+right velocities, shafts of light, depth of field that is noticed only when waking and close up, light bloom, blur on the lunge, AgX, gentle grading, grain, drops on the eye. Near plane 0.04 m. The start is `../meteor/src/picture/` (pipeline, scale, sky).
+
+### HUD
+
+Belly bar, fish counter, day with a sun or moon: small, thin, bone-white, lower corners. Words such as "CHOMP x5!" big for a moment. Nothing else over the picture.
+
+## Chunks
+
+Each leaves a page that runs, tests that pass, commits on `main` by path (`git add bear/...`, never `git add -A`), prefixes `feat:`, `fix:`, `docs:`, `test:`, no attribution lines, never a push.
+
+1. **The paws.** Project, picture, morning light, a piece of mossy ground, both paws with fur and claws, gait, `look.mjs` with close views. Nothing else.
+
+Lead check after chunk 1
+
+2. **The rules.** `src/day/` with its tests and a made-up player.
+3. **Cave, clearing, walk.** Waking, stretch, eyelids, the way to the ledge.
+
+Lead check after chunk 3
+
+4. **Falls and the first catch.** Water, salmon, chomp, wet fur, splashes. Then the first look of the owner.
+
+Lead check after chunk 4
+
+5. **The whole day.** Hazards, combo, evening, night, card, next day, HUD, title, sound.
+6. **Speed, checks, README, credits.** Then one fresh review of everything and the last look of the owner.
+
+## Verification
+
+Headless only (`channel: 'chrome'`, the flags of `../meteor/scripts/chrome.mjs`, refuse if it is not the NVIDIA card), one browser at a time, runs under two minutes, everything closed after. Stills go to the session's scratch folder. Port 5250 only.
+
+- `npm test`: path, ground, gait (a planted paw moves under 1 mm, no paw under the ground, a paw in the picture for 90 % of the walk), paw shape (closed mesh, sizes in the ranges above), roots (none on pads, none longer than planned), the rules of chomping, whole days with a made-up player over 200 seeds
+  (every day ends, 60 to 90 s, belly full in 50 to 80 % of them, every window reachable), same inputs give the same day.
+- `npm run check`: the page plays two whole days by itself with real key and mouse events: phases in order, a catch, a miss, each hazard, the card, day 2 faster than day 1, nothing in the console, no address outside, pause holds everything.
+- `npm run check -- --speed`: 1920 x 1080, a whole day with nothing else on the card: 99 % of pictures under 16.6 ms on the RTX 5070 Ti, and the picture scale steps down by itself on a slower card.
+- `npm run look -- <folder>`: stills at fixed moments.
+
+**Realism list**, for every still at full size and in crops. Each "no" is fixed or written down:
+
+1. Can single hairs be told apart at the edge of the paw, and do they lie in clumps, uneven, with lighter tips?
+2. Does the light run along the hair and glow through the tips against the sun?
+3. Does the paw have weight: toes spread, contact shadow, moss pressed aside, no sliding?
+4. Are claws horn and not plastic, pads leather, nose wet?
+5. Any surface over half a metre with no detail at 1 m? Any repeat one can see?
+6. Do sun, shadows, reflections and sky agree? Is the cave dark where it should be?
+7. Does the water stretch as it falls, tear and turn white? Does it part round the paws?
+8. Would a stranger take a still at half size for a photo or a film shot? If not, what gives it away?
+
+## Risks
+
+- **The fur looks like straw, wire or felt.** Straw: too thick and even. Wire: highlights too white, no shade at the roots. Felt: no clumps, no length differences. Judged at 0.4 m, at 0.9 m and against the sun.
+- **Strands thinner than a pixel flicker.** Least width, TRAA with right velocities, and a look at six pictures 1/60 s apart.
+- **No Blender.** If the shape of the paw does not hold up close, the owner gets a still and a plain word about it.
+- **Speed.** Two paws are 1.4 million triangles, the forest more. Order of giving way: trees further off as pictures, shafts, strands, picture scale.
+- **Loading** over 12 s: build in parts, one line of progress.
+- Other sessions work in the same repo on the same branch and use the same graphics card: commit by path, short runs.
+
+## Outcome
+
+Started 2026-12-25, 19:13. Hours, tokens, cost and lines are counted from the session's own log at the end.
