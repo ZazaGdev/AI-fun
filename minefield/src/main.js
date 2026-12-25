@@ -22,6 +22,7 @@ import { createScale } from './picture/scale.js';
 import { AMBIENT, createSky } from './picture/sky.js';
 import { createSun } from './picture/sun.js';
 import { RINGS, pick } from './play/pick.js';
+import { createSound } from './sound/sound.js';
 import { createStage } from './play/stage.js';
 import { flightOf } from './play/motion.js';
 import { createHooks } from './play/hooks.js';
@@ -107,6 +108,7 @@ async function start() {
   addEventListener('resize', scale.fit);
   document.body.prepend(canvas);
   const words = createWords();
+  const sound = createSound({ camera });
 
   let pictures = 0;
   let before = 0;
@@ -129,6 +131,7 @@ async function start() {
     falling.update(stage);
     dust.update(stage);
     words.update(stage);
+    sound.update(stage);
     sun.follow(view.target, view.distance);
     picture.focus.value = camera.position.distanceTo(view.target);
     setFrame(camera, Math.round(canvas.height * scale.value));
@@ -195,7 +198,9 @@ async function start() {
     view.wheel(Math.sign(event.deltaY) * Math.min(1, Math.abs(event.deltaY) / 100), anchor);
   }, { passive: false });
   addEventListener('keydown', (event) => {
-    if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey) again();
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key.toLowerCase() === 'r') again();
+    if (event.key.toLowerCase() === 'm' && !event.repeat) sound.toggle();
   });
 
   let last = null;
@@ -230,9 +235,10 @@ async function start() {
   await renderer.backend.device.queue.onSubmittedWorkDone();
   message.textContent = '';
   words.show();
+  sound.load();
   if (location.hash.includes('check')) {
     window.__minefield = createHooks({
-      renderer, scene, sun, camera, view, stage, plates, scale, draw, restart, centreOf, squareUnder,
+      renderer, scene, sun, camera, view, stage, plates, sound, scale, draw, restart, centreOf, squareUnder,
       hand: (on) => (byHand = on),
       restarted: () => restartMs,
     });

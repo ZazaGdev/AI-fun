@@ -1,6 +1,7 @@
 import { DoubleSide, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu';
 import { SOIL, SQUARES } from '../field/layout.js';
 import { sunWorld } from '../picture/frame.js';
+import { renderSound } from '../sound/render.js';
 import { BELL, onDrum } from '../things/board-place.js';
 import { PLATE_MIDDLE, PLATE_OUT, PLATE_UP, restingSign } from '../things/sign-pose.js';
 
@@ -17,7 +18,7 @@ function shadeOver(scene, sun) {
 }
 
 // For the scripts that check and photograph the page, which must take each moment again step by step.
-export function createHooks({ renderer, scene, sun, camera, view, stage, plates, scale, draw, restart, centreOf, squareUnder, hand, restarted }) {
+export function createHooks({ renderer, scene, sun, camera, view, stage, plates, sound, scale, draw, restart, centreOf, squareUnder, hand, restarted }) {
   const squares = Array.from({ length: SQUARES }, (_, i) => i);
   const canvas = renderer.domElement;
   let sheet = null;
@@ -115,6 +116,40 @@ export function createHooks({ renderer, scene, sun, camera, view, stage, plates,
       return onPage(new Vector3(x + dx, (stage.board.isOpen(square) ? SOIL + 0.004 : 0) + up, z + dz));
     },
     squareUnder,
+    sound: () => sound.report(),
+    // From a tap on the way to the loudspeaker, because no script can hear the page; null before there is any sound.
+    async loudness(milliseconds) {
+      const tap = sound.tap();
+      if (!tap) return null;
+      const samples = new Float32Array(tap.fftSize);
+      let peak = 0;
+      for (const from = performance.now(); performance.now() - from < milliseconds;) {
+        await new Promise((done) => setTimeout(done, 20));
+        tap.getFloatTimeDomainData(samples);
+        for (const v of samples) peak = Math.max(peak, Math.abs(v));
+      }
+      return peak;
+    },
+    async renderSound(options, keep = false) {
+      const { left, right, ...counts } = await renderSound({ buffers: sound.buffers, seed: stage.board.seed, ...options });
+      let peak = 0;
+      let power = 0;
+      for (let i = 0; i < left.length; i++) {
+        peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]));
+        power += left[i] ** 2 + right[i] ** 2;
+      }
+      const made = { ...counts, peak, rms: Math.sqrt(power / (2 * left.length)) };
+      if (!keep) return made;
+      const whole = new Int16Array(left.length * 2);
+      for (let i = 0; i < left.length; i++) {
+        whole[i * 2] = Math.round(Math.max(-1, Math.min(1, left[i])) * 32767);
+        whole[i * 2 + 1] = Math.round(Math.max(-1, Math.min(1, right[i])) * 32767);
+      }
+      const bytes = new Uint8Array(whole.buffer);
+      let text = '';
+      for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      return { ...made, data: btoa(text) };
+    },
     stats: () => ({ scale: scale.value, size: [canvas.width, canvas.height], zoom: view.zoom, triangles: renderer.info.render.triangles, calls: renderer.info.render.drawCalls }),
     async frameTimes(count) {
       hand(true);
