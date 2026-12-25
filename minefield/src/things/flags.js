@@ -10,6 +10,7 @@ import { FINE_POINTS, clothCoords, clothIndex, framesOf, refine } from './cloth-
 import { EYE_HEIGHTS, ROD, fallenShare, flagAt, eyeletsOf } from './flag-pose.js';
 import { clothMaterial, rodMaterial } from './flag-look.js';
 import { instanced, meshOf, moving } from './instances.js';
+import { blowRod } from '../blast/lean.js';
 
 // Long enough for a cloth started afresh to find its shape.
 const SETTLE = 0.8;
@@ -102,18 +103,26 @@ export function createFlags(scene, library) {
   const low = [0, 0, 0];
   const high = [0, 0, 0];
 
+  let blasts = [];
+  let flagged = [];
+  function rodAt(seed, square, entry, time, top) {
+    const size = flagAt(seed, square, entry, time, top, position, quaternion);
+    if (size && blasts.length) blowRod(seed, square, flagged, blasts, time, position, quaternion);
+    return size;
+  }
+
   // Every step takes the rod where it was then, so that the cloth is dragged by it as it falls in.
   function follow(state, seed, square, entry, now, top) {
     if (!state.cloth) {
       state.cloth = createCloth();
       const start = Math.max(entry.from, now - SETTLE);
-      flagAt(seed, square, entry, start, top, position, quaternion);
+      rodAt(seed, square, entry, start, top);
       eyeletsOf(position, quaternion, low, high);
       lay(state.cloth, low, high, start);
     }
     while (state.cloth.time + STEP <= now + 1e-9) {
       const time = state.cloth.time + STEP;
-      if (!flagAt(seed, square, entry, time, top, position, quaternion)) break;
+      if (!rodAt(seed, square, entry, time, top)) break;
       eyeletsOf(position, quaternion, low, high);
       step(state.cloth, low, high, top + ABOVE_TURF, state.phase, fallenShare(entry, time) * 0.75);
     }
@@ -149,7 +158,10 @@ export function createFlags(scene, library) {
     }
   }
 
-  function update({ board, flags, now }, poses) {
+  function update(stage, poses) {
+    const { board, flags, now } = stage;
+    blasts = stage.blasts ?? [];
+    flagged = [...flags.keys()];
     const before = clockBefore.value;
     let slot = 0;
     let coordsChanged = false;
@@ -164,12 +176,12 @@ export function createFlags(scene, library) {
       }
       follow(state, seed, square, entry, now, top);
 
-      const size = flagAt(seed, square, entry, now, top, position, quaternion);
+      const size = rodAt(seed, square, entry, now, top);
       const { array } = rod.rows.buffer;
       array.set([position.x, position.y, position.z, size], rod.rows.at('sAt', slot));
       quaternion.toArray(array, rod.rows.at('sTurn', slot));
       const foot = position.clone();
-      const was = flagAt(seed, square, entry, before, top, position, quaternion);
+      const was = rodAt(seed, square, entry, before, top);
       if (was) {
         array.set([position.x, position.y, position.z, was], rod.rows.at('sAtBefore', slot));
         quaternion.toArray(array, rod.rows.at('sTurnBefore', slot));

@@ -9,6 +9,7 @@ import { earthAt } from '../field/soil.js';
 import { clockBefore, clockNow, marked } from '../picture/frame.js';
 import { REACH, SIGNS, SPAN, TEXELS, bakeSigns } from './numerals.js';
 import { BACK, EDGE, footGeometry, plateGeometry, stakeGeometry } from './plate-shape.js';
+import { leanPlate, plateBlown } from '../blast/lean.js';
 import { DROP, PLATE_OUT, PLATE_UP, SIGN, restingSign, signAt, signLands, signShows } from './sign-pose.js';
 import { CHIP_REACH, LEVELS, SCREWS, WEAR_TEXELS, bakeWear } from './wear.js';
 
@@ -17,6 +18,8 @@ const INK = [[0.002, 0.005, 0.06], [0.001, 0.022, 0.004], [0.034, 0.001, 0.001],
 const WHITE = [0.19, 0.178, 0.145];
 const KEPT_CLEAR = 0.008;
 const SETTLED = DROP.after + DROP.falls + DROP.trembles + 0.1;
+const BLOWN = 1;
+const NONE = [];
 
 function arrayTexture(data, size, layers, format) {
   const made = new DataArrayTexture(data, size, size, layers);
@@ -105,19 +108,30 @@ function plateMaterial(library, signs, wear) {
   // Broken up by grains, because an even spot reads as printed.
   const clumps = mx_noise_float(vec3(uv.mul(105), own.y.mul(53)));
   face = mix(face, soilColor, dirt.mul(grains.mul(0.8).add(clumps.mul(1.1)).add(1.05)).clamp(0, 0.97));
+  const struck = own.w;
+  const way = own.z.div(struck.max(0.001));
+  const flung = mx_noise_float(vec3(uv.mul(110), own.y.mul(91))).add(mx_noise_float(vec3(uv.mul(330), own.y.mul(7))).mul(0.7));
+  const side = uv.x.mul(way).div(0.15).mul(0.75).sub(uv.y.div(0.15).mul(0.4));
+  const spat = smoothstep(0.42, 0.56, side.mul(0.45).add(flung.mul(0.75))).mul(struck.mul(1.3).min(1)).mul(clear.mul(0.55).add(0.45));
+  const dusted = mix(face, face.mul(vec3(0.72, 0.62, 0.5)), struck.mul(back.oneMinus()));
+  face = mix(dusted, soilColor.mul(0.3), spat.mul(0.95));
 
   let rough = float(0.24).add(dull.mul(0.34)).add(back.mul(0.14)).add(grime.mul(0.16));
   rough = mix(rough, float(0.55), chipped);
   rough = mix(rough, rust.rough.mul(0.3).add(0.62), bare);
   rough = mix(rough, float(0.92), run.mul(0.5));
-  rough = mix(rough, float(0.95), dirt);
+  rough = mix(rough, float(0.95), dirt.max(spat));
   const metal = bare.mul(0.2);
 
   // Enamel is glass fired on: the numeral stands a hair proud of the white, and a chip is a step down.
   const height = (shift) => {
     const distance = numeral(shift);
     const proud = smoothstep(-0.0011, 0.0011, distance).oneMinus().mul(0.00028).mul(back.oneMinus());
-    return proud.sub(smoothstep(-0.0005, 0.0007, chipOf(marksAt(shift), distance)).mul(0.00055));
+    const spot = uv.add(shift);
+    const way = own.z.sign();
+    const dent = (x, y, size) => spot.sub(vec2(way.mul(x), y)).length().div(size).oneMinus().max(0).pow(2);
+    const dented = dent(0.085, own.y.sub(0.5).mul(0.16), float(0.045)).add(dent(0.11, own.y.mul(7).fract().sub(0.5).mul(0.2), float(0.028)).mul(0.6)).mul(own.w).mul(0.006);
+    return proud.sub(smoothstep(-0.0005, 0.0007, chipOf(marksAt(shift), distance)).mul(0.00055)).sub(dented);
   };
   const here = height(vec2(0, 0));
   const slopeU = height(vec2(E, 0)).sub(here).div(E);
@@ -213,15 +227,19 @@ export function createPlates(scene, library, signs) {
     meshes[2].visible = feet > 0;
   };
 
-  function write(slot, seed, square, digit, start, now, before) {
+  function write(slot, seed, square, digit, start, now, before, blasts) {
     const { array } = rows.buffer;
+    const blown = plateBlown(seed, square, blasts);
     signAt(seed, square, start, now, position, quaternion);
+    leanPlate(blown, now, quaternion);
     array.set([position.x, position.y, position.z, digit], rows.at('sAt', slot));
     quaternion.toArray(array, rows.at('sTurn', slot));
     signAt(seed, square, start, before, position, quaternion);
+    leanPlate(blown, before, quaternion);
     array.set([position.x, position.y, position.z, digit], rows.at('sAtBefore', slot));
     quaternion.toArray(array, rows.at('sTurnBefore', slot));
-    array.set([Math.floor(hash(seed, square, 66) * LEVELS.length), hash(seed, square, 67), 0, 0], rows.at('sLook', slot));
+    const [way, dirt] = blown && now > blown.at ? blown.dirt : [0, 0];
+    array.set([Math.floor(hash(seed, square, 66) * LEVELS.length), hash(seed, square, 67), way, dirt], rows.at('sLook', slot));
   }
 
   const upload = () => {
@@ -229,10 +247,13 @@ export function createPlates(scene, library, signs) {
     for (const attribute of Object.values(resting)) attribute.needsUpdate = true;
   };
 
-  function update({ board, moves, now }) {
+  let seen = null;
+
+  function update({ board, moves, blasts = [], now }) {
     const before = clockBefore.value;
     const wanted = [];
-    let changed = dirty;
+    let changed = dirty || blasts !== seen || blasts.some((blast) => now >= blast.at && before < blast.at + BLOWN);
+    seen = blasts;
     for (let square = 0; square < SQUARES; square++) {
       let shown = null;
       if (forced?.[square] !== undefined) shown = { digit: forced[square], start: -10 };
@@ -250,7 +271,7 @@ export function createPlates(scene, library, signs) {
     dirty = false;
     let feet = 0;
     wanted.forEach(({ square, digit, start }, slot) => {
-      write(slot, board.seed, square, digit, start, now, before);
+      write(slot, board.seed, square, digit, start, now, before, blasts);
       if (now < signLands(start)) return;
       restingSign(board.seed, square, position, quaternion);
       resting.sFoot.array.set([position.x, position.y, position.z, signLands(start)], feet * 4);
@@ -265,7 +286,7 @@ export function createPlates(scene, library, signs) {
     update,
     // Drawn for one picture at loading, because a material's first drawing stops the game for a sixth of a second.
     warm() {
-      for (let slot = 0; slot < 8; slot++) write(slot, 1, 20 + slot, slot + 1, -10, 0, 0);
+      for (let slot = 0; slot < 8; slot++) write(slot, 1, 20 + slot, slot + 1, -10, 0, 0, NONE);
       resting.sFoot.array.set([0, -0.1, 0, -10]);
       resting.sFootTurn.array.set([0, 0, 0, 1]);
       upload();
