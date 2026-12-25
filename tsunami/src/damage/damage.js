@@ -19,7 +19,7 @@ const SINKS = 2.2;
 
 const about = ([x, y, z], angle) => [x * Math.sin(angle / 2), y * Math.sin(angle / 2), z * Math.sin(angle / 2), Math.cos(angle / 2)];
 
-export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) {
+export function createDamage(R, { sim, city, buildings, rubbish, stir, spray, onBreak = () => {} }) {
   const { pieces, loose, indoor } = city;
   const water = createSampler(() => sim.copies.data);
   const { riders, front, parts } = sortParts(pieces, buildings);
@@ -198,8 +198,11 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
     }
   }
 
+  const tellOf = (b, how) => onBreak({ kind: b.family, how, at: [(b.x0 + b.x1) / 2, b.ground + b.height / 2, (b.z0 + b.z1) / 2], size: [b.x1 - b.x0, b.height, b.z1 - b.z0] });
+
   function collapse(b, time, [u, w]) {
     log.push({ time, id: b.id, family: b.family, how: 'collapse', at: [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2] });
+    tellOf(b, 'collapse');
     sim.dropBuilding(b.id);
     bodies.dropShell(b.id);
     const mine = parts.get(b.id).filter((p) => fate.get(p.id) !== 'body' && p.state !== GONE && stateOf(p.id) !== GONE);
@@ -233,6 +236,7 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
 
   function settle(b, time, [u, w]) {
     log.push({ time, id: b.id, family: b.family, how: 'settles', at: [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2] });
+    tellOf(b, 'settles');
     for (const p of parts.get(b.id)) {
       if (p.at[1] > b.ground + 3.1 || fate.has(p.id) || carried.has(p.id) || p.state === GONE || ['frame', 'rooms', 'roof'].includes(p.kind)) continue;
       breakPart(p, 1e3);
@@ -301,7 +305,9 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
         const spot = front.get(p.id);
         const here = spot && p.building >= 0 ? water(spot.x, spot.z) : water(p.at[0], p.at[2]);
         const load = loadOn(here, p.at[1] - p.size[1] / 2, WALLS.includes(p.kind));
-        if (load && breaks(p.kind, p.id, load)) breakPart(p, load);
+        if (!load || !breaks(p.kind, p.id, load)) continue;
+        breakPart(p, load);
+        if (fate.has(p.id)) onBreak({ kind: p.kind, how: 'breaks', at: p.at, size: p.size });
       }
       for (const [id, house] of houses) {
         if (id % EVERY !== number % EVERY) continue;
@@ -325,7 +331,10 @@ export function createDamage(R, { sim, city, buildings, rubbish, stir, spray }) 
         pieces.setState(p.id, WHOLE);
         fate.set(p.id, 'left behind');
       }
-      for (const { piece, speed, spin } of trees.step()) release([piece], { kind: piece.kind, speed, spin });
+      for (const { piece, speed, spin } of trees.step()) {
+        release([piece], { kind: piece.kind, speed, spin });
+        onBreak({ kind: piece.kind, how: 'breaks', at: piece.at, size: piece.size });
+      }
       animate();
       fillRooms(number);
       bodies.step(time);

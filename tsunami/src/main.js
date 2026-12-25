@@ -18,6 +18,7 @@ import { loadLibrary } from './materials/library.js';
 import { createPicture } from './picture/pipeline.js';
 import { createScale } from './picture/scale.js';
 import { AMBIENT, createSky } from './picture/sky.js';
+import { createSound } from './sound/sound.js';
 import { createBar } from './ui/bar.js';
 import { bakeChop, bakeFoam, createSeaTiles } from './water/bake.js';
 import { createCover } from './water/cover.js';
@@ -100,7 +101,7 @@ async function start() {
   const spray = createSpray(renderer, { sim, sky, environment: sky.environment, picture, chop });
 
   const rubbish = createRubbish(renderer, { sim, shape, buildings, scene });
-  const damage = createDamage(RAPIER, { sim, city, buildings, rubbish, stir, spray });
+  const damage = createDamage(RAPIER, { sim, city, buildings, rubbish, stir, spray, onBreak: (event) => sound.broke(event) });
 
   const drawn = createDrawnCheck(renderer, { shape, sim });
   const marksOn = createWeatherCheck(renderer, { dress, buildings });
@@ -113,6 +114,7 @@ async function start() {
       damage.step(time, steps);
       sim.step(time, steps);
       spray.step(time, steps);
+      sound.step(time, steps);
     },
     onRestart() {
       sim.restart();
@@ -120,8 +122,10 @@ async function start() {
       stir.restart();
       rubbish.restart();
       damage.restart();
+      sound.restart();
     },
   });
+  const sound = createSound({ waterAt: sim.waterAt, camera, clock });
   const world = { groundAt: groundHeight, waterAt: sim.waterAt, timeNow: () => clock.time };
   const flight = createFlight(camera, canvas, world);
   const scale = createScale(renderer, camera, picture);
@@ -153,7 +157,7 @@ async function start() {
     flight.restart();
     shown = -1;
   };
-  const bar = createBar({ clock, view: flight.view, restart });
+  const bar = createBar({ clock, view: flight.view, restart, sound });
 
   await say('Loading: building the picture');
   draw();
@@ -169,6 +173,7 @@ async function start() {
     clock.tick(seconds);
     draw();
     bar.update();
+    sound.update();
     scale.note(seconds * 1000);
   };
 
@@ -183,7 +188,7 @@ async function start() {
   };
 
   window.__tsunami = {
-    ready: true, renderer, scene, camera, sim, city, buildings, damage, rubbish, spray: spray.mesh, runTo, restart, loaded: performance.now(),
+    ready: true, renderer, scene, camera, sim, city, sound, buildings, damage, rubbish, spray: spray.mesh, runTo, restart, loaded: performance.now(),
     get time() { return clock.time; },
     pause: clock.pause, play: clock.play,
     view: flight.view, flight,
@@ -214,6 +219,7 @@ async function start() {
   };
   message.textContent = '';
   renderer.setAnimationLoop(loop);
+  sound.load();
 }
 
 start().catch((error) => {

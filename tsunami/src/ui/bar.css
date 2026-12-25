@@ -8,6 +8,13 @@ canvas:active { cursor: grabbing; }
 #bar button { font: inherit; color: inherit; background: transparent; border: 0; border-radius: 5px; padding: 7px 10px; cursor: pointer; }
 #bar button:hover { background: rgb(255 255 255 / 0.14); }
 #bar button:focus-visible { outline: 2px solid #9fd3dc; }
+#sound { display: flex; align-items: center; gap: 6px; }
+#sound svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#sound .box { fill: currentColor; }
+#sound[data-state='on'] .cross, #sound:not([data-state='on']) .waves { display: none; }
+#bar #sound[data-state='waiting'] { background: #f2c14e; color: #1b2226; font-weight: 600; }
+#bar #sound[data-state='waiting']:hover { background: #ffd46b; }
+#sound[data-state='failed'] { color: #f0a08a; cursor: default; }
 #play { min-width: 82px; }
 #phase { padding-left: 10px; min-width: 148px; }
 #clock { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
