@@ -25,6 +25,7 @@ import { pick } from './play/pick.js';
 import { createStage } from './play/stage.js';
 import { flightOf } from './play/motion.js';
 import { createHooks } from './play/hooks.js';
+import { createPlates } from './things/plates.js';
 import { createStandIns } from './things/stand-ins.js';
 
 const EXPOSURE = 4.1;
@@ -88,6 +89,8 @@ async function start() {
   const view = createView(innerWidth, innerHeight);
   const { camera } = view;
   const standIns = createStandIns(scene);
+  await say('Loading: the signs');
+  const plates = createPlates(scene, library);
   const stage = createStage({ slots, seed: freshSeed() });
   const picture = createPicture(renderer, scene, camera, EXPOSURE);
   const falling = createFalling(library);
@@ -113,6 +116,7 @@ async function start() {
     before = stage.now;
     hovered.value = stage.board.state === 'fresh' || stage.board.state === 'playing' ? stage.hover : -1;
     standIns.update(stage, poses.array);
+    plates.update(stage);
     falling.update(stage);
     dust.update(stage);
     sun.follow(view.target, view.distance);
@@ -197,6 +201,7 @@ async function start() {
   draw();
   await nextFrame();
   standIns.warm();
+  plates.warm();
   falling.warm(flightOf(1, 40, 0, slots[0], 0));
   dust.warm();
   picture.render(pictures++);
@@ -206,7 +211,7 @@ async function start() {
   message.textContent = '';
   if (location.hash.includes('check')) {
     window.__minefield = createHooks({
-      renderer, scene, camera, view, stage, scale, draw, restart, centreOf, squareUnder,
+      renderer, scene, camera, view, stage, plates, scale, draw, restart, centreOf, squareUnder,
       hand: (on) => (byHand = on),
       restarted: () => restartMs,
     });

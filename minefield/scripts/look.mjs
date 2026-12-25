@@ -19,6 +19,9 @@ const SPOTS = {
   soil: { view: { zoom: 1, target: [-0.3, -0.1, 0.9] }, ...OPENED },
   cut: { view: { zoom: 0.78, target: [1.5, 0, 1.2] } },
   horizon: { view: { zoom: 1, target: [0.9, 0, -0.9] }, ...OPENED },
+  plate: { view: { zoom: 0.93, target: [0, 0, -0.55] }, ...OPENED },
+  plateClose: { view: { zoom: 1, target: [-0.55, 0.05, -0.6] }, ...OPENED },
+  signs: { view: { zoom: 0.5, target: [0, 0, -0.3] }, clicks: [[MIDDLE, 0]], strip: { first: 0.25, apart: 0.1, count: 6 } },
 };
 
 const args = process.argv.slice(2);
