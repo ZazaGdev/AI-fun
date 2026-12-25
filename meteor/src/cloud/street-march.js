@@ -6,7 +6,7 @@ import {
 import { HIT } from '../ground/height.js';
 import { awayAt, jitterOf, rayOf } from '../picture/half.js';
 import { BILLOW_MEAN } from './billows.js';
-import { GRID } from './street-map.js';
+import { GRID, RIM } from './street-map.js';
 import { setAt } from './street-phase.js';
 
 const SPAN = GRID.cells * GRID.cell;
@@ -16,6 +16,7 @@ const STEPS = 100;
 const HAZE = 0.14;
 const LEAP = 7;
 const CEILING = 46;
+const ASIDE = 15;
 const EXTINCTION = 0.42;
 const TILE = 34;
 const RAGGED = 97;
@@ -121,19 +122,24 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
               t.subAssign(max(ds, LEAP).sub(ds));
             }).Else(() => {
               const stretch = min(ds, to.sub(t)).toVar();
-              const m = mapAt(p.xz).toVar();
               const land = landAt(p.xz).toVar();
               const y = p.y.sub(land.r).toVar();
+              const followed = texture(street.carried, uvOf(p.xz), 0).mul(FOLLOWS).toVar();
+              // Only one read for torn edges, bands, curtains and the push below, because the march has little time to spare.
+              const layers = carriedAt(p.xz, y.mul(0.6).sub(since.mul(0.5)), followed, 0.7, 53).toVar();
+              // The map is read to the side by the noise, because at a corner the flat layer ends as smooth as a pane of glass.
+              const aside = vec2(layers.y.sub(mean.y), layers.w.sub(mean.w).mul(1.5)).mul(ASIDE).toVar();
+              const m = mapAt(p.xz.add(aside)).toVar();
               If(y.greaterThan(-0.6).and(y.lessThan(m.x.mul(2.2).add(18))), () => {
                 const vel = m.zw.toVar();
                 const speed = length(vel).toVar();
                 const way = vel.div(max(speed, 0.5)).toVar();
-                // Read from further behind higher up, because the flat layer alone cannot hang its face over its foot.
-                const reach = clamp(y.sub(1.8).mul(0.8), -1.5, 6).mul(smoothstep(1, 12, speed));
-                const behind = mapAt(p.xz.sub(way.mul(reach))).toVar();
-                const drift = texture(street.carried, uvOf(p.xz), 0).add(vec4(vel, vel).mul(lead)).mul(FOLLOWS).toVar();
+                const drift = followed.add(vec4(vel, vel).mul(lead.mul(FOLLOWS))).toVar();
                 // A second, far larger size of noise lifts and lowers the top, or it would run level along the street.
                 const large = carriedAt(p.xz, y.mul(0.5).sub(since.mul(1.4)), drift, 0.5, RAGGED).toVar();
+                // Read from further behind higher up, because the flat layer alone cannot hang its face over its foot.
+                const reach = clamp(y.sub(1.8).mul(0.8), -1.5, 6).mul(smoothstep(1, 12, speed));
+                const behind = mapAt(p.xz.sub(way.mul(reach)).add(aside)).toVar();
                 // Because over the open shore the layer is thin and flat, where the billows would show their cells as a grid of balls.
                 const open = smoothstep(95, 55, p.x).mul(smoothstep(45, 130, t)).toVar();
                 const ragged = mix(large.x, large.w.add(0.18), open).toVar();
@@ -141,8 +147,6 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                 const far = smoothstep(FAR_FROM, FAR_FULL, t).toVar();
                 const n = noiseAt(p.xz, y, drift, far).toVar();
                 const lobes = mix(lobesOf(n, far), float(0.74), open.mul(0.92)).toVar();
-                // Only one read for torn edges, bands and curtains, because the march has little time to spare.
-                const layers = carriedAt(p.xz, y.mul(0.6).sub(since.mul(0.5)), drift, 0.7, 53).toVar();
                 const moving = smoothstep(2, 9, speed).toVar();
                 // A moving face is never wholly filled, or its foot would be one smooth wall without a lobe.
                 const body = bodyOf(covered(top, y).min(moving.mul(-0.36).add(1)), lobes, far).toVar();
@@ -179,7 +183,10 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                   swirls.assign(mix(float(1), smoothstep(0.42, 0.8, fine.x.mul(0.55).add(fine.y.mul(0.25)).add(fine.w.mul(0.2))).mul(2), nearby));
                 });
                 // Thinner near the eye, so that who stands in it sees some thirty metres.
-                const sigma = min(density.mul(thickness(load)).add(haze).add(rag), mix(float(0.06), float(1), smoothstep(8, 80, t))).mul(swirls.mul(0.85).add(0.15)).mul(smoothstep(0.3, 2.5, t)).toVar();
+                const inside = min(min(p.x.sub(GRID.x0), float(GRID.x0 + SPAN).sub(p.x)), min(p.z.sub(GRID.z0), float(GRID.z0 + SPAN).sub(p.z)));
+                const tongues = large.x.sub(mean.x).mul(110).add(layers.y.sub(mean.y).mul(45));
+                const rim = smoothstep(RIM.gone, RIM.full, inside.add(tongues)).mul(smoothstep(0, RIM.seen, inside));
+                const sigma = min(density.mul(thickness(load)).add(haze).add(rag), mix(float(0.06), float(1), smoothstep(8, 80, t))).mul(swirls.mul(0.85).add(0.15)).mul(smoothstep(0.3, 2.5, t)).mul(rim).toVar();
                 If(sigma.greaterThan(0.0015), () => {
                   const tau = float(0).toVar();
                   const reachOf = far.mul(2).add(1).mul(2.5).toVar();

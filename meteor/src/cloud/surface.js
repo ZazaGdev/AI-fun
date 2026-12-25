@@ -1,13 +1,18 @@
 import { Vector2, Vector3 } from 'three/webgpu';
-import { clamp, cos, dot, exp, float, inverseSqrt, length, mix, sin, smoothstep, sqrt, texture3D, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { If, clamp, cos, dot, exp, float, inverseSqrt, length, mix, sin, smoothstep, sqrt, texture, texture3D, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { HIT_POINT, ease } from '../event/script.js';
 import { BILLOW_MEAN } from './billows.js';
 import { cycleAt } from './flow.js';
-import { ALOFT, CELLS, bodyAt, headDrift, headRing, turnAt } from './grid.js';
+import { ALOFT, CELLS, FLOOR, bodyAt, headDrift, headRing, turnAt } from './grid.js';
+import { GRID } from './street-map.js';
 
 export const EXTINCTION = 0.45;
 const CUT = 2;
 const CRUST = 0.02;
+// Because the fluid's floor is one height and the ground is not: how far down and up the lookup may follow the land.
+export const SINK = 12;
+const RISE = 24;
+const FOLLOWS_UP_TO = 70;
 
 export const levelOf = (held) => sqrt(held).mul(0.8).min(1.5);
 
@@ -22,7 +27,7 @@ export const bulkSigma = (m) => {
   return smoothstep(-0.1, 0.3, levelOf(held).sub(0.66)).mul(clamp(held, 0.6, 2.5)).add(m.y.mul(0.3)).mul(sheer).mul(EXTINCTION);
 };
 
-export function createSurface({ sim, billows }) {
+export function createSurface({ sim, billows, land }) {
   const origin = uniform(new Vector3());
   const cell = uniform(1.4);
   const since = uniform(0);
@@ -40,6 +45,16 @@ export function createSurface({ sim, billows }) {
   const mean = vec4(...BILLOW_MEAN);
 
   const uvwOf = (p) => p.sub(origin).div(size.mul(cell));
+  // Where the cloud's own data for a place in the world lies. Not before the crater has opened, or the first fire would hang in a hole.
+  const lowered = (p) => {
+    const drop = float(0).toVar();
+    If(p.y.lessThan(FLOOR + FOLLOWS_UP_TO + RISE), () => {
+      const ground = texture(land, p.xz.sub(vec2(GRID.x0, GRID.z0)).div(GRID.cells * GRID.cell), 0).r.toVar();
+      const near = smoothstep(FOLLOWS_UP_TO, 6, p.y.sub(ground));
+      drop.assign(clamp(ground.sub(FLOOR), -SINK, RISE).mul(near).mul(smoothstep(0.4, 2, since)));
+    });
+    return vec3(p.x, p.y.sub(drop), p.z);
+  };
   // The stem's shear combs carried noise into hair, so that late on it follows mostly the whole cloud's even motion.
   const driftAt = (uvw) => {
     const rel = origin.add(uvw.mul(size).mul(cell)).sub(vec3(...HIT_POINT)).toVar();
@@ -131,5 +146,5 @@ export function createSurface({ sim, billows }) {
     soft.value = Math.min(0.22, Math.max(0.05, (CUT * 2) / (width / total)));
   }
 
-  return { origin, cell, since, sheer, uvwOf, driftAt, noiseAt, grainOf, density, update, size };
+  return { origin, cell, since, sheer, uvwOf, lowered, driftAt, noiseAt, grainOf, density, update, size };
 }

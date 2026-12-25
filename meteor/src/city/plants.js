@@ -87,10 +87,10 @@ export function createLeafMaterial(fields, pieces, sky, bending) {
   const n = normalize(turned.add(eye.mul(max(0, float(0.55).sub(dot(turned, eye)))))).toVar();
   const paint = look.rgb.mul(look.rgb);
   const seen = mix(picture.rgb.mul(paint).mul(2.1), paint, plain).mul(nodes.seed.mul(0.35).add(0.8));
-  const got = dusted(fields, { p, n: vec3(0, 1, 0), color: mix(seen, vec3(0.1, 0.077, 0.052), nodes.soil.mul(1.6).min(0.94)), rough: float(0.55) });
+  const got = dusted(fields, { p, n: vec3(0, 1, 0), color: mix(seen, vec3(0.1, 0.077, 0.052), nodes.soil.mul(1.6).min(0.94)), rough: float(0.55), hold: 0.72 });
   const through = max(0, dot(n, sky.sunNode).negate()).mul(max(0, dot(eye.negate(), sky.sunNode)).mul(0.7).add(0.3));
   material.colorNode = got.color;
-  material.emissiveNode = got.color.mul(vec3(0.95, 1.2, 0.3)).mul(through.min(0.5).mul(sky.sunLight * 0.1)).mul(nodes.shade);
+  material.emissiveNode = got.color.mul(vec3(0.95, 1.2, 0.3)).mul(through.min(0.5).mul(sky.sunLight * 0.1)).mul(nodes.shade).mul(got.dirt.oneMinus());
   material.roughnessNode = got.rough.max(0.62);
   material.metalnessNode = float(0);
   material.aoNode = nodes.shade;

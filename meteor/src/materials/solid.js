@@ -119,8 +119,10 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   const upright = mix(vec3(slope.x, slope.y.negate(), 0), vec3(0, slope.y.negate(), slope.x), sideX);
   const bump = mix(upright, mix(vec3(slope.x, 0, slope.y), vec3(slope.y, 0, slope.x), swap), level);
   const away = p.sub(cameraPosition).length();
-  const bent = normalize(n.add(bump.mul(smoothstep(140, 30, away))));
-  const shown = got.color.mul(mix(1, base.ao, b.z.mul(0.7)));
+  // Dust fills joints and grain, so what lies under it loses its relief.
+  const filled = got.dirt.mul(0.6).oneMinus().toVar();
+  const bent = normalize(n.add(bump.mul(smoothstep(140, 30, away)).mul(filled)));
+  const shown = got.color.mul(mix(1, base.ao, b.z.mul(0.7).mul(filled)));
   material.colorNode = shown;
   material.roughnessNode = got.rough.clamp(0.06, 1);
   material.metalnessNode = a.w.mul(float(1).sub(got.dirt)).mul(float(1).sub(rust));

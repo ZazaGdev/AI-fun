@@ -3,7 +3,7 @@ import {
 } from 'three/tsl';
 import { HIT_POINT, UP } from '../event/script.js';
 import { awayAt, jitterOf, rayOf } from '../picture/half.js';
-import { EXTINCTION, createSurface } from './surface.js';
+import { EXTINCTION, SINK, createSurface } from './surface.js';
 
 const STEPS = 96;
 const DUST = [0.52, 0.4, 0.28];
@@ -13,9 +13,9 @@ const EARTH = [0.12, 0.095, 0.072];
 // The stretches add up to NEAR of the light volume: change both together.
 const SHADOW = [[0.45, 1], [1.6, 1.8], [4, 3.6]];
 
-export function createMarch({ sim, light, billows, sky, seen, trail }) {
-  const surface = createSurface({ sim, billows });
-  const { cell, since, uvwOf, driftAt, noiseAt, grainOf, density, size, origin } = surface;
+export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
+  const surface = createSurface({ sim, billows, land });
+  const { cell, since, uvwOf, lowered, driftAt, noiseAt, grainOf, density, size, origin } = surface;
   const lead = uniform(0);
   const blast = uniform(0);
   const sun = vec3(sky.sun.x, sky.sun.y, sky.sun.z);
@@ -38,7 +38,7 @@ export function createMarch({ sim, light, billows, sky, seen, trail }) {
       deepOut.assign(vec4(0));
       const ray = rayOf(seen, screenUV).toVar();
       const safe = ray.add(vec3(1e-6)).toVar();
-      const t0 = origin.sub(seen.eye).div(safe);
+      const t0 = origin.sub(vec3(0, SINK, 0)).sub(seen.eye).div(safe);
       const t1 = origin.add(size.mul(cell)).sub(seen.eye).div(safe);
       const [nearer, farther] = [min(t0, t1).toVar(), max(t0, t1).toVar()];
       const from = max(max(max(nearer.x, nearer.y), nearer.z), 0.5).toVar();
@@ -62,7 +62,8 @@ export function createMarch({ sim, light, billows, sky, seen, trail }) {
         Loop(STEPS, () => {
           If(t.greaterThanEqual(to).or(clear.lessThan(0.012)), () => { Break(); });
           const p = seen.eye.add(ray.mul(t)).toVar();
-          const uvw = uvwOf(p).toVar();
+          const low = lowered(p).toVar();
+          const uvw = uvwOf(low).toVar();
           const lit = texture3D(light.map, uvw, 0).toVar();
           const inHull = float(0).toVar();
           If(trail.smoking.greaterThan(0), () => {
@@ -81,7 +82,7 @@ export function createMarch({ sim, light, billows, sky, seen, trail }) {
             }).Else(() => {
               const step = close.greaterThan(0).select(fine.mul(0.34), fine).toVar();
               const carried = texture3D(sim.velocity, uvw, 0).xyz.mul(lead).toVar();
-              const at = p.add(carried).toVar();
+              const at = low.add(carried).toVar();
               const atUvw = uvwOf(at).toVar();
               const m = texture3D(sim.matter, atUvw, 0).toVar();
               const smoke = float(0).toVar();

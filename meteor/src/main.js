@@ -124,7 +124,7 @@ async function start() {
   mark('lamps');
 
   const fall = createFall({ renderer, scene, camera, sky });
-  const cloud = createCloud({ renderer, noise: fall.noise, sky, seen: fall.trail.seen, trail: fall.trail, shade, buildings });
+  const cloud = createCloud({ renderer, noise: fall.noise, sky, seen: fall.trail.seen, trail: fall.trail, shade, buildings, dust });
   cloud.warm();
   const picture = createPicture(renderer, scene, camera, 1, fall, cloud);
   const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) })), ...city.walls]);

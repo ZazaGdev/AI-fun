@@ -1,8 +1,19 @@
 import { CRATER, baseAt, craterFinal } from '../blast/crater.js';
 import { HIT, groundHeight } from '../ground/height.js';
-import { noise2, smooth } from '../ground/noise.js';
+import { clamp, mix, noise2, smooth } from '../ground/noise.js';
 
 export const GRID = { cells: 256, cell: 2, x0: HIT.x - 256, z0: HIT.z - 256 };
+
+// Metres from the hit and how much the settled dust covers there. Set by hand, because what the flat flow drops of itself does not fall off like this.
+export const LAID = [[24, 0.86], [60, 0.8], [150, 0.5], [230, 0.2], [300, 0]];
+export const laidAt = (r) => LAID.slice(1).reduce((v, [at, value], k) => mix(v, value, clamp((r - LAID[k][0]) / (at - LAID[k][0]), 0, 1)), LAID[0][1]);
+
+// The flat flow hardly reaches past 150 m, so the fine dust that drifts down out of the haze over the whole town is added by time.
+export const drizzleAt = (since) => 1.1 * smooth(22, 130, since);
+
+// The street dust must end before the grid does, ragged by up to `ragged` metres, and never at the very border.
+export const RIM = { gone: 3, full: 55, seen: 8 };
+export const rimAt = (inside, ragged) => smooth(RIM.gone, RIM.full, inside + ragged) * smooth(0, RIM.seen, inside);
 
 export const FEED = { inner: 24, outer: 36, until: 40 };
 

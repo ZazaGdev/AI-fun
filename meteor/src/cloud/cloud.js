@@ -9,17 +9,18 @@ import { createSim } from './sim.js';
 import { createStreet } from './street.js';
 import { createStreetMarch } from './street-march.js';
 import { boxesOf } from './street-map.js';
+import { SINK } from './surface.js';
 import { farHouses } from '../city/far.js';
 
-export function createCloud({ renderer, noise, sky, seen, trail, shade, buildings }) {
+export function createCloud({ renderer, noise, sky, seen, trail, shade, buildings, dust }) {
   const sim = createSim(renderer, noise);
   const billows = createBillows(renderer);
   const light = createLightVolume(renderer, sim.matter, sky.sun);
-  const marcher = createMarch({ sim, light, billows: billows.map, sky, seen, trail });
+  const street = createStreet(renderer, boxesOf(buildings, farHouses()), sky.sun, dust.map);
+  const marcher = createMarch({ sim, light, billows: billows.map, land: street.land, sky, seen, trail });
   const { surface } = marcher;
   const probe = createProbe(renderer, sim);
   const shading = shade.passesFor(sim.matter);
-  const street = createStreet(renderer, boxesOf(buildings, farHouses()), sky.sun);
   const streets = createStreetMarch({ street, billows: billows.map, sky, seen, shade });
   const shown = uniform(0);
   let lit = -1;
@@ -57,7 +58,7 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade, building
     street: streets.air,
     entry(ray) {
       const safe = ray.add(vec3(1e-6));
-      const t0 = surface.origin.sub(seen.eye).div(safe);
+      const t0 = surface.origin.sub(vec3(0, SINK, 0)).sub(seen.eye).div(safe);
       const t1 = surface.origin.add(surface.size.mul(surface.cell)).sub(seen.eye).div(safe);
       const near = min(t0, t1).toVar();
       const far = max(t0, t1).toVar();

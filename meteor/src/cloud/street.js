@@ -5,7 +5,7 @@ import {
 import { HIT_AT } from '../event/script.js';
 import { HIT } from '../ground/height.js';
 import { overCells } from './sim.js';
-import { BURST, FEED, FOOT, GRID, feedAt, feedTable, landMap, openShares } from './street-map.js';
+import { BURST, FEED, FOOT, GRID, LAID, drizzleAt, feedAt, feedTable, landMap, openShares } from './street-map.js';
 import { setAt, sinceAtStep } from './street-phase.js';
 
 const N = GRID.cells;
@@ -31,6 +31,10 @@ const DRY = 0.02;
 const WIND = [1.2, 0.4];
 const GROUP = [8, 8, 1];
 const TAU = Math.PI * 2;
+// The dust on the ground is laid anew every so many steps, and by step number so that it is the same however the steps were batched.
+const LAY_EVERY = 8;
+const SOAKS = 2.5;
+const CORNERS = 0.2;
 
 const dataMap = (data, type, filter, wide = N, high = N) => {
   const made = new DataTexture(data, wide, high, RGBAFormat, type);
@@ -40,7 +44,7 @@ const dataMap = (data, type, filter, wide = N, high = N) => {
 
 const storage = (size) => Object.assign(new StorageTexture(size, size), { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });
 
-export function createStreet(renderer, boxes, sun) {
+export function createStreet(renderer, boxes, sun, settled) {
   const shares = dataMap(openShares(boxes), FloatType, NearestFilter);
   const floorData = landMap(boxes, sun);
   const land = dataMap(Uint16Array.from(floorData, (v) => DataUtils.toHalfFloat(v)), HalfFloatType, LinearFilter);
@@ -48,6 +52,8 @@ export function createStreet(renderer, boxes, sun) {
   const feeds = dataMap(table, FloatType, NearestFilter, table.length / 4, 1);
 
   const [stateA, stateB, driftA, driftB] = Array.from({ length: 4 }, () => instancedArray(COUNT, 'vec4'));
+  const fallen = instancedArray(COUNT, 'float');
+  const cover = instancedArray(COUNT, 'float');
   const map = storage(N);
   const carried = storage(N);
   const coarse = storage(COARSE);
@@ -58,6 +64,7 @@ export function createStreet(renderer, boxes, sun) {
   const burst = uniform(0);
   const foot = uniform(0);
   const keep = uniform(new Vector3(1, 1, 0));
+  const drizzle = uniform(0);
 
   const last = ivec2(N - 1);
   const indexOf = (c) => c.y.mul(N).add(c.x);
@@ -167,8 +174,10 @@ export function createStreet(renderer, boxes, sun) {
         // Over water the fine dust is caught, or the flat sea would draw the whole cloud out to itself.
         const wet = select(floorOf(c).lessThan(0.05).and(rel.x.lessThan(-HIT.x)), float(0.18), float(0));
         const settling = float(SETTLES).div(height.mul(0.3).max(1)).add(wet).add(rough.mul(0.07)).add(smoothstep(85, 150, since).mul(0.045));
+        const borne = dense.mul(height).toVar();
         dense.mulAssign(exp(dt.mul(settling).negate()));
         height.mulAssign(exp(dt.mul(wet).mul(-0.7)));
+        fallen.element(i).addAssign(borne.sub(dense.mul(height)).max(0));
       });
 
       If(feeding, () => {
@@ -261,10 +270,37 @@ export function createStreet(renderer, boxes, sun) {
     textureStore(coarse, ivec2(globalId.xy), vec4(deepest, top, loaded, sum.div(across * across))).toWriteOnly();
   }, GROUP);
 
+  const laidAt = (r) => LAID.slice(1).reduce((v, [at, value], k) => mix(v, float(value), clamp(r.sub(LAID[k][0]).div(at - LAID[k][0]), 0, 1)), float(LAID[0][1]));
+  // A roof holds no dust of its own, so it takes what fell in the open air round it, from the farther the deeper it lies in a house.
+  const AROUND = [[1, 0.6, 0], [3, 0.02, 0.35], [6, 0.01, 0.2], [10, 0, 0.08]];
+  const lay = overCells([N, N, 1], () => {
+    const c = ivec2(globalId.xy).toVar();
+    const open = shareAt(c).z.toVar();
+    const sum = read(fallen, c).mul(open.mul(2)).toVar();
+    const weights = open.mul(2).add(1e-3).toVar();
+    const walled = float(0).toVar();
+    for (const [reach, always, ifShut] of AROUND) {
+      for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        const at = c.add(ivec2(x, y).mul(int(reach)));
+        const share = shareAt(at).z.toVar();
+        const weight = share.mul(open.oneMinus().mul(ifShut).add(always)).toVar();
+        sum.addAssign(read(fallen, at).mul(weight));
+        weights.addAssign(weight);
+        if (reach === 1 && x * y === 0) walled.addAssign(share.oneMinus().mul(0.25));
+      }
+    }
+    const r = length(vec2(c).add(0.5).mul(DX).add(vec2(GRID.x0 - HIT.x, GRID.z0 - HIT.z)));
+    const came = exp(sum.div(weights).add(drizzle).mul(-SOAKS)).oneMinus();
+    const lies = laidAt(r).mul(came).mul(walled.mul(open).mul(CORNERS).add(1)).min(1).toVar();
+    cover.element(indexOf(c)).assign(lies);
+    textureStore(settled, c, vec4(lies, 0, 0, 1)).toWriteOnly();
+  }, GROUP);
+
   const passes = [flow(stateA, stateB), flow(stateB, stateA), drift, driftBack, picture, tops];
   const empty = [
     ...[stateA, stateB, driftA, driftB].map((buffer) => overCells([N, N, 1], () => { buffer.element(indexOf(ivec2(globalId.xy))).assign(vec4(0)); }, GROUP)),
-    picture, tops,
+    overCells([N, N, 1], () => { fallen.element(indexOf(ivec2(globalId.xy))).assign(0); }, GROUP),
+    picture, tops, lay,
   ];
   let steps = 0;
 
@@ -282,6 +318,7 @@ export function createStreet(renderer, boxes, sun) {
 
   const timeAt = (step) => HIT_AT + sinceAtStep(step);
   const clear = () => {
+    drizzle.value = 0;
     renderer.compute(empty);
     steps = 0;
   };
@@ -296,6 +333,10 @@ export function createStreet(renderer, boxes, sun) {
         aim(steps);
         renderer.compute(passes);
         steps++;
+        if (steps % LAY_EVERY === 0) {
+          drizzle.value = drizzleAt(sinceAtStep(steps));
+          renderer.compute(lay);
+        }
       }
     },
     clear,
@@ -305,9 +346,9 @@ export function createStreet(renderer, boxes, sun) {
       clear();
     },
     async probe() {
-      const [state, moved] = await Promise.all([stateA, driftA].map(async (buffer) => new Float32Array(await renderer.getArrayBufferAsync(buffer.value))));
+      const [state, moved, laid, raw] = await Promise.all([stateA, driftA, cover, fallen].map(async (buffer) => new Float32Array(await renderer.getArrayBufferAsync(buffer.value))));
       const every = (all) => all.filter((_, k) => Math.floor(k / 4) % 2 === 0 && Math.floor(k / 4 / N) % 2 === 0);
-      return { steps, state: every(state), drift: every(moved) };
+      return { steps, state: every(state), drift: every(moved), laid, raw };
     },
   };
 }

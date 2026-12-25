@@ -170,7 +170,9 @@ export function createGroundMaterial(library, fields, { crater = false } = {}) {
     color = mix(color, dug.color, dug.weight);
     rough = mix(rough, dug.rough, dug.weight);
   }
-  const got = dusted(fields, { p, n: dug ? smooth : vec3(0, 1, 0), color, rough });
+  // More along the kerbs, because dust drifts against them.
+  const gather = road.mask.mul(smoothstep(1.4, 0.2, road.half.sub(abs(road.across))));
+  const got = dusted(fields, { p, n: dug ? smooth : vec3(0, 1, 0), color, rough, gather });
   const lamp = lampLight(fields, p, normal);
   const lit = got.color.mul(lamp.irradiance).add(lampGlint(lamp, p, normal, got.rough).mul(smoothstep(300, 80, p.sub(cameraPosition).length())));
   material.colorNode = got.color;
