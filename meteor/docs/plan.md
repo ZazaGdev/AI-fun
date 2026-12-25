@@ -478,6 +478,33 @@ One place holds what the strike does by time: `fields.strike`, uniforms set once
 2. **2e-2c**: settled dust kept in a map and shown by `dusted.js`; the big cloud follows the slope of the ground (straight edge in view 4 at 51 to 81 s); Outcome of 2e-2.
 3. **2e-3** as designed above. Then the lead's check of chunk 2 and the owner's first look on port 5210.
 
+**The lead has now judged the pictures of 2e-2** (views 1 to 5, 24 to 200 s, and strips in motion). Good: the wall in the street, the haze after it, the
+shore, views 3 and 4, the cloud up to 45 s. The rest of chunk 2 is built in these parts, in this order, each by a fresh builder:
+
+**2e-2c, the dust meets the town**
+
+- *Settled dust.* `street.js` keeps what settles (its own channel or buffer, cleared by restart, in the probe and the restart check). It replaces the empty map in `dusted.js`:
+  channel r is dirt, channel g stays free for the scorch marks of chunk 3. Same `GRID` as the street dust, no second grid. From about 30 s on it greys streets, roofs, cars, sills
+  and leaves: about 0.8 at 60 m from the hit, 0.5 at 150 m, 0.2 at 230 m, nothing past 300 m, patchy at 2 to 10 m, more on flat faces than on walls, along kerbs and in corners
+  a little more. At 200 s in views 2 and 3 the town must look as if it lay under fine dust, and not painted in one tone.
+- *The big cloud follows the ground.* Its floor is the one height `FLOOR`. Shift the height at which `surface.js` and `march.js` look the cloud up by (land height - FLOOR), fully near the
+  ground and fading out by about 70 m up; `street.land.r` already holds that height. No straight edge in view 4 at 51 and 81 s, none at the crater.
+- *Edges of the street dust.* (a) It stops along the border of its 512 m grid as with a ruler (view 5 from 48 to 70 s, the corner at x 400, z 260): it has to thin out raggedly over the last 50 m or so.
+  (b) From 26 to 28 s in view 2 the side of the wall that runs into the street across is a smooth pane like glass, in front of the blue house: the place where the map is
+  read has to be pushed about by the lobes (some 3 to 6 m, steady in time), so that the rim of the dust is lobed too.
+
+**2e-2d, the cloud in the sky**
+
+- *The head shrinks.* In view 5 it is a wide cap at 40 to 45 s and a fist half as wide at 54 s, because `trim` in `body.js` cuts what reaches beyond `BODY` in `grid.js`. A real cap never gets
+  narrower. Measured width at 36, 40, 45, 48, 51, 54, 60 and 81 s must never fall by more than 4 % from one to the next, with a check for it, and the rim keeps hanging over the stem.
+- *A seam in the trail of smoke*: one upright, straight edge with a step in brightness (view 5 at 48 to 60 s, left in the picture at about x 205, y 350 to 500 of 1920 x 1080 at 54 s).
+- *From 120 s on the cloud is one blurred spot* far off from everything (views 1 and 5 at 130 and 150 s). It should be torn into several long veils with structure at more than one size, drawn out downwind, and
+  a thin remainder of the stem should still lead down to the town.
+
+**2e-3a, the front in the air** (picture bent, mist dome, skirt) and **2e-3b, what it moves** (trees, lanterns, signs, ring on the sea): as designed above.
+
+Then the lead's check of chunk 2 and the owner's first look on port 5210.
+
 Also open: `runTo` in `main.js` never returns for a time that is not a whole sixtieth of a second; the wall reaches view 2 after 7.7 s and not 9 to 12 s, which is fine if it looks right.
 
 Ways that worked: one fresh sonnet high builder per part, a brief with exact files, numbers and a contact sheet of the present state. A part of more than three
