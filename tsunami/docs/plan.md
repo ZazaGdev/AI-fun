@@ -781,4 +781,5 @@ The first plan left sound out. The owner asked for it on 2026-12-25, on by itsel
   | street | -31.6 | -12.9 | -22.0 | -38.6 | -19.1 |
   | above | -34.9 | -17.5 | -25.7 | -44.4 | -23.1 |
 
+- Speed with the sound on: `--pace` passes, 210 s of the event take 210.6 s at 59 pictures a second, the slowest 10 s take 10.26 s.
 - no check: whether it sounds like a tsunami is judged by ear.
