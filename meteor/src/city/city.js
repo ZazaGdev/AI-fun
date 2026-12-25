@@ -7,9 +7,13 @@ import { writeChurch } from './church.js';
 import { addBuilding } from './buildings.js';
 import { createFar } from './far.js';
 import { createHerd, createPieces } from './pieces.js';
+import { writePier } from './pier.js';
 import { createPlants } from './plants.js';
 import { createSignMaterial, createSigns } from './signs.js';
-import { createStreet } from './street.js';
+import { FALLS, writeSquare } from './square.js';
+import { FOUNTAIN, createStreet } from './street.js';
+import { createWaterMaterials } from '../materials/water.js';
+import { createBeaconMaterial } from '../materials/beacon.js';
 import { createWriter, pieceList } from './writer.js';
 
 const TRIM_REACH = 170;
@@ -87,6 +91,9 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
   await say('Loading: building the church');
   const church = writeChurch(pieces);
   landmark(church, [show(church.writer, materials.solid)]);
+  const square = writeSquare(pieces);
+  const water = createWaterMaterials(fields, pieces, FOUNTAIN, FALLS);
+  landmark(square, [show(square.writer, materials.solid, { reach: 520 }), show(square.water, water.pool, { shadow: false }), show(square.jets, water.fall, { shadow: false, order: 1 })]);
 
   const herds = [];
   const tools = {
@@ -102,6 +109,9 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
   await say('Loading: furnishing the streets');
   const { places } = createStreet(tools);
   const plants = createPlants(tools, { sky, places });
+  const pier = writePier(pieces, places.filter((p) => p.afloat !== undefined));
+  const light = createBeaconMaterial(fields, pieces);
+  landmark(pier, [show(pier.writer, materials.solid), show(pier.beacon, light.material, { shadow: false })]);
   await createFar(tools, say);
   for (const herd of herds) {
     if (!herd.ids.length) continue;
@@ -124,6 +134,8 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
       }
       for (const herd of herds) if (herd.ids.length) herd.update(camera, forward);
       plants.update(time);
+      water.update(time);
+      light.update(time);
       pieces.show();
     },
     restart: () => pieces.restart(),

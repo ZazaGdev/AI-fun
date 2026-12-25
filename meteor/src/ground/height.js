@@ -12,6 +12,8 @@ export const SQUARE = { x0: 124, x1: 178, z0: -26, z1: 34 };
 export const HIT = { x: 150, z: 4 };
 export const TOWN = { x1: 310, z0: -200, z1: 200 };
 export const HARBOUR = { z0: 92, z1: 150, bed: -3 };
+export const PIER = { x0: -13, x1: WALL_X, z0: 147.75, z1: 152.25, y: 2.3 };
+export const PIER_HEAD = { x0: -13, x1: -5.5, z0: 146.5, z1: 153.5 };
 export const TERRACE = { x0: 396, x1: 416, z0: 2, z1: 40, y: 41 };
 export const ROAD_END = 392;
 
@@ -79,6 +81,11 @@ export function groundHeight(x, z) {
   if (Math.abs(z) > 300) y = Math.max(y, headland(x, z));
   return y;
 }
+
+const onSlab = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
+export const onPier = (x, z) => onSlab(PIER, x, z) || onSlab(PIER_HEAD, x, z);
+// Apart from groundHeight, because the ground's mesh and the sea's depth must go on as if no pier stood there.
+export const walkHeight = (x, z) => (onPier(x, z) ? PIER.y : groundHeight(x, z));
 
 export const scrubAt = (x, z) => smooth(-0.12, 0.3, noise2(x * 0.011, z * 0.011) * 0.55 + noise2(x * 0.034 + 9, z * 0.034) * 0.5 + noise2(x * 0.09, z * 0.09 + 5) * 0.25);
 

@@ -9,7 +9,7 @@ import { LAMP_SIZE, bakeLamps, lampList } from './city/lamps.js';
 import { farHouses } from './city/far.js';
 import { PROPS } from './city/props.js';
 import { createClock } from './event/clock.js';
-import { groundHeight } from './ground/height.js';
+import { walkHeight } from './ground/height.js';
 import { createGround } from './ground/mesh.js';
 import { createDustMap } from './materials/dusted.js';
 import { createGroundMaterial } from './materials/ground-material.js';
@@ -28,7 +28,7 @@ const say = async (text) => {
   await new Promise((done) => setTimeout(done, 0));
 };
 
-const afloat = (places) => places.filter((p) => p.afloat !== undefined).map(({ kind, x, z, yaw }) => {
+const afloat = (places) => places.filter((p) => p.afloat !== undefined && p.kind in PROPS).map(({ kind, x, z, yaw }) => {
   const [wide, high, long] = PROPS[kind].size;
   return { x, z, yaw, wide, long, high: kind === 'rowboat' ? high * 0.7 : high * 0.45 };
 });
@@ -108,7 +108,7 @@ async function start() {
 
   const picture = createPicture(renderer, scene, camera, 1);
   const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) })), ...city.walls]);
-  const world = { groundAt: groundHeight, walls };
+  const world = { groundAt: walkHeight, walls };
   const flight = createFlight(camera, canvas, world);
   const scale = createScale(renderer, camera, picture);
   scale.fit();

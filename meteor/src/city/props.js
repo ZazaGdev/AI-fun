@@ -205,16 +205,51 @@ export const PROPS = {
     w.tube([[0, 1.03, -1.5], [0, 1.03, 1.5]], 0.032, 8);
     for (const y of [0.12, 0.36, 0.58, 0.8]) w.tube([[0, y, -1.5], [0, y, 1.5]], 0.012, 5);
   } },
-  table: { size: [1.9, 0.9, 0.8], mass: 22, write(w) {
+  table: { size: [0.8, 0.75, 0.8], mass: 14, write(w) {
     w.set({ color: [0.55, 0.53, 0.48], kind: KIND.smooth });
-    w.lathe([0, 0, 0], [[0.22, 0], [0.22, 0.03], [0.03, 0.05], [0.03, 0.7], [0.4, 0.71], [0.4, 0.74], [0, 0.74]], 14);
-    for (const s of [-1, 1]) {
-      w.set({ color: [0.2, 0.13, 0.08], kind: KIND.planks });
-      w.box([s * 0.56, 0.43, -0.2], [s * 0.94, 0.47, 0.2]);
-      for (let k = 0; k < 3; k++) w.box([s * 0.92, 0.55 + k * 0.11, -0.2], [s * 0.945, 0.62 + k * 0.11, 0.2]);
-      w.set({ color: [0.05, 0.055, 0.05], kind: KIND.metal });
-      for (const x of [0.58, 0.92]) for (const z of [-0.18, 0.18]) w.tube([[s * x, 0, z], [s * x, x > 0.7 ? 0.9 : 0.44, z]], 0.014, 5);
+    w.lathe([0, 0, 0], [[0.22, 0], [0.22, 0.03], [0.03, 0.05], [0.03, 0.7], [0.4, 0.71], [0.4, 0.74], [0, 0.74]], 16);
+  } },
+  chair: { size: [0.44, 0.92, 0.48], mass: 4, write(w) {
+    w.set({ color: [0.05, 0.055, 0.05], kind: KIND.metal });
+    for (const x of [-0.18, 0.18]) {
+      w.tube([[x, 0, -0.2], [x, 0.45, -0.17]], 0.014, 5);
+      w.tube([[x, 0, 0.23], [x, 0.45, 0.17], [x, 0.9, 0.22]], 0.015, 5);
     }
+    w.set({ color: [0.34, 0.2, 0.09], kind: KIND.planks });
+    for (let k = 0; k < 4; k++) w.box([-0.21, 0.445, -0.2 + k * 0.103], [0.21, 0.47, -0.11 + k * 0.103]);
+    for (const [v, z] of [[0.64, 0.19], [0.78, 0.205]]) w.box([-0.21, v, z - 0.012], [0.21, v + 0.09, z + 0.014]);
+  } },
+  menu: { size: [0.56, 0.86, 0.5], mass: 8, write(w) {
+    for (const s of [-1, 1]) {
+      const at = (x, v, out = 0) => [x, v, s * (0.22 * (1 - v / 0.86) + 0.02 + out)];
+      const face = (x0, x1, v0, v1, out) => w.quad([at(x0, v0, out), at(x1, v0, out), at(x1, v1, out), at(x0, v1, out)], [0, 0.25, s]);
+      w.set({ color: [0.3, 0.18, 0.08], kind: KIND.planks });
+      face(-0.27, 0.27, 0.12, 0.86, 0);
+      for (const x of [-0.27, 0.23]) face(x, x + 0.04, 0, 0.12, 0);
+      for (const x of [-0.27, 0.23]) w.quad([at(x, 0), at(x + 0.04, 0), at(x + 0.04, 0.12), at(x, 0.12)], [0, -0.25, -s]);
+      w.set({ color: [0.018, 0.024, 0.022], kind: KIND.rubber });
+      face(-0.22, 0.22, 0.2, 0.8, 0.004);
+      w.set({ color: [0.55, 0.55, 0.5], kind: KIND.smooth });
+      for (let k = 0; k < 6; k++) face(-0.17, -0.17 + 0.2 + ((k * 7) % 5) * 0.035, 0.66 - k * 0.075, 0.68 - k * 0.075, 0.007);
+    }
+  } },
+  crate: { size: [0.62, 0.3, 0.42], mass: 5, write(w) {
+    w.set({ color: [1, 1, 1], kind: KIND.dyedHard });
+    w.box([-0.31, 0, -0.21], [0.31, 0.03, 0.21]);
+    for (const x of [-0.29, 0.29]) for (const z of [-0.19, 0.19]) w.box([x - 0.02, 0.03, z - 0.02], [x + 0.02, 0.3, z + 0.02]);
+    for (const v of [0.07, 0.19]) {
+      for (const z of [-0.2, 0.2]) w.box([-0.31, v, z - 0.01], [0.31, v + 0.08, z + 0.01]);
+      for (const x of [-0.3, 0.3]) w.box([x - 0.01, v, -0.19], [x + 0.01, v + 0.08, 0.19]);
+    }
+  } },
+  pigeon: { size: [0.16, 0.24, 0.34], mass: 0.4, write(w) {
+    w.set({ color: [1, 1, 1], kind: KIND.dyed });
+    w.sheet((s, t) => { const a = -s * Math.PI * 2; const r = 0.068 * Math.sin(Math.PI * t) ** 0.7; return [Math.cos(a) * r, 0.11 + Math.sin(a) * r * 0.85 + 0.03 * (1 - t) - 0.01, -0.12 + t * 0.26]; }, 10, 8);
+    w.lathe([0, 0.14, -0.09], [[0, 0], [0.026, 0.02], [0.022, 0.05], [0.03, 0.07], [0.026, 0.09], [0, 0.1]], 8);
+    w.set({ color: [0.25, 0.14, 0.05], kind: KIND.smooth });
+    w.box([-0.006, 0.205, -0.14], [0.006, 0.217, -0.11]);
+    w.set({ color: [0.3, 0.07, 0.06], kind: KIND.smooth });
+    for (const x of [-0.022, 0.022]) w.tube([[x, 0, 0], [x, 0.07, 0.01]], 0.006, 4);
   } },
   parasol: { size: [2.3, 2.4, 2.3], mass: 7, write: parasol }, sunbed: { size: [0.65, 0.75, 1.95], mass: 9, write: sunbed },
   scooter: { size: [0.7, 1.2, 1.7], mass: 105, write: scooter },

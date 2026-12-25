@@ -328,5 +328,7 @@ export function createPlants({ pieces, fields, herd, buildings }, { sky, places 
   for (const [x, z] of slope.crops) crop(x, z, -0.08, 'plant');
   const dry = plant(grass(random, [2.1, 1.55, 1]), [0.9, 0.6, 0.9], 1, { reach: 100, shadow: false });
   for (const [x, z] of slope.tufts) dry(x, z, -0.04, 'grass');
+  const old = [9.6, 11].map((tall) => plant(tree(random, tall, 3400, [1.15, 1.1, 0.8]), [1.5, tall, 1.5], 1400, { wood: WOOD.street(tall), shape: treeShape(tall) }));
+  for (const [i, p] of places.filter((one) => one.kind === 'plane').entries()) old[i % 2](p.x, p.z);
   return { update(time) { update(time); bending.show(); }, material, bending, grown };
 }

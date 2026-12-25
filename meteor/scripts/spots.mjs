@@ -18,5 +18,5 @@ export const SPOTS = {
   'close-church': { at: 4, from: [126, 7.6, 2], to: [161, 19.5, -10], fov: 74 },
   'close-fountain': { at: 4, from: [134.6, 7.3, 16.2], to: [138.2, 6.4, 13.8], fov: 62 },
   'close-cafe': { at: 4, from: [149.5, 7.8, -4.5], to: [134, 6.6, -14], fov: 62 },
-  'close-pier': { at: 4, from: [34, 4.6, 151], to: [-12, 5, 149.6], fov: 60 },
+  'close-pier': { at: 4, from: [42, 4.7, 148.8], to: [-9, 4.4, 150.8], fov: 56 },
 };

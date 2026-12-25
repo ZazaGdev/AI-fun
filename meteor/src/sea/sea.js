@@ -182,7 +182,8 @@ export function createSea({ tiles, chop, sky, boats = [] }) {
   const chance = dot(miss.div(vec2(spread, spread.mul(3.4))), miss.div(vec2(spread, spread.mul(3.4)))).negate().exp().toVar();
   const joined = smoothstep(350, 2200, away);
   const flashes = mix(sparkle(p, chance, chop, shift, sun, time), chance.mul(0.3), joined).add(chance.mul(0.05).mul(smoothstep(60, 600, away)));
-  const gold = vec3(1, 0.58, 0.2).mul(flashes.mul(GLINT));
+  // Weaker further off, where dense bright flashes come out of the smoothing over time with green and blue fringes.
+  const gold = mix(vec3(1, 0.66, 0.32), vec3(1, 0.56, 0.3), smoothstep(30, 220, away)).mul(flashes.mul(mix(float(GLINT), float(0.7), smoothstep(20, 160, away))));
 
   material.emissiveNode = mirror.mul(fresnel).add(gold).mul(float(1).sub(foam))
     // The far sea would mirror the dark ground of the environment picture through steep waves, so the horizon colour fills in.

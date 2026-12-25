@@ -1,13 +1,15 @@
-import { CROSS, HARBOUR, KERB, LANES, MAIN, ROAD_END, SHORE_ROAD, SQUARE, STREET_HALF, TERRACE, WALL_X, cityHeight, groundHeight, isRoad } from '../ground/height.js';
+import { CROSS, HARBOUR, KERB, LANES, MAIN, PIER, ROAD_END, SHORE_ROAD, SQUARE, STREET_HALF, TERRACE, WALL_X, cityHeight, groundHeight, isRoad } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
 import { inside } from './layout.js';
 import { PROPS } from './props.js';
 import { slopePlan, writeSlope } from './slope.js';
+import { STALLS } from './square.js';
 import { createWriter } from './writer.js';
 
 const CANVAS = [[0.5, 0.09, 0.05], [0.08, 0.2, 0.34], [0.5, 0.34, 0.08], [0.1, 0.3, 0.24]];
 const BIN = [[0.05, 0.14, 0.08], [0.09, 0.09, 0.1], [0.05, 0.1, 0.19], [0.34, 0.25, 0.04]];
+const CRATE = [[0.34, 0.22, 0.1], [0.08, 0.2, 0.3], [0.4, 0.09, 0.05]];
 const HULL = [[0.48, 0.47, 0.42], [0.09, 0.22, 0.32], [0.4, 0.11, 0.07], [0.14, 0.28, 0.2]];
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 export const CHURCH_PLOT = { x0: 155, x1: 179, z0: -27, z1: -2 };
@@ -60,7 +62,7 @@ export function propPlaces(buildings, seed = 21) {
   for (let z = -213; z < 213; z += 3) {
     const middle = z + 1.5;
     const gap = middle < HARBOUR.z0 && [...LANES, MAIN.z].some((c) => Math.abs(middle - c) < 2);
-    if (!gap) put('fence', WALL_X + 0.17, middle, 0, { up: 0.17 });
+    if (!gap && Math.abs(middle - (PIER.z0 + PIER.z1) / 2) > 3.5) put('fence', WALL_X + 0.17, middle, 0, { up: 0.17 });
   }
   along(-190, 190, 13, (z) => put('bench', 61.9, z + 5, facing(-1, 0)));
   along(-184, 190, 26, (z) => put('bin', 70.9, z, Math.PI / 2, { tint: BIN[0] }));
@@ -73,7 +75,7 @@ export function propPlaces(buildings, seed = 21) {
   }
   for (let k = 0; k < 7; k++) put('rowboat', 17 + random() * 6, -128 + k * 5.5 + random() * 1.5, Math.PI / 2 + (random() - 0.5) * 0.7, { tint: HULL[k % 4], roll: (random() - 0.5) * 0.35 });
   for (let k = 0; k < 5; k++) put('fishingBoat', 52.5 - (k % 2) * 13, HARBOUR.z0 + 9 + k * 10.5, (random() - 0.5) * 0.25 + (k % 2 ? Math.PI : 0), { tint: HULL[(k + 1) % 4], afloat: -0.55 });
-  for (let k = 0; k < 9; k++) put('rowboat', 25 + random() * 27, HARBOUR.z0 + 5 + random() * 50, random() * 6.28, { tint: HULL[k % 4], afloat: -0.2 });
+  for (let k = 0; k < 9; k++) put('rowboat', 25 + random() * 27, Math.min(144.5, HARBOUR.z0 + 5 + random() * 50), random() * 6.28, { tint: HULL[k % 4], afloat: -0.2 });
 
   for (const x of [128, 137, 146]) put('tree', x, -23.5);
   for (const x of [128, 137, 146, 155, 164, 173]) put('tree', x, 31);
@@ -83,11 +85,41 @@ export function propPlaces(buildings, seed = 21) {
     const a = (k / 6) * Math.PI * 2 + 0.5;
     put('bench', FOUNTAIN.x + Math.cos(a) * 6.5, FOUNTAIN.z + Math.sin(a) * 5.5, facing(-Math.cos(a), -Math.sin(a)));
   }
+  const tables = [];
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-    const [x, z] = [130 + i * 6.5 + (random() - 0.5), -18.5 + j * 5 + (random() - 0.5)];
-    put('table', x, z, random() * 3);
+    const [x, z] = [130.5 + i * 6.3 + (random() - 0.5), -18.3 + j * 4.8 + (random() - 0.5)];
+    tables.push([x, z]);
     if ((i + j) % 2 === 0) put('parasol', x, z, random() * 6, { tint: CANVAS[i % 4] });
   }
+  tables.push([149.6, 17.6], [154.4, 17.2], [150.2, 21.8], [154.8, 21.6]);
+  for (const [x, z] of tables) {
+    put('table', x, z, random() * 3);
+    const first = random() * 6.28;
+    for (let k = 0; k < 2 + (random() < 0.45 ? 1 : 0); k++) {
+      const a = first + k * 2.5 + (random() - 0.5) * 0.9;
+      const r = 0.68 + random() * random() * 0.55;
+      put('chair', x + Math.cos(a) * r, z + Math.sin(a) * r, facing(-Math.cos(a), -Math.sin(a)) + (random() - 0.5) * 0.7);
+    }
+  }
+  for (const [x, z, yaw] of [[146.4, -8.4, -1.3], [132, -5.6, 0.2], [146.6, 16.4, 1.9]]) put('menu', x, z, yaw);
+  for (const [x, z] of [[127.7, -20.8], [146.6, -20.6], [146.5, -12.5], [157.8, 15.2], [146.6, 24.4], [157.9, 24.3]]) put('planter', x, z, 0);
+  for (const { x, z } of STALLS) {
+    for (let k = 0; k < 7; k++) {
+      const [cx, cz] = [x - 1 + (k % 3) * 0.75 + (random() - 0.5) * 0.15, z - 1.35 - (k % 2) * 0.1];
+      put('crate', cx, cz, (random() - 0.5) * 0.5, { up: Math.floor(k / 3) * 0.3, tint: CRATE[k % 3] });
+    }
+    for (let k = 0; k < 3; k++) put('crate', x - 0.7 + k * 0.68, z + (random() - 0.5) * 0.2, random() * 0.4, { up: 0.87, tint: CRATE[(k + 1) % 3] });
+  }
+  for (let k = 0; k < 17; k++) {
+    const [a, r] = [0.3 + random() * 2.6 + (k % 3 === 0 ? 3.3 : 0), 4.1 + random() * 2.6];
+    const [x, z] = [FOUNTAIN.x + Math.cos(a) * r, FOUNTAIN.z - Math.sin(a) * r];
+    put('pigeon', x, z, random() * 6.28, { tint: [[0.17, 0.18, 0.2], [0.26, 0.25, 0.25], [0.09, 0.09, 0.11]][k % 3] });
+  }
+  for (const [x, z, high] of [[50, 151.3, 3], [48.9, 151.4, 2], [28.4, 151.2, 4], [27.3, 151.35, 1], [11.5, 148.7, 2], [-7, 152.4, 3]]) {
+    for (let k = 0; k < high; k++) put('crate', x + (random() - 0.5) * 0.08, z + (random() - 0.5) * 0.08, (random() - 0.5) * 0.4, { base: PIER.y, up: k * 0.3, tint: CRATE[(k + Math.floor(x)) % 3 === 0 ? 1 : 0] });
+  }
+  put('plane', 152.2, -21.4);
+  put('plane', 126.6, 29.6);
   for (let z = SQUARE.z0 + 2; z < SQUARE.z1 - 1; z += 2.6) {
     if (Math.abs(z - MAIN.z) < MAIN.half + 1) continue;
     put('bollard', SQUARE.x0 + 0.4, z);
@@ -188,7 +220,7 @@ export function createStreet({ pieces, herd, show, materials, buildings, signs }
     const flock = herd({ near: [writer.geometry()], change: 1e9, reach: size[1] > 3 ? 420 : 170, shadow: kind !== 'bollard' && kind !== 'sunbed' });
     for (const p of mine) {
       const lean = p.roll ? Math.abs(Math.sin(p.roll)) * size[0] * 0.2 : 0;
-      const base = p.afloat ?? groundHeight(p.x, p.z);
+      const base = p.base ?? p.afloat ?? groundHeight(p.x, p.z);
       const at = [p.x, base + size[1] / 2 * Math.cos(p.roll ?? 0) + (p.up ?? 0) - lean * 0.4 - (p.roll ? 0.06 : 0), p.z];
       const id = flock.add({ kind, at, size, mass, turn: turnOf(p.yaw, p.roll) });
       if (p.tint) pieces.tint(id, p.tint);
