@@ -27,3 +27,7 @@ Everything in `public/` is CC0 from Poly Haven (https://polyhaven.com/license). 
 | `public/models/shrub_03.glb`, `public/textures/shrub_03.webp` | Rico Cilliers | https://polyhaven.com/a/shrub_03 |
 | `public/models/grass_medium_01.glb`, `public/textures/grass_medium_01.webp` | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/grass_medium_01 |
 | `public/models/grass_medium_02.glb`, `public/textures/grass_medium_02.webp` | Rico Cilliers | https://polyhaven.com/a/grass_medium_02 |
+| `public/textures/rock_face_03_*.webp` | Dario Barresi, Rico Cilliers | https://polyhaven.com/a/rock_face_03 |
+| `public/textures/mossy_rock_*.webp` | Rob Tuytel | https://polyhaven.com/a/mossy_rock |
+| `public/models/rock_face_01.glb` | Dario Barresi | https://polyhaven.com/a/rock_face_01 |
+| `public/models/rock_face_02.glb` | Dario Barresi, Rico Cilliers | https://polyhaven.com/a/rock_face_02 |

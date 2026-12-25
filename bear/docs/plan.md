@@ -241,6 +241,21 @@ busy; without that, 0.6 s hardly differed from 0.25 s.
 **Made-up players, 200 seeds, days 1, 2, 3.** Full belly: the one who tries 60, 61, 71 % (64 % in all, 21.4 fish a day); the lazy one 14, 3, 0 % (6 %, 17.3 fish); one who only hammers the button 0 % (5.1 fish).
 A day with the one who tries lasts 72 to 82 s.
 
+### Outcome, Chunk 3b
+
+**Checked by the lead, the look of the cave, the waking and the stretch is approved.** The day now runs from `src/day/`: `src/play/clock.js` steps it and has `runTo(phase, seconds)`, `src/play/pose.js` turns its state into the picture
+(`poseAt(state)`: head, two paws with the fields of `pawAt` plus elbow and roll, lids, focus, exposure, breath, look limits, furrows), `main.js` only applies it. New phases go into `poseAt`. Space or click is the press (`ui/keys.js`), P pauses.
+
+**Built.** The cave as one solid of distance functions made in a worker (`cave.js`, `cave-rock.js`), two scans at its mouth, roots, drops, stones, a cushion of moss. `insideLight` (`inside-light.js`) reaches every material through the scene's
+environment and `InsideHemisphere`, which also holds the soft lamp of the mouth; `insideShare` is the same in plain code for the muzzle. `focus.js` mixes two gaussian blurs by distance in a second pipeline that runs only while `picture.rest(true)`.
+
+**Differs from the plan.** The bear lies with its cheek on its arm, rolled 32 degrees and not 70: at 70 nobody could read the paw. No lashes, they read as scratches. The patch of sun on the bed is painted (`BED_SUN`), because two trunks stand in the way of the real one.
+The addon's depth of field was dropped, it broke moss and rock into a mosaic.
+
+**Numbers.** 11.8 ms a picture at the bed, 9.1 ms at `way-2` with the card free. Ready after 13 to 14 s, over the limit of 12: about 7 s of it is building the shaders, for chunk 6. 58 tests.
+
+**Still gives the picture away.** The rock inside is a little smeared, like clay, where the strike of the light is flat; moss right before the eye is an even felt; the claw furrows are thin even lines; forearms are straight in the stretch.
+
 ### Outcome, Chunk 3a
 
 **Finished by one fix round on the lead's nine points.** Needle cards: mip bias -1.25, a cut that changes each picture (TRAA averages it), three smaller sprays for one within 11 m of the way, deeper green, about half the light through and less yellow

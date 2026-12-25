@@ -102,8 +102,9 @@ class InsideHemisphereNode extends HemisphereLightNode {
     const { lightingModel, reflectedLight } = builder.context;
     // One light for both, turned towards the patch where the patch is, because each light more is compiled into every material.
     const lamp = WARM.mul(light.lamp).mul(insideTune.lamp);
-    const sun = vec3(1, 0.84, 0.62).mul(bedSun());
-    const share = bedSun().div(insideTune.sun.max(0.001)).clamp(0, 1);
+    const onBed = bedSun().toVar();
+    const sun = vec3(1, 0.84, 0.62).mul(onBed);
+    const share = onBed.div(insideTune.sun.max(0.001)).clamp(0, 1);
     lightingModel.direct({
       lightDirection: cameraViewMatrix.transformDirection(mix(light.to, bedSunDirection, share).normalize()),
       lightColor: lamp.add(sun),
