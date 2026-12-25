@@ -3,13 +3,35 @@ import { FIRST, SEED, click, frames, newBoard, state, truthOf } from './shared.m
 const MOST_RESTART_MS = 300;
 const FIX = 'see restart() and the key handler in src/main.js, and restart() in src/play/stage.js';
 
-async function pressR(page, out, when) {
+async function newField(page, out, title, act, fix = FIX) {
   const before = await state(page);
-  await page.keyboard.press('r');
+  await act();
   await page.waitForFunction(() => window.__minefield.state().restartMs !== null, null, { timeout: 5000 }).catch(() => {});
   const now = await state(page);
   const whole = now.phase === 'fresh' && !now.open.length && !now.flagged.length && now.inAir === 0 && now.seconds === 0 && now.seed !== before.seed;
-  out.expect(`R ${when} gives a new field within ${MOST_RESTART_MS} ms`, whole && now.restartMs !== null && now.restartMs < MOST_RESTART_MS, `${now.restartMs?.toFixed(1) ?? 'no picture'} ms, ${now.phase}, ${now.open.length} open, ${now.flagged.length} flags, ${now.inAir} in the air`, FIX);
+  const rang = now.rung !== null && now.rung !== before.rung;
+  out.expect(`${title} gives a new field within ${MOST_RESTART_MS} ms and rings the bell`, whole && rang && now.restartMs !== null && now.restartMs < MOST_RESTART_MS, `${now.restartMs?.toFixed(1) ?? 'no picture'} ms, ${now.phase}, ${now.open.length} open, ${now.flagged.length} flags, ${now.inAir} in the air, ${rang ? 'rung' : 'not rung'}`, fix);
+}
+
+const pressR = (page, out, when) => newField(page, out, `R ${when}`, () => page.keyboard.press('r'));
+
+const BELL_FIX = 'see the bell in src/play/pick.js, BELL_BOX in src/things/board-place.js and the pointer handlers in src/main.js';
+
+async function theBell(page, out) {
+  await newBoard(page);
+  await click(page, FIRST);
+  const { mines } = truthOf(SEED);
+  await click(page, mines[0]);
+  await page.waitForTimeout(300);
+  const [x, y] = await page.evaluate(() => window.__minefield.bell());
+  await page.mouse.move(x, y);
+  await frames(page, 3);
+  const cursor = () => page.evaluate(() => document.querySelector('canvas').style.cursor);
+  const over = await cursor();
+  await page.mouse.move(x + 200, y + 120);
+  await frames(page, 3);
+  out.expect('the pointer is a hand over the bell and not beside it', over === 'pointer' && (await cursor()) === '', `"${over}" over it, "${await cursor()}" beside`, BELL_FIX);
+  await newField(page, out, 'a click on the bell, after a lost game,', () => page.mouse.click(x, y), BELL_FIX);
 }
 
 export async function pageRules(page, out) {
@@ -40,6 +62,7 @@ export async function pageRules(page, out) {
   const menus = await page.evaluate(() => window.__menus);
   out.expect('no context menu, on the field or beside it', menus.length === 2 && menus.every(Boolean), `${menus.filter(Boolean).length} of ${menus.length} stopped`, 'keep the contextmenu handler in src/main.js on the whole window');
 
+  await theBell(page, out);
+
   out.notRun('silent when hidden', 'there is no sound before chunk 2: add the check with the sound');
-  out.notRun('the bell gives a new field', 'the board with the bell is chunk 2: add the check with the bell');
 }

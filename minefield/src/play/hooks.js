@@ -1,6 +1,7 @@
 import { DoubleSide, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three/webgpu';
 import { SOIL, SQUARES } from '../field/layout.js';
 import { sunWorld } from '../picture/frame.js';
+import { BELL, onDrum } from '../things/board-place.js';
 import { PLATE_MIDDLE, PLATE_OUT, PLATE_UP, restingSign } from '../things/sign-pose.js';
 
 // A sheet towards the sun that only the shadow's camera sees, so that the whole field lies as in the shadow of a sod.
@@ -21,6 +22,15 @@ export function createHooks({ renderer, scene, sun, camera, view, stage, plates,
   const canvas = renderer.domElement;
   let sheet = null;
   const finished = () => renderer.backend.device.queue.onSubmittedWorkDone();
+  const inCanvas = (at) => {
+    at.project(camera);
+    return [((at.x + 1) / 2) * canvas.width, ((1 - at.y) / 2) * canvas.height];
+  };
+  const onPage = (at) => {
+    const box = canvas.getBoundingClientRect();
+    at.project(camera);
+    return [box.left + ((at.x + 1) / 2) * box.width, box.top + ((1 - at.y) / 2) * box.height];
+  };
   // Because three draws the scene once per animation frame: a second draw in the same one only repeats the grading.
   const newFrame = () => new Promise((done) => requestAnimationFrame(done));
 
@@ -37,6 +47,7 @@ export function createHooks({ renderer, scene, sun, camera, view, stage, plates,
       inAir: stage.inAir(),
       restartMs: restarted(),
       now: stage.now,
+      rung: stage.rung,
     }),
     seed: (value) => restart(value),
     click(square, button = 0) {
@@ -94,15 +105,14 @@ export function createHooks({ renderer, scene, sun, camera, view, stage, plates,
       restingSign(stage.board.seed, square, position, quaternion);
       return points.map(([u, v]) => {
         const at = new Vector3(u, 0, 0).add(PLATE_MIDDLE).addScaledVector(PLATE_UP, v).addScaledVector(PLATE_OUT, 0.004);
-        at.applyQuaternion(quaternion).add(position).project(camera);
-        return [((at.x + 1) / 2) * canvas.width, ((1 - at.y) / 2) * canvas.height];
+        return inCanvas(at.applyQuaternion(quaternion).add(position));
       });
     },
+    drum: (counter, window, points) => points.map(([x, y]) => inCanvas(new Vector3(...onDrum(counter, window, x, y)))),
+    bell: () => onPage(new Vector3(BELL.pivot[0], BELL.pivot[1] - 0.12, BELL.pivot[2])),
     screen(square, dx = 0, dz = 0, up = 0) {
       const [x, z] = centreOf(square);
-      const at = new Vector3(x + dx, (stage.board.isOpen(square) ? SOIL + 0.004 : 0) + up, z + dz).project(camera);
-      const box = canvas.getBoundingClientRect();
-      return [box.left + ((at.x + 1) / 2) * box.width, box.top + ((1 - at.y) / 2) * box.height];
+      return onPage(new Vector3(x + dx, (stage.board.isOpen(square) ? SOIL + 0.004 : 0) + up, z + dz));
     },
     squareUnder,
     stats: () => ({ scale: scale.value, size: [canvas.width, canvas.height], zoom: view.zoom, triangles: renderer.info.render.triangles, calls: renderer.info.render.drawCalls }),
