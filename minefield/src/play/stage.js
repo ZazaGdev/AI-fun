@@ -1,4 +1,5 @@
 import { createBoard, createClock, BEGINNER } from '../rules/board.js';
+import { joltAt, joltPlan } from '../blast/jolt.js';
 import { blastsOf } from '../blast/script.js';
 import { PER_SIDE } from '../field/heaps.js';
 import { SQUARES, columnOf } from '../field/layout.js';
@@ -20,6 +21,7 @@ export function createStage({ slots, seed }) {
   let rung = null;
   let blown = 0;
   let blasts = [];
+  let jolts = new Map();
   const used = [0, 0];
 
   function fly(square, start) {
@@ -35,6 +37,13 @@ export function createStage({ slots, seed }) {
     blown = event.mines.length;
     blasts = blastsOf({ mines: event.mines, hit: event.at, seed: board.seed, start: now });
     for (const blast of blasts) fly(blast.square, blast.torn);
+    jolts = joltPlan({
+      seed: board.seed,
+      blasts,
+      lying: (square) => !board.isOpen(square) && !moves.has(square),
+      flagged: (square) => board.isFlagged(square),
+      numbered: (square) => board.isOpen(square) && board.numberAt(square) > 0,
+    });
     const move = moves.get(event.at);
     if (move) move.clack = now;
   }
@@ -65,6 +74,7 @@ export function createStage({ slots, seed }) {
     get rung() { return rung; },
     get blown() { return blown; },
     get blasts() { return blasts; },
+    get jolts() { return jolts; },
     ring() {
       rung = now;
     },
@@ -81,6 +91,7 @@ export function createStage({ slots, seed }) {
       lift.fill(0);
       used.fill(0);
       blasts = [];
+      jolts = new Map();
     },
     pass(seconds) {
       now += seconds;
@@ -93,7 +104,13 @@ export function createStage({ slots, seed }) {
       }
     },
     write(array) {
-      for (let square = 0; square < SQUARES; square++) array.set(poseOf(square, now, moves.get(square), lift[square], one), square * POSE);
+      for (let square = 0; square < SQUARES; square++) {
+        poseOf(square, now, moves.get(square), lift[square], one);
+        one[10] = one[11] = 0;
+        const jolt = jolts.get(square);
+        if (jolt && now > jolt.hits[0].at) joltAt(jolt, now, one);
+        array.set(one, square * POSE);
+      }
     },
     // 0 to 1 as the sod leaves its square, and 1 more once it lies on the heap: the grass goes down before the crumbs show.
     taken(array) {

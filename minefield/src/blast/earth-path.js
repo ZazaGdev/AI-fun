@@ -17,14 +17,24 @@ const TURF = -0.006;
 // Because a crumb that lies on top of a sod or in the meadow at its own height is lost among 3 cm of grass.
 const IN_THE_GRASS = 0.005;
 
-export function groundFor({ closed, slots, lift = () => 0, soil = soilHeight }) {
-  const heaped = slots.map(({ position, quaternion }) => {
-    const normal = { x: 2 * (quaternion.x * quaternion.y - quaternion.w * quaternion.z), y: 1 - 2 * (quaternion.x ** 2 + quaternion.z ** 2), z: 2 * (quaternion.y * quaternion.z + quaternion.w * quaternion.x) };
-    const up = Math.sign(normal.y) || 1;
-    return { x: position.x, y: position.y + 0.05 * up * normal.y, z: position.z, nx: normal.x * up, ny: Math.max(0.3, normal.y * up), nz: normal.z * up };
-  });
+const topOf = ({ position, quaternion }) => {
+  const normal = { x: 2 * (quaternion.x * quaternion.y - quaternion.w * quaternion.z), y: 1 - 2 * (quaternion.x ** 2 + quaternion.z ** 2), z: 2 * (quaternion.y * quaternion.z + quaternion.w * quaternion.x) };
+  const up = Math.sign(normal.y) || 1;
+  return { x: position.x, y: position.y + 0.05 * up * normal.y, z: position.z, nx: normal.x * up, ny: Math.max(0.3, normal.y * up), nz: normal.z * up };
+};
+
+const over = (sod, x, z) => Math.abs(x - sod.x) < HALF_SOD && Math.abs(z - sod.z) < HALF_SOD;
+const heightOn = (sod, x, z) => sod.y + IN_THE_GRASS - (sod.nx * (x - sod.x) + sod.nz * (z - sod.z)) / sod.ny;
+
+// moved: the last places of sods that a blast has shifted on the field; their squares must not be called closed.
+export function groundFor({ closed, slots, moved = [], lift = () => 0, soil = soilHeight }) {
+  const heaped = slots.map(topOf);
+  const shifted = moved.map(topOf);
   return (x, z, time = 0) => {
     if (Math.abs(x) < PIT && Math.abs(z) < PIT) {
+      let top = -Infinity;
+      for (const sod of shifted) if (over(sod, x, z)) top = Math.max(top, heightOn(sod, x, z));
+      if (top > -Infinity) return { y: top, soil: false };
       const square = squareAt(x, z);
       if (square >= 0 && closed(square)) {
         const [cx, cz] = centreOf(square);
@@ -33,9 +43,7 @@ export function groundFor({ closed, slots, lift = () => 0, soil = soilHeight }) 
       return { y: soil(x, z) + lift(x, z, time), soil: true };
     }
     let y = TURF + IN_THE_GRASS;
-    for (const slot of heaped) {
-      if (Math.abs(x - slot.x) < HALF_SOD && Math.abs(z - slot.z) < HALF_SOD) y = Math.max(y, slot.y + IN_THE_GRASS - (slot.nx * (x - slot.x) + slot.nz * (z - slot.z)) / slot.ny);
-    }
+    for (const slot of heaped) if (over(slot, x, z)) y = Math.max(y, heightOn(slot, x, z));
     return { y, soil: false };
   };
 }

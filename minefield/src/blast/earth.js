@@ -237,10 +237,10 @@ export function createEarth(library, soil) {
     for (const kind of Object.keys(counts)) counts[kind] = 0;
   }
 
-  function jobFor(i, blast, board, moves) {
+  function jobFor(i, blast, board, moves, jolts) {
     // Every crater that was there before a thing landed, whole, because the card adds only those dug after.
     const lift = (x, z, time) => craterAt(x, z, seen, time, whole);
-    ground ??= groundFor({ closed: (square) => !board.isOpen(square) && !moves.has(square), slots: [...moves.values()].map((move) => move.slot), soil, lift });
+    ground ??= groundFor({ closed: (square) => !board.isOpen(square) && !moves.has(square) && !jolts.has(square), slots: [...moves.values()].map((move) => move.slot), moved: [...jolts.values()], soil, lift });
     const into = Object.fromEntries(Object.entries(EACH).map(([kind, each]) => [kind, rooms[kind].buffer.array.subarray(i * each * STRIDE, (i + 1) * each * STRIDE)]));
     return createJob({ seed: board.seed, blast, index: i, ground, into, eye });
   }
@@ -271,13 +271,13 @@ export function createEarth(library, soil) {
         mesh.visible = true;
       }
     },
-    update({ board, moves, blasts, now }, camera) {
+    update({ board, moves, blasts, jolts, now }, camera) {
       if (blasts !== seen) begin(blasts, camera);
       let left = PER_PICTURE;
       for (let i = 0; i < Math.min(blasts.length, MOST_BLASTS); i++) {
         const due = blasts[i].at <= now;
         if (!due && left <= 0) break;
-        jobs[i] ??= jobFor(i, blasts[i], board, moves);
+        jobs[i] ??= jobFor(i, blasts[i], board, moves, jolts);
         if (jobs[i].done === jobs[i].total) continue;
         // A blast that is here is worked out whole before the picture, so that a moment taken again looks the same.
         left -= work(i, due ? Infinity : left);
