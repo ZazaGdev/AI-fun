@@ -9,10 +9,10 @@ export const gillAt = (phi) => 0.198 + 0.042 * Math.sin(Math.min(Math.PI, phi * 
 
 const TABLE = [
   [0.000, -0.002, -0.014, 0.004],
-  [0.012, 0.013, -0.024, 0.012],
-  [0.035, 0.028, -0.034, 0.022],
-  [0.070, 0.045, -0.047, 0.033],
-  [0.120, 0.066, -0.064, 0.044],
+  [0.012, 0.013, -0.024, 0.013],
+  [0.035, 0.028, -0.034, 0.025],
+  [0.070, 0.045, -0.047, 0.038],
+  [0.120, 0.066, -0.064, 0.048],
   [0.190, 0.096, -0.084, 0.055],
   [0.280, 0.134, -0.108, 0.065],
   [0.380, 0.140, -0.122, 0.069],
@@ -102,7 +102,7 @@ function body(out, along, upper, lower) {
   for (let i = 0; i < rings.length - 1; i++) {
     for (let k = 0; k < n; k++) {
       const [a, b, c, d] = [rings[i][k], rings[i][(k + 1) % n], rings[i + 1][k], rings[i + 1][(k + 1) % n]];
-      out.index.push(a, b, c, b, d, c);
+      out.index.push(a, c, b, b, c, d);
     }
   }
   const nose = section(0);
@@ -111,12 +111,12 @@ function body(out, along, upper, lower) {
   const root = addPoint(out, [0.5 - BODY_END - 0.004, end.middle, 0], [BODY_END, 0, 1.5, PART.skin], [0, 0, 0, 0]);
   const last = rings[rings.length - 1];
   for (let k = 0; k < n; k++) {
-    out.index.push(snout, rings[0][(k + 1) % n], rings[0][k]);
-    out.index.push(root, last[k], last[(k + 1) % n]);
+    out.index.push(snout, rings[0][k], rings[0][(k + 1) % n]);
+    out.index.push(root, last[(k + 1) % n], last[k]);
   }
 }
 
-export const EYE = { x: 0.074, y: 0.0115, r: 0.0168 };
+export const EYE = { x: 0.074, y: 0.012, r: 0.0155 };
 
 function eyeSide(phiY, x) {
   const { middle, half } = section(x);
@@ -126,7 +126,7 @@ function eyeSide(phiY, x) {
 function eyes(out, rings, turns) {
   const out0 = eyeSide(EYE.y, EYE.x);
   for (const side of [-1, 1]) {
-    const centre = [0.5 - EYE.x, EYE.y, side * (out0 - EYE.r * 0.55)];
+    const centre = [0.5 - EYE.x, EYE.y, side * (out0 - EYE.r * 0.42)];
     const first = out.position.length / 3;
     for (let i = 0; i <= rings; i++) {
       const polar = (i / rings) * 1.9;
@@ -134,7 +134,7 @@ function eyes(out, rings, turns) {
         const turn = (k / turns) * Math.PI * 2;
         const u = Math.sin(polar) * Math.cos(turn);
         const v = Math.sin(polar) * Math.sin(turn);
-        const at = [centre[0] + EYE.r * u, centre[1] + EYE.r * v, centre[2] + side * EYE.r * Math.cos(polar) * 0.82];
+        const at = [centre[0] + EYE.r * u, centre[1] + EYE.r * v, centre[2] + side * EYE.r * Math.cos(polar) * 0.62];
         addPoint(out, at, [u / Math.sin(1.9), v, polar, PART.eye], [0, 0, 0, 0]);
       }
     }

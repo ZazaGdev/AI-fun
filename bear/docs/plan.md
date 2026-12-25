@@ -241,6 +241,30 @@ busy; without that, 0.6 s hardly differed from 0.25 s.
 **Made-up players, 200 seeds, days 1, 2, 3.** Full belly: the one who tries 60, 61, 71 % (64 % in all, 21.4 fish a day); the lazy one 14, 3, 0 % (6 %, 17.3 fish); one who only hammers the button 0 % (5.1 fish).
 A day with the one who tries lasts 72 to 82 s.
 
+### Outcome, Chunk 4b-1
+
+**Built** (`src/fish/`): `shape.js` and `fins.js` (the salmon as arrays, two levels of detail, 11,400 triangles near), `motion.js` (pose of a thing from the day's time and its id, the spine with its wave, C and arch),
+`skin.js` (scales, three coats: red spawning, silver, golden; fins with rays), `fish.js` (up to 8 fish, two draws of body and fins, spine in uniforms, speed vectors), `splash.js` (crown, rope, film, trail, slap,
+ring; one pool of 14 slots), `school.js` (fed by the clock with every step's events), `space.js`. Three new materials. The page throws salmon where the hazards were (`createDay({ hazards: false })`) and, when
+fishing ends, shuts the lids over 2 s and starts the next day.
+
+**Numbers.** 10.6 ms a picture at the ledge with one fish (card idle, 10.3 before). Ready after 14.6 to 19 s over the runs (14.8 before, 7 to 9 s of it shaders): the three materials' share was not measured apart,
+and the cost with four fish in the air was not measured. `PLACE.lipHeight` -1.0 to -0.89, `lipEdge` -0.55 to -1.38; no other number changed, and no arc touches lip or falling water (test).
+
+**Differs.** With the true lip every fish that is not caught comes down on the ledge and slides off, up to 2.5 s among the paws. The pool within about 5 m is hidden under the ledge from the standing eye, so a
+leap shows only the rope of water and the top of the crown, and no fish is seen going back into the pool. The fish is turned 30 to 55 degrees out of its line of flight, so that the player sees its flank.
+
+**Still gives the picture away.** The fish sliding on the lip is the weak one: pale, smooth, like a plastic toy laid on the paw, with no wet stone under it. The head is smoother than a real one and the mouth's
+opening reads as a white line. Fins seen edge-on show as pale strokes. Splash drops close by are flat oval flecks, the crown's middle a soft column. Scales merge into a fine checker on the golden one.
+
+**For the next builder.**
+
+- Transform: `dayToWorld`, `worldToDay`, `turnToWorld` in `src/fish/space.js`. Day yaw is positive to the right, the camera's to the left.
+- A held fish: take it out of the thing's way (the day already removes it on `caught`) and give `school.hold([pose])` each picture, an empty list to let go. A pose: `{ id, position, quaternion, length, curl,
+  wave, phase, gape, arch, kind, male, seed }` in the world; `facing(forward, up, roll)` in `motion.js` makes the quaternion, head along `forward`. The body's middle is at `position`, the fish `length` long.
+  Between the paws: `forward` across the view, `curl` and `phase` swung for the beating. At the mouth: the same, lower and nearer. `looksOf(thing)` keeps its colour.
+- A splash: `school.splash({ type: SPLASH.land or SPLASH.slap, at, velocity, time: state.time, length, seed })`, in the world. For water on the eye take `at` from the same place.
+
 ### Outcome, Chunk 4a
 
 **Checked by the lead, the view from the ledge is approved.** Horseshoe lip with two wide falls that face the bear, the middle open for the fish, both paws on flat stones with toes and claws to be seen.

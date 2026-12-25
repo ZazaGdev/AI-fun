@@ -65,7 +65,7 @@ export function createSchool(sunColor) {
     poses: () => poses,
     // Drawn once out of sight while loading, so that the first leap does not build the shaders.
     warm(on) {
-      const sample = { id: -1, position: [0, -30, -18], quaternion: [0, 0, 0, 1], length: 0.5, curl: 0, wave: 0, phase: 0, gape: 0, kind: 0, male: 1, seed: 0.5 };
+      const sample = { id: -1, position: [0, -30, -18], quaternion: [0, 0, 0, 1], length: 0.5, curl: 0, wave: 0, phase: 0, gape: 0, arch: 0, kind: 0, male: 1, seed: 0.5 };
       fish.show(on ? [sample, { ...sample, id: -2, position: [0, -40, -30] }] : [], { x: 0, y: -30, z: -18 });
       if (on) splashes.add({ type: SPLASH.leave, at: [0, -30, -18], velocity: [0, 1, 0], time: 0, seed: 0.5 });
       if (on) splashes.update(0);

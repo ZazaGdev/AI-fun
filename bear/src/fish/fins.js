@@ -51,7 +51,7 @@ function fins() {
       tip: (u) => {
         const [s, y, z] = onSide(mix(0.232, 0.262, u), mix(2.2, 2.45, u), side);
         const long = mix(0.13, 0.055, u);
-        return [s - long * 0.82, y - long * mix(0.22, 0.55, u), z + side * long * mix(0.6, 0.3, u)];
+        return [s - long * 0.74, y - long * mix(0.55, 0.75, u), z + side * long * mix(0.55, 0.3, u)];
       },
     });
     list.push({
@@ -60,7 +60,7 @@ function fins() {
       tip: (u) => {
         const [s, y, z] = onSide(mix(0.52, 0.548, u), 2.78, side);
         const long = mix(0.085, 0.045, u);
-        return [s - long * 0.82, y - long * 0.55, z + side * long * 0.35];
+        return [s - long * 0.72, y - long * 0.7, z + side * long * 0.4];
       },
     });
   }

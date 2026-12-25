@@ -38,6 +38,8 @@ function posed(arrays, slot, fin) {
   let y = positionGeometry.y;
   let z = positionGeometry.z;
   let normal = attribute('normal', 'vec3');
+  // gape and the rest are in move; the arch is beside the colours, as it needs no past of its own.
+  const arch = looks.element(slot).z;
   if (fin) {
     const id = skin.z;
     const flex = own.x;
@@ -45,6 +47,9 @@ function posed(arrays, slot, fin) {
     const paired = step(3.5, id);
     const beat = sin(move.z.mul(mix(float(1.3), float(1.9), paired)).add(id.mul(1.7)).add(own.y.mul(2.1)).sub(flex.mul(2.4)).add(skin.x.mul(1.5)));
     z = z.add(flex.mul(flex).mul(mix(beat.mul(mix(float(0.014), float(0.022), paired)), move.y, tail)));
+    // Cupped and pleated, because a flat fan reads as cut paper.
+    const pleat = sin(skin.x.mul(skin.w).mul(Math.PI * 2)).mul(0.0017).add(sin(skin.x.mul(Math.PI)).mul(0.012).mul(float(1).sub(paired)));
+    z = z.add(pleat.mul(flex));
     y = y.add(flex.mul(beat).mul(paired).mul(own.y.abs()).mul(0.016));
   } else {
     s = s.add(own.z.mul(move.w));
@@ -62,8 +67,14 @@ function posed(arrays, slot, fin) {
   const at = mix(arrays.spine.element(base), arrays.spine.element(base.add(1)), way.sub(i));
   const past = s.sub(clamp(s, SPINE.from, SPINE.to));
   const [c, k] = [cos(at.z), sin(at.z)];
-  const local = vec3(at.x.add(c.mul(past)).sub(k.mul(z)), y, at.y.add(k.mul(past)).add(c.mul(z)));
-  const spun = (n) => turned(q, vec3(c.mul(n.x).sub(k.mul(n.z)), n.y, k.mul(n.x).add(c.mul(n.z))));
+  const up = arch.negate().mul(clamp(s, SPINE.from, SPINE.to).sub(SPINE.still));
+  const [cu, su] = [cos(up), sin(up)];
+  const run = past.mul(cu).sub(y.mul(su));
+  const local = vec3(at.x.add(c.mul(run)).sub(k.mul(z)), at.w.add(y.mul(cu)).add(past.mul(su)), at.y.add(k.mul(run)).add(c.mul(z)));
+  const spun = (n) => {
+    const [ax, ay] = [n.x.mul(cu).sub(n.y.mul(su)), n.x.mul(su).add(n.y.mul(cu))];
+    return turned(q, vec3(c.mul(ax).sub(k.mul(n.z)), ay, k.mul(ax).add(c.mul(n.z))));
+  };
   return {
     world: place.xyz.add(turned(q, local.mul(place.w))),
     normal: spun(normal),
@@ -137,7 +148,7 @@ export function createFish(sunColor) {
         const old = last.get(pose.id) ?? pose;
         write(now, k, pose, lagOf(pose));
         write(before, k, old, lagOf(old));
-        looks.array[k].set(pose.kind, pose.seed, 0, 0);
+        looks.array[k].set(pose.kind, pose.seed, pose.arch ?? 0, 0);
         seen.set(pose.id, pose);
       });
       last.clear();

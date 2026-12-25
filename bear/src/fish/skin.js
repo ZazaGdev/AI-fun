@@ -20,14 +20,20 @@ function spots(at, size, share) {
   return smoothstep(wide, wide.mul(0.45), length(off).add(ragged)).mul(step(hash(cell.add(9.7)), share));
 }
 
-function rimAndBounce(normal, albedo, sunColor) {
+function rimAndBounce(normal, albedo, sunColor, wet = float(1)) {
   const V = normalize(cameraPosition.sub(here));
-  const edge = pow(float(1).sub(saturate(abs(dot(normal, V)))), float(3));
+  // The open sky and the white of the falls mirrored in the slime, which the dim sky alone does not show.
+  const ray = normal.mul(dot(normal, V).mul(2)).sub(V);
+  const broken = mx_noise_float(ray.mul(5)).mul(0.6).add(mx_noise_float(ray.mul(13)).mul(0.4)).add(0.75).clamp(0, 1.4);
+  const fresnel = pow(float(1).sub(saturate(dot(normal, V))), float(4)).mul(0.6).add(0.05);
+  const sheen = vec3(0.75, 0.9, 1.05).mul(smoothstep(0.35, 0.95, ray.y).mul(0.75).add(smoothstep(0.3, 0.0, abs(ray.y.add(0.25))).mul(0.15)))
+    .mul(broken).mul(fresnel).mul(wet);
+  const edge = pow(float(1).sub(saturate(abs(dot(normal, V)))), float(4));
   const towardsSun = saturate(dot(normal, sunWorld).add(0.45));
   const backlit = pow(saturate(dot(V.negate(), sunWorld)), float(2));
   const rim = vec3(sunColor.r, sunColor.g, sunColor.b).mul(edge.mul(towardsSun).mul(backlit.mul(1.6).add(0.45)));
-  const bounce = vec3(0.17, 0.27, 0.25).mul(pow(saturate(normal.y.negate().mul(0.75).add(0.25)), float(1.4)));
-  return rim.mul(albedo.mul(0.5).add(0.22)).add(bounce.mul(albedo));
+  const bounce = vec3(0.13, 0.21, 0.19).mul(pow(saturate(normal.y.negate().mul(0.75).add(0.25)), float(1.4)));
+  return rim.mul(albedo.mul(0.6).add(0.08)).add(bounce.mul(albedo)).add(sheen);
 }
 
 let here = null;
@@ -42,15 +48,18 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const seed = look.y;
   const v = phi.div(Math.PI);
   const isEye = step(1.5, part).mul(step(part, 2.5));
-  const isMouth = step(0.5, part).mul(step(part, 1.5));
+  const isMouth = step(0.2, part).mul(step(part, 1.5));
   const isTooth = step(2.5, part);
 
   const gillEdge = sin(phi.mul(1.06).min(Math.PI)).mul(0.042).add(0.198);
   const behindGill = x.sub(gillEdge);
-  const head = smoothstep(0.004, -0.004, behindGill);
+  const ragged = mx_noise_float(vec3(x.mul(70), arc.mul(70), seed.mul(5)));
+  const head = smoothstep(0.016, -0.012, behindGill.add(ragged.mul(0.014)));
 
-  const grid = vec2(x.div(0.0095), arc.div(0.0078));
-  const shifted = vec2(grid.x.add(mod(floor(grid.y), 2).mul(0.5)), grid.y);
+  const grid = vec2(x.div(0.0086), arc.div(0.0071)).add(mx_noise_float(vec3(x.mul(55), arc.mul(55), seed)).mul(0.3));
+  // Bent by the height within the row, so that each scale has a round free edge and no square one.
+  const inRow = fract(grid.y).sub(0.5);
+  const shifted = vec2(grid.x.add(mod(floor(grid.y), 2).mul(0.5)).add(inRow.mul(inRow).mul(1.9)), grid.y);
   const cell = floor(shifted);
   const f = fract(shifted).sub(0.5);
   const one = hash(cell.add(seed.mul(31)));
@@ -64,18 +73,22 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const level = v.add(blotch.mul(0.045)).add(mottle.mul(0.022)).add(one.sub(0.5).mul(0.035).mul(fine));
   const onBack = smoothstep(0.37, 0.2, level);
   const onBelly = smoothstep(0.66, 0.84, level);
-  const flank = byKind(kind, [0.4, 0.43, 0.43], [0.36, 0.035, 0.018], [0.78, 0.47, 0.085]);
-  const back = byKind(kind, [0.014, 0.034, 0.027], [0.085, 0.022, 0.012], [0.1, 0.062, 0.01]);
-  const belly = byKind(kind, [0.7, 0.71, 0.66], [0.42, 0.19, 0.14], [0.8, 0.66, 0.32]);
+  const flank = byKind(kind, [0.27, 0.31, 0.31], [0.27, 0.035, 0.022], [0.78, 0.47, 0.085]);
+  const back = byKind(kind, [0.014, 0.034, 0.027], [0.055, 0.024, 0.014], [0.1, 0.062, 0.01]);
+  const belly = byKind(kind, [0.5, 0.52, 0.47], [0.36, 0.2, 0.16], [0.8, 0.66, 0.32]);
   const band = exp(level.sub(0.52).div(0.1).pow(2).negate()).mul(blotch.mul(0.45).add(0.7));
-  const banded = mix(flank, byKind(kind, [0.45, 0.2, 0.2], [0.43, 0.028, 0.02], [0.82, 0.3, 0.07]), band.mul(0.75).clamp(0, 1));
-  const coat = mix(mix(banded, back, onBack), belly, onBelly);
+  const banded = mix(flank, byKind(kind, [0.36, 0.16, 0.17], [0.43, 0.028, 0.02], [0.82, 0.3, 0.07]), band.mul(0.75).clamp(0, 1));
+  // Dusky patches, because one even colour reads as moulded plastic.
+  const dusk = smoothstep(0.0, 0.55, mx_noise_float(vec3(x.mul(17), arc.mul(27), seed.mul(29))).add(mottle.mul(0.4)));
+  const patched = mix(banded, banded.mul(byKind(kind, [0.62, 0.66, 0.6], [0.4, 0.62, 0.75], [0.75, 0.66, 0.5])), dusk.mul(0.8));
+  const coat = mix(mix(patched, back, onBack), belly, onBelly);
 
   const headTop = byKind(kind, [0.035, 0.06, 0.048], [0.04, 0.085, 0.036], [0.16, 0.1, 0.018]);
   const cheek = byKind(kind, [0.36, 0.39, 0.39], [0.09, 0.14, 0.06], [0.7, 0.45, 0.11]);
-  const jawPale = byKind(kind, [0.55, 0.55, 0.5], [0.4, 0.38, 0.28], [0.76, 0.6, 0.3]);
+  const jawPale = byKind(kind, [0.45, 0.45, 0.4], [0.28, 0.26, 0.18], [0.7, 0.52, 0.22]);
   const headSkin = mix(mix(cheek, headTop, smoothstep(0.46, 0.22, level.add(smoothstep(0.1, 0.02, x).mul(-0.12)))), jawPale, smoothstep(0.66, 0.8, level));
-  const tone = mix(coat, headSkin, head);
+  const freckled = headSkin.mul(mottle.mul(0.3).add(blotch.mul(0.25)).add(1));
+  const tone = mix(coat, freckled, head);
 
   const spotted = spots(vec2(x, arc), float(0.026), mix(float(0.5), float(0.7), saturate(kind.sub(1))))
     .add(spots(vec2(x, arc).add(3.7), float(0.0135), float(0.3))).clamp(0, 1)
@@ -88,11 +101,16 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const eyeSocket = smoothstep(0.029, 0.019, length(at.sub(vec2(0.5 - 0.074, 0.0115))));
   const lipLine = smoothstep(0.0042, 0.0012, abs(local.y.sub(mix(float(-0.008), float(-0.026), saturate(x.div(0.118)))))).mul(smoothstep(0.125, 0.1, x));
 
-  const painted = tone.mul(mottle.mul(0.2).add(1)).mul(grain.mul(0.16).add(1)).mul(one.sub(0.5).mul(0.34).mul(fine).add(1))
-    .mul(float(1).sub(rimOfScale.mul(0.3)))
+  // Pores and the plates of the skull, because a head left smooth reads as moulded.
+  const pores = mx_noise_float(vec3(x.mul(330), arc.mul(330), seed)).mul(head);
+  const plates = mx_noise_float(vec3(x.mul(46), arc.mul(52), seed.mul(11))).mul(head);
+
+  const painted = tone.mul(mottle.mul(0.2).add(1)).mul(grain.mul(0.16).add(1)).mul(one.sub(0.5).mul(0.13).mul(fine).add(1))
+    .mul(float(1).sub(rimOfScale.mul(0.24)))
     .mul(float(1).sub(spotted.mul(0.9)))
     .mul(float(1).sub(lateral.mul(mix(float(0.35), float(0.18), fine.mul(step(0.5, fract(x.div(0.0095))))))))
-    .mul(float(1).sub(gillLine.mul(0.7))).mul(float(1).sub(preLine.mul(0.3)))
+    .mul(float(1).sub(gillLine.mul(0.62))).mul(float(1).sub(preLine.mul(0.25)))
+    .mul(plates.mul(0.3).add(pores.mul(0.22)).add(1))
     .mul(float(1).sub(nostril.mul(0.9))).mul(float(1).sub(eyeSocket.mul(0.45))).mul(float(1).sub(lipLine.mul(0.6)));
 
   const u = vec2(skin.x, skin.y);
@@ -108,11 +126,11 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const material = new MeshPhysicalNodeMaterial();
   const silvered = mix(mix(float(0.62), float(0.2), onBack), float(0.2), onBelly).mul(float(1).sub(head.mul(0.3)));
   const metal = mix(silvered, silvered.mul(0.4), saturate(kind).mul(saturate(float(2).sub(kind))));
-  const soft = step(0.5, part).oneMinus();
+  const soft = step(0.2, part).oneMinus();
   material.colorNode = albedo;
   material.metalnessNode = mix(metal, float(0.85), saturate(kind.sub(1)).mul(float(1).sub(head.mul(0.3)))).mul(soft).mul(float(1).sub(spotted));
   material.roughnessNode = select(isEye.greaterThan(0.5), float(0.04), mix(float(0.3), float(0.42), onBack).add(one.sub(0.5).mul(0.2).mul(fine)).add(mottle.mul(0.06)));
-  material.clearcoatNode = mix(float(1), float(0.5), isMouth);
+  material.clearcoatNode = mix(float(1), float(0.12), isMouth);
   material.clearcoatRoughnessNode = select(isEye.greaterThan(0.5), float(0.02), float(0.09).add(mx_noise_float(vec3(x.mul(60), arc.mul(60), seed)).mul(0.05)));
 
   const T = normalize(along);
@@ -121,9 +139,10 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const tilted = normalize(normal
     .add(T.mul(f.x.mul(0.34).add(one.sub(0.5).mul(0.55)).mul(scaly)))
     .add(B.mul(f.y.mul(0.16).add(two.sub(0.5).mul(0.55)).mul(scaly)))
-    .add(T.mul(gillLine.mul(0.8))));
+    .add(T.mul(gillLine.mul(0.8).add(preLine.mul(0.4))))
+    .add(T.mul(pores.mul(0.22).add(plates.mul(0.3)))).add(B.mul(plates.mul(-0.25))));
   material.normalNode = inView(tilted.mul(faceDirection));
-  const smooth = normalize(normal.add(T.mul(mottle.mul(0.05))).add(B.mul(blotch.mul(0.06))));
+  const smooth = normalize(normal.add(T.mul(mottle.mul(0.05).add(plates.mul(0.12)).add(gillLine.mul(0.5)))).add(B.mul(blotch.mul(0.06).add(plates.mul(-0.08)))));
   material.clearcoatNormalNode = inView(smooth.mul(faceDirection));
 
   const V = normalize(cameraPosition.sub(world));
@@ -131,7 +150,7 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const glint = smoothstep(0.965, 0.992, dot(normal, normalize(V.add(vec3(-0.35, 0.75, 0.0))))).mul(isEye).mul(0.7);
   const mirrorUp = saturate(dot(tilted, normalize(V.add(sunWorld))));
   const sparkle = pow(mirrorUp, float(60)).mul(step(0.62, two)).mul(fine).mul(soft).mul(float(1).sub(onBack.mul(0.8))).mul(0.9);
-  material.emissiveNode = rimAndBounce(normal, albedo, sunColor).mul(float(1).sub(isEye.mul(0.8)))
+  material.emissiveNode = rimAndBounce(smooth.add(tilted).normalize(), albedo, sunColor, mix(float(0.55), float(1), smoothstep(0.15, 0.4, level).max(float(1).sub(saturate(kind))))).mul(float(1).sub(isEye.mul(0.8))).mul(float(1).sub(isMouth.mul(0.85)))
     .add(mix(albedo, vec3(1), 0.45).mul(sparkle)).add(vec3(glint));
   return material;
 }
@@ -154,25 +173,25 @@ export function finMaterial({ world, normal, skin, look }, sunColor) {
   const ray = smoothstep(thickness, thickness.mul(0.3), from)
     .max(smoothstep(0.16, 0.05, fork).mul(smoothstep(0.5, 0.75, t)).mul(0.7)).mul(float(1).sub(fleshy));
   const tear = mx_noise_float(vec2(u.mul(rays).mul(1.9), seed.mul(13).add(id)));
-  const edge = float(0.97).add(tear.mul(0.07)).sub(from.mul(mix(float(0.16), float(0.08), isTail)).mul(float(1).sub(fleshy)));
+  const edge = float(0.95).add(tear.mul(0.12)).sub(from.mul(mix(float(0.24), float(0.13), isTail)).mul(float(1).sub(fleshy)));
 
-  const root = byKind(kind, [0.05, 0.075, 0.055], [0.24, 0.035, 0.018], [0.34, 0.19, 0.028]);
-  const outer = byKind(kind, [0.14, 0.15, 0.13], [0.2, 0.035, 0.022], [0.7, 0.36, 0.055]);
-  const dark = smoothstep(0.55, 1, t).mul(isTail).mul(0.45);
+  const root = byKind(kind, [0.035, 0.055, 0.042], [0.15, 0.032, 0.02], [0.3, 0.17, 0.028]);
+  const outer = byKind(kind, [0.11, 0.12, 0.1], [0.085, 0.032, 0.026], [0.55, 0.28, 0.045]);
+  const dark = smoothstep(0.55, 1, t).mul(0.55);
   const spotted = spots(vec2(u.mul(rays).div(12), t.mul(0.35)), float(0.07), float(0.4)).mul(isTail.add(step(id, 1.5).mul(step(0.5, id))));
   const albedo = mix(root, outer, smoothstep(0.1, 0.7, t)).mul(float(1).sub(dark)).mul(float(1).sub(spotted.mul(0.8)))
-    .mul(mix(float(1.1), float(0.6), ray)).mul(mx_noise_float(vec2(u.mul(40), t.mul(18))).mul(0.2).add(1));
+    .mul(mix(float(0.8), float(1.25), ray)).mul(mx_noise_float(vec2(u.mul(40), t.mul(18))).mul(0.2).add(1));
 
   const material = new MeshStandardNodeMaterial({ side: 2, transparent: true });
   material.colorNode = albedo;
-  material.roughnessNode = float(0.24);
+  material.roughnessNode = float(0.42);
   const ridged = normalize(normal.add(normalize(world.dFdx()).mul(fract(across).sub(0.5).mul(ray).mul(0.5))));
   material.normalNode = inView(ridged.mul(faceDirection));
   const V = normalize(cameraPosition.sub(world));
   const through = pow(saturate(dot(V.negate(), sunWorld)), float(3)).mul(2.2).add(0.3);
   const glow = vec3(sunColor.r, sunColor.g, sunColor.b).mul(albedo).mul(through).mul(float(1).sub(ray.mul(0.6))).mul(float(1).sub(fleshy.mul(0.7)));
-  material.emissiveNode = glow.add(rimAndBounce(normal.mul(faceDirection), albedo, sunColor).mul(0.6));
-  const sheer = mix(mix(float(0.93), float(0.6), smoothstep(0.1, 0.9, t)), float(0.97), ray.max(fleshy));
+  material.emissiveNode = glow.add(rimAndBounce(normal.mul(faceDirection), albedo, sunColor, float(0.15)).mul(0.5));
+  const sheer = mix(mix(float(0.92), float(0.42), smoothstep(0.1, 0.85, t)), float(0.93), ray.mul(float(1).sub(t.mul(0.35))).max(fleshy));
   material.opacityNode = sheer.mul(step(t, edge));
   material.alphaTest = 0.05;
   material.forceSinglePass = true;
