@@ -4,18 +4,13 @@ import { createRandom } from '../rules/random.js';
 import { clockNow, sunWorld } from '../picture/frame.js';
 import { PER_SIDE } from './heaps.js';
 import { windNode } from './blades.js';
-import { SOIL } from './layout.js';
 import { landsAt } from '../play/motion.js';
 import { NEVER } from './falling.js';
 
 export const LIFE = 0.8;
-export const BLAST_LIFE = 3;
 const SLOTS = 2 * PER_SIDE;
-const BLASTS = 10;
 
 const LANDING = { seed: 9100, slots: SLOTS, each: 30, life: LIFE, from: 0.26, spread: [0.09, 0.28], slows: 6, rise: [0.16, 0.06], size: [0.08, 0.22], opacity: 0.44, dark: [0.075, 0.056, 0.042], lit: [0.36, 0.235, 0.125] };
-// Because the air over a blast is not built yet: a low brown cloud stands in its place.
-const BLAST = { seed: 9200, slots: BLASTS, each: 44, life: BLAST_LIFE, from: 0.06, spread: [0.14, 0.72], slows: 3.5, rise: [0.22, 0.22], size: [0.14, 0.46], opacity: 0.25, dark: [0.05, 0.036, 0.026], lit: [0.3, 0.195, 0.105] };
 
 // One quad a puff, standing towards the eye. Its own pass has no depth, so it is hidden behind things by hand.
 function createPuffs(picture, kind) {
@@ -91,15 +86,12 @@ function createPuffs(picture, kind) {
 
 export function createDust(picture) {
   const landing = createPuffs(picture, LANDING);
-  const blown = createPuffs(picture, BLAST);
   const taken = new Array(SLOTS);
   return {
-    blowing: () => blown.mesh.visible,
     warm() {
       landing.mesh.visible = true;
-      blown.mesh.visible = true;
     },
-    update({ moves, now, blasts }) {
+    update({ moves, now }) {
       taken.fill(null);
       let flying = false;
       for (const move of moves.values()) {
@@ -113,11 +105,6 @@ export function createDust(picture) {
         landing.put(slot, move, move && [where.x, Math.max(0.03, where.y), where.z, landsAt(move)]);
       }
       landing.mesh.visible = flying;
-      for (let slot = 0; slot < BLASTS; slot++) {
-        const blast = blasts[slot];
-        blown.put(slot, blast, blast && [blast.x, SOIL + 0.06, blast.z, blast.at]);
-      }
-      blown.mesh.visible = blasts.some((blast) => now >= blast.at && now - blast.at <= BLAST_LIFE);
     },
   };
 }

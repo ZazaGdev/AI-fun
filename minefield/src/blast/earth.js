@@ -260,7 +260,18 @@ export function createEarth(library, soil) {
     return taken;
   }
 
+  function bigClods(i, most) {
+    if (!jobs[i] || jobs[i].done < jobs[i].total) return [];
+    const row = rooms.clods.buffer.array;
+    return Array.from({ length: CLODS }, (_, k) => (i * CLODS + k) * STRIDE)
+      .filter((at) => row[at + 16] > 0.025)
+      .sort((a, b) => row[b + 16] - row[a + 16])
+      .slice(0, most)
+      .map((at) => ({ p: [row[at], row[at + 1], row[at + 2]], release: row[at + 3], v: [row[at + 4], row[at + 5], row[at + 6]], drag: row[at + 7] }));
+  }
+
   return {
+    bigClods,
     meshes: Object.values(meshes),
     drawn: () => Object.values(meshes).reduce((sum, mesh) => sum + (mesh.visible ? mesh.geometry.instanceCount : 0), 0),
     // Drawn for one picture at loading, so that nothing is compiled at the moment of a blast.

@@ -7,6 +7,8 @@ import { createFlora } from './field/flora.js';
 import { createCrumbs, createHeapCrumbs, createSodCrumbs, createWallCrumbs } from './field/crumbs.js';
 import { createDust } from './field/dust.js';
 import { createEarth } from './blast/earth.js';
+import { createAir } from './blast/air/air.js';
+import { TRAILS } from './blast/air/grid.js';
 import { createPlume } from './blast/plume.js';
 import { createFlash } from './blast/flash.js';
 import { drawShaken, shakeAt } from './blast/shake.js';
@@ -109,6 +111,7 @@ async function start() {
   scene.add(falling.mesh);
   const earth = createEarth(library, soil.heightAt);
   scene.add(...earth.meshes);
+  const air = createAir(renderer, picture, (slot) => earth.bigClods(slot, TRAILS));
   const plume = createPlume(picture);
   const flash = createFlash(picture);
   scene.add(...flash.lights);
@@ -144,6 +147,7 @@ async function start() {
     setRing(stage.blasts, stage.now);
     twins.set(cratersDrawn() > 0);
     earth.update(stage, camera.position);
+    air.update(stage);
     plume.update(stage);
     flash.update(stage);
     dust.update(stage);
@@ -252,6 +256,7 @@ async function start() {
   flash.warm();
   dust.warm();
   earth.warm();
+  air.warm();
   twins.warm();
   picture.render(pictures++);
   await nextFrame();
@@ -262,9 +267,9 @@ async function start() {
   sound.load();
   if (location.hash.includes('check')) {
     window.__minefield = createHooks({
-      renderer, scene, sun, camera, view, stage, plates, sound, scale, draw, restart, centreOf, squareUnder,
+      renderer, scene, sun, camera, view, stage, plates, sound, scale, draw, restart, centreOf, squareUnder, air,
       hand: (on) => (byHand = on),
-      thrown: () => ({ craters: cratersDrawn(), pieces: earth.drawn(), clouds: [plume.drawn(), dust.blowing(), flash.drawn()].filter(Boolean).length }),
+      thrown: () => ({ craters: cratersDrawn(), pieces: earth.drawn(), clouds: [plume.drawn(), air.drawn(), flash.drawn()].filter(Boolean).length }),
       restarted: () => restartMs,
     });
   }
