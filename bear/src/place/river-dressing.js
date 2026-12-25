@@ -36,27 +36,25 @@ export function riverDressing(seed = 57) {
       topped('rock', lip.x + side * between(0.3, 1.5), lip.u + between(-0.6, 1.6), size, WATER + between(-0.9, 0.3) - (i % 3) * 0.6);
     }
   }
-  for (let i = 0; i < 620; i++) {
+  for (let i = 0; i < 260; i++) {
     const x = between(-3.6, 3.6);
     const u = between(END_U - 1.8, APEX_U + 1.6);
     const y = groundHeight(x, -u);
     if (y > WATER + 0.02 || y < WATER - 0.2 || u > APEX_U + 0.2 && Math.abs(x) < 1.5) continue;
     const size = 0.25 + random() ** 3 * 0.85;
-    put(random() < 0.5 ? 'pebble' : 'rock', x, y - 0.018 - size * 0.012, u, 0);
-    const last = out[out.length - 1];
-    last.size = last.kind === 'rock' ? size * 0.14 : size;
+    put('pebble', x, y - 0.018 - size * 0.012, u, size);
   }
   for (let a = -8; a <= 8; a += 0.55) {
     const foot = strikeAt(a + between(-0.2, 0.2));
     if (random() < 0.5 || (Math.abs(a) < 2 && random() < 0.6)) continue;
     topped('rock', foot.x - foot.nx * between(0.15, 0.55), foot.u - foot.nu * between(0.15, 0.55), between(0.35, 0.9), POOL + between(0.12, 0.5));
   }
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 270; i++) {
     const side = random() < 0.5 ? -1 : 1;
     const u = APEX_U - 2.2 + random() ** 1.3 * 26;
     const x = riverCourse(u) + side * between(u < APEX_U + 8 ? 7.3 : 6.4, 10.8);
     const size = 0.35 + random() ** 2.2 * 1.3;
-    const kind = random() < 0.2 ? 'boulder' : 'rock';
+    const kind = random() < 0.05 ? 'boulder' : 'rock';
     // Because on a slope the ground under its middle would leave it hanging in the air.
     const wide = KINDS[kind].reach * size * 0.4;
     const y = Math.min(...[[0, 0], [wide, 0], [-wide, 0], [0, wide], [0, -wide]].map(([dx, dz]) => groundHeight(x + dx, -u + dz)));
@@ -67,7 +65,7 @@ export function riverDressing(seed = 57) {
     const size = between(0.5, 1.3);
     topped('rock', riverCourse(u) + between(-5, 5), u, size, POOL + between(0.12, 0.45) * size);
   }
-  for (let i = 0, made = 0; i < 2600 && made < 240; i++) {
+  for (let i = 0, made = 0; i < 2600 && made < 130; i++) {
     const side = random() < 0.5 ? -1 : 1;
     const u = APEX_U + between(-2.6, 18);
     const x = riverCourse(u) + side * between(6.2, 11.5);

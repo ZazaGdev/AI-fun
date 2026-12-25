@@ -84,7 +84,7 @@ try {
       }
     }
     if (words.includes('--speed')) {
-      for (const [name, phase, from] of [['the bed', 'bed', 1], ['way-2', 'walk', at(10) - 2 + LATE]]) {
+      for (const [name, phase, from] of [['the bed', 'bed', 1], ['way-2', 'walk', at(10) - 2 + LATE], ['the ledge', 'fishing', 1]]) {
         const ms = await page.evaluate(async ([phase, from]) => {
           const b = window.__bear;
           b.view('bear');
@@ -93,7 +93,7 @@ try {
           b.runTo(phase, from);
           await b.speed(30);
           b.runTo(phase, from);
-          return b.speed(phase === 'bed' ? 200 : 240);
+          return b.speed(phase === 'walk' ? 240 : 200);
         }, [phase, from]);
         console.log(`one picture at ${name}: ${ms.toFixed(2)} ms without a limit`);
       }

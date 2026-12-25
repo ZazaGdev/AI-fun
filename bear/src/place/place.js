@@ -2,7 +2,7 @@ import { createCave } from './cave-rock.js';
 import { createFalls } from './falls.js';
 import { createFar } from './far.js';
 import { createGround } from './ground.js';
-import { underWater } from './ground-height.js';
+import { groundHeight, riverCourse, riverHalf, underWater } from './ground-height.js';
 import { createLitter } from './litter.js';
 import { headNear } from './foliage.js';
 import { scatter, trees } from './layout.js';
@@ -29,8 +29,13 @@ export async function createPlace(mark, growingCave, sunColor) {
   const things = scatter(wood);
   // Sorted out only now, because a thing that was never placed would shift every later one.
   const lying = [...things.filter((thing) => !inRiver(thing)), ...riverDressing()];
-  const stands = (tree) => !underWater(tree.x, tree.z);
-  const dry = { ...wood, far: wood.far.filter(stands), young: wood.young.filter(stands), poles: wood.poles.filter(stands) };
+  // Moved and not taken away, because the tall ones shade the way and the cave from far off.
+  const ashore = (tree) => {
+    if (!underWater(tree.x, tree.z)) return tree;
+    const x = riverCourse(-tree.z) - riverHalf(-tree.z) - 1.8;
+    return { ...tree, x, y: groundHeight(x, tree.z) - 0.2 };
+  };
+  const dry = { ...wood, far: wood.far.map(ashore), young: wood.young.filter((tree) => !underWater(tree.x, tree.z)), poles: wood.poles.map(ashore) };
   const rock = loadRock();
   const [ground, standing, strewn, cave, falls] = await Promise.all([
     rock.then((maps) => createGround(dry, lying, maps)).then((made) => (mark('ground'), made)),
