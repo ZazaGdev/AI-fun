@@ -11,7 +11,11 @@ const { mines } = truthOf(SEED);
 const SAFE = Array.from({ length: 81 }, (_, i) => i).filter((i) => !mines.includes(i));
 // Flags on every mine of a half played board.
 const FLAGGED = { clicks: [[MIDDLE, 0]], run: 1.5, later: { clicks: mines.map((square) => [square, 2]), run: 2.6 } };
-const [x, z] = [(42 % 9 - 4) * 0.6, (Math.floor(42 / 9) - 4) * 0.6];
+const at = (square) => [(square % 9 - 4) * 0.6, (Math.floor(square / 9) - 4) * 0.6];
+const [x, z] = at(42);
+// 35, because no plate stands just before it to hide the ball.
+const [mx, mz] = at(35);
+const LOST = { clicks: [[MIDDLE, 0]], run: 1.5, later: { clicks: [[mines[0], 0]], run: 4 } };
 const SPOTS = {
   fresh: { view: HOME },
   narrow: { view: HOME, width: 480 },
@@ -32,6 +36,8 @@ const SPOTS = {
   flags: { view: HOME, ...FLAGGED },
   won: { view: HOME, clicks: [[MIDDLE, 0], ...SAFE.map((square) => [square, 0])], run: 4 },
   signs: { view: { zoom: 0.5, target: [0, 0, -0.3] }, clicks: [[MIDDLE, 0]], strip: { first: 0.25, apart: 0.1, count: 6 } },
+  lost: { view: HOME, ...LOST },
+  mine: { view: HOME, eye: [[mx - 0.15, 0.47, mz + 1.05], [mx, -0.08, mz]], ...LOST },
 };
 
 const args = process.argv.slice(2);
