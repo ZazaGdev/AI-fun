@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BEGINNER, createBoard } from '../src/rules/board.js';
 import { blastsOf } from '../src/blast/script.js';
-import { CLODS, CRUMBS, STEELS, STRIDE, SUNK, TUFTED, createJob, groundFor, restOf } from '../src/blast/earth-path.js';
+import { CLODS, CRUMBS, NEAREST, STEELS, STRIDE, SUNK, TUFTED, createJob, groundFor, nearestOf, restOf } from '../src/blast/earth-path.js';
+import { clodShape } from '../src/blast/earth-shapes.js';
 import { makeSlots } from '../src/field/heaps.js';
 
 const SEED = 7;
@@ -58,6 +59,44 @@ describe('the earth a blast throws', () => {
     }
     expect(highest).toBeGreaterThan(2);
     expect(highest).toBeLessThan(5);
+  });
+
+  it('keeps its lumps and steel away from the eye', () => {
+    const eye = { x: blasts[0].x + 0.4, y: 1.4, z: blasts[0].z + 1.7 };
+    const kept = createJob({ seed: SEED, blast: blasts[0], index: 0, ground, eye });
+    kept.step(Infinity);
+    let near = 0;
+    let dropped = 0;
+    for (const kind of ['clods', 'steel']) {
+      for (let k = 0; k < KINDS[kind]; k++) {
+        if (nearestOf(whole[kind], k * STRIDE, eye) < NEAREST) near++;
+        if (!kept[kind][k * STRIDE + 16]) dropped++;
+        else expect(nearestOf(kept[kind], k * STRIDE, eye), `${kind} ${k}: bend it further in writeClear`).toBeGreaterThanOrEqual(NEAREST);
+      }
+    }
+    expect(near, 'no path comes near this eye any more, so choose a nearer one').toBeGreaterThan(0);
+    expect(dropped).toBeLessThan(near / 2 + 1);
+  });
+
+  it('has lumps with no side thinner than half the longest and no spikes', () => {
+    const at = clodShape().getAttribute('position');
+    const widths = [];
+    for (let a = 0; a < 3.14; a += 0.2) {
+      for (let b = -1.5; b < 1.6; b += 0.2) {
+        const way = [Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)];
+        let low = 0;
+        let high = 0;
+        for (let i = 0; i < at.count; i++) {
+          const along = at.getX(i) * way[0] + at.getY(i) * way[1] + at.getZ(i) * way[2];
+          low = Math.min(low, along);
+          high = Math.max(high, along);
+        }
+        widths.push(high - low);
+      }
+    }
+    expect(Math.min(...widths) / Math.max(...widths), 'soften the break faces in clodShape').toBeGreaterThan(0.65);
+    const radii = Array.from({ length: at.count }, (_, i) => Math.hypot(at.getX(i), at.getY(i), at.getZ(i))).sort((a, b) => a - b);
+    expect(radii.at(-1) / radii[radii.length >> 1], 'lower the noise in clodShape').toBeLessThan(1.4);
   });
 
   it('is the same for the same seed', () => {

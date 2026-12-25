@@ -1,9 +1,47 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Vector3 } from 'three/webgpu';
+import { BoxGeometry, BufferAttribute, BufferGeometry, IcosahedronGeometry, Vector3 } from 'three/webgpu';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lump } from '../field/crumbs.js';
+import { wave } from '../field/noise.js';
 import { createRandom } from '../rules/random.js';
 
-export const crumbShape = () => edged(lump(0, 41, 0.75));
-export const clodShape = () => edged(lump(2, 43, 0.62));
+export const crumbShape = () => whole(edged(lump(0, 41, 0.35)));
+
+const BREAKS = [[0.8, 0.35, 0.49, 0.74], [-0.55, -0.1, 0.83, 0.77], [-0.3, 0.75, -0.59, 0.72], [0.2, -0.85, -0.49, 0.7]];
+
+function whole(geometry) {
+  geometry.setAttribute('aBroken', new BufferAttribute(new Float32Array(geometry.getAttribute('position').count), 1));
+  return geometry;
+}
+
+// Round with lumps and a few break faces, because a few facets or a deep noise make a flint or a star of it.
+export function clodShape() {
+  const base = new IcosahedronGeometry(1, 4);
+  base.deleteAttribute('uv');
+  base.deleteAttribute('normal');
+  const geometry = mergeVertices(base, 1e-5);
+  const at = geometry.getAttribute('position');
+  const broken = new Float32Array(at.count);
+  const point = new Vector3();
+  const face = new Vector3();
+  for (let i = 0; i < at.count; i++) {
+    point.fromBufferAttribute(at, i);
+    const { x, y, z } = point;
+    const swell = wave(x * 1.7 + 2.1, y * 1.9 + z * 1.3, 43) * 0.14 + wave(x * 3.9 - z * 2.8, y * 4.1 + 7, 44) * 0.09 + wave(x * 7.3 + z * 6.1, y * 7.9 - x * 3, 45) * 0.11;
+    point.multiplyScalar(1 + swell);
+    point.y *= 0.82;
+    for (const [nx, ny, nz, far] of BREAKS) {
+      face.set(nx, ny, nz).normalize();
+      const past = point.dot(face) - far;
+      if (past <= 0) continue;
+      point.addScaledVector(face, -past * 0.92);
+      broken[i] = Math.max(broken[i], Math.min(1, past * 14));
+    }
+    at.setXYZ(i, point.x, point.y, point.z);
+  }
+  geometry.computeVertexNormals();
+  geometry.setAttribute('aBroken', new BufferAttribute(broken, 1));
+  return geometry;
+}
 
 // Half way between flat faces and smooth, because smooth reads as a pebble and flat as a broken stone.
 function edged(rounded) {

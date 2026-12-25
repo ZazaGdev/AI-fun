@@ -133,7 +133,7 @@ async function start() {
     signboard.update(stage);
     falling.update(stage);
     setCraters(stage.blasts);
-    earth.update(stage);
+    earth.update(stage, camera.position);
     dust.update(stage);
     words.update(stage);
     sound.update(stage);

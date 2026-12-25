@@ -3,7 +3,7 @@ import { attribute, cameraViewMatrix, cos, dot, exp, float, fract, length, mix, 
 import { finish } from '../field/crumbs.js';
 import { turned } from '../field/sod-pose.js';
 import { craterHere, earthAt } from '../field/soil.js';
-import { clockBefore, clockNow } from '../picture/frame.js';
+import { clockBefore, clockNow, sunWorld } from '../picture/frame.js';
 import { EMPTIED, craterAt } from './crater.js';
 import { CLODS, CRUMBS, HOP_AGAIN, STEELS, STRIDE, TUFTED, createJob, groundFor } from './earth-path.js';
 import { clodShape, crumbShape, steelShape, tuftShape } from './earth-shapes.js';
@@ -104,7 +104,7 @@ function laterCraters(flight, where) {
   return { kept: step(EMPTIED, dug), lift: vec3(0, dug, 0) };
 }
 
-function material(geometry, library, { grit, blur }) {
+function material(geometry, library, { grit, blur, stretch }) {
   const flight = flightOf();
   const local = attribute('position', 'vec3');
   const facing = attribute('normal', 'vec3');
@@ -117,13 +117,16 @@ function material(geometry, library, { grit, blur }) {
     const now = flight.at(clock);
     const shown = step(flight.start.w, clock).mul(later.kept);
     const turn = turning(flight, now.time);
-    const offset = turn(lumpy(local, spin, float(0.7))).mul(size.mul(shown));
-    return now.where.add(smeared(offset, now.speed, size, blur)).add(later.lift);
+    const offset = turn(lumpy(local, spin, float(stretch))).mul(size.mul(shown));
+    // Because fine earth on grass falls between the blades, and on their tips it reads as pellets laid out.
+    const sunk = step(flight.look.w, -0.5).mul(step(size, 0.0062)).mul(step(flight.stillAt, now.time)).mul(-0.03);
+    return now.where.add(smeared(offset, now.speed, size, blur)).add(later.lift).add(vec3(0, sunk, 0));
   };
 
   const turnedRest = turning(flight, flight.stillAt);
   // The pictures are taken where it comes to rest, so that they do not swim over it in flight and match the soil there.
-  const at = varying(rest.where.add(turnedRest(lumpy(local, spin, float(0.7))).mul(size)));
+  const at = varying(rest.where.add(turnedRest(lumpy(local, spin, float(stretch))).mul(size)));
+  const broken = varying(attribute('aBroken', 'float'));
   const lying = varying(turnedRest(facing));
   const tone = varying(fract(spin.mul(5.91)));
   const damp = varying(flight.look.y);
@@ -131,13 +134,20 @@ function material(geometry, library, { grit, blur }) {
   const earth = earthAt(library, at, normalize(lying), vec3(damp.add(depth.sub(0.2).mul(1.1)).clamp(0, 1), depth.sub(0.88).mul(2).clamp(0, 0.25), 1));
   const world = varying(turning(flight, flight.at(clockNow).time)(facing));
   const own = varying(local.add(spin));
+  // Darker while just thrown, because damp earth from below dries at its surface once it lies.
+  const fresh = varying(smoothstep(0, 5, clockNow.sub(flight.start.w.add(flight.stillAt))).oneMinus());
   const rough = vec3(mx_noise_float(own.mul(3.1)), mx_noise_float(own.mul(3.1).add(7.7)), mx_noise_float(own.mul(3.1).add(19.3)));
-  const normal = cameraViewMatrix.mul(vec4(normalize(world).add(earth.bump.mul(1.4)).add(rough.mul(grit)), 0)).xyz;
+  const fine = vec3(mx_noise_float(own.mul(8.3)), mx_noise_float(own.mul(8.3).add(3.9)), mx_noise_float(own.mul(8.3).add(11.7)));
+  const crumbly = rough.add(fine.mul(0.6)).mul(grit).mul(broken.mul(-0.75).add(1));
+  const normal = cameraViewMatrix.mul(vec4(normalize(world).add(earth.bump.mul(1.4)).add(crumbly), 0)).xyz;
   // Warmer than the soil's own, because a lump in the air or in shade is lit by the blue sky alone and reads as a grey stone.
-  const color = earth.color.mul(vec3(1.2, 0.95, 0.68)).mul(tone.mul(0.65).add(0.6)).mul(mx_noise_float(own.mul(2.2).add(4.1)).mul(0.5).add(1));
+  const color = earth.color.mul(vec3(1.2, 0.92, 0.63)).mul(tone.mul(0.4).add(0.66)).mul(mx_noise_float(own.mul(2.2).add(4.1)).mul(0.4).add(1)).mul(fine.x.mul(0.7).add(1).max(0.45)).mul(broken.mul(-0.3).add(1)).mul(fresh.mul(-0.3).add(1));
   const under = smoothstep(-0.35, 0.4, varying(local.y));
   const mesh = finish(geometry, { position: place(clockNow), before: place(clockBefore), normal, color, roughness: 0.96, casts: true, occlusion: mix(float(0.4), float(1), under) });
-  mesh.material.envMapIntensity = 0.65;
+  mesh.material.envMapIntensity = 0.45;
+  // The warm light the ground throws back, without which the side away from the sun is black, or blue from the sky.
+  const away = smoothstep(-0.2, 0.55, normalize(world).dot(sunWorld)).oneMinus();
+  mesh.material.emissiveNode = color.mul(vec3(1.2, 0.85, 0.55)).mul(away.mul(0.75));
   return mesh;
 }
 
@@ -198,8 +208,8 @@ export function createEarth(library, soil) {
   const shapes = { crumbs: crumbShape(), clods: clodShape(), tufts: tuftShape(), steel: steelShape() };
   const rooms = Object.fromEntries(Object.entries(shapes).map(([kind, base]) => [kind, room(kind, base)]));
   const meshes = {
-    crumbs: material(rooms.crumbs.geometry, library, { grit: 0.3, blur: 0.65 }),
-    clods: material(rooms.clods.geometry, library, { grit: 0.8, blur: 0.4 }),
+    crumbs: material(rooms.crumbs.geometry, library, { grit: 0.3, blur: 0.65, stretch: 0.6 }),
+    clods: material(rooms.clods.geometry, library, { grit: 0.95, blur: 0.4, stretch: 0.3 }),
     tufts: tuftMaterial(rooms.tufts.geometry),
     steel: steelMaterial(rooms.steel.geometry),
   };
@@ -217,8 +227,11 @@ export function createEarth(library, soil) {
     }
   }
 
-  function begin(blasts) {
+  let eye = null;
+
+  function begin(blasts, camera) {
     seen = blasts;
+    eye = camera && { x: camera.x, y: camera.y, z: camera.z };
     jobs = [];
     ground = null;
     for (const kind of Object.keys(counts)) counts[kind] = 0;
@@ -229,7 +242,7 @@ export function createEarth(library, soil) {
     const lift = (x, z, time) => craterAt(x, z, seen, time, whole);
     ground ??= groundFor({ closed: (square) => !board.isOpen(square) && !moves.has(square), slots: [...moves.values()].map((move) => move.slot), soil, lift });
     const into = Object.fromEntries(Object.entries(EACH).map(([kind, each]) => [kind, rooms[kind].buffer.array.subarray(i * each * STRIDE, (i + 1) * each * STRIDE)]));
-    return createJob({ seed: board.seed, blast, index: i, ground, into });
+    return createJob({ seed: board.seed, blast, index: i, ground, into, eye });
   }
 
   function work(i, most) {
@@ -257,8 +270,8 @@ export function createEarth(library, soil) {
         mesh.visible = true;
       }
     },
-    update({ board, moves, blasts, now }) {
-      if (blasts !== seen) begin(blasts);
+    update({ board, moves, blasts, now }, camera) {
+      if (blasts !== seen) begin(blasts, camera);
       let left = PER_PICTURE;
       for (let i = 0; i < Math.min(blasts.length, MOST_BLASTS); i++) {
         const due = blasts[i].at <= now;

@@ -63,7 +63,20 @@ function downTo(p, v, drag, level) {
 
 const solve = (from, to, up) => (up + Math.sqrt(Math.max(0, up * up + 2 * GRAVITY * (from - to)))) / GRAVITY;
 
-export function writePath(row, at, { p, v, drag, release, size, spin, ground, bounce, tag }) {
+// Because a crumb set on top of the sod it ran into would hang there: loose earth gathers at the foot instead.
+function footOf(p, v, drag, release, time, ground) {
+  let low = 0;
+  let high = time;
+  for (let i = 0; i < 12; i++) {
+    const middle = (low + high) / 2;
+    const there = flying(p, v, drag, middle);
+    if (ground(there[0], there[2], release + middle).soil) low = middle;
+    else high = middle;
+  }
+  return low;
+}
+
+export function writePath(row, at, { p, v, drag, release, size, spin, ground, bounce, tag, drifts }) {
   const rest = size * SUNK;
   let under = ground(p[0], p[2], release);
   let time = downTo(p, v, drag, under.y + rest);
@@ -74,11 +87,20 @@ export function writePath(row, at, { p, v, drag, release, size, spin, ground, bo
     hit = flying(p, v, drag, time);
   }
   under = ground(hit[0], hit[2], release + time);
-  // It has run into the side of something, a sod or the wall of the pit, and comes up onto it.
-  if (under.y + rest > hit[1] + 0.02) hit[1] = under.y + rest;
+  let stays = false;
+  // It has run into the side of something, a sod or the wall of the pit: a crumb drops at its foot, a lump comes up onto it.
+  if (under.y + rest > hit[1] + 0.02) {
+    if (drifts && !under.soil) {
+      time = footOf(p, v, drag, release, time, ground);
+      hit = flying(p, v, drag, time);
+      under = ground(hit[0], hit[2], release + time);
+      stays = true;
+    }
+    hit[1] = under.y + rest;
+  }
   const down = -GRAVITY / drag + (v[1] + GRAVITY / drag) * Math.exp(-drag * time);
   const share = Math.exp(-drag * time);
-  const hop = [v[0] * share * bounce.across, Math.max(0, -down) * bounce.up, v[2] * share * bounce.across];
+  const hop = stays ? [0, 0, 0] : [v[0] * share * bounce.across, Math.max(0, -down) * bounce.up, v[2] * share * bounce.across];
   let after = (2 * hop[1]) / GRAVITY;
   for (let round = 0; round < 3; round++) after = solve(hit[1], ground(hit[0] + hop[0] * after, hit[2] + hop[2] * after, release + time + after).y + rest, hop[1]);
   const put = () => row.set([p[0], p[1], p[2], release, v[0], v[1], v[2], drag, hit[0], hit[1], hit[2], time, hop[0], hop[1], hop[2], after, size, 0, spin, 0], at);
@@ -102,6 +124,56 @@ export function writePath(row, at, { p, v, drag, release, size, spin, ground, bo
   }
   row[at + 17] = dampAt(lies.x, lies.z);
   row[at + 19] = under.soil ? tag : -1 - tag;
+}
+
+export const NEAREST = 1.2;
+const FASTEST = 14;
+
+export function pathAt(row, at, time) {
+  const struck = row[at + 11];
+  if (time <= struck) return flying([row[at], row[at + 1], row[at + 2]], [row[at + 4], row[at + 5], row[at + 6]], row[at + 7], time);
+  const [vx, vy, vz, hop] = [row[at + 12], row[at + 13], row[at + 14], row[at + 15]];
+  const first = Math.min(time - struck, hop);
+  const up = Math.abs(vy - GRAVITY * hop) * HOP_AGAIN.up;
+  const second = Math.min(Math.max(0, time - struck - hop), (2 * up) / GRAVITY);
+  return [
+    row[at + 8] + vx * first + vx * HOP_AGAIN.across * second,
+    row[at + 9] + vy * first - (GRAVITY / 2) * first * first + up * second - (GRAVITY / 2) * second * second,
+    row[at + 10] + vz * first + vz * HOP_AGAIN.across * second,
+  ];
+}
+
+export function nearestOf(row, at, eye) {
+  const end = restOf(row, at).after - row[at + 3];
+  let nearest = Infinity;
+  for (let time = 0; ;) {
+    const [x, y, z] = pathAt(row, at, Math.min(time, end));
+    const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+    nearest = Math.min(nearest, far);
+    if (time >= end) return nearest;
+    // Nothing flies faster than FASTEST, so a thing far off cannot be near before this.
+    time += Math.max(0.02, (far - NEAREST) / FASTEST);
+  }
+}
+
+// Because a lump that flies past the eye fills a tenth of the picture: its way is bent aside, and left out if no bend helps.
+export function writeClear(row, at, one, eye) {
+  writePath(row, at, one);
+  if (!eye) return;
+  const [ex, ez] = [eye.x - one.p[0], eye.z - one.p[2]];
+  const long = Math.hypot(ex, ez) || 1;
+  const [ux, uz] = [ex / long, ez / long];
+  let [vx, vy, vz] = one.v;
+  for (let round = 0; round < 5; round++) {
+    if (nearestOf(row, at, eye) >= NEAREST) return;
+    const towards = vx * ux + vz * uz;
+    const off = towards > 0 ? 1.6 * towards + 0.4 : 0.9;
+    vx = (vx - ux * off) * 0.9;
+    vz = (vz - uz * off) * 0.9;
+    vy *= 0.9;
+    writePath(row, at, { ...one, v: [vx, vy, vz] });
+  }
+  if (nearestOf(row, at, eye) < NEAREST) row[at + 16] = 0;
 }
 
 export function restOf(row, at) {
@@ -130,7 +202,7 @@ const BOUNCE = { across: 0.3, up: 0.16 };
 const CLOD_BOUNCE = { across: 0.42, up: 0.2 };
 const CLUMPS = 14;
 
-export function createJob({ seed, blast, index, ground, into }) {
+export function createJob({ seed, blast, index, ground, into, eye }) {
   const random = createRandom(Math.imul(seed | 0, 1540483477) ^ (blast.square * 7919 + 5));
   const made = into ?? { crumbs: new Float32Array(CRUMBS * STRIDE), clods: new Float32Array(CLODS * STRIDE), tufts: new Float32Array(TUFTED * STRIDE), steel: new Float32Array(STEELS * STRIDE) };
   const widths = blast.fingers.reduce((sum, finger) => sum + finger.width, 0);
@@ -160,28 +232,31 @@ export function createJob({ seed, blast, index, ground, into }) {
     const drag = finger.drag * (0.75 + random() * 0.5) * (heavy ? 0.45 : 1.15 - Math.min(0.4, size * 80));
     return { p: from(finger.width / 2), v: direction.map((value) => value * speed), drag, release: blast.at + clump.delay + random() * 0.02, size, spin: spin(), ground, bounce, tag: index };
   };
-  const low = ({ size, speeds, lifts, drags, bounce }) => {
-    const heading = random() * Math.PI * 2;
+  // streak: the share that leaves along a finger's heading, which lies afterwards as a tongue of drifts.
+  const low = ({ size, speeds, lifts, drags, bounce, streak = 0 }) => {
+    const finger = blast.fingers[fingerAt(random())];
+    const heading = random() < streak ? finger.heading + gauss(random) * 0.09 : random() * Math.PI * 2;
     const lift = lifts[0] + random() * (lifts[1] - lifts[0]);
     const direction = along(Math.PI / 2 - lift, heading);
-    const speed = speeds[0] + random() * (speeds[1] - speeds[0]);
+    // Most fall near and few far, so that the earth thins out with the distance.
+    const speed = speeds[0] + random() ** 1.6 * (speeds[1] - speeds[0]);
     const drag = drags[0] + random() * (drags[1] - drags[0]);
     return { p: from(0.14), v: direction.map((value) => value * speed), drag, release: blast.at + random() * 0.06, size, spin: spin(), ground, bounce, tag: index };
   };
 
   const crumb = (k) => {
-    const size = 0.0028 + random() ** 2.4 * 0.0112;
+    const size = 0.0022 + random() ** 6 * 0.0128;
     // Lifted well over the flat, because from the bottom of a hole a flat throw only runs into the side of the next sod.
-    const one = k % 3 ? thrown({ size, heavy: false, bounce: BOUNCE }) : low({ size, speeds: [1.2, 6], lifts: [0.5, 1.15], drags: [0.8, 2.6], bounce: BOUNCE });
-    writePath(made.crumbs, k * STRIDE, one);
+    const one = k % 2 ? thrown({ size, heavy: false, bounce: BOUNCE }) : low({ size, speeds: [0.9, 7], lifts: [0.45, 1.15], drags: [0.8, 2.6], bounce: BOUNCE, streak: 0.8 });
+    writeClear(made.crumbs, k * STRIDE, { ...one, drifts: true }, eye);
   };
   const clod = (k) => {
     const size = 0.014 + random() ** 2.4 * 0.036;
     const one = k % 3 ? thrown({ size, heavy: true, bounce: CLOD_BOUNCE }) : low({ size, speeds: [1.5, 4.5], lifts: [0.55, 1.2], drags: [0.3, 0.8], bounce: CLOD_BOUNCE });
-    writePath(made.clods, k * STRIDE, one);
+    writeClear(made.clods, k * STRIDE, one, eye);
     if (k % 3 === 0) made.tufts.set(made.clods.subarray(k * STRIDE, (k + 1) * STRIDE), (k / 3) * STRIDE);
   };
-  const steel = (k) => writePath(made.steel, k * STRIDE, low({ size: 0.022 + random() * 0.018,speeds: [4, 8], lifts: [0.6, 1.2], drags: [0.2, 0.5], bounce: CLOD_BOUNCE }));
+  const steel = (k) => writeClear(made.steel, k * STRIDE, low({ size: 0.022 + random() * 0.018, speeds: [4, 8], lifts: [0.6, 1.2], drags: [0.2, 0.5], bounce: CLOD_BOUNCE }), eye);
 
   const total = CRUMBS + CLODS + STEELS;
   let done = 0;
