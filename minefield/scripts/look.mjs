@@ -45,6 +45,14 @@ const SPOTS = {
   mine: { view: HOME, eye: [[mx - 0.15, 0.47, mz + 1.05], [mx, -0.08, mz]], ...LOST },
 };
 
+const FULL = { width: 1920, height: 1080 };
+const WINDOWS = { '': FULL, Small: { width: 1280, height: 720 }, Narrow: { width: 560, height: 800 } };
+for (const [tail, size] of Object.entries(WINDOWS)) {
+  SPOTS[`words${tail}`] = { view: HOME, size, first: true };
+  SPOTS[`wordsWon${tail}`] = { view: HOME, clicks: [[MIDDLE, 0], ...SAFE.map((square) => [square, 0])], run: 4, size };
+  SPOTS[`wordsLost${tail}`] = { view: HOME, ...LOST, size };
+}
+
 const args = process.argv.slice(2);
 const folder = args.find((a) => !a.startsWith('--'));
 if (!folder) throw new Error('Say where the pictures go: npm run look -- <folder outside the project> [--only=fresh,soil] [--built] [--times].');
@@ -106,11 +114,18 @@ async function times({ view, clicks }) {
 
 const { problems } = await withPage(async ({ page }) => {
   console.log(`card load: ${cardLoad()}`);
-  for (const [name, spot] of Object.entries(SPOTS)) {
-    if (only && !only.includes(name)) continue;
+  // The first words go away for good at the first click, so their stills are taken before all others.
+  const spots = Object.entries(SPOTS).filter(([name]) => !only || only.includes(name)).sort(([, a], [, b]) => (b.first ? 1 : 0) - (a.first ? 1 : 0));
+  for (const [name, spot] of spots) {
+    if (spot.size) await page.setViewportSize(spot.size);
     const data = await page.evaluate(take, { seed: SEED, ...spot });
     const file = join(out, `${name}.png`);
-    await writeFile(file, Buffer.from(data.split(',')[1], 'base64'));
+    if (spot.size) {
+      // The words are in the page and not in the canvas, and they fade in over most of a second.
+      await page.waitForTimeout(1200);
+      await page.screenshot({ path: file });
+      await page.setViewportSize(FULL);
+    } else await writeFile(file, Buffer.from(data.split(',')[1], 'base64'));
     console.log(file);
   }
   if (args.includes('--times')) {

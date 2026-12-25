@@ -29,6 +29,7 @@ import { createSignboard } from './things/board.js';
 import { createPlates, signTexture } from './things/plates.js';
 import { createFlags } from './things/flags.js';
 import { createMines } from './things/mines.js';
+import { createWords } from './ui/words.js';
 
 const EXPOSURE = 4.1;
 const message = document.getElementById('message');
@@ -105,6 +106,7 @@ async function start() {
   scale.fit();
   addEventListener('resize', scale.fit);
   document.body.prepend(canvas);
+  const words = createWords();
 
   let pictures = 0;
   let before = 0;
@@ -126,6 +128,7 @@ async function start() {
     signboard.update(stage);
     falling.update(stage);
     dust.update(stage);
+    words.update(stage);
     sun.follow(view.target, view.distance);
     picture.focus.value = camera.position.distanceTo(view.target);
     setFrame(camera, Math.round(canvas.height * scale.value));
@@ -170,6 +173,7 @@ async function start() {
   canvas.addEventListener('pointerleave', () => (pointer = null));
   canvas.addEventListener('pointerdown', (event) => {
     pointer = [event.clientX, event.clientY];
+    words.touch();
     const square = squareUnder(...pointer);
     stage.point(square);
     if (event.button === 2 && square >= 0) stage.flag(square);
@@ -225,6 +229,7 @@ async function start() {
   draw();
   await renderer.backend.device.queue.onSubmittedWorkDone();
   message.textContent = '';
+  words.show();
   if (location.hash.includes('check')) {
     window.__minefield = createHooks({
       renderer, scene, sun, camera, view, stage, plates, scale, draw, restart, centreOf, squareUnder,

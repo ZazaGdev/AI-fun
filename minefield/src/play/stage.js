@@ -18,6 +18,7 @@ export function createStage({ slots, seed }) {
   let now = 0;
   let hover = -1;
   let rung = null;
+  let blown = 0;
   const used = [0, 0];
 
   function fly(square, start) {
@@ -42,6 +43,7 @@ export function createStage({ slots, seed }) {
       if (event.type === 'won' || event.type === 'lost') clock.stop();
       // Stands in for the blasts, which are not built yet: the sods over the mines go, so that a lost game is seen.
       if (event.type === 'lost') event.mines.forEach((square, k) => fly(square, now + k * MINE_GAP));
+      if (event.type === 'lost') blown = event.mines.length;
     }
     return events;
   }
@@ -54,6 +56,7 @@ export function createStage({ slots, seed }) {
     get hover() { return hover; },
     get seconds() { return clock.shown; },
     get rung() { return rung; },
+    get blown() { return blown; },
     ring() {
       rung = now;
     },
