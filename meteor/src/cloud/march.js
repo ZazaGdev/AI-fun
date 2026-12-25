@@ -133,7 +133,7 @@ export function createMarch({ sim, light, billows, sky, seen, trail }) {
                       // Held back until the fire is over, because the light of the first seconds must not change.
                       const aged = smoothstep(3.5, 20, since).toVar();
                       // Thinned dust still has to shade itself, because by its true depth a veiling head is one even tone.
-                      thick.assign(thick.mul(0.85).add(lit.x.mul(aged.mul(1.3).add(0.8))).div(mix(float(1), surface.sheer.pow(0.35), aged)));
+                      thick.assign(thick.mul(0.85).add(lit.x.mul(aged.mul(1.3).add(0.8))).div(mix(float(1), surface.sheer.pow(0.35), aged.mul(smoothstep(140, 80, since)))));
                       // What stands above takes the sky away, which shapes the lobes on the side the sun does not reach.
                       const over = at.add(vec3(0, 1, 0).mul(cell.mul(1.7))).toVar();
                       const overNoise = noiseAt(over, drift).toVar();
