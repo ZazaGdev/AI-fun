@@ -1,4 +1,4 @@
-import { float, max, min, texture3D, uniform, vec3 } from 'three/tsl';
+import { texture3D, uniform } from 'three/tsl';
 import { HIT_AT, blastAt } from '../event/script.js';
 import { createBillows } from './billows.js';
 import { CELLS, boxAt, sinceAt, timeAt } from './grid.js';
@@ -9,7 +9,6 @@ import { createSim } from './sim.js';
 import { createStreet } from './street.js';
 import { createStreetMarch } from './street-march.js';
 import { boxesOf } from './street-map.js';
-import { SINK } from './surface.js';
 import { farHouses } from '../city/far.js';
 
 export function createCloud({ renderer, noise, sky, seen, trail, shade, buildings, dust }) {
@@ -56,15 +55,6 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade, building
     shown,
     march: marcher.march,
     street: streets.air,
-    entry(ray) {
-      const safe = ray.add(vec3(1e-6));
-      const t0 = surface.origin.sub(vec3(0, SINK, 0)).sub(seen.eye).div(safe);
-      const t1 = surface.origin.add(surface.size.mul(surface.cell)).sub(seen.eye).div(safe);
-      const near = min(t0, t1).toVar();
-      const far = max(t0, t1).toVar();
-      const from = max(max(near.x, near.y), near.z).max(0).toVar();
-      return min(min(far.x, far.y), far.z).greaterThan(from).select(from, float(1e7));
-    },
     speedAt: (p) => texture3D(sim.velocity, surface.uvwOf(p), 0).xyz,
   };
 

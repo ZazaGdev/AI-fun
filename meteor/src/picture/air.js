@@ -30,7 +30,7 @@ const target = (count = 1) => {
 
 export function createAir({ seen, cloud, trail }) {
   const size = seen.size;
-  const [dust, low, smoke, joined, now, kept] = [target(2), target(2), target(), target(2), target(), target()];
+  const [dust, low, smoke, joined, now, kept] = [target(2), target(2), target(2), target(2), target(), target()];
   const street = cloud.street;
   const share = uniform(1);
   const rest = uniform(0);
@@ -48,7 +48,8 @@ export function createAir({ seen, cloud, trail }) {
   const U = vec3(...UP);
 
   const compose = () => {
-    const [cloudAt, cloudDepth, smokeAt] = [texture(dust.textures[0]), texture(dust.textures[1]), texture(smoke.texture)];
+    const [cloudAt, cloudDepth] = [texture(dust.textures[0]), texture(dust.textures[1])];
+    const [smokeAt, smokeBehind] = [texture(smoke.textures[0]), texture(smoke.textures[1])];
     const [lowAt, lowDepth] = [texture(low.textures[0]), texture(low.textures[1])];
 
     // The nearer over the farther, turned over softly where their depths meet, or the edge between them would blink.
@@ -72,22 +73,23 @@ export function createAir({ seen, cloud, trail }) {
       const whole = seenA.add(seenB).max(1e-4).toVar();
       return { rgba, depth: za.mul(seenA).add(zb.mul(seenB)).div(whole).toVar(), low: seenB.div(whole).toVar() };
     };
+    const stacked = (front, back) => vec4(front.rgb.add(back.rgb.mul(front.a.oneMinus())), front.a.add(back.a.mul(front.a.oneMinus())));
     const color = Fn(() => {
-      const ray = rayOf(seen, screenUV).toVar();
       const d = vec4(0).toVar();
       const s = vec4(0).toVar();
+      const b = vec4(0).toVar();
       d.assign(dustOf().rgba);
-      If(trail.smoking.greaterThan(0), () => { s.assign(smokeAt.sample(screenUV)); });
-      const smokeFirst = trailAway(ray).lessThan(cloud.entry(ray)).or(cloud.shown.equal(0));
-      const back = smokeFirst.select(d, s).toVar();
-      const front = smokeFirst.select(s, d).toVar();
-      return vec4(back.rgb.mul(front.a.oneMinus()).add(front.rgb), back.a.mul(front.a.oneMinus()).add(front.a));
+      If(trail.smoking.greaterThan(0), () => {
+        s.assign(smokeAt.sample(screenUV));
+        b.assign(smokeBehind.sample(screenUV));
+      });
+      return stacked(s, stacked(d, b).toVar());
     })();
     const away = Fn(() => {
       const ray = rayOf(seen, screenUV).toVar();
       const both = dustOf();
       const d = both.rgba.a;
-      const s = trail.smoking.greaterThan(0).select(smokeAt.sample(screenUV).a, float(0));
+      const s = trail.smoking.greaterThan(0).select(smokeAt.sample(screenUV).a.add(smokeBehind.sample(screenUV).a.mul(smokeAt.sample(screenUV).a.oneMinus())), float(0));
       const smoky = trailAway(ray).max(1);
       const far = d.greaterThan(0.01).and(d.greaterThan(s.mul(0.5))).select(both.depth, s.greaterThan(0.01).select(smoky, float(5000)));
       return vec4(far, d, both.low, 1);

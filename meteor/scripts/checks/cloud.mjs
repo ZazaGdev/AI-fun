@@ -16,6 +16,7 @@ const HEAD = [
 // The probe sees every fourth cell, so one sample more or less at the rim is already some 4 %.
 const SHRINK = 0.04;
 const FILLED = 0.85;
+const SEAM = 0.02;
 const within = (value, [low, high]) => value >= low && value <= high;
 
 async function head(page) {
@@ -41,8 +42,62 @@ async function head(page) {
   report('cloud-head', ok, `${said.join(' | ')}${ok ? '' : `: the head may only widen (at most ${SHRINK * 100} % less than at the time before) and stay filled ${FILLED}: the trim in src/cloud/body.js eats what reaches past BODY in src/cloud/grid.js, so let BODY grow no slower than the flow spreads the cap`}`);
 }
 
+// The trail is marched in two places, outside and inside the box of the cloud. The same picture with the cloud switched
+// off, so that the trail is all marched outside, must show the same smoke wherever no dust lies over it.
+export async function smokeSeam(page) {
+  const { share, smoke } = await page.evaluate(async () => {
+    const t = window.__meteor;
+    const { update } = t.cloud;
+    const smoky = t.fall.trail.update;
+    t.pause();
+    if (t.clock.stepped > 54) t.restart();
+    await t.runTo(54);
+    const canvas = document.querySelector('canvas');
+    const flat = document.createElement('canvas');
+    Object.assign(flat, { width: canvas.width, height: canvas.height });
+    const pen = flat.getContext('2d', { willReadFrequently: true });
+    const picture = async (split, smoking) => {
+      t.cloud.update = (time) => {
+        update(time);
+        if (split) return;
+        t.cloud.air.shown.value = 0;
+        t.fall.trail.boxed.value = 0;
+      };
+      t.fall.trail.update = (time) => {
+        smoky(time);
+        if (!smoking) t.fall.trail.smoking.value = 0;
+      };
+      // Another view first, because the layer keeps its history as long as time and camera stand.
+      t.view('street');
+      await t.byHand();
+      t.view('above');
+      for (let i = 0; i < 40; i++) await t.byHand();
+      // Through toDataURL, because drawn straight from a WebGPU canvas the picture reads black.
+      const still = new Image();
+      still.src = canvas.toDataURL('image/png');
+      await still.decode();
+      pen.drawImage(still, 0, 0);
+      return pen.getImageData(0, 0, flat.width, flat.height).data;
+    };
+    const [both, bare, apart, empty] = [await picture(true, true), await picture(true, false), await picture(false, true), await picture(false, false)];
+    Object.assign(t.cloud, { update });
+    t.fall.trail.update = smoky;
+    t.view('terrace');
+    await t.byHand();
+    const gap = (a, b, k) => Math.max(Math.abs(a[k] - b[k]), Math.abs(a[k + 1] - b[k + 1]), Math.abs(a[k + 2] - b[k + 2]));
+    let [smoke, off] = [0, 0];
+    for (let k = 0; k < both.length; k += 4) {
+      if (gap(apart, empty, k) < 25 || gap(bare, empty, k) > 2) continue;
+      smoke++;
+      if (gap(both, apart, k) > 8) off++;
+    }
+    return { share: off / Math.max(1, smoke), smoke };
+  });
+  report('smoke-seam', smoke > 5000 && share < SEAM, `${(share * 100).toFixed(1)} % of ${smoke} pixels of bare smoke differ between the two marches (under ${SEAM * 100} %)${share < SEAM ? '' : ': light and density of the trail must come from smokeLight and trailAt in src/fall/trail.js both there and in src/cloud/march.js'}`);
+}
+
 export async function cloud(page) {
-  const at = (time) => page.evaluate(async (goal) => {
+  const at =(time) => page.evaluate(async (goal) => {
     const t = window.__meteor;
     t.pause();
     if (t.clock.stepped > goal) t.restart();
@@ -77,4 +132,5 @@ export async function cloud(page) {
   report('cloud-pause', held.mark === again.mark && held.steps === again.steps, 'a pause changes nothing in the cloud');
 
   await head(page);
+  await smokeSeam(page);
 }

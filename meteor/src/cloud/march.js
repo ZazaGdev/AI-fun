@@ -1,5 +1,5 @@
 import {
-  Break, Fn, If, Loop, abs, clamp, dot, exp, float, length, max, min, mix, outputStruct, pow, property, screenUV, smoothstep, texture3D, uniform, vec3, vec4,
+  Break, Fn, If, Loop, abs, clamp, dot, exp, float, length, max, min, mix, outputStruct, pow, property, screenUV, smoothstep, texture3D, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { HIT_POINT, UP } from '../event/script.js';
 import { awayAt, jitterOf, rayOf } from '../picture/half.js';
@@ -85,10 +85,13 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
               const at = low.add(carried).toVar();
               const atUvw = uvwOf(at).toVar();
               const m = texture3D(sim.matter, atUvw, 0).toVar();
-              const smoke = float(0).toVar();
-              If(inHull.greaterThan(0), () => { smoke.assign(trail.trailAt(p, trail.time).x); });
+              const trailing = vec2(0).toVar();
+              If(inHull.greaterThan(0), () => { trailing.assign(trail.trailAt(p, trail.time)); });
+              const smoke = trail.extinctionOf(trailing).toVar();
+              // The thresholds must match the trail's own march, or the thin smoke ends at the box.
+              const smoked = trailing.x.greaterThan(0.0004).or(trailing.y.greaterThan(0.02)).toVar();
               const back = float(0).toVar();
-              If(m.x.add(m.y).add(m.w).greaterThan(0.012).or(smoke.greaterThan(0.0004)), () => {
+              If(m.x.add(m.y).add(m.w).greaterThan(0.012).or(smoked), () => {
                 const drift = driftAt(atUvw);
                 const n = noiseAt(at, drift).toVar();
                 const d = density(m, n, grainOf(at, drift)).toVar();
@@ -117,7 +120,7 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                 solid.mulAssign(mix(float(1), smoothstep(0.25, 0.8, n.w).mul(1.7).add(0.12), nearby));
                 solid.mulAssign(mix(float(0.1), float(1), smoothstep(3, 75, t)));
                 const sigma = solid.add(fire).add(smoke).toVar();
-                If(sigma.greaterThan(0.002), () => {
+                If(sigma.greaterThan(0.002).or(smoked), () => {
                   If(empty.greaterThan(0).and(close.equal(0)).and(solid.greaterThan(0.04)), () => {
                     back.assign(1);
                   }).Else(() => {
@@ -159,14 +162,16 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                       const albedo = mix(mix(vec3(...DUST), vec3(...OLD_DUST), smoothstep(3, 14, since)), vec3(...EARTH), d.y);
                       source.addAssign(albedo.mul(sunlit.add(skylit).add(soaked)).mul(solid));
                     });
-                    If(smoke.greaterThan(0.0004), () => {
-                      const shade = exp(trail.trailAt(p.add(sun.mul(22)), trail.time).x.mul(-30).sub(lit.x.mul(0.5))).toVar();
-                      const white = sunLight.mul(shade.mul(0.34).add(0.07)).mul(phase.mul(0.35).add(0.4)).add(vec3(0.34, 0.43, 0.62).mul(shade.mul(0.4).add(0.6)));
-                      source.addAssign(white.mul(smoke));
-                    });
                     // Seen from inside: the drifts differ in brightness too, and the air glows towards the sun.
                     source.mulAssign(mix(float(1), n.w.mul(1.5).add(0.25), nearby));
-                    source.addAssign(sunLight.mul(pow(mu.max(0), 6).mul(0.07).add(0.004)).mul(nearby).mul(exp(lit.x.mul(-0.04))).mul(sigma));
+                    source.addAssign(sunLight.mul(pow(mu.max(0), 6).mul(0.07).add(0.004)).mul(nearby).mul(exp(lit.x.mul(-0.04))).mul(solid.add(fire)));
+                    If(smoked, () => {
+                      // The dust's own shade comes in from the sides and the top of the box, so that the trail has no step there.
+                      const side = min(min(uvw.x, uvw.x.oneMinus()), min(uvw.z, uvw.z.oneMinus()));
+                      const inward = smoothstep(0, 0.12, min(side, uvw.y.oneMinus()));
+                      const ownShade = mix(float(1), exp(lit.x.mul(-0.5)), inward);
+                      source.addAssign(trail.smokeLight(p, trailing, mu, ownShade).mul(smoke));
+                    });
                     const through = exp(sigma.mul(step).negate()).toVar();
                     const share = clear.mul(through.oneMinus()).toVar();
                     sum.addAssign(source.div(sigma).mul(share));

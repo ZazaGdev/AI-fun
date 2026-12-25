@@ -1,6 +1,6 @@
 import { Vector2, Vector3 } from 'three/webgpu';
 import {
-  Break, Fn, If, Loop, cos, dot, exp, float, interleavedGradientNoise, length, log, max, min, mix, perspectiveDepthToViewZ, pow, screenCoordinate, screenUV, sin, smoothstep, sqrt, texture3D, uniform, vec2, vec3, vec4,
+  Break, Fn, If, Loop, cos, dot, exp, float, interleavedGradientNoise, length, log, max, min, mix, outputStruct, perspectiveDepthToViewZ, pow, property, screenCoordinate, screenUV, sin, smoothstep, sqrt, texture3D, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { HIT_AT, HIT_POINT, UP, distanceLeft, lightColorAt, lightAt } from '../event/script.js';
 import { passedNode } from './head.js';
@@ -97,8 +97,34 @@ export function createTrail({ noise, sky }) {
   const sun = vec3(sky.sun.x, sky.sun.y, sky.sun.z);
   const sunLight = vec3(sky.sunColor.r, sky.sunColor.g, sky.sunColor.b).mul(sky.sunLight);
 
-  const march = (depth) => Fn(() => {
+  // The march here and the one in the cloud's box must share this, or the trail shows the box as a straight seam.
+  const extinctionOf = (here) => here.x.max(here.y.mul(0.006));
+  const smokeLight = Fn(([p, here, toSun, ownShade]) => {
+    const U = vec3(...UP);
+    const passed = passedNode(dot(p.sub(vec3(...HIT_POINT)), U));
+    const age = time.sub(passed).max(0);
+    const deep = sqrt(age).mul(12.5).add(25).mul(0.5).min(70).toVar();
+    const s1 = trailAt(p.add(sun.mul(deep.mul(0.35))), time).x;
+    const s2 = trailAt(p.add(sun.mul(deep.mul(1.2))), time).x;
+    const thick = s1.mul(deep.mul(0.6)).add(s2.mul(deep));
+    // Thick smoke must stay white, so a second term stands for light scattered many times.
+    const lit = exp(thick.negate()).mul(0.65).add(exp(thick.mul(-0.18)).mul(0.35)).toVar();
+    const rel = p.sub(vec3(...HIT_POINT)).sub(vec3(...WIND).mul(age));
+    const radial = rel.sub(U.mul(dot(rel, U)));
+    const facing = dot(radial, sun).div(deep.mul(1.2)).clamp(-1, 1).mul(0.5).add(0.5);
+    const overhead = radial.y.div(deep.mul(1.2)).clamp(-1, 1).mul(0.5).add(0.5);
+    const phase = float(0.62).add(pow(toSun.max(0), 6).mul(1.5));
+    const sunlit = mix(sunLight, vec3(sky.sunLight * 0.8), 0.25).mul(lit.mul(facing.mul(facing).mul(1.1).add(0.12))).mul(phase).mul(0.8).mul(ownShade);
+    const shade = mix(vec3(0.16, 0.2, 0.3), vec3(0.5, 0.6, 0.82), overhead).mul(lit.mul(0.4).add(0.6)).mul(ownShade.mul(0.4).add(0.6));
+    const toHead = headAt.sub(p);
+    const fromHead = headLight.div(dot(toHead, toHead).div(90000).add(1));
+    const heat = mix(vec3(1, 0.16, 0.02), vec3(1, 0.6, 0.2), here.y).mul(here.y.mul(here.y)).mul(5);
+    return sunlit.add(shade).add(fromHead).add(heat);
+  });
+
+  const marched = (depth, behind) => Fn(() => {
     const out = vec4(0).toVar();
+    behind.assign(vec4(0));
     If(smoking.greaterThan(0), () => {
       const ray = rayOf(screenUV).toVar();
       const scene = awayAt(depth, screenUV, ray).toVar();
@@ -127,7 +153,6 @@ export function createTrail({ noise, sky }) {
           const light = vec3(0).toVar();
           const firstAt = float(0).toVar();
           const toSun = dot(ray, sun).toVar();
-          const phase = float(0.62).add(pow(toSun.max(0), 6).mul(1.5)).toVar();
           const last = from.toVar();
           const safeRay = ray.add(vec3(1e-6)).toVar();
           const b0 = boxLow.sub(seen.eye).div(safeRay);
@@ -135,50 +160,52 @@ export function createTrail({ noise, sky }) {
           const [nearer, farther] = [min(b0, b1).toVar(), max(b0, b1).toVar()];
           const enter = max(max(nearer.x, nearer.y), nearer.z).toVar();
           const leave = min(min(farther.x, farther.y), farther.z).toVar();
+          const cut = boxed.greaterThan(0).and(leave.greaterThan(max(enter, 0))).toVar();
+          const crossed = float(0).toVar();
+          const layer = () => {
+            const covers = clear.oneMinus().toVar();
+            const hazed = float(1).sub(exp(firstAt.div(9000).negate())).mul(0.85);
+            return vec4(mix(light, sky.haze.mul(covers), hazed), covers);
+          };
           Loop(STEPS, ({ i }) => {
             const t = start.mul(pow(grow, float(i).add(jitter).div(STEPS))).toVar();
             const step = t.sub(last).max(0).min(to.sub(from)).toVar();
             last.assign(t);
             const p = seen.eye.add(ray.mul(t)).toVar();
             const here = vec2(0).toVar();
-            If(boxed.equal(0).or(t.lessThan(enter)).or(t.greaterThan(leave)), () => { here.assign(trailAt(p, time)); });
+            If(cut.and(t.greaterThan(leave)).and(crossed.equal(0)), () => {
+              out.assign(layer());
+              light.assign(vec3(0));
+              clear.assign(1);
+              firstAt.assign(0);
+              crossed.assign(1);
+            });
+            If(cut.not().or(t.lessThan(enter)).or(t.greaterThan(leave)), () => { here.assign(trailAt(p, time)); });
             If(here.x.greaterThan(0.0004).or(here.y.greaterThan(0.02)), () => {
-              const passed = passedNode(dot(p.sub(vec3(...HIT_POINT)), U));
-              const age = time.sub(passed).max(0);
-              const deep = sqrt(age).mul(12.5).add(25).mul(0.5).min(70).toVar();
-              const s1 = trailAt(p.add(sun.mul(deep.mul(0.35))), time).x;
-              const s2 = trailAt(p.add(sun.mul(deep.mul(1.2))), time).x;
-              const thick = s1.mul(deep.mul(0.6)).add(s2.mul(deep));
-              // The second term stands for light scattered many times, which keeps thick smoke white.
-              const lit = exp(thick.negate()).mul(0.65).add(exp(thick.mul(-0.18)).mul(0.35)).toVar();
-              const rel = p.sub(vec3(...HIT_POINT)).sub(vec3(...WIND).mul(age));
-              const radial = rel.sub(U.mul(dot(rel, U)));
-              const facing = dot(radial, sun).div(deep.mul(1.2)).clamp(-1, 1).mul(0.5).add(0.5);
-              const overhead = radial.y.div(deep.mul(1.2)).clamp(-1, 1).mul(0.5).add(0.5);
-              const sunlit = mix(sunLight, vec3(sky.sunLight * 0.8), 0.25).mul(lit.mul(facing.mul(facing).mul(1.1).add(0.12))).mul(phase).mul(0.8);
-              const shade = mix(vec3(0.16, 0.2, 0.3), vec3(0.5, 0.6, 0.82), overhead).mul(lit.mul(0.4).add(0.6));
-              const toHead = headAt.sub(p);
-              const fromHead = headLight.div(dot(toHead, toHead).div(90000).add(1));
-              const heat = mix(vec3(1, 0.16, 0.02), vec3(1, 0.6, 0.2), here.y).mul(here.y.mul(here.y)).mul(5);
-              const sigma = here.x.max(here.y.mul(0.006));
-              const through = exp(sigma.mul(step).negate()).toVar();
-              light.addAssign(sunlit.add(shade).add(fromHead).add(heat).mul(clear).mul(through.oneMinus()));
+              const through = exp(extinctionOf(here).mul(step).negate()).toVar();
+              light.addAssign(smokeLight(p, here, toSun, float(1)).mul(clear).mul(through.oneMinus()));
               If(firstAt.equal(0).and(through.lessThan(0.97)), () => { firstAt.assign(t); });
               clear.mulAssign(through);
             });
             If(clear.lessThan(0.015), () => { Break(); });
           });
-          const hazed = float(1).sub(exp(firstAt.div(9000).negate())).mul(0.85);
-          const covers = clear.oneMinus().toVar();
-          out.assign(vec4(mix(light, sky.haze.mul(covers), hazed), covers));
+          If(crossed.greaterThan(0), () => { behind.assign(layer()); }).Else(() => { out.assign(layer()); });
         });
       });
     });
     return out;
   })();
 
+  // Two layers, what lies before the box and what lies past it: the cloud must go between them, or the order flips at its border.
+  const march = (depth) => {
+    const behind = property('vec4');
+    return outputStruct(marched(depth, behind), behind);
+  };
+
   return {
     trailAt,
+    smokeLight,
+    extinctionOf,
     march,
     smoking,
     time,
