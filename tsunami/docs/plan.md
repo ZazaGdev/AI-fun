@@ -755,6 +755,8 @@ State of the second round:
 - Not passed today: the large window of `--start`, 2560 x 1440, wants picture scale 1. It fell to 0.72, and on b8f5ac0 to 0.6 the same
   evening. In turns with b8f5ac0 both ran at 40 to 50 a second while the card was half idle and Unity and a virtual machine ran on the PC. Repeat it on
   a free PC. All other parts of `--start` pass.
+- Repeated on 2026-12-25 on a free PC (#5463), on 61fb3f1: all of `--start` passes. Large window: 2560 x 1440, 68 pictures a second in the
+  flood, 12.0 s of the event in 12 s, picture scale 1. The drop came with the load of the other programs.
 - What stays a compromise: the simulation knows one height for each place, so the thrown-back wave cannot curl over. It is a foaming
   slope and not a breaker. The tumbling is a rule for how momentum spreads and not a simulation of the eddies in it. Between the
   patches of foam that slope is bare brown water in places, seen best at 55 to 63 s.
