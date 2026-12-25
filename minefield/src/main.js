@@ -15,7 +15,7 @@ import { PIT, centreOf } from './field/layout.js';
 import { createPoses } from './field/sod-pose.js';
 import { createSods, hovered } from './field/sods.js';
 import { soilHeight } from './field/soil-height.js';
-import { createSoil, setCraters } from './field/soil.js';
+import { createSoil, setCraters, cratersDrawn } from './field/soil.js';
 import { loadLibrary } from './materials/library.js';
 import { createView } from './picture/camera.js';
 import { clockBefore, clockNow, setFrame } from './picture/frame.js';
@@ -250,6 +250,7 @@ async function start() {
     window.__minefield = createHooks({
       renderer, scene, sun, camera, view, stage, plates, sound, scale, draw, restart, centreOf, squareUnder,
       hand: (on) => (byHand = on),
+      thrown: () => ({ craters: cratersDrawn(), pieces: earth.drawn(), clouds: [plume.drawn(), dust.blowing()].filter(Boolean).length }),
       restarted: () => restartMs,
     });
   }

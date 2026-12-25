@@ -15,6 +15,24 @@ async function newField(page, out, title, act, fix = FIX) {
 
 const pressR = (page, out, when) => newField(page, out, `R ${when}`, () => page.keyboard.press('r'));
 
+const nothing = ({ craters, pieces, clouds }) => !craters && !pieces && !clouds;
+const said = ({ craters, pieces, clouds }) => `${craters} craters, ${pieces} pieces, ${clouds} clouds`;
+const CLEAR_FIX = 'see restart() in src/play/stage.js, setCraters() in src/field/soil.js and the update() of src/blast/earth.js, plume.js and field/dust.js';
+
+async function afterABlast(page, out, seconds) {
+  await newBoard(page);
+  await click(page, FIRST);
+  const { mines } = truthOf(SEED);
+  await click(page, mines[0]);
+  await page.waitForTimeout(seconds * 1000);
+  const before = (await state(page)).thrown;
+  out.expect(`a blast has left something ${seconds} s after a loss`, before.craters > 0 && before.pieces > 0, said(before), CLEAR_FIX);
+  await pressR(page, out, `${seconds} s after a loss`);
+  await frames(page, 3);
+  const left = (await state(page)).thrown;
+  out.expect(`R ${seconds} s after a loss leaves no crater, nothing flying and nothing lying about`, nothing(left), said(left), CLEAR_FIX);
+}
+
 const BELL_FIX = 'see the bell in src/play/pick.js, BELL_BOX in src/things/board-place.js and the pointer handlers in src/main.js';
 
 async function theBell(page, out) {
@@ -61,6 +79,9 @@ export async function pageRules(page, out) {
   await frames(page);
   const menus = await page.evaluate(() => window.__menus);
   out.expect('no context menu, on the field or beside it', menus.length === 2 && menus.every(Boolean), `${menus.filter(Boolean).length} of ${menus.length} stopped`, 'keep the contextmenu handler in src/main.js on the whole window');
+
+  await afterABlast(page, out, 0.7);
+  await afterABlast(page, out, 3);
 
   await theBell(page, out);
 

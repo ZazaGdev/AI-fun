@@ -25,6 +25,8 @@ export function setCraters(blasts) {
   blasts.slice(0, MOST_CRATERS).forEach(({ x, z, at, strength }, i) => craters.array[i].set(x, z, at, strength));
 }
 
+export const cratersDrawn = () => craterCount.value;
+
 export const craterHere = Fn(([xz, clock, since]) => {
   const sum = vec4(0).toVar();
   Loop({ start: int(0), end: craterCount, type: 'int', condition: '<' }, ({ i }) => {

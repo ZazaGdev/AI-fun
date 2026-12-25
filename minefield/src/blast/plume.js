@@ -98,6 +98,7 @@ export function createPlume(picture) {
   }
 
   return {
+    drawn: () => mesh.visible,
     warm() {
       mesh.visible = true;
     },

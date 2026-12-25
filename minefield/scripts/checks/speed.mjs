@@ -12,7 +12,10 @@ const VIEWS = {
   'the opening': { view: { zoom: 0 }, first: FIRST },
   'closest view': { view: { zoom: 1, target: [0, 0, 1.2] } },
   'half played with ten flags and the plates': { view: { zoom: 0 }, first: FIRST, flags: truthOf(SEED).mines },
+  // Its own limits, because a blast may cost more than playing; no middle, because only the worst pictures matter there.
+  'a lost game, from the click to 6 s after it': { view: { zoom: 0 }, first: FIRST, mine: truthOf(SEED).mines[0], count: 360, limits: [['high', 18, 'at the 99th percentile']] },
 };
+const PLAYING = [['middle', MOST_MIDDLE, 'in the middle'], ['high', MOST_MS, 'at the 99th percentile']];
 
 const share = () => Number(cardLoad().match(/(\d+) %/)?.[1] ?? NaN);
 
@@ -28,7 +31,7 @@ async function othersLoad(page) {
 }
 
 async function measure(page, spot) {
-  return page.evaluate(async ({ view, first, flags, seed, count }) => {
+  return page.evaluate(async ({ view, first, flags, mine, seed, count }) => {
     const t = window.__minefield;
     t.hand(true);
     t.seed(seed);
@@ -40,10 +43,14 @@ async function measure(page, spot) {
       for (const square of flags) t.click(square, 2);
       await t.run(2.6);
     }
+    if (mine !== undefined) {
+      await t.run(1.5);
+      t.click(mine);
+    }
     const times = (await t.frameTimes(count)).sort((a, b) => a - b);
     const at = (part) => times[Math.min(count - 1, Math.floor(part * count))];
     return { middle: at(0.5), high: at(0.99), worst: at(1), triangles: t.stats().triangles };
-  }, { ...spot, seed: SEED, count: PICTURES });
+  }, { count: PICTURES, ...spot, seed: SEED });
 }
 
 const middleOf = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -64,7 +71,7 @@ export async function speed(page, out) {
     const calm = rounds.filter((r) => r.load <= BUSY);
     const judged = calm.length >= 2 ? calm : rounds;
     const how = `the middle one of ${judged.length} ${judged === calm ? 'rounds with the card free' : 'rounds'}`;
-    for (const [at, most, what] of [['middle', MOST_MIDDLE, 'in the middle'], ['high', MOST_MS, 'at the 99th percentile']]) {
+    for (const [at, most, what] of VIEWS[name].limits ?? PLAYING) {
       const title = `${name}: under ${most} ms ${what}`;
       const ms = middleOf(judged.map((r) => r[at]));
       const got = `${ms.toFixed(1)} ms, ${how}`;

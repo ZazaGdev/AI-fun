@@ -262,6 +262,7 @@ export function createEarth(library, soil) {
 
   return {
     meshes: Object.values(meshes),
+    drawn: () => Object.values(meshes).reduce((sum, mesh) => sum + (mesh.visible ? mesh.geometry.instanceCount : 0), 0),
     // Drawn for one picture at loading, so that nothing is compiled at the moment of a blast.
     warm() {
       for (const [kind, mesh] of Object.entries(meshes)) {

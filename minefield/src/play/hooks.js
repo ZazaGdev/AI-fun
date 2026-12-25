@@ -18,7 +18,7 @@ function shadeOver(scene, sun) {
 }
 
 // For the scripts that check and photograph the page, which must take each moment again step by step.
-export function createHooks({ renderer, scene, sun, camera, view, stage, plates, sound, scale, draw, restart, centreOf, squareUnder, hand, restarted }) {
+export function createHooks({ renderer, scene, sun, camera, view, stage, plates, sound, scale, draw, restart, centreOf, squareUnder, hand, restarted, thrown }) {
   const squares = Array.from({ length: SQUARES }, (_, i) => i);
   const canvas = renderer.domElement;
   let sheet = null;
@@ -49,6 +49,7 @@ export function createHooks({ renderer, scene, sun, camera, view, stage, plates,
       restartMs: restarted(),
       now: stage.now,
       rung: stage.rung,
+      thrown: thrown(),
     }),
     seed: (value) => restart(value),
     click(square, button = 0) {

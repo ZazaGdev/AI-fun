@@ -94,6 +94,7 @@ export function createDust(picture) {
   const blown = createPuffs(picture, BLAST);
   const taken = new Array(SLOTS);
   return {
+    blowing: () => blown.mesh.visible,
     warm() {
       landing.mesh.visible = true;
       blown.mesh.visible = true;
