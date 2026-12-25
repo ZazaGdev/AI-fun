@@ -94,7 +94,7 @@ function plateMaterial(library, signs, wear) {
   const colour = mix(palette.element(int(digit.sub(0.5).clamp(0, 7))), white, dull.mul(0.08));
   // Rain and dust of many years: a yellowed film, heavier low down, drawn into upright streaks.
   const streaks = mx_noise_float(vec3(uv.x.mul(150).add(mx_noise_float(vec3(uv.mul(31), 9)).mul(1.4)), uv.y.mul(19), own.y.mul(23)));
-  const grime = streaks.mul(0.22).add(age.mul(0.75)).add(smoothstep(0.02, -0.12, uv.y).mul(0.4)).add(0.22).clamp(0, 1);
+  const grime = streaks.mul(0.22).add(age.mul(0.75)).add(smoothstep(0.02, -0.144, uv.y).mul(0.4)).add(0.22).clamp(0, 1);
   let face = mix(mix(white, colour, ink), vec3(0.008, 0.008, 0.009), back);
   face = mix(face, face.mul(vec3(0.74, 0.68, 0.53)), grime.mul(back.oneMinus()));
   face = mix(face, face.mul(vec3(0.62, 0.36, 0.17)).add(vec3(0.012, 0.004, 0.001)), run.mul(0.92));

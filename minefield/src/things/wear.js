@@ -6,10 +6,11 @@ import { SIGN } from './sign-pose.js';
 export const WEAR_TEXELS = 384;
 export const CHIP_REACH = 0.006;
 export const LEVELS = [0.04, 0.1, 0.18, 0.24, 0.3, 0.36, 0.42, 0.5, 0.58, 0.68, 0.86, 1];
-export const SCREWS = [[0, 0.102], [0, -0.102]];
+export const SCREWS = [[0, 0.133], [0, -0.133]];
 
 const HALF = SIGN.wide / 2;
 const PITCH = SIGN.wide / WEAR_TEXELS;
+const GROWN = SIGN.wide / 0.25;
 
 const edgeDistance = (x, y) => {
   const inner = HALF - SIGN.corner;
@@ -80,13 +81,13 @@ function chipsAndRuns(level, salt, random, chip, run) {
 
 function soil(level, salt, random, dirt) {
   eachNear(0, 0, HALF, (at, x, y) => {
-    const low = smooth(-0.035, -0.128, y + wave(x * 40, salt, 306) * 0.018 + wave(x * 13, salt, 316) * 0.012);
+    const low = smooth(-0.035 * GROWN, -0.128 * GROWN, y + wave(x * 40, salt, 306) * 0.018 + wave(x * 13, salt, 316) * 0.012);
     const dusty = low * (0.45 + 0.75 * noise(x * 55 + salt, y * 55, 307)) * (0.4 + 0.9 * noise(x * 420, y * 420 + salt, 308));
     dirt[at] = Math.max(dirt[at], dusty * (0.7 + level * 0.3));
   });
   for (let k = 0; k < 260; k++) {
     const x = (random() - 0.5) * SIGN.wide;
-    const y = -HALF + random() ** 2.2 * 0.11;
+    const y = -HALF + random() ** 2.2 * 0.11 * GROWN;
     const radius = 0.0005 + random() ** 4 * 0.0055;
     const thick = 0.55 + random() * 0.45;
     eachNear(x, y, radius * 1.6, (at, px, py) => {

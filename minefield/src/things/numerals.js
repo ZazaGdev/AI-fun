@@ -4,7 +4,7 @@
 export const BOX = [0.66, 1];
 export const SIGNS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '-'];
 export const MINUS = 10;
-export const STROKE = 0.17;
+export const STROKE = 0.185;
 const HALF = STROKE / 2;
 
 const line = (ax, ay, bx, by) => ({ ax, ay, bx, by });
@@ -44,16 +44,18 @@ function toArc({ x: cx, y: cy, radius, a, sweep }, x, y) {
   const dy = y - cy;
   const turn = 2 * Math.PI;
   const past = (((Math.atan2(dy, dx) - a) % turn) + turn) % turn;
-  if (past <= sweep) return Math.abs(Math.hypot(dx, dy) - radius) - HALF;
-  // Past an end: the distance to the flat cut there.
-  let near = Infinity;
+  const across = Math.abs(Math.hypot(dx, dy) - radius) - HALF;
+  if (sweep >= turn - 1e-6) return across;
+  let cut = Infinity;
   for (const angle of [a, a + sweep]) {
     const ux = Math.cos(angle);
     const uy = Math.sin(angle);
     const reach = Math.min(radius + HALF, Math.max(radius - HALF, dx * ux + dy * uy));
-    near = Math.min(near, Math.hypot(dx - ux * reach, dy - uy * reach));
+    cut = Math.min(cut, Math.hypot(dx - ux * reach, dy - uy * reach));
   }
-  return near;
+  // Because a distance that jumps at a flat end comes out of the texture as saw teeth, inside counts the end too.
+  if (past > sweep) return cut;
+  return across < 0 ? -Math.min(-across, cut) : across;
 }
 
 export function distanceTo(sign, x, y) {

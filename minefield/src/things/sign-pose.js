@@ -4,7 +4,7 @@ import { hash } from '../field/noise.js';
 import { soilHeight } from '../field/soil-height.js';
 import { JERK } from '../play/motion.js';
 
-export const SIGN = { wide: 0.25, high: 0.25, corner: 0.02, up: 0.17, ahead: 0.014, tilt: 0.6, digit: 0.15 };
+export const SIGN = { wide: 0.3, high: 0.3, corner: 0.024, up: 0.19, ahead: 0.014, tilt: 0.6, digit: 0.215 };
 // Lower than 0.7 m, because from there a few signs would start inside their own sod (tests/signs.test.js).
 export const DROP = { after: JERK + 0.28, falls: 0.12, from: 0.55, trembles: 0.25 };
 export const PLATE_UP = new Vector3(0, Math.cos(SIGN.tilt), -Math.sin(SIGN.tilt));
@@ -25,7 +25,7 @@ export function restingSign(seed, square, position = new Vector3(), quaternion =
     const own = (salt) => hash(seed, square, salt) * 2 - 1;
     const at = new Vector3(x + own(61) * 0.012, 0, z + own(62) * 0.012);
     at.y = soilHeight(at.x, at.z) - 0.003;
-    rest = { seed, at, turn: new Quaternion().setFromEuler(euler.set(0, own(63) * 0.07, own(64) * 0.052, 'YXZ')) };
+    rest = { seed, at, turn: new Quaternion().setFromEuler(euler.set(0, own(63) * 0.122, own(64) * 0.087, 'YXZ')) };
     rests.set(square, rest);
   }
   position.copy(rest.at);

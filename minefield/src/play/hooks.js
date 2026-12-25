@@ -2,7 +2,7 @@ import { Vector3 } from 'three/webgpu';
 import { SOIL, SQUARES } from '../field/layout.js';
 
 // For the scripts that check and photograph the page, which must take each moment again step by step.
-export function createHooks({ renderer, camera, view, stage, scale, draw, restart, centreOf, squareUnder, hand, restarted }) {
+export function createHooks({ renderer, camera, view, stage, plates, scale, draw, restart, centreOf, squareUnder, hand, restarted }) {
   const squares = Array.from({ length: SQUARES }, (_, i) => i);
   const canvas = renderer.domElement;
   const finished = () => renderer.backend.device.queue.onSubmittedWorkDone();
@@ -61,6 +61,7 @@ export function createHooks({ renderer, camera, view, stage, scale, draw, restar
     },
     view: (where) => view.set(where),
     point: (square) => stage.point(square),
+    force: (numbers) => plates.force(numbers),
     screen(square, dx = 0, dz = 0, up = 0) {
       const [x, z] = centreOf(square);
       const at = new Vector3(x + dx, (stage.board.isOpen(square) ? SOIL + 0.004 : 0) + up, z + dz).project(camera);

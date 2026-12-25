@@ -1,7 +1,9 @@
+import { Quaternion, Vector3 } from 'three';
 import { CELL, SOIL, SQUARES, centreOf } from '../field/layout.js';
+import { PLATE_MIDDLE, PLATE_OUT, PLATE_UP, SIGN, restingSign } from '../things/sign-pose.js';
 
 const HALF_CELL = CELL / 2;
-export const PLATE = { wide: 0.25, high: 0.25, deep: 0.08, up: 0.14 };
+export const PLATE = { wide: SIGN.wide, high: SIGN.high, deep: 0.024, up: SIGN.up };
 export const FLAG = { high: 0.42, wide: 0.17 };
 
 function enters(origin, direction, low, high) {
@@ -16,24 +18,50 @@ function enters(origin, direction, low, high) {
   return near <= far ? near : Infinity;
 }
 
+// The plate's own box, turned and tilted as it stands, kept because the mouse asks for all of them in every picture.
+const plates = new Map();
+
+function plateOf(seed, square) {
+  let box = plates.get(square);
+  if (box?.seed !== seed) {
+    const position = new Vector3();
+    const quaternion = new Quaternion();
+    restingSign(seed, square, position, quaternion);
+    box = {
+      seed,
+      middle: PLATE_MIDDLE.clone().applyQuaternion(quaternion).add(position).toArray(),
+      axes: [new Vector3(1, 0, 0), PLATE_UP.clone(), PLATE_OUT.clone()].map((axis) => axis.applyQuaternion(quaternion).toArray()),
+    };
+    plates.set(square, box);
+  }
+  return box;
+}
+
+const PLATE_HALF = [PLATE.wide / 2, PLATE.high / 2, PLATE.deep / 2];
+const PLATE_LOW = PLATE_HALF.map((half) => -half);
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+function entersPlate(origin, direction, { middle, axes }) {
+  const from = [origin[0] - middle[0], origin[1] - middle[1], origin[2] - middle[2]];
+  return enters(axes.map((axis) => dot(from, axis)), axes.map((axis) => dot(direction, axis)), PLATE_LOW, PLATE_HALF);
+}
+
 // Whole cells and not the sods' own width, so that there is no dead line between two squares.
 export function pick(origin, direction, board) {
   let best = -1;
   let nearest = Infinity;
-  const tryBox = (square, low, high) => {
-    const t = enters(origin, direction, low, high);
+  const take = (square, t) => {
     if (t < nearest) {
       nearest = t;
       best = square;
     }
   };
+  const tryBox = (square, low, high) => take(square, enters(origin, direction, low, high));
   for (let square = 0; square < SQUARES; square++) {
     const [x, z] = centreOf(square);
     if (board.isOpen(square)) {
       tryBox(square, [x - HALF_CELL, SOIL - 0.1, z - HALF_CELL], [x + HALF_CELL, SOIL + 0.015, z + HALF_CELL]);
-      if (board.numberAt(square) > 0) {
-        tryBox(square, [x - PLATE.wide / 2, SOIL, z - PLATE.deep / 2], [x + PLATE.wide / 2, SOIL + PLATE.up + PLATE.high / 2, z + PLATE.deep / 2]);
-      }
+      if (board.numberAt(square) > 0) take(square, entersPlate(origin, direction, plateOf(board.seed, square)));
     } else {
       tryBox(square, [x - HALF_CELL, SOIL, z - HALF_CELL], [x + HALF_CELL, 0.02, z + HALF_CELL]);
       if (board.isFlagged(square)) tryBox(square, [x - 0.015, 0, z - 0.015], [x + FLAG.wide, FLAG.high, z + 0.015]);

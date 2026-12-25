@@ -41,7 +41,7 @@ function domed(x, y) {
 
 // Close together near the rim, where the steel rolls over.
 function steps() {
-  const half = [0, 0.015, 0.03, 0.045, 0.06, 0.075, 0.088, 0.098, 0.106, 0.112, 0.117, 0.12, 0.1225, 0.124, HALF];
+  const half = [0, 0.018, 0.036, 0.054, 0.072, 0.09, 0.106, 0.12, 0.13, 0.137, 0.142, 0.145, 0.1475, 0.149, HALF];
   return [...half.slice(1).reverse().map((v) => -v), ...half];
 }
 
@@ -152,13 +152,14 @@ export function stakeGeometry() {
   const build = builder();
   const out = new Vector3(0, 0, 1);
   // It ends where the leaning plate's back comes down to it.
-  const path = [[0, -0.06, STAKE_AT], [0.004, 0.05, STAKE_AT - 0.003], [0.001, 0.12, STAKE_AT], [0, 0.175, STAKE_AT]].map((p) => new Vector3(...p));
+  const path = [[0, -0.06, STAKE_AT], [0.004, 0.055, STAKE_AT - 0.003], [0.001, 0.135, STAKE_AT], [0, SIGN.up + 0.008, STAKE_AT]].map((p) => new Vector3(...p));
   for (let k = 0; k < path.length - 1; k++) {
     bar(build, path[k], path[k + 1], 0.025, 0.0032, out);
     const shift = new Vector3(-0.011, 0, -0.011);
     bar(build, path[k].clone().add(shift), path[k + 1].clone().add(shift), 0.0032, 0.022, out);
   }
-  bar(build, place(0, -0.108, -0.0055), place(0, 0.108, -0.0055), 0.022, 0.0035, PLATE_OUT);
+  const strip = SCREWS[0][1] + 0.008;
+  bar(build, place(0, -strip, -0.0055), place(0, strip, -0.0055), 0.022, 0.0035, PLATE_OUT);
   return build.make(false);
 }
 

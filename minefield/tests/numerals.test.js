@@ -45,6 +45,19 @@ describe('the numerals', () => {
     expect(wide).toBeLessThan(0.19);
   });
 
+  it('never jump from one point to the next', () => {
+    const near = 0.004;
+    for (const sign of SIGNS.keys()) {
+      for (let y = -HIGH / 2; y <= HIGH / 2; y += near) {
+        for (let x = -WIDE / 2; x <= WIDE / 2; x += near) {
+          const here = distanceTo(sign, x, y);
+          const most = Math.max(Math.abs(distanceTo(sign, x + near, y) - here), Math.abs(distanceTo(sign, x, y + near) - here));
+          expect(most, `${SIGNS[sign]} at ${x}, ${y}: a jump shows as saw teeth, give both sides of the cut the same distance in toArc`).toBeLessThan(near * 1.01);
+        }
+      }
+    }
+  });
+
   it('leave the inside of 0, 4, 6, 8 and 9 open', () => {
     const inside = { 0: [[0, 0]], 4: [[-0.02, -0.01]], 6: [[0, -0.2]], 8: [[0, 0.22], [0, -0.19]], 9: [[0, 0.2]] };
     for (const [sign, points] of Object.entries(inside)) {
