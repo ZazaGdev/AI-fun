@@ -127,7 +127,7 @@ export function createSim(renderer, noise) {
     const wind = windAt(p.y).toVar();
     const rel = v.sub(wind).toVar();
     // Stirred for minutes in cells this wide, the old cloud would spread itself out to nothing.
-    const calm = mix(float(1), float(0.15), smoothstep(40, 75, since)).toVar();
+    const calm = mix(float(1), float(0.45), smoothstep(40, 75, since)).toVar();
     v.assign(wind.add(rel.div(length(rel).mul(0.0045).add(mix(float(0.22), float(0.05), calm)).mul(dt).add(1))));
 
     const w = sample(spin, from).toVar();
@@ -140,10 +140,10 @@ export function createSim(renderer, noise) {
     });
 
     If(dust.greaterThan(0.05), () => {
-      const at = p.sub(vec3(...WIND).mul(since)).div(newCell.mul(22));
-      const coarse = sample(swirls, at.add(vec3(0, since.mul(-0.09), 0))).xyz.sub(0.5);
-      const fine = sample(swirls, at.mul(2.6).add(vec3(since.mul(0.07), since.mul(-0.21), 0.37))).xyz.sub(0.5);
-      const torn = mix(float(2), float(0.3), smoothstep(36, 70, since));
+      const at = p.sub(vec3(...WIND).mul(since)).div(newCell.mul(34));
+      const coarse = sample(swirls, at.add(vec3(0, since.mul(-0.06), 0))).xyz.sub(0.5);
+      const fine = sample(swirls, at.mul(2.2).add(vec3(since.mul(0.05), since.mul(-0.14), 0.37))).xyz.sub(0.5);
+      const torn = mix(float(2), float(1.2), smoothstep(36, 70, since));
       v.addAssign(coarse.add(fine.mul(0.8)).mul(min(dust, 1)).mul(BREAK_UP).mul(float(1).add(m.z.mul(2))).mul(dt).mul(torn));
     });
 
@@ -161,7 +161,7 @@ export function createSim(renderer, noise) {
     const down = c.y.equal(0).select(own.y.negate(), at(0, -1, 0).y);
     const out = at(1, 0, 0).x.sub(at(-1, 0, 0).x).add(at(0, 1, 0).y.sub(down)).add(at(0, 0, 1).z.sub(at(0, 0, -1).z)).mul(0.5).toVar();
     const p = placeOf(c).toVar();
-    out.subAssign(source.expansion(p, sample(matA, oldUvw(p)).w).mul(newCell));
+    out.subAssign(source.expansion(p, sample(matA, oldUvw(p))).mul(newCell));
     wanted.element(index(id)).assign(out);
   });
 
@@ -199,6 +199,7 @@ export function createSim(renderer, noise) {
   });
 
   const sinking = vec3(0, SETTLE, 0);
+  const HIT_POINT_NODE = vec3(...HIT_POINT);
 
   const forward = overCells(CELLS, (id) => {
     const c = ivec3(id);
@@ -234,11 +235,12 @@ export function createSim(renderer, noise) {
     const m = load(matB, c).toVar();
     source.matter(p, c, m);
     const thin = float(1).sub(clamp(m.x.add(m.y), 0, 1));
-    const fades = mix(float(0.0008), float(0.0025), smoothstep(100, 130, since)).add(smoothstep(180, 220, since).mul(0.018));
+    const fades = mix(float(0.0008), float(0.0085), smoothstep(62, 100, since)).add(smoothstep(180, 220, since).mul(0.014));
     // Near the ground it clears first, so that the ruined middle comes in sight.
     const height = p.y.sub(HIT_POINT[1]);
     const low = smoothstep(45, 8, height).mul(smoothstep(8, 20, since)).mul(0.012);
-    const clearing = smoothstep(100, 30, height).mul(smoothstep(40, 65, since)).mul(0.012);
+    const torn = texture3D(noise, p.sub(HIT_POINT_NODE).div(260).add(0.53), 0).g.sub(0.5).mul(260);
+    const clearing = smoothstep(420, 120, height.add(torn)).mul(smoothstep(55, 85, since)).mul(0.04);
     const keep = exp(dt.mul(fades.add(low).add(clearing)).negate());
     m.assign(vec4(
       m.x.mul(keep),
@@ -247,7 +249,9 @@ export function createSim(renderer, noise) {
       m.w.mul(exp(dt.mul(thin.mul(0.55).add(0.22)).negate())),
     ));
     m.assign(clamp(m, vec4(0), vec4(5, 5, 1.6, 2.8)));
-    put(matA, id, m.mul(smoothstep(2.5, 6, float(faceGap(c)).add(0.5))));
+    // The margin is wide and torn late on so that veils reaching a side of the box never end in a straight cut.
+    const margin = texture3D(noise, p.sub(HIT_POINT_NODE).div(170), 0).g.mul(34).mul(smoothstep(55, 90, since)).add(6);
+    put(matA, id, m.mul(smoothstep(2.5, margin, float(faceGap(c)).add(0.5))));
   });
 
   const carry = drift.flatMap((map, set) => [

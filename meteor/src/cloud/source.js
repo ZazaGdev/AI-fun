@@ -4,7 +4,8 @@ import {
 import { Vector2 } from 'three/webgpu';
 import { FEEDS_FOR, JETS, LUMPS, createJets, createLumps, piecesBetween } from '../blast/jets.js';
 import { HIT_POINT } from '../event/script.js';
-import { CELLS, WIND, boxAt, headDrift, headRing, sinceAt, skirtAt, stemAt } from './grid.js';
+import { createBody } from './body.js';
+import { CELLS, WIND, boxAt, headDrift, headRing, sinceAt, skirtAt, stemAt, turnAt } from './grid.js';
 
 const BIN = 8;
 const BINS = CELLS.map((n) => n / BIN);
@@ -14,6 +15,7 @@ const PER_BIN = SLOTS + 1;
 const DOME = [22, 9, 22];
 const EXPAND = 12;
 const EXPAND_FOR = 0.35;
+const SWELL = 0.022;
 
 export function createSource(noise) {
   const jets = [...createJets(), ...createLumps()];
@@ -28,6 +30,8 @@ export function createSource(noise) {
   const carriedTo = uniform(new Vector2());
   const skirtWide = uniform(100);
   const stemWide = uniform(30);
+  const turning = uniform(0);
+  const body = createBody(noise);
 
   function update(step) {
     const from = sinceAt(step);
@@ -43,6 +47,8 @@ export function createSource(noise) {
     carriedTo.value.set(driftX, driftZ);
     skirtWide.value = skirtAt(from);
     stemWide.value = stemAt(from);
+    turning.value = turnAt(from);
+    body.update(from);
 
     const { origin, cell } = boxAt(to);
     const list = bins.value.array;
@@ -182,19 +188,22 @@ export function createSource(noise) {
         const core = ringWide.mul(0.9).toVar();
         const off = vec2(rad.sub(wide), q.y.sub(ringHigh.add(uneven.mul(core).mul(1.3)))).div(core).toVar();
         const near = exp(dot(off, off).mul(-0.75)).toVar();
-        const turn = mix(float(0.27), float(0.045), smoothstep(36, 70, since)).mul(smoothstep(2, 8, since)).toVar();
+        const turn = turning;
         const carried = carriedTo.div(since.max(20)).add(vec2(WIND[0], WIND[2]).mul(smoothstep(30, 10, since))).toVar();
         If(near.greaterThan(0.03), () => {
           const roll = core.mul(turn).add(exp(since.div(-40)).mul(3));
           // Old heads hardly spread any more, or the middle empties and a hard ring is left.
-          const radial = off.y.mul(roll).mul(smoothstep(0, wide.mul(0.7), rad)).mul(mix(float(1), float(0.3), smoothstep(34, 60, since)));
-          const target = vec3(out.x.mul(radial).add(carried.x), ringRise.sub(off.x.mul(roll)), out.y.mul(radial).add(carried.y));
-          const firmness = mix(float(1.7), float(0.25), smoothstep(36, 70, since)).mul(smoothstep(110, 70, since).mul(0.8).add(0.2));
+          const radial = off.y.mul(roll).mul(smoothstep(0, wide.mul(0.7), rad)).mul(smoothstep(55, 25, since));
+          // The outer side must hardly sink, or the rim of the cap hangs down in curtains.
+          const lift = off.x.mul(roll).mul(off.x.greaterThan(0).select(float(0.25), float(1)));
+          const target = vec3(out.x.mul(radial).add(carried.x), ringRise.sub(lift), out.y.mul(radial).add(carried.y));
+          const firmness = mix(float(1), float(0.2), smoothstep(30, 70, since)).mul(smoothstep(110, 70, since).mul(0.8).add(0.2));
           v.assign(mix(v, target, near.mul(dt).mul(firmness).min(1)));
         });
         // The stem climbs faster the higher up, or the head tears off it.
-        const inStem = smoothstep(1.4, 0.4, rad.div(stemWide)).mul(smoothstep(ringHigh, ringHigh.sub(core), q.y));
-        const climb = ringRise.mul(clamp(q.y.div(ringHigh), 0.15, 1)).add(turn.mul(core).mul(smoothstep(0, ringHigh, q.y)));
+        // It must be gentle across the stem, because a fast core beside still air draws the carried noise into fibres.
+        const inStem = smoothstep(2.3, 0.2, rad.div(stemWide)).mul(smoothstep(ringHigh, ringHigh.sub(core), q.y));
+        const climb = ringRise.mul(clamp(q.y.div(ringHigh), 0.15, 1)).add(turn.mul(core).mul(smoothstep(0, ringHigh, q.y)).mul(0.35));
         v.y.assign(mix(v.y, climb, inStem.mul(dt).mul(1.2).min(1)));
       });
       // Fine dust keeps its warmth long enough to shoot past the head without this.
@@ -204,9 +213,8 @@ export function createSource(noise) {
       });
       If(since.greaterThan(7), () => {
         const shape = beyond(q).toVar();
-        // A field drawn inward loses matter, which the lookup back cannot gather up: gentle once the cloud is old.
-        const aloft = smoothstep(ringHigh.sub(ringWide.mul(1.8)), ringHigh.sub(ringWide), q.y);
-        const firm = shape.y.mul(smoothstep(7, 12, since)).mul(mix(float(1), float(0.12), smoothstep(38, 60, since).mul(aloft).mul(0.8))).toVar();
+        // Only the foot is drawn in, because a field drawn inward loses matter that the lookup back cannot gather up.
+        const firm = shape.y.mul(smoothstep(7, 12, since)).mul(smoothstep(90, 50, q.y)).toVar();
         If(firm.greaterThan(0), () => {
           const out = vec2(shape.x, shape.z).toVar();
           const low = smoothstep(60, 25, q.y).toVar();
@@ -267,18 +275,25 @@ export function createSource(noise) {
         m.y.mulAssign(gone);
       });
       If(since.greaterThan(8), () => {
-        // Only the thick stuff on the ground settles fast: aloft the roll throws matter out and takes it back in.
-        const rate = smoothstep(70, 30, q.y).mul(0.14).add(smoothstep(80, 50, since).mul(0.02));
+        const rate = smoothstep(70, 30, q.y).mul(0.14);
         const gone = exp(dt.mul(beyond(q).y).mul(smoothstep(8, 14, since)).mul(rate).negate()).toVar();
         m.x.mulAssign(gone);
         m.y.mulAssign(gone);
       });
+      If(body.trim.greaterThan(0), () => {
+        m.assign(body.feed(m, q, fromAxis(q), since, dt, stemWide));
+      });
     },
 
-    expansion(p, glow) {
+    expansion(p, m) {
       const strength = float(1).sub(since.div(EXPAND_FOR)).max(0).mul(EXPAND);
-      const out = strength.mul(clamp(glow, 0, 1)).toVar();
+      const out = strength.mul(clamp(m.w, 0, 1)).toVar();
       If(first.greaterThan(0.5), () => { out.assign(domeAt(p.sub(hit)).mul(EXPAND)); });
+      // The old head opens into veils by divergence, because a push outward alone is taken back by the pressure.
+      If(since.greaterThan(58), () => {
+        const uneven = rough(p.sub(hit).sub(vec3(carriedTo.x, since.mul(1.5), carriedTo.y)).div(210)).r.mul(3).sub(0.5).max(0);
+        out.addAssign(smoothstep(58, 80, since).mul(smoothstep(0.03, 0.4, m.x.add(m.y))).mul(uneven).mul(SWELL));
+      });
       return out;
     },
   };

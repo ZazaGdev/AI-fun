@@ -44,13 +44,14 @@ export function headDrift(since) {
   return ALOFT.map((v) => v * gone);
 }
 
-// Half of the head's way, so that the head stays inside while the stem stays at the crater.
+// The box follows half of the head's way, so that head and stem both stay inside; all of it once the stem is gone.
 export function boxAt(since) {
   const cell = cellAt(since);
   const [x, , z] = headDrift(since);
+  const share = 0.55 + 0.45 * smooth((since - 65) / 40);
   return {
     cell,
-    origin: [HIT_POINT[0] + x * 0.55 - (CELLS[0] / 2) * cell, FLOOR, HIT_POINT[2] + z * 0.55 - (CELLS[2] / 2) * cell],
+    origin: [HIT_POINT[0] + x * share - (CELLS[0] / 2) * cell, FLOOR, HIT_POINT[2] + z * share - (CELLS[2] / 2) * cell],
   };
 }
 
@@ -64,6 +65,20 @@ export function headRing(since) {
 }
 
 export const TARGETS = [[0.05, 12, 45], [0.2, 30, 75], [1, 70, 120], [3, 120, 160], [10, 210, 220], [30, 380, 280], [60, 520, 330]];
+
+// In radians a second. The carried noise must follow this too (flow.js), or the roll combs it out.
+export const turnAt = (since) => (0.14 - 0.105 * smooth((since - 30) / 40)) * smooth((since - 2) / 6);
+
+const BODY = [[3, 100, 40, 30], [7, 180, 68, 45], [10, 220, 84, 58], [20, 300, 92, 70], [30, 370, 80, 70], [60, 505, 106, 75], [100, 560, 135, 75]];
+
+export function bodyAt(since) {
+  const next = Math.min(BODY.length - 2, Math.max(0, BODY.findLastIndex(([s]) => s <= since)));
+  const [a, b] = [BODY[next], BODY[next + 1]];
+  const part = Math.min(1, Math.max(0, (since - a[0]) / (b[0] - a[0])));
+  const [top, half, deep] = [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * part);
+  const begun = smooth((since - 4) / 4);
+  return { top, half, deep, hold: begun * (1 - smooth((since - 52) / 18)), trim: begun * (1 - smooth((since - 55) / 22)) };
+}
 
 const SKIRT = [[10, 92], [30, 115], [60, 135]];
 export const stemAt = (since) => 30 + 14 * smooth(since / 60);

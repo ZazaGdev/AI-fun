@@ -3,7 +3,7 @@ import { clamp, dot, float, inverseSqrt, mix, smoothstep, sqrt, texture3D, unifo
 import { HIT_POINT, ease } from '../event/script.js';
 import { BILLOW_MEAN } from './billows.js';
 import { cycleAt } from './flow.js';
-import { CELLS } from './grid.js';
+import { CELLS, headDrift, headRing } from './grid.js';
 
 export const EXTINCTION = 0.45;
 const CUT = 2;
@@ -11,24 +11,40 @@ const CRUST = 0.02;
 
 export const levelOf = (held) => sqrt(held).mul(0.8).min(1.5);
 
+// One thickness for all that ask, otherwise veils would cast the shadow of a solid.
+const sheer = uniform(1);
+const VEILED = 2.2;
+const STEM_FOLLOWS = 0.15;
+const HEAD_FOLLOWS = 0.5;
+
 export const bulkSigma = (m) => {
   const held = m.x.add(m.y);
-  return smoothstep(-0.1, 0.3, levelOf(held).sub(0.66)).mul(clamp(held, 0.6, 2.5)).add(m.y.mul(0.3)).mul(EXTINCTION);
+  return smoothstep(-0.1, 0.3, levelOf(held).sub(0.66)).mul(clamp(held, 0.6, 2.5)).add(m.y.mul(0.3)).mul(sheer).mul(EXTINCTION);
 };
 
 export function createSurface({ sim, billows }) {
   const origin = uniform(new Vector3());
   const cell = uniform(1.4);
   const since = uniform(0);
-  const sets = [0, 1].map(() => ({ weight: uniform(1), tile: uniform(20), offset: uniform(new Vector3()) }));
+  const sets = [0, 1].map(() => ({ weight: uniform(1), tile: uniform(20), offset: uniform(new Vector3()), even: uniform(new Vector3()) }));
+  const headFrom = uniform(100);
+  const loosed = uniform(0);
   const soft = uniform(0.1);
   // The fluid spreads its matter thinner and thinner: without this the lobes give way to veils far too early.
   const gather = uniform(1);
+  const veil = uniform(0);
+  const bite = uniform(CUT);
   const size = vec3(...CELLS);
   const mean = vec4(...BILLOW_MEAN);
 
   const uvwOf = (p) => p.sub(origin).div(size.mul(cell));
-  const driftAt = (uvw) => sim.drift.map((map) => texture3D(map, uvw, 0).xyz.toVar());
+  // The stem's shear combs carried noise into hair, so that late on it follows mostly the whole cloud's even motion.
+  const driftAt = (uvw) => sim.drift.map((map, k) => {
+    const height = origin.y.add(uvw.y.mul(size.y).mul(cell)).sub(HIT_POINT[1]);
+    const inHead = smoothstep(headFrom.sub(60), headFrom.add(40), height);
+    const own = mix(float(1), mix(float(STEM_FOLLOWS), float(HEAD_FOLLOWS), inHead), loosed);
+    return mix(sets[k].even, texture3D(map, uvw, 0).xyz, own).toVar();
+  });
 
   function noiseAt(p, drift) {
     const [a, b] = sets.map(({ tile, offset }, k) => texture3D(billows, p.sub(vec3(...HIT_POINT)).sub(drift[k]).div(tile).add(offset), 0));
@@ -49,22 +65,28 @@ export function createSurface({ sim, billows }) {
 
   function density(m, n, grain = BILLOW_MEAN[0]) {
     const held = m.x.add(m.y).toVar();
-    const billow = billowOf(n).toVar();
+    const billow = mix(billowOf(n), n.w.mul(0.5).add(0.43), veil).toVar();
     const level = levelOf(held.mul(gather)).toVar();
     // Much at the edge and little inside, or the creases go right through and leave holes and rings.
-    const cut = billow.oneMinus().add(float(grain).oneMinus().mul(0.22)).mul(CUT).mul(smoothstep(0.55, 1.35, level).mul(0.5).oneMinus());
+    const cut = billow.oneMinus().add(float(grain).oneMinus().mul(0.22).mul(veil.oneMinus())).mul(bite).mul(smoothstep(0.55, 1.35, level).mul(0.5).oneMinus());
     const inside = level.sub(cut).sub(CRUST).toVar();
     const share = m.y.div(held.max(1e-3)).toVar();
-    const firm = smoothstep(0, soft, inside).mul(clamp(held.mul(gather.sqrt()), 0.6, 2.5)).toVar();
+    const drifts = mix(float(1), smoothstep(0.3, 0.72, n.w).mul(2.2), veil);
+    const firm = smoothstep(veil.mul(-0.3), soft.add(veil.mul(0.7)), inside).mul(mix(clamp(held.mul(gather.sqrt()), 0.6, 2.5), held.min(1.2), veil)).mul(drifts).toVar();
     const thin = smoothstep(0.45, 0.04, held).mul(smoothstep(0.34, 0.8, n.w)).mul(held).mul(mix(0.35, 1.6, smoothstep(12, 60, since)));
-    return vec4(firm.add(thin).mul(share.mul(0.7).add(1)).mul(EXTINCTION), share, inside, billow);
+    return vec4(firm.add(thin).mul(share.mul(0.7).add(1)).mul(sheer).mul(EXTINCTION), share, inside, billow);
   }
 
   function update(steps, box, age, shownSince) {
     origin.value.set(...box.origin);
     cell.value = box.cell;
     since.value = shownSince;
-    gather.value = 1 + 1.6 * ease(14, 45, age) + 1.8 * ease(58, 120, age) - 2.4 * ease(155, 235, age);
+    gather.value = 1 + 1.4 * ease(14, 45, age) + 0.8 * ease(58, 120, age) - 1.2 * ease(155, 235, age);
+    headFrom.value = headRing(age).height - headRing(age).radius;
+    loosed.value = ease(5, 12, age);
+    veil.value = ease(60, 120, age);
+    sheer.value = Math.exp(-VEILED * veil.value);
+    bite.value = CUT * (1 + 0.15 * ease(9, 24, age));
     let width = 0;
     let total = 0;
     sets.forEach((set, k) => {
@@ -72,6 +94,9 @@ export function createSurface({ sim, billows }) {
       set.weight.value = cycle.weight;
       set.tile.value = cycle.lobe * 4;
       set.offset.value.set(...cycle.offset);
+      const [driftX, , driftZ] = headDrift(age);
+      const [startX, , startZ] = headDrift(cycle.start);
+      set.even.value.set(driftX - startX, headRing(age).height - headRing(cycle.start).height, driftZ - startZ);
       width += cycle.weight * cycle.lobe;
       total += cycle.weight;
     });

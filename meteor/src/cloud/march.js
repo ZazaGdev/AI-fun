@@ -7,6 +7,8 @@ import { EXTINCTION, createSurface } from './surface.js';
 
 const STEPS = 96;
 const DUST = [0.52, 0.4, 0.28];
+// Old dust must be greyer, because the warm dust of the first seconds under a low sun reads as cream.
+const OLD_DUST = [0.34, 0.3, 0.26];
 const EARTH = [0.12, 0.095, 0.072];
 // The stretches add up to NEAR of the light volume: change both together.
 const SHADOW = [[0.45, 1], [1.6, 1.8], [4, 3.6]];
@@ -102,9 +104,11 @@ export function createMarch({ sim, light, billows, sky, seen, trail }) {
                   const cracks = smoothstep(0.82, 0.3, d.w).mul(swirl).mul(1.7).add(0.05);
                   heat.mulAssign(mix(float(1), cracks, smoothstep(1.5, 5.5, since)));
                   heat.assign(max(heat, blast.mul(depthIn.mul(1.4).add(1.4))));
+                  const gap = smoothstep(1.2, 2.2, since).mul(smoothstep(8, 5, since)).toVar();
+                  heat.mulAssign(gap.mul(0.25).add(1));
                   fire.assign(clamp(heat.sub(0.12).mul(0.5), 0, 0.3).mul(clamp(g.mul(5), 0, 1)));
                   // Where there is much earth it lies over the fire and the glow stays behind it.
-                  fire.mulAssign(smoothstep(0.55, 0.9, d.y).mul(smoothstep(0.35, 1.1, since)).mul(0.6).oneMinus());
+                  fire.mulAssign(smoothstep(0.55, 0.9, d.y).mul(smoothstep(0.35, 1.1, since)).mul(float(0.6).sub(gap.mul(0.25))).oneMinus());
                   solid.mulAssign(smoothstep(0.45, 1.5, heat).mul(d.y.oneMinus()).mul(0.75).oneMinus());
                   burning.assign(flame(heat).mul(fire).mul(blast.mul(9).add(1)));
                 });
@@ -131,7 +135,7 @@ export function createMarch({ sim, light, billows, sky, seen, trail }) {
                       const over = at.add(vec3(0, 1, 0).mul(cell.mul(1.7))).toVar();
                       const roofed = density(texture3D(sim.matter, uvwOf(over), 0).toVar(), noiseAt(over, drift)).x.mul(cell.mul(2));
                       const above = exp(roofed.mul(-0.7)).mul(0.75).add(0.25).toVar();
-                      const direct = exp(thick.negate()).mul(phase).add(exp(thick.mul(-0.45)).mul(rim).mul(0.16)).add(exp(thick.mul(-0.22)).mul(wide).mul(0.24)).add(exp(thick.mul(-0.05)).mul(wide).mul(0.045));
+                      const direct = exp(thick.negate()).mul(phase).add(exp(thick.mul(-0.45)).mul(rim).mul(mix(float(0.16), float(0.42), smoothstep(5, 16, since)))).add(exp(thick.mul(-0.22)).mul(wide).mul(0.24)).add(exp(thick.mul(-0.05)).mul(wide).mul(0.045));
                       const sunlit = mix(sunLight, vec3(sky.sunLight * 0.75), 0.12).mul(direct).mul(d.w.smoothstep(0.35, 0.9).mul(0.55).add(0.55)).mul(0.47);
                       const crease = smoothstep(0.38, 0.92, d.w).toVar();
                       const open = lit.y.mul(lit.y).toVar();
@@ -139,7 +143,7 @@ export function createMarch({ sim, light, billows, sky, seen, trail }) {
                       const skylit = vec3(0.4, 0.56, 0.9).mul(open.mul(1.9).mul(crease.mul(0.82).add(0.18)).mul(above).add(0.14))
                         .add(vec3(0.34, 0.26, 0.19).mul(crease.mul(0.55).add(0.2)).mul(above.mul(0.6).add(0.4)));
                       const soaked = flame(lit.z.mul(1.5)).mul(lit.z).mul(1.6);
-                      const albedo = mix(vec3(...DUST), vec3(...EARTH), d.y);
+                      const albedo = mix(mix(vec3(...DUST), vec3(...OLD_DUST), smoothstep(3, 14, since)), vec3(...EARTH), d.y);
                       source.addAssign(albedo.mul(sunlit.add(skylit).add(soaked)).mul(solid));
                     });
                     If(smoke.greaterThan(0.0004), () => {
