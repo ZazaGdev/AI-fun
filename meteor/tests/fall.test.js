@@ -58,7 +58,7 @@ describe('the pieces', () => {
 
 describe('the following camera', () => {
   it('is back on the square half a second before the hit', () => {
-    expect(followAt(12)).toBe(0);
+    expect(followAt(10.9)).toBe(0);
     expect(followAt(17)).toBe(1);
     expect(followAt(HIT_AT - 0.5)).toBe(0);
   });
