@@ -1,5 +1,5 @@
 import { BoxGeometry, BufferAttribute, DoubleSide, Mesh, MeshPhysicalNodeMaterial } from 'three/webgpu';
-import { attribute, cameraViewMatrix, dot, float, luminance, mix, mx_noise_float, normalize, smoothstep, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, attribute, cameraViewMatrix, dot, float, luminance, mix, mx_noise_float, normalize, smoothstep, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CRUMB, MAT, MUD } from '../materials/library.js';
 import { marked } from '../picture/frame.js';
@@ -62,12 +62,27 @@ export function createSods(library, poses) {
   const square = attribute('aSquare', 'float');
   const local = attribute('position', 'vec3');
   const facing = attribute('normal', 'vec3');
+  const { turn, bend } = poseNode(poses.now, square);
+  // The side towards a crater breaks off ragged, because a clean cut there looks as if nothing had happened.
+  const bitten = Fn(() => {
+    const whole = vec3(local).toVar();
+    const much = bend.zw.length();
+    If(much.greaterThan(0.01), () => {
+      const way = bend.zw.div(much);
+      const out = dot(local.xz, way);
+      const along = local.x.mul(way.y).sub(local.z.mul(way.x));
+      const torn = along.mul(47).add(along.mul(19).sin().mul(2.3)).sin().mul(along.mul(111).add(local.y.mul(83)).sin()).mul(0.5).add(0.5);
+      const bite = smoothstep(0.12, 0.27, out).mul(much.mul(1.7).min(1)).mul(torn.mul(torn).mul(0.085).add(0.006));
+      const upper = smoothstep(-0.02, 0.05, local.y);
+      whole.assign(vec3(local.x.sub(way.x.mul(bite)), local.y.sub(bite.mul(upper).mul(0.8)), local.z.sub(way.y.mul(bite))));
+    });
+    return whole;
+  })();
   const place = (buffer) => {
     const pose = poseNode(buffer, square);
-    return pose.at.xyz.add(turned(bent(local, pose.bend), pose.turn));
+    return pose.at.xyz.add(turned(bent(bitten, pose.bend), pose.turn));
   };
   const position = place(poses.now);
-  const { turn, bend } = poseNode(poses.now, square);
   const slope = local.xz.mul(bend.xy).mul(2 / (SOD / 2) ** 2);
 
   const p = varying(local);
@@ -101,7 +116,14 @@ export function createSods(library, poses) {
   const clay = library.layer(MUD, vec2(p.z.add(offset.y), p.x.sub(offset.x)), 0.71);
   const damp = mix(loam.color, clay.color, smoothstep(0.3, 0.7, mx_noise_float(vec3(p.x.mul(9), which, p.z.mul(9))).add(0.5)));
   const underColor = mix(damp, vec3(1.04, 0.98, 0.88).mul(luminance(damp)), 0.7).mul(0.3).mul(torn.tone);
-  const color = mix(mix(sideColor, underColor, under), topColor, top);
+  const whole = mix(mix(sideColor, underColor, under), topColor, top);
+  const burn = varying(bend.zw);
+  const hurt = burn.length().mul(1.6).min(1);
+  const towards = dot(p.xz, burn.div(burn.length().max(0.001))).add(mx_noise_float(vec3(p.x.mul(31), which, p.z.mul(31))).mul(0.07));
+  const singed = smoothstep(-0.05, 0.2, towards).mul(hurt).clamp(0, 1);
+  const charred = smoothstep(0.14, 0.25, towards).mul(hurt).clamp(0, 1);
+  const scorched = mix(whole, whole.mul(vec3(0.48, 0.36, 0.3)).add(vec3(0.006, 0.0045, 0.003)), singed);
+  const color = mix(scorched, vec3(0.01, 0.009, 0.0085).mul(mx_noise_float(p.mul(130)).add(1)), charred.mul(0.92));
 
   const bumps = mix(mix(clods.slope.mul(0.8), mat.slope, top), loam.slope.mul(1.3), under);
   const flatten = top.max(under);

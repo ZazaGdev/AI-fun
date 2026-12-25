@@ -14,8 +14,8 @@ const MOST_CRATERS = 10;
 const THROWN_BACK = 0.92;
 const EVEN = 0.012;
 
-const craters = uniformArray(Array.from({ length: MOST_CRATERS }, () => new Vector4()), 'vec4');
-const craterCount = uniform(0, 'int');
+export const craters = uniformArray(Array.from({ length: MOST_CRATERS }, () => new Vector4()), 'vec4');
+export const craterCount = uniform(0, 'int');
 let listed = null;
 
 // Only the mines that have gone off are counted, because at 0 the card skips all the work of craters.

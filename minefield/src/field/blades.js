@@ -3,6 +3,7 @@ import {
   add, attribute, cameraViewMatrix, cos, cross, float, int, max, mix, mul, normalize, positionGeometry, sin, smoothstep, step, storage, sub, varying, vec3, vec4,
 } from 'three/tsl';
 import { EMPTIED } from '../blast/crater.js';
+import { homeOfSod, ringAt, singeAt } from '../blast/ring.js';
 import { clockBefore, clockNow, eye, marked, pixelAtOne, sunWorld } from '../picture/frame.js';
 import { EVER, craterHere } from './soil.js';
 import { LeafMaterial } from './leaf-light.js';
@@ -31,16 +32,25 @@ export function createBladeMaterial({ kind, poses, taken, least = 0.8, shading =
   const phase = more.y;
   const flat = kind === 'meadow' ? taken.node.element(int(more.w.max(0))).min(1).mul(step(0, more.w)) : float(0);
   const flip = vec3(cos(more.x), 0, sin(more.x));
-  const leaning = vec3(lean.x, 0, lean.y).add(flip.mul(flat.mul(0.9)));
-
-  const rise = float(1).sub(flat.mul(0.93));
-  const local = vec3(0, 1, 0).mul(rise).mul(t.sub(droop.mul(t).mul(t).mul(0.45)))
-    .add(leaning.mul(t.mul(float(1).sub(droop.mul(0.3))).add(droop.mul(t).mul(t))))
-    .mul(length);
-  const slope = vec3(0, 1, 0).mul(rise).mul(float(1).sub(droop.mul(t).mul(0.9)))
-    .add(leaning.mul(float(1).sub(droop.mul(0.3)).add(droop.mul(t).mul(2))));
+  const grown = vec3(lean.x, 0, lean.y).add(flip.mul(flat.mul(0.9)));
+  const home = kind === 'sod' ? homeOfSod(tint.w, root.xz) : root.xz;
+  const singe = singeAt(home, clockNow);
+  // Only a sod that says it is burnt, because one that flew to the heap before the blast keeps its square's place in this sum.
+  const reached = kind === 'sod' ? step(0.01, poseNode(poses.now, tint.w).bend.zw.length()) : float(1);
+  const burnt = singe.z.mul(reached);
+  const thrown = vec3(singe.x, 0, singe.y);
+  const laid = mix(grown, thrown.mul(0.95), burnt);
 
   const shape = (buffer, now) => {
+    const ring = ringAt(home, now);
+    const front = vec3(ring.x, 0, ring.y);
+    const leaning = laid.add(front.mul(1.1));
+    const rise = float(1).sub(flat.mul(0.93)).mul(float(1).sub(burnt.mul(0.88))).mul(float(1).sub(front.length().mul(0.75).min(0.8)));
+    const local = vec3(0, 1, 0).mul(rise).mul(t.sub(droop.mul(t).mul(t).mul(0.45)))
+      .add(leaning.mul(t.mul(float(1).sub(droop.mul(0.3))).add(droop.mul(t).mul(t))))
+      .mul(length);
+    const slope = vec3(0, 1, 0).mul(rise).mul(float(1).sub(droop.mul(t).mul(0.9)))
+      .add(leaning.mul(float(1).sub(droop.mul(0.3)).add(droop.mul(t).mul(2))));
     let at = root.xyz.add(local);
     let base = root.xyz;
     let tangent = slope;
@@ -59,7 +69,7 @@ export function createBladeMaterial({ kind, poses, taken, least = 0.8, shading =
       at = at.add(vec3(0, dug, 0));
     }
     const wind = windNode(base.x, base.z, now);
-    const give = float(1).sub(stiff).mul(float(1).sub(flat));
+    const give = float(1).sub(stiff).mul(float(1).sub(flat)).mul(float(1).sub(burnt));
     const flutter = sin(now.mul(mix(float(7), float(11), phase)).add(phase.mul(31))).mul(0.07).mul(wind.gust.add(0.25));
     const bend = vec3(wind.x.sub(wind.z.mul(flutter)), 0, wind.z.add(wind.x.mul(flutter))).mul(give);
     const push = bend.sub(vec3(0, bend.dot(bend).mul(0.7), 0));
@@ -92,7 +102,14 @@ export function createBladeMaterial({ kind, poses, taken, least = 0.8, shading =
   const dryness = seed.mul(13.7).fract();
   const green = shading === 'blade';
   const tipped = green ? mix(base, vec3(0.3, 0.215, 0.085), smoothstep(0.62, 1, along).mul(smoothstep(0.55, 1, dryness))) : base;
-  const colour = tipped.mul(mix(float(0.7), float(1.14), smoothstep(0, 0.8, along)));
+  const lively = tipped.mul(mix(float(0.7), float(1.14), smoothstep(0, 0.8, along)));
+  const scorched = varying(burnt);
+  const brown = mix(vec3(0.028, 0.021, 0.014), vec3(0.068, 0.053, 0.03), dryness);
+  const singed = mix(lively, brown, smoothstep(0, 0.6, scorched.add(dryness.sub(0.5).mul(0.3))));
+  const black = smoothstep(0.35, 0.8, along.add(scorched.sub(1).mul(0.45)).add(dryness.sub(0.5).mul(0.3))).mul(scorched);
+  const charred = mix(singed, vec3(0.012, 0.01, 0.008), black);
+  const shining = varying(ringAt(home, clockNow).z);
+  const colour = mix(charred, charred.mul(1.5).add(vec3(0.13, 0.12, 0.07)), shining.mul(0.85).min(1));
   const shade = green ? mix(float(0.22), float(1), smoothstep(0, 0.66, along)) : mix(float(0.55), float(1), along);
 
   const normalView = cameraViewMatrix.mul(vec4(varying(rounded), 0)).xyz;

@@ -8,6 +8,7 @@ import { createCrumbs, createHeapCrumbs, createSodCrumbs, createWallCrumbs } fro
 import { createDust } from './field/dust.js';
 import { createEarth } from './blast/earth.js';
 import { createPlume } from './blast/plume.js';
+import { setRing } from './blast/ring.js';
 import { createFalling } from './field/falling.js';
 import { createGround, intoTheDistance } from './field/ground.js';
 import { PER_SIDE, createSlotUnder, makeSlots } from './field/heaps.js';
@@ -135,6 +136,7 @@ async function start() {
     signboard.update(stage);
     falling.update(stage);
     setCraters(stage.blasts, stage.now);
+    setRing(stage.blasts, stage.now);
     earth.update(stage, camera.position);
     plume.update(stage);
     dust.update(stage);
