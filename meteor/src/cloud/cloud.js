@@ -7,13 +7,14 @@ import { createMarch } from './march.js';
 import { createProbe } from './probe.js';
 import { createSim } from './sim.js';
 
-export function createCloud({ renderer, noise, sky, seen, trail }) {
+export function createCloud({ renderer, noise, sky, seen, trail, shade }) {
   const sim = createSim(renderer, noise);
   const billows = createBillows(renderer);
   const light = createLightVolume(renderer, sim.matter, sky.sun);
   const marcher = createMarch({ sim, light, billows: billows.map, sky, seen, trail });
   const { surface } = marcher;
   const probe = createProbe(renderer, sim);
+  const shading = shade.passesFor(sim.matter);
   const shown = uniform(0);
   let lit = -1;
 
@@ -24,6 +25,7 @@ export function createCloud({ renderer, noise, sky, seen, trail }) {
   function update(time) {
     shown.value = sim.steps > 0 ? 1 : 0;
     trail.boxed.value = shown.value;
+    shade.follow(sim.steps, Math.max(0, time - HIT_AT));
     if (!sim.steps) return;
     const age = sinceAt(sim.steps);
     const box = boxAt(age);
@@ -35,6 +37,8 @@ export function createCloud({ renderer, noise, sky, seen, trail }) {
     trail.boxHigh.value.set(...CELLS).multiplyScalar(box.cell).add(trail.boxLow.value);
     if (lit !== sim.steps) {
       light.update(box.cell);
+      shade.update(box);
+      renderer.compute(shading);
       lit = sim.steps;
     }
   }
@@ -57,6 +61,7 @@ export function createCloud({ renderer, noise, sky, seen, trail }) {
   return {
     sim,
     light,
+    shade,
     air,
     probe: probe.read,
     advanceTo,
@@ -65,12 +70,14 @@ export function createCloud({ renderer, noise, sky, seen, trail }) {
       billows.bake();
       sim.warm();
       light.update(1.4);
+      renderer.compute(shading);
       probe.warm();
     },
     restart() {
       sim.clear();
       lit = -1;
       shown.value = 0;
+      shade.follow(0, 0);
       trail.boxed.value = 0;
     },
   };

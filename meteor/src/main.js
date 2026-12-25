@@ -1,6 +1,6 @@
 import { DirectionalLight, PCFShadowMap, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
-import { uniform } from 'three/tsl';
+import { pmremTexture, uniform, vec3 } from 'three/tsl';
 import { createFlight } from './camera/flight.js';
 import { boxOf, createWalls } from './camera/walls.js';
 import { createCity } from './city/city.js';
@@ -9,6 +9,7 @@ import { LAMP_SIZE, bakeLamps, lampList } from './city/lamps.js';
 import { farHouses } from './city/far.js';
 import { PROPS } from './city/props.js';
 import { createCloud } from './cloud/cloud.js';
+import { createShade } from './cloud/shade.js';
 import { createClock } from './event/clock.js';
 import { createFall } from './fall/fall.js';
 import { walkHeight } from './ground/height.js';
@@ -44,8 +45,11 @@ async function askCard() {
   return requiredLimits;
 }
 
-function createSun(scene, sky) {
+function createSun(scene, sky, shade) {
   const light = new DirectionalLight(sky.sunColor, sky.sunLight);
+  // Set as the light's own colour node, so that every lit material takes the cloud's shadow without knowing of it.
+  const { r, g, b } = sky.sunColor;
+  light.colorNode = vec3(r, g, b).mul(sky.sunLight).mul(shade.sunAt());
   light.position.copy(sky.sun).multiplyScalar(500);
   light.castShadow = true;
   light.shadow.mapSize.set(2048, 2048);
@@ -90,7 +94,9 @@ async function start() {
   scene.backgroundNode = sky.background;
   scene.fogNode = sky.fog;
   sky.sunNode = uniform(sky.sun);
-  createSun(scene, sky);
+  const shade = createShade(sky.sun);
+  createSun(scene, sky, shade);
+  scene.environmentNode = pmremTexture(sky.environment).mul(shade.skyAt());
 
   const chop = bakeChop(renderer);
   const dust = createDustMap();
@@ -109,7 +115,7 @@ async function start() {
   mark('lamps');
 
   const fall = createFall({ renderer, scene, camera, sky });
-  const cloud = createCloud({ renderer, noise: fall.noise, sky, seen: fall.trail.seen, trail: fall.trail });
+  const cloud = createCloud({ renderer, noise: fall.noise, sky, seen: fall.trail.seen, trail: fall.trail, shade });
   cloud.warm();
   const picture = createPicture(renderer, scene, camera, 1, fall, cloud);
   const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) })), ...city.walls]);
