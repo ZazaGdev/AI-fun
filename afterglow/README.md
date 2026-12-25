@@ -13,7 +13,7 @@ Everything is made by code: the room, the figures, the light and the sounds. No 
     npm install
     npm run dev
 
-Then open http://localhost:5220/ in a current Chrome, Edge or Firefox, on a PC with a mouse and a keyboard.
+Then open http://localhost:5220/ in a current Chrome, on a PC with a mouse and a keyboard. Other browsers are not tried yet.
 
 ## Controls
 
