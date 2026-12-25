@@ -131,5 +131,5 @@ export function createSurface({ sim, billows }) {
     soft.value = Math.min(0.22, Math.max(0.05, (CUT * 2) / (width / total)));
   }
 
-  return { origin, cell, since, uvwOf, driftAt, noiseAt, grainOf, density, update, size };
+  return { origin, cell, since, sheer, uvwOf, driftAt, noiseAt, grainOf, density, update, size };
 }

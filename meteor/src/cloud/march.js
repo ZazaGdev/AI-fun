@@ -8,7 +8,7 @@ import { EXTINCTION, createSurface } from './surface.js';
 const STEPS = 96;
 const DUST = [0.52, 0.4, 0.28];
 // Old dust must be greyer, because the warm dust of the first seconds under a low sun reads as cream.
-const OLD_DUST = [0.34, 0.3, 0.26];
+const OLD_DUST = [0.27, 0.245, 0.22];
 const EARTH = [0.12, 0.095, 0.072];
 // The stretches add up to NEAR of the light volume: change both together.
 const SHADOW = [[0.45, 1], [1.6, 1.8], [4, 3.6]];
@@ -130,18 +130,30 @@ export function createMarch({ sim, light, billows, sky, seen, trail }) {
                           thick.addAssign(density(there, noiseAt(toward, drift)).x.mul(cell.mul(long)));
                         });
                       }
-                      thick.assign(thick.mul(0.85).add(lit.x.mul(0.8)));
+                      // Held back until the fire is over, because the light of the first seconds must not change.
+                      const aged = smoothstep(3.5, 20, since).toVar();
+                      // Thinned dust still has to shade itself, because by its true depth a veiling head is one even tone.
+                      thick.assign(thick.mul(0.85).add(lit.x.mul(aged.mul(1.3).add(0.8))).div(mix(float(1), surface.sheer.pow(0.35), aged)));
                       // What stands above takes the sky away, which shapes the lobes on the side the sun does not reach.
                       const over = at.add(vec3(0, 1, 0).mul(cell.mul(1.7))).toVar();
-                      const roofed = density(texture3D(sim.matter, uvwOf(over), 0).toVar(), noiseAt(over, drift)).x.mul(cell.mul(2));
-                      const above = exp(roofed.mul(-0.7)).mul(0.75).add(0.25).toVar();
-                      const direct = exp(thick.negate()).mul(phase).add(exp(thick.mul(-0.45)).mul(rim).mul(mix(float(0.16), float(0.42), smoothstep(5, 16, since)))).add(exp(thick.mul(-0.22)).mul(wide).mul(0.24)).add(exp(thick.mul(-0.05)).mul(wide).mul(0.045));
-                      const sunlit = mix(sunLight, vec3(sky.sunLight * 0.75), 0.12).mul(direct).mul(d.w.smoothstep(0.35, 0.9).mul(0.55).add(0.55)).mul(0.47);
+                      const overNoise = noiseAt(over, drift).toVar();
+                      const roof = density(texture3D(sim.matter, uvwOf(over), 0).toVar(), overNoise).toVar();
+                      const above = exp(roof.x.mul(cell.mul(2)).mul(-0.7)).mul(0.75).add(0.25).toVar();
+                      const direct = exp(thick.negate()).mul(phase).add(exp(thick.mul(-0.45)).mul(rim).mul(mix(float(0.16), float(0.42), smoothstep(5, 16, since)))).add(exp(thick.mul(-0.22)).mul(wide).mul(mix(float(0.24), float(0.11), aged))).add(exp(thick.mul(-0.05)).mul(wide).mul(0.045));
+                      const folded = d.w.smoothstep(0.35, 0.9).mul(mix(float(0.55), float(0.85), aged)).add(mix(float(0.55), float(0.28), aged));
+                      const sunlit = mix(sunLight, vec3(sky.sunLight * 0.75), aged.mul(0.14).add(0.12)).mul(direct).mul(folded).mul(0.47);
                       const crease = smoothstep(0.38, 0.92, d.w).toVar();
                       const open = lit.y.mul(lit.y).toVar();
+                      // Read from the billows, because the light volume is too coarse to tell a lobe's upper side from its under side.
+                      const against = smoothstep(0.35, 0.9, mu).mul(aged).toVar();
+                      // The largest lobes count for more, because the small ones alone read as speckle from far off.
+                      const crown = smoothstep(-0.05, 0.24, mix(d.w.sub(roof.w), n.x.sub(overNoise.x), 0.6)).mul(above).mul(open.add(0.45)).mul(aged);
                       // Deep in dust the light has been scattered many times and is warm and dim, never black.
                       const skylit = vec3(0.4, 0.56, 0.9).mul(open.mul(1.9).mul(crease.mul(0.82).add(0.18)).mul(above).add(0.14))
-                        .add(vec3(0.34, 0.26, 0.19).mul(crease.mul(0.55).add(0.2)).mul(above.mul(0.6).add(0.4)));
+                        .add(vec3(0.34, 0.26, 0.19).mul(crease.mul(0.55).add(0.2)).mul(above.mul(0.6).add(0.4)))
+                        .add(vec3(0.42, 0.55, 0.78).mul(crown).mul(against.mul(1.6).add(1.1)))
+                        // More sky light against the sun, because otherwise the eye gets a black hole in the body.
+                        .add(vec3(0.3, 0.36, 0.48).mul(crease.mul(crease)).mul(lit.y.mul(0.7).add(0.3)).add(vec3(0.4, 0.2, 0.085).mul(crease.oneMinus().mul(0.6).add(0.12))).mul(against));
                       const soaked = flame(lit.z.mul(1.5)).mul(lit.z).mul(1.6);
                       const albedo = mix(mix(vec3(...DUST), vec3(...OLD_DUST), smoothstep(3, 14, since)), vec3(...EARTH), d.y);
                       source.addAssign(albedo.mul(sunlit.add(skylit).add(soaked)).mul(solid));
