@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, DataArrayTexture, LinearFilter, Linear
 import { attribute, float, int, max, mix, mx_noise_float, normalize, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { ownSpeed } from '../picture/frame.js';
 import { inView } from '../fur/strands.js';
-import { groundHeight, mossAt, riverAt, trailAt } from './ground-height.js';
+import { BED, groundHeight, mossAt, riverAt, trailAt } from './ground-height.js';
 import { KINDS } from './layout.js';
 import { noise2, smooth } from './noise.js';
 import { offWay } from './path.js';
@@ -72,7 +72,8 @@ export function coverAt(x, z) {
   const trail = trailAt(x, z);
   return {
     needles: smooth(-0.2, 0.25, noise2(x * 0.8, z * 0.8, 71) + noise2(x * 2.6, z * 2.6, 72) * 0.45),
-    stones: Math.max(riverAt(x, z), smooth(0.55, 0.75, noise2(x * 0.9, z * 0.9, 73) + noise2(x * 3.1, z * 3.1, 74) * 0.3) * (1 - trail) * 0.7),
+    // None in the cave or before its mouth, because seen this low the scan's stones smear into a pale pattern.
+    stones: Math.max(riverAt(x, z), smooth(0.55, 0.75, noise2(x * 0.9, z * 0.9, 73) + noise2(x * 3.1, z * 3.1, 74) * 0.3) * (1 - trail) * 0.7 * smooth(6.5, 8.5, -z)),
     moss: mossAt(x, z) * (1 - riverAt(x, z)),
     trail: trail * (1 - riverAt(x, z)),
   };
@@ -192,9 +193,11 @@ export async function createGround(wood, things) {
   const strewnOn = smoothstep(0.02, 0.45, mx_noise_float(positionWorld.mul(9).add(31)).add(mx_noise_float(positionWorld.mul(37)).mul(0.5)));
   const earth = smoothstep(0.2, 0.5, mx_noise_float(positionWorld.mul(2.6).add(53)).add(mx_noise_float(positionWorld.mul(11)).mul(0.4)));
   const speckle = mx_noise_float(positionWorld.mul(170)).mul(0.9).add(1).max(0.2);
-  const carpet = mix(green.mul(clumps).mul(speckle).mul(fine.g.mul(3).add(0.55)), layers[1].color.mul(vec3(0.5, 0.38, 0.23)), strewnOn);
+  // Closed round the bed, because blotches of earth a hand from the eye read as stains.
+  const bed = smoothstep(1.7, 0.9, positionWorld.xz.sub(vec2(BED.x, BED.z)).length().add(mx_noise_float(positionWorld.mul(3.3)).mul(0.3)));
+  const carpet = mix(green.mul(clumps).mul(speckle).mul(fine.g.mul(3).add(0.55)), layers[1].color.mul(vec3(0.5, 0.38, 0.23)), strewnOn.mul(float(1).sub(bed.mul(0.93))));
   const cushion = vec2(mx_noise_float(positionWorld.mul(19)), mx_noise_float(positionWorld.mul(19).add(41))).add(vec2(mx_noise_float(positionWorld.mul(61)), mx_noise_float(positionWorld.mul(61).add(5))).mul(0.6));
-  const mossy = { ...layers[2], color: mix(carpet, layers[0].color.mul(0.75), earth), bump: cushion.mul(0.75), rough: float(1) };
+  const mossy = { ...layers[2], color: mix(carpet, layers[0].color.mul(0.75), earth.mul(float(1).sub(bed))), bump: cushion.mul(0.75), rough: float(1) };
   const needles = { ...layers[1], color: layers[1].color.mul(vec3(0.27, 0.215, 0.15)) };
   const litter = { ...layers[0], color: layers[0].color.mul(vec3(0.98, 0.98, 1.04)) };
   const trodden = { ...layers[4], color: layers[4].color.mul(vec3(0.82, 0.76, 0.72)).add(layers[1].color.mul(vec3(0.075, 0.05, 0.032))), rough: layers[4].rough.mul(0.8) };

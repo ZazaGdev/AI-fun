@@ -43,13 +43,13 @@ function rockMaterial(face, lichen) {
   const crack = attribute('crack', 'float');
 
   const patch = mx_noise_float(p.mul(1.3)).add(mx_noise_float(p.mul(4.1)).mul(0.5));
-  const grain = mx_noise_float(p.mul(23)).mul(0.22).add(mx_noise_float(p.mul(83)).mul(0.25)).add(1);
+  const grain = mx_noise_float(p.mul(23)).mul(0.2).add(mx_noise_float(p.mul(83)).mul(0.1)).add(1);
   const stone = a.color.mul(vec3(0.66, 0.68, 0.7)).mul(fine.color.g.mul(2.4).add(0.6)).mul(patch.mul(0.28).add(1));
   const weathered = smoothstep(-0.35, 0.35, patch.add(mx_noise_float(p.mul(0.8).add(11))).add(float(0.7).sub(inside.mul(1.3))));
   const mixed = mix(stone, b.color.mul(0.85), weathered.mul(float(1).sub(inside.mul(0.55))));
   const rock = mix(mixed, vec3(luminance(mixed)), inside.mul(0.55).add(0.12));
 
-  const damp = smoothstep(0.85, 0.05, p.y.add(patch.mul(0.35))).mul(inside).max(smoothstep(0.75, 0.25, open).mul(0.6));
+  const damp = smoothstep(1.25, 0.1, p.y.add(patch.mul(0.45))).mul(inside).max(smoothstep(0.75, 0.25, open).mul(0.6));
   const run = mx_noise_float(vec3(p.x.mul(9), p.y.mul(0.8), p.z.mul(9)).add(mx_noise_float(p.mul(3)).mul(0.5)));
   const streak = smoothstep(0.32, 0.55, run).mul(smoothstep(0.75, 0.2, n.y.abs())).mul(inside).mul(smoothstep(-0.2, 0.3, mx_noise_float(p.mul(1.1).add(5))));
 
@@ -59,13 +59,15 @@ function rockMaterial(face, lichen) {
   const green = mix(vec3(0.02, 0.036, 0.007), vec3(0.082, 0.11, 0.017), smoothstep(-0.4, 0.6, clump)).mul(mx_noise_float(p.mul(160)).mul(0.9).add(1));
 
   const dark = open.mul(0.65).add(0.35).mul(float(1).sub(crack.mul(0.55)));
-  const stoneColor = rock.mul(grain).mul(dark).mul(float(1).sub(damp.mul(0.45))).mul(float(1).sub(streak.mul(0.45)));
+  const stoneColor = rock.mul(grain).mul(dark).mul(float(1).sub(damp.mul(0.6))).mul(float(1).sub(streak.mul(0.45))).mul(float(1).sub(inside.mul(0.45)));
 
   const material = new MeshStandardNodeMaterial();
   material.colorNode = mix(stoneColor, green.mul(dark), moss);
-  material.roughnessNode = mix(mix(mix(float(0.97), float(0.82), damp), float(0.66), streak), float(1), moss);
+  material.roughnessNode = mix(mix(mix(float(1), float(0.93), damp), float(0.86), streak), float(1), moss);
   material.aoNode = open.mul(0.6).add(0.4);
-  const bumpy = a.normal.add(fine.normal.sub(n)).add(vec3(mx_noise_float(p.mul(61)), mx_noise_float(p.mul(61).add(9)), mx_noise_float(p.mul(61).add(17))).mul(0.16));
+  // Weak inside, because a lamp that grazes the finest grain turns it into white specks.
+  const finest = float(1).sub(inside.mul(0.65));
+  const bumpy = a.normal.add(fine.normal.sub(n).mul(finest)).add(vec3(mx_noise_float(p.mul(61)), mx_noise_float(p.mul(61).add(9)), mx_noise_float(p.mul(61).add(17))).mul(finest.mul(0.12)));
   const soft = vec3(mx_noise_float(p.mul(27)), mx_noise_float(p.mul(27).add(3)), mx_noise_float(p.mul(27).add(7))).mul(0.6);
   material.normalNode = inView(normalize(mix(mix(bumpy, b.normal.add(fine.normal.sub(n)), weathered.mul(float(1).sub(inside))), n.add(soft), moss)));
   material.receivedShadowPositionNode = p.add(sunWorld.mul(0.03));

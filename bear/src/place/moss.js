@@ -3,7 +3,7 @@ import { attribute, float, max, mix, normalize, positionGeometry, smoothstep, va
 import { inView, ribbonAt, ribbonGeometry } from '../fur/strands.js';
 import { StrandMaterial } from '../fur/light.js';
 import { ownSpeed, sunWorld } from '../picture/frame.js';
-import { groundHeight, riverAt, trailAt } from './ground-height.js';
+import { BED, fromBed, groundHeight, riverAt, trailAt } from './ground-height.js';
 import { coverAt, furrowAt, pawPrints } from './ground.js';
 import { KINDS } from './layout.js';
 import { hash2, noise2, randomFrom, smooth } from './noise.js';
@@ -43,7 +43,9 @@ function grower(out, random) {
   };
   const greenAt = (x, z) => {
     const hue = noise2(x * 4, z * 4, 58) * 1.7 + noise2(x * 13, z * 13, 59) + (random() - 0.5) * 0.7;
-    return GREENS[Math.min(GREENS.length - 1, Math.max(0, Math.floor((hue + 1.1) * 2.3)))];
+    // The last green is a dead brown, which would read as earth in the cushion of the bed.
+    const most = GREENS.length - (fromBed(x, z) < CUSHION_REACH ? 2 : 1);
+    return GREENS[Math.min(most, Math.max(0, Math.floor((hue + 1.1) * 2.3)))];
   };
   return {
     tuft(x, y, z, size, strands, width, up = [0, 1, 0]) {
@@ -129,6 +131,7 @@ export function growMoss(things, feet, seed = 7) {
 }
 
 const BED_REACH = 2.5;
+const CUSHION_REACH = 1.35;
 
 // A piece of its own, because the way has none behind the bed.
 function bedPiece(seed) {
@@ -145,6 +148,15 @@ function bedPiece(seed) {
     const size = (0.008 + random() ** 2 * 0.016) * (1 + Math.max(0, clump) * 0.6);
     tuft(x, groundHeight(x, z) - 0.004, z, size, 6, 0.0016);
     if (random() < 0.05) needle(x, groundHeight(x, z) + size * 0.6, z);
+  }
+  // Closed, because any ground seen between the tufts from this close reads as a stain.
+  for (let i = 0; i < 42000; i++) {
+    const turn = random() * Math.PI * 2;
+    const far = CUSHION_REACH * random() ** 0.5;
+    const x = BED.x + Math.cos(turn) * far;
+    const z = BED.z + Math.sin(turn) * far;
+    if (random() < smooth(0.8, CUSHION_REACH, far)) continue;
+    tuft(x, groundHeight(x, z) - 0.005, z, 0.01 + random() * 0.008 + Math.max(0, noise2(x * 11, z * 11, 70)) * 0.012, 6, 0.0019);
   }
   return { from: -PIECE, data: shuffled(out, random) };
 }

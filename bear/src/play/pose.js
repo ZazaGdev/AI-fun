@@ -4,7 +4,7 @@ import { groundHeight } from '../place/ground-height.js';
 import { clamp, mix, smooth } from '../place/noise.js';
 
 export const EXPOSURE = 2.7;
-const INSIDE_GAIN = 1.75;
+const INSIDE_GAIN = 1.8;
 const LOOK = { yaw: Math.PI / 3, down: 35 / 180 * Math.PI };
 const IN_BED = 25 / 60;
 const EASE = 0.8;
@@ -12,17 +12,17 @@ const EASE = 0.8;
 // The walk's own clock starts from a stand, so that the first step is not at full speed at once.
 export const walkClock = (seconds) => (seconds < EASE ? (seconds * seconds) / (2 * EASE) : seconds - EASE / 2);
 
-const exposureAt = (s) => EXPOSURE * mix(INSIDE_GAIN, 1, smooth(1, 6, s));
+const exposureAt = (s) => EXPOSURE * mix(INSIDE_GAIN, 1, smooth(0.2, 3.4, s));
 
 const breath = (time) => Math.sin((time / 3.7) * Math.PI * 2);
 
-// A positive roll, so that the ground is left and the mouth keeps the right.
-const BED_HEAD = { x: 0.02, up: 0.25, z: 0.06, yaw: 0.04, pitch: -0.2, roll: 1.22 };
+// A positive roll, because the other way lifts the arm on the right out of the lower corner.
+const BED_HEAD = { x: 0.02, up: 0.31, z: 0.08, yaw: -0.16, pitch: -0.18, roll: 0.56 };
 
 // Wrists and elbows as heights above the ground, so that the moss may change under them.
 const BED_PAWS = [
-  { wrist: [-0.66, 0.07, -0.5], elbow: [-0.7, 0.1, 0.02], yaw: -0.6, pitch: 0.05, roll: 0.25, spread: 0.3, curl: 0.3, load: 0.2 },
-  { wrist: [0.22, 0.09, -0.48], elbow: [0.66, 0.08, -0.24], yaw: 1.12, pitch: 0.1, roll: 0.5, spread: 0.6, curl: 0.3, load: 0.15 },
+  { wrist: [-0.82, 0.09, -0.08], elbow: [-0.82, 0.09, 0.46], yaw: -0.3, pitch: -0.04, roll: 0, spread: 0.9, curl: 0.05, load: 0.3 },
+  { wrist: [0.21, 0.095, -0.4], elbow: [0.6, 0.09, -0.11], yaw: 0.72, pitch: 0.03, roll: 0.2, spread: 1.5, curl: -0.15, load: 0.25 },
 ];
 
 const REACH = [-1, 1].map((side) => ({ wrist: [side * 0.24, 0.062, -0.86], elbow: [side * 0.48, 0.1, -0.34], yaw: -side * 0.06, pitch: -0.04, roll: 0, spread: 1.7, curl: -0.35, load: 0.5 }));

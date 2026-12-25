@@ -16,6 +16,10 @@ export function mossNoise(x, z) {
 // Nothing has trodden the bed, so the trail only shows towards the mouth.
 export const trailAt = (x, z) => (1 - smooth(0.32, 0.56, offWay(x, z) + noise2(x * 2.4, z * 2.4, 6) * 0.08)) * smooth(1.2, 3.8, -z);
 
+// Dressed apart, because nowhere else does the eye come within a hand of the ground.
+export const BED = { x: 0.05, z: -0.5 };
+export const fromBed = (x, z) => Math.hypot(x - BED.x, z - BED.z);
+
 export function mossAt(x, z) {
   const bed = 1 - smooth(0.8, 2.2, Math.hypot(x, z + 0.4) + noise2(x * 3, z * 3, 16) * 0.3);
   return Math.max(bed, smooth(-0.35, 0.6, mossNoise(x, z)) * (1 - trailAt(x, z)));

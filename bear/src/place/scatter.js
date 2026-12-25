@@ -5,6 +5,7 @@ import { fromThreeSides } from './triplanar.js';
 import { inView } from '../fur/strands.js';
 import { nearEye } from './clear.js';
 import { LeafMaterial, pushed } from './foliage.js';
+import { fromBed } from './ground-height.js';
 import { KINDS } from './layout.js';
 import { barkMaps } from './bark.js';
 import { coneGeometry, loadModel, loadTexture, stood } from './models.js';
@@ -117,7 +118,9 @@ export async function createScatter(things) {
     list.forEach((thing, i) => {
       turn.setFromEuler(euler.set(0, thing.turn, thing.pitch));
       m.compose(new Vector3(thing.x, thing.y, thing.z), turn, new Vector3(thing.size, thing.size, thing.size));
-      mesh.setMatrixAt(i, inTheWay(part.geometry, m) ? NOTHING : m);
+      // Left out, because dry wood lies as black bars across the moss that the eye rests on.
+      const onBed = ['branch', 'roots', 'bark', 'cone'].includes(thing.kind) && fromBed(thing.x, thing.z) < 1.4;
+      mesh.setMatrixAt(i, onBed || inTheWay(part.geometry, m) ? NOTHING : m);
       const light = 0.7 + random() * 0.55;
       mesh.setColorAt(i, tone.setRGB(light * (0.9 + random() * 0.25), light, light * (0.85 + random() * 0.2)));
     });

@@ -1,9 +1,9 @@
 import { HemisphereLight, HemisphereLightNode } from 'three/webgpu';
-import { cameraViewMatrix, float, max, mix, normalWorld, pmremTexture, positionWorld, saturate, smoothstep, uniform, vec3 } from 'three/tsl';
+import { cameraViewMatrix, float, max, mix, mx_noise_float, normalWorld, pmremTexture, positionWorld, saturate, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
 
 export const MOUTH_DISC = { at: [0.1, 1.05, -5.3], radius: 1.75 };
 
-export const insideTune = { floor: uniform(0.05), sky: uniform(1.5), warm: uniform(4.5), lamp: uniform(22) };
+export const insideTune = { floor: uniform(0.02), sky: uniform(0.9), warm: uniform(2), lamp: uniform(12), sun: uniform(5) };
 
 // The same numbers on both sides: the muzzle is lit outside the shaders' scene and needs them in plain code.
 function parts(px, py, pz, math) {
@@ -77,7 +77,17 @@ const insideHere = () => (here ??= insideLight(positionWorld, normalWorld));
 export const insideEnvironment = (environment) => pmremTexture(environment).mul(insideHere().sky);
 
 // Sunlit ground outside throws warm light in through the mouth.
-const WARM = vec3(1, 0.79, 0.56);
+const WARM = vec3(1, 0.9, 0.77);
+
+// A patch of sun painted on the bed, because two trunks of the wood stand in the real sun's way to it.
+export const BED_SUN = { at: [0.16, -0.48], half: 0.46, from: [-0.55, 0.75, 0.05] };
+const bedSunDirection = vec3(...BED_SUN.from).normalize();
+
+function bedSun() {
+  const d = positionWorld.xz.sub(vec2(...BED_SUN.at)).div(BED_SUN.half);
+  const leaves = mx_noise_float(positionWorld.mul(9)).mul(0.6).add(mx_noise_float(positionWorld.mul(23)).mul(0.3)).add(0.8).clamp(0, 1.2);
+  return d.dot(d).pow(2).negate().exp().mul(leaves).mul(insideTune.sun);
+}
 
 class InsideHemisphereNode extends HemisphereLightNode {
   setup(builder) {
@@ -90,9 +100,13 @@ class InsideHemisphereNode extends HemisphereLightNode {
     builder.context.irradiance.addAssign(WARM.mul(light.warm).mul(insideTune.warm));
     // A lamp as well as a glow, because only a direction puts a rim on the fur and shines through its tips.
     const { lightingModel, reflectedLight } = builder.context;
+    // One light for both, turned towards the patch where the patch is, because each light more is compiled into every material.
+    const lamp = WARM.mul(light.lamp).mul(insideTune.lamp);
+    const sun = vec3(1, 0.84, 0.62).mul(bedSun());
+    const share = bedSun().div(insideTune.sun.max(0.001)).clamp(0, 1);
     lightingModel.direct({
-      lightDirection: cameraViewMatrix.transformDirection(light.to),
-      lightColor: WARM.mul(light.lamp).mul(insideTune.lamp),
+      lightDirection: cameraViewMatrix.transformDirection(mix(light.to, bedSunDirection, share).normalize()),
+      lightColor: lamp.add(sun),
       reflectedLight,
     }, builder);
   }

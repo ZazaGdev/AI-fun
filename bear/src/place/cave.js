@@ -8,7 +8,7 @@ export const SUN_ELEVATION = 0.351;
 const yaw = pointAt(5.5).yaw + (25 * Math.PI) / 180;
 const SUN = [-Math.sin(yaw) * Math.cos(SUN_ELEVATION), Math.sin(SUN_ELEVATION), -Math.cos(yaw) * Math.cos(SUN_ELEVATION)];
 
-const BED_PAW = [0, 0.08, -0.35];
+const BED_PAW = [0.18, 0.08, -0.52];
 const alongSun = (d) => BED_PAW.map((v, i) => v + SUN[i] * d);
 
 const OUTER = [
@@ -30,7 +30,7 @@ const INNER = [
   [[0.1, 0.45, -7.2], [2.2, 2.0, 1.8]],
 ];
 // A gap broken out of the upper left of the mouth, because the low sun would otherwise never reach the bed.
-const GAP = { from: alongSun(2.6), to: alongSun(8.6), radii: [0.42, 1.05] };
+const GAP = { from: alongSun(2.6), to: alongSun(8.6), radii: [0.62, 1.2] };
 
 export const BOUNDS = { lo: [-6.2, -0.55, -7.4], hi: [6.2, 4.4, 6.4] };
 export const CELL = 0.055;
