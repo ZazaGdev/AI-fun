@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "look": "node scripts/look.mjs"
+    "look": "node scripts/look.mjs",
+    "play": "node scripts/play.mjs"
   },
   "dependencies": {
     "three": "0.188.0"

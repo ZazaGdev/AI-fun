@@ -29,6 +29,9 @@ export async function withPage(work, { path = '/', size = { width: 1920, height:
       const text = message.text();
       if (message.type() === 'error' || (message.type() === 'warning' && /WGSL|Invalid|validation|TSL|THREE/i.test(text) && !/powerPreference/.test(text))) problems.push(text.slice(0, 1200));
     });
+    page.on('request', (request) => {
+      if (!/^(https?:\/\/localhost[:/]|blob:|data:)/.test(request.url())) problems.push(`The page asked for ${request.url()}, but it has to run with nothing from outside.`);
+    });
     await page.goto(`http://localhost:${PORT}${path}`);
     try {
       await page.waitForFunction(ready);

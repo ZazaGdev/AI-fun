@@ -187,12 +187,20 @@ async function start() {
 
   await say('Loading: building the picture');
   const still = [...paws.meshes, ...place.moss, ...muzzle.meshes, ...school.meshes];
+  paws.wet(1);
   await picture.compile(renderer);
   mark('compiled');
   draw();
   // The first picture cleared them: shown once more, so that the shadow maps build their shaders too.
   school.warm(true);
-  picture.render(pictures++);
+  paws.wet(1);
+  // Counted on by hand, because three draws each pass only once for a count and the loop is not running yet.
+  const again = () => {
+    renderer._nodes.nodeFrame.update();
+    sun.renew(pictures, true);
+    picture.render(pictures++);
+  };
+  again();
   await renderer.backend.device.queue.onSubmittedWorkDone();
   school.warm(false);
   mark('first');
@@ -200,9 +208,9 @@ async function start() {
   mark('sun');
   // The walk has its own pipeline, which would otherwise be built in the middle of the first step.
   picture.rest(false);
-  picture.render(pictures++);
+  again();
   picture.effects({ blur: 0, wet: true, snort: 0, snortAge: 0 });
-  picture.render(pictures++);
+  again();
   drawn = false;
   draw();
   await renderer.backend.device.queue.onSubmittedWorkDone();
@@ -227,7 +235,7 @@ async function start() {
   };
   window.__bear = {
     ready: true, renderer, scene, camera, picture, paws, place, shafts, school, furLook, insideTune, marks, loaded: Math.round(performance.now()),
-    state: () => ({ ...clock.day.state, walked: walked(poseAt(clock.day.state).walkTime ?? 0), paused: clock.paused, view }),
+    state: () => ({ ...clock.day.state, look: { ...look }, aim: aimOf(viewOf(poseAt(clock.day.state), look)), walked: walked(poseAt(clock.day.state).walkTime ?? 0), paused: clock.paused, view }),
     pause: () => { clock.paused = true; },
     play: () => { clock.paused = false; byHand = false; },
     runTo(phase, seconds) {
@@ -257,7 +265,7 @@ async function start() {
       await done();
       const from = performance.now();
       for (let i = 0; i < count; i++) {
-        clock.steps(2);
+        clock.steps(2, look);
         picturesByHand();
         if (i % 4 === 3) await done();
       }

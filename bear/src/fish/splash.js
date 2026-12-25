@@ -181,7 +181,7 @@ export function createSplashes(noise, sunColor, water) {
   // Mostly white, because froth gives back what is round it and only takes the colour of a sun behind it.
   const froth2 = sun.mul(forward.mul(0.9)).add(vec3(0.42, 0.55, 0.62)).add(0.08);
 
-  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: 2 });
+  const material = new MeshBasicNodeMaterial({ name: 'splash', transparent: true, depthWrite: false, side: 2 });
   material.positionNode = position;
   material.colorNode = mix(drop, froth2, vSoft);
   material.opacityNode = alpha;

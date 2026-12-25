@@ -76,7 +76,7 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const onBelly = smoothstep(0.66, 0.84, level);
   const flank = byKind(kind, [0.15, 0.2, 0.215], [0.27, 0.035, 0.022], [0.78, 0.47, 0.085]);
   const back = byKind(kind, [0.01, 0.028, 0.034], [0.055, 0.024, 0.014], [0.1, 0.062, 0.01]);
-  const belly = byKind(kind, [0.36, 0.39, 0.36], [0.36, 0.2, 0.16], [0.8, 0.66, 0.32]);
+  const belly = byKind(kind, [0.17, 0.2, 0.19], [0.36, 0.2, 0.16], [0.8, 0.66, 0.32]);
   const band = exp(level.sub(0.52).div(0.1).pow(2).negate()).mul(blotch.mul(0.45).add(0.7));
   const banded = mix(flank, byKind(kind, [0.36, 0.16, 0.17], [0.43, 0.028, 0.02], [0.82, 0.3, 0.07]), band.mul(0.75).clamp(0, 1));
   // Dusky patches, because one even colour reads as moulded plastic.
@@ -85,8 +85,8 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const coat = mix(mix(patched, back, onBack), belly, onBelly);
 
   const headTop = byKind(kind, [0.016, 0.038, 0.042], [0.04, 0.085, 0.036], [0.16, 0.1, 0.018]);
-  const cheek = byKind(kind, [0.17, 0.22, 0.23], [0.09, 0.14, 0.06], [0.7, 0.45, 0.11]);
-  const jawPale = byKind(kind, [0.3, 0.31, 0.27], [0.28, 0.26, 0.18], [0.7, 0.52, 0.22]);
+  const cheek = byKind(kind, [0.1, 0.14, 0.15], [0.09, 0.14, 0.06], [0.7, 0.45, 0.11]);
+  const jawPale = byKind(kind, [0.15, 0.17, 0.155], [0.28, 0.26, 0.18], [0.7, 0.52, 0.22]);
   const headSkin = mix(mix(cheek, headTop, smoothstep(0.46, 0.22, level.add(smoothstep(0.1, 0.02, x).mul(-0.12)))), jawPale, smoothstep(0.66, 0.8, level));
   const freckled = headSkin.mul(mottle.mul(0.3).add(blotch.mul(0.25)).add(1));
   const tone = mix(coat, freckled, head);
@@ -143,7 +143,9 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   material.metalnessNode = mix(metal, float(0.85), saturate(kind.sub(1)).mul(float(1).sub(head.mul(0.3)))).mul(soft).mul(float(1).sub(spotted)).mul(float(1).sub(worn.mul(0.6))).mul(float(1).sub(lying.mul(0.85)));
   material.roughnessNode = select(isEye.greaterThan(0.5), float(0.04), mix(float(0.3), float(0.42), onBack).add(one.sub(0.5).mul(0.2).mul(fine)).add(mottle.mul(0.06)));
   material.clearcoatNode = mix(float(1), float(0.25), isMouth.add(isTooth)).mul(float(1).sub(lying.mul(0.82)));
-  material.aoNode = float(1).sub(lying.mul(0.55).max(isMouth.mul(0.75)));
+  // Shaded below, because the sky's light has bright ground under it and a fish in the air has dark water.
+  const under = saturate(normal.y.negate()).mul(mix(float(0.62), float(0.4), saturate(kind)));
+  material.aoNode = float(1).sub(lying.mul(0.55).max(isMouth.mul(0.75)).max(under));
   material.specularIntensityNode = float(1).sub(isMouth.mul(0.88));
   material.clearcoatRoughnessNode = select(isEye.greaterThan(0.5), float(0.02), float(0.09).add(mx_noise_float(vec3(x.mul(60), arc.mul(60), seed)).mul(0.05)).add(select(isMouth.greaterThan(0.5), float(0.03), one.sub(0.5).mul(0.12).mul(fine))));
 

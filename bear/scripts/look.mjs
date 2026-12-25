@@ -47,6 +47,8 @@ const SHOTS = {
   'fish-side': { phase: 'fishing', at: 16.22, view: 'fish-side' },
   'fish-front': { phase: 'fishing', at: 16.22, view: 'fish-front' },
   'fish-gold': { phase: 'fishing', at: 13.05, view: 'fish-side' },
+  'silver-front': { phase: 'fishing', at: 8.34, view: 'fish-front' },
+  'silver-side': { phase: 'fishing', at: 8.34, view: 'fish-side' },
   'fish-leave': { phase: 'fishing', at: 15.68, view: 'bear', look: { pitch: -10 * DEG } },
   leap: { phase: 'fishing', at: 16.2, view: 'bear' },
   'leap-strip': { phase: 'fishing', at: 15.85, view: 'bear', frames: 6, step: 12 },
@@ -138,6 +140,16 @@ try {
         }, [phase, from]);
         console.log(`one picture at ${name}: ${ms.toFixed(2)} ms without a limit`);
       }
+      const caught = await page.evaluate(async (press) => {
+        const b = window.__bear;
+        b.runTo('fishing', 16.1);
+        b.input(press);
+        await b.speed(10);
+        b.runTo('fishing', 16.1);
+        b.input({ ...press, chomp: true });
+        return { ms: await b.speed(60), fish: b.state().caught };
+      }, CAUGHT);
+      console.log(`one picture during a catch: ${caught.ms.toFixed(2)} ms without a limit (${caught.fish} fish caught)`);
       console.log(JSON.stringify(await page.evaluate(() => {
         window.__bear.renderer.info.reset();
         window.__bear.picture.render(0);

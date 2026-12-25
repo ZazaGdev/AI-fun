@@ -243,20 +243,28 @@ A day with the one who tries lasts 72 to 82 s.
 
 ### Outcome, Chunk 4b-2
 
-**Built, not finished.** `src/play/catch.js` (the chomp as a function of the day's time: lunge, hold, mouth, swallow, miss, wet, effects), `catch-shapes.js` (paw and camera poses), `view.js` (the camera with the
+**Checked by the lead, the catch and its splash are approved for the owner's first look.**
+
+**Built.** `src/play/catch.js` (the chomp as a function of the day's time: lunge, hold, mouth, swallow, miss, wet, effects), `catch-shapes.js` (paw and camera poses), `view.js` (the camera with the
 mouse, and `aimOf`), `src/picture/drops.js` (water on the eye, in a third pipeline with the lunge's blur and the snort), `src/ui/hud.js` (ring, combo words, belly bar), A/D and arrows, hit stop in `clock.pass`,
-wet fur with hanging drops, a fill light on the fur while a fish is held, burst splash, the fish fixes (deeper coat when lying, over the edge within 0.66 s, pushed beside the paws, dark mouth, marks, fins faded edge-on).
-New stills in `look.mjs`: `catch-1` to `catch-4`, `catch-drops`, `miss`, `slide`, `catch-strip`, driven by presses.
+wet fur with hanging drops, a fill light on the fur while a fish is held, the burst from `splash.js` (drops) and `ribbons.js` (sheets and ropes that bend the picture behind them, `water-look.js`).
+Stills in `look.mjs`: `catch-1` to `catch-4`, `catch-drops`, `miss`, `slide`, `catch-strip`, `silver-front`, `silver-side`.
 
-**Found on the way.** The page passed the mouse's angles straight to the rules, so aiming was mirrored and 12 degrees off.
+**`npm run play`** plays the page in its own time with real mouse and key events: Space gets up, P holds, at least 5 fish, day 2, a clean console, nothing asked for outside, no shader built while playing, and the longest
+pictures with the moment they came. `-- --from=fishing` leaves out the way, `-- --short` stops at the fifth fish. `npm run look -- <folder> --speed` measures a catch too.
 
-**Left.** (1) Tests: no jump over 5 cm or 3 degrees between steps outside the lunge, paws end on their stones, held fish between the paws, hit stop leaves the rules' time and result, same inputs same poses.
-(2) `scripts/play.mjs` and `npm run play` (a whole day with real mouse and keys, 5 fish or more). (3) Stills never looked at: `catch-4`, `catch-drops`, `miss`, `catch-strip`; `catch-1` to `catch-3`
-again after the last change (weaker blur, paws earlier in the lunge, longer threads and a haze in the burst, ring hidden while holding). (4) Frame time during a catch and at the first catch, and loading:
-not measured (ready after 13.8 to 17.4 s over the still runs, other work on the machine). (5) `npm test` passes 75 tests, none of them new for the catch.
+**Found on the way.** The page passed the mouse's angles straight to the rules, so aiming was mirrored and 12 degrees off. The first lunge stood still for about 80 ms: the pipeline with the drops drew the scene one level deeper
+than the one for the walk, and three set up every object anew (1,032 bind groups, now 10). The shadow of the fish and the drops on the fur built their shaders in the middle of the game; they are drawn once while loading.
+Beads cut from a strip with few corners came out as diamonds, so their outline is made per pixel. Noise with fine octaves as the edge of a sheet sparkled like broken glass, so it is read from a coarse level.
 
-**Still gives the picture away** (last looked at before the last change). The burst reads as scattered glass beads and rings, not as water thrown from the fish: no sheet, few threads. The paws clamp from
-below and hide the belly at both ends; their backs are round furry clubs with the toes hard to tell apart, and the claws cross under the fish. The fish itself is stiff at the hit stop.
+**Differs.** The paws stand upright with the claws over the flank at the hit stop, and hold the fish from below after it.
+
+**Numbers.** With the card free, 1920x1080: 10.2 ms a picture during a catch, 11.2 at the ledge, 11.9 at `way-2`, 12.4 at the bed. A whole played day: 99 of 100 pictures under 23.4 ms, 18 of 5,748 over 25 ms,
+the longest 68 ms as the fishing begins and 48 ms at the first catch. 84 tests.
+
+**Left for chunk 6.** Loading takes 14 to 16 s (goal 12), 9 s of it shaders. The 68 ms as the fishing begins. "99 of 100 under 16.6 ms" is not reached yet.
+
+**Still gives the picture away.** The claws and the upright paws at the hit stop are nearly mirror images. The held fish has a hard line between head and body. Ropes that lie over the fur read as strings of glass beads.
 
 ### Outcome, Chunk 4b-1
 

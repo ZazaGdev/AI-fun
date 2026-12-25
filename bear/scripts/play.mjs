@@ -1,0 +1,136 @@
+import { cardLoad, withPage } from './chrome.mjs';
+
+const LEAST = 5;
+const SIZE = { width: 1920, height: 1080 };
+const short = process.argv.includes('--short');
+const fromFishing = short || process.argv.includes('--from=fishing');
+const problems = [];
+const check = (good, text, fix) => {
+  console.log(`${good ? 'ok  ' : 'FAIL'} ${text}`);
+  if (!good) problems.push(`${text}. ${fix}`);
+};
+
+function steer() {
+  const s = window.__bear.state();
+  const out = { phase: s.phase, day: s.day, doing: s.doing, caught: s.caught, time: s.time };
+  if (s.phase !== 'fishing') return out;
+  const REACH = 1.9;
+  const far = (p) => Math.hypot(...p);
+  const soon = (thing) => thing.place.map((v, i) => v + thing.direction[i] * thing.speed * 0.1);
+  const [thing] = s.things.filter((one) => (one.kind === 'salmon' || one.kind === 'golden') && !one.sliding && s.time - one.startTime > 0.25
+    && !(one.direction[1] < 0 && far(one.place) > REACH)).sort((a, b) => a.startTime - b.startTime);
+  if (!thing) return out;
+  const p = soon(thing);
+  const right = Math.atan2(p[0], -p[2]) - s.aim.yaw;
+  const up = Math.atan2(p[1], Math.hypot(p[0], p[2])) - s.aim.pitch;
+  const RAD = Math.PI / 180;
+  const pitch = s.look.pitch + up;
+  out.x = innerWidth * (0.5 - (s.look.yaw - right) / (120 * RAD));
+  out.y = innerHeight * (0.5 - pitch / ((pitch > 0 ? 74 : 70) * RAD));
+  out.bite = s.doing === 'free' && Math.hypot(right, up) < 9 * RAD && far(p) < REACH - 0.08;
+  return out;
+}
+
+const share = (list, part) => list.toSorted((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * part))] ?? 0;
+
+try {
+  console.log(`before: ${cardLoad()}`);
+  const said = await withPage(async (page) => {
+    const wait = (ms) => page.waitForTimeout(ms);
+    const now = () => page.evaluate(() => window.__bear.state());
+    await page.evaluate((jump) => {
+      const b = window.__bear;
+      b.runTo(jump ? 'fishing' : 'waking', 0);
+      b.view('bear');
+      const pictures = [];
+      window.__pictures = pictures;
+      window.__built = [];
+      const { device } = b.renderer.backend;
+      for (const name of ['createRenderPipeline', 'createRenderPipelineAsync', 'createComputePipeline', 'createShaderModule', 'createTexture']) {
+        const real = device[name].bind(device);
+        device[name] = (what) => {
+          const from = performance.now();
+          const made = real(what);
+          window.__built.push({ name, label: what.label ?? '', time: b.state().time, ms: performance.now() - from });
+          return made;
+        };
+      }
+      let last = performance.now();
+      const note = (at) => {
+        const s = b.state();
+        pictures.push({ ms: at - last, phase: s.phase, caught: s.caught, time: s.time, day: s.day });
+        last = at;
+        requestAnimationFrame(note);
+      };
+      requestAnimationFrame((at) => { last = at; requestAnimationFrame(note); });
+      b.play();
+    }, fromFishing);
+
+    if (!fromFishing) {
+      await page.waitForFunction(() => window.__bear.state().phase === 'bed');
+      await wait(700);
+      await page.keyboard.press('Space');
+      await wait(300);
+      check((await now()).phase === 'stretch', 'Space gets the bear up', 'Look at src/ui/keys.js.');
+    }
+    await page.keyboard.press('KeyP');
+    await wait(150);
+    const held = (await now()).time;
+    await wait(500);
+    check((await now()).time === held, 'P holds the day', 'Look at clock.paused in src/play/clock.js.');
+    await page.keyboard.press('KeyP');
+
+    const seen = new Set();
+    let most = 0;
+    let bites = 0;
+    let first = null;
+    const until = Date.now() + 110000;
+    while (Date.now() < until) {
+      const s = await page.evaluate(steer);
+      seen.add(s.phase);
+      if (s.day > 1) break;
+      most = Math.max(most, s.caught);
+      if (short && most >= LEAST) break;
+      if (s.caught && !first) first = s.time;
+      if (s.x !== undefined) await page.mouse.move(Math.max(1, Math.min(SIZE.width - 2, s.x)), Math.max(1, Math.min(SIZE.height - 2, s.y)));
+      if (s.bite) {
+        bites++;
+        if (bites % 3 === 0) await page.keyboard.press('Space');
+        else {
+          await page.mouse.down();
+          await page.mouse.up();
+        }
+        await wait(60);
+      } else await wait(8);
+    }
+    const end = await now();
+    check(most >= LEAST, `${most} fish caught with ${bites} bites by mouse and Space`, `At least ${LEAST} are wanted: compare aimOf in src/play/view.js with inSight in src/day/aim.js.`);
+    if (!short) check(end.day === 2, `day ${end.day} came after ${[...seen].join(', ')}`, 'Look at endless in src/play/clock.js.');
+
+    const pictures = await page.evaluate(() => window.__pictures);
+    const all = pictures.filter((p) => p.day === 1);
+    const ms = all.map((p) => p.ms);
+    const catching = all.filter((p) => first !== null && p.time > first - 0.2 && p.time < first + 1.2);
+    const worst = all.reduce((a, b) => (b.ms > a.ms ? b : a));
+    console.log(`pictures: ${all.length}, usual ${share(ms, 0.5).toFixed(1)} ms, 99 of 100 under ${share(ms, 0.99).toFixed(1)} ms, over 25 ms ${ms.filter((m) => m > 25).length}`);
+    console.log(`longest: ${worst.ms.toFixed(1)} ms in ${worst.phase} at ${worst.time.toFixed(1)} s`);
+    console.log(`longest round the first catch: ${Math.max(0, ...catching.map((p) => p.ms)).toFixed(1)} ms of ${catching.length} pictures`);
+    const built = await page.evaluate(() => window.__built);
+    for (const p of all.filter((one) => one.ms > 30)) {
+      const near = built.filter((one) => Math.abs(one.time - p.time) < 0.1);
+      const names = [...new Set(near.map((one) => `${one.name.replace('create', '')} ${one.label}`))].slice(0, 5).join(', ');
+      console.log(`  ${p.ms.toFixed(0)} ms at ${p.time.toFixed(2)} s in ${p.phase}${names ? `, built then: ${names}` : ''}`);
+    }
+    for (const one of built.filter((one) => /Pipeline/.test(one.name))) console.log(`  ${one.name.replace('create', '')} ${one.label} at ${one.time.toFixed(2)} s`);
+    check(!built.some((one) => /Pipeline/.test(one.name)), `${built.filter((one) => /Pipeline/.test(one.name)).length} shaders built while playing`, 'Draw them once while loading: see warm in src/fish/school.js and the end of start() in src/main.js.');
+    console.log(`picture scale at the end: ${(await page.evaluate(() => window.__bear.stats())).scale}`);
+  }, { size: SIZE, ready: () => window.__bear?.ready });
+  check(said.length === 0, 'nothing in the console, no address outside', [...new Set(said)].slice(0, 6).join('\n'));
+} catch (error) {
+  console.error(`not run to the end: ${error.message}`);
+  process.exit(1);
+}
+if (problems.length) {
+  console.error(`\n${problems.join('\n')}`);
+  process.exitCode = 1;
+}

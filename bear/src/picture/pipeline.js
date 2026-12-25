@@ -58,7 +58,9 @@ export function createPicture(renderer, scene, camera, near, exposure, shafts) {
         for (let i = 1; i < 8; i++) sum = sum.add(whole.sample(uv.sub(way.mul(i / 8))));
         return sum.div(8);
       };
-      pipeline.outputNode = drops.through(rushed);
+      // Asked for the scene out here too, because three would otherwise draw it one level deeper than for the walk
+      // and set up every object anew at the first lunge.
+      pipeline.outputNode = vec4(main.getTextureNode('depth').sample(screenUV).x.mul(0)).add(drops.through(rushed));
     }
     return pipeline;
   };

@@ -1,7 +1,7 @@
 // Sheets and ropes beside the drops, because water leaves a body in one piece and only then breaks up.
 import { BufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, Vector4 } from 'three/webgpu';
 import {
-  abs, cameraPosition, cross, float, fract, instanceIndex, int, length, max, mix, normalize, positionGeometry, saturate, sin, cos,
+  abs, cameraPosition, cross, float, fract, fwidth, instanceIndex, int, length, max, mix, normalize, positionGeometry, saturate, sin, cos,
   smoothstep, uniform, uniformArray, varying, vec2, vec3,
 } from 'three/tsl';
 import { ownSpeed } from '../picture/frame.js';
@@ -87,11 +87,9 @@ export function createRibbons(noise, water) {
 
   const life = h1.mul(0.22).add(sheet.select(float(0.3), float(0.3)));
   const broken = smoothstep(0.05, 0.34, t.add(s.mul(0.05)));
-  const beads = sin(s.mul(h3.mul(16).add(15)).add(h4.mul(6.283)).add(sin(s.mul(9).add(h1.mul(6))).mul(1.6)));
-  const thick = h2.mul(h2).mul(0.02).add(0.006)
-    .mul(float(1).sub(s.mul(0.55)))
-    .mul(mix(beads.mul(0.25).add(1), beads.mul(0.8).add(0.8), broken))
-    .mul(sin(s.mul(29).add(h2.mul(20))).mul(0.25).add(sin(s.mul(53).add(h4.mul(31))).mul(0.15)).add(1));
+  const beads = s.mul(h3.mul(20).add(34)).add(h4.mul(6.283)).add(sin(s.mul(9).add(h1.mul(6))).mul(1.6));
+  // Even along its length, because beads made by the few corners of a strip come out as diamonds.
+  const thick = h2.mul(h2).mul(0.009).add(0.0035).mul(float(1).sub(s.mul(0.45)));
   const across = sheet.select(vec3(0), side.mul(positionGeometry.x).mul(thick.mul(2)));
   const born = waterTime.greaterThanEqual(A.w).and(A.w.lessThanEqual(end)).and(t.lessThan(life));
   // Not under every paw, because a sheet at each splash reads as a pattern.
@@ -113,37 +111,41 @@ export function createRibbons(noise, water) {
 
   const x = uv.x.sub(0.5).mul(2);
   const sv = uv.y;
-  // Narrowed to nothing towards each break, so that what is left of a rope ends round and never cut square.
-  const full = smoothstep(vBroken.mul(1.25).sub(0.45), vBroken.mul(1.25).add(0.15), vBeads.mul(0.5).add(0.5))
-    .mul(smoothstep(1.0, 0.55, sv)).mul(smoothstep(0, 0.12, sv)).max(0.001);
-  const xr = x.div(full.sqrt());
-  const ropeAlpha = smoothstep(1.0, 0.6, abs(xr)).mul(smoothstep(0.02, 0.2, full));
+  // The root of what is left of each swell, so that a rope breaks into beads with round ends.
+  const swell = sin(vBeads).mul(0.5).add(0.5);
+  const cut = vBroken.mul(0.62);
+  const bead = saturate(swell.sub(cut).div(float(1.001).sub(cut))).sqrt();
+  const full = mix(swell.mul(0.3).add(0.55), bead, smoothstep(0.0, 0.5, vBroken))
+    .mul(saturate(float(1).sub(sv).mul(5)).sqrt()).mul(saturate(sv.mul(12)).sqrt()).max(0.001);
+  const xr = x.div(full);
+  const ropeAlpha = smoothstep(1.0, 0.72, abs(xr)).mul(smoothstep(0.05, 0.3, full));
   const ropeNormal = sideInView.mul(xr.clamp(-1, 1));
   const ropeLens = vThick.div(vFar).mul(1.6);
 
   // Stretched along the throw, because a torn sheet is drawn into fingers.
   const p = vec2(uv.x.mul(1.7).add(vSeed), uv.y.mul(1.0).add(vSeed.mul(3)).sub(vAge.mul(0.2)));
-  const tone = (q) => noise(q.mul(0.9)).r.mul(0.82).add(noise(q.mul(2.3)).a.mul(0.18));
+  const tone = (q) => noise(q.mul(0.55)).level(3).r;
   const value = tone(p);
   const edge = smoothstep(0.0, 0.3, uv.x).mul(smoothstep(1.0, 0.7, uv.x)).mul(smoothstep(1.0, 0.45, sv)).mul(smoothstep(0, 0.04, sv));
   const body = value.add(smoothstep(0.22, 0.0, sv).mul(0.14)).sub(float(1).sub(edge).mul(0.34));
   const holes = mix(float(0.36), float(0.66), vAge);
-  const sheetMask = smoothstep(holes, holes.add(0.025), body);
-  const lip = smoothstep(holes.add(0.09), holes.add(0.015), body);
-  const slope = vec2(tone(p.add(vec2(0.035, 0))).sub(value), tone(p.add(vec2(0, 0.035))).sub(value)).mul(7);
-  const sheetNormal = slope.mul(1.6).add(slope.div(length(slope).add(0.001)).mul(lip.mul(0.8)));
+  // As wide as the screen needs, because a torn edge finer than a pixel sparkles like broken glass.
+  const sheetMask = smoothstep(holes, holes.add(fwidth(body).mul(1.5).max(0.012)), body);
+  const lip = smoothstep(holes.add(0.075), holes.add(0.01), body);
+  const slope = vec2(tone(p.add(vec2(0.07, 0))).sub(value), tone(p.add(vec2(0, 0.07))).sub(value)).mul(3.5);
+  const sheetNormal = slope.mul(1.3).add(slope.div(length(slope).add(0.02)).mul(lip.mul(0.8)));
   const sheetAlpha = sheetMask.mul(lip.mul(0.25).add(0.75));
 
   const isSheet = vSheet.greaterThan(0.5);
   const normal = isSheet.select(sheetNormal, ropeNormal);
-  const lens = isSheet.select(float(0.06), max(ropeLens, float(0.008)));
+  const lens = isSheet.select(float(0.045), max(ropeLens, float(0.008)));
   // A streak of the sky along each rope, without which only its rim is seen and it reads as a hair.
   const streak = smoothstep(0.34, 0.0, abs(xr.add(0.28))).mul(smoothstep(0.35, 0.8, noise(vec2(sv.mul(2.3), vSeed)).r)).mul(0.22)
     .add(smoothstep(1.0, 0.2, abs(xr)).mul(0.035));
   const colour = water.seen(normal, lens, world).add(vec3(0.55, 0.68, 0.85).mul(isSheet.select(float(0.02), streak)));
-  const glints = smoothstep(0.66, 0.82, noise(p.mul(6).add(vec2(vAge, 0))).a).mul(lip).mul(isSheet.select(float(0.5), float(0)));
+  const glints = smoothstep(0.66, 0.82, noise(p.mul(2.2).add(vec2(vAge, 0))).level(2).a).mul(lip).mul(isSheet.select(float(0.5), float(0)));
 
-  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: 2 });
+  const material = new MeshBasicNodeMaterial({ name: 'ribbons', transparent: true, depthWrite: false, side: 2 });
   material.positionNode = position;
   // Whitened where it is torn, because a ragged edge scatters the light behind it on every side.
   const scattered = lip.mul(isSheet.select(float(0.09), float(0)));
