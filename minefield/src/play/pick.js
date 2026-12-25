@@ -2,7 +2,7 @@ import { CELL, SOIL, SQUARES, centreOf } from '../field/layout.js';
 
 const HALF_CELL = CELL / 2;
 export const PLATE = { wide: 0.25, high: 0.25, deep: 0.08, up: 0.14 };
-export const FLAG = { high: 0.42, wide: 0.17, drop: 0.13 };
+export const FLAG = { high: 0.42, wide: 0.17 };
 
 function enters(origin, direction, low, high) {
   let near = 0;
@@ -36,11 +36,7 @@ export function pick(origin, direction, board) {
       }
     } else {
       tryBox(square, [x - HALF_CELL, SOIL, z - HALF_CELL], [x + HALF_CELL, 0.02, z + HALF_CELL]);
-      // The rod and the cloth apart, because one box round both would also take the ground seen under the cloth.
-      if (board.isFlagged(square)) {
-        tryBox(square, [x - 0.015, 0, z - 0.015], [x + 0.015, FLAG.high, z + 0.015]);
-        tryBox(square, [x, FLAG.high - FLAG.drop, z - 0.015], [x + FLAG.wide, FLAG.high, z + 0.015]);
-      }
+      if (board.isFlagged(square)) tryBox(square, [x - 0.015, 0, z - 0.015], [x + FLAG.wide, FLAG.high, z + 0.015]);
     }
   }
   return best;

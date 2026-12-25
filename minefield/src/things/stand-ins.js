@@ -30,7 +30,7 @@ export function createStandIns(scene) {
   const faces = INK.map((_, i) => numeral(i + 1));
   const rod = new CylinderGeometry(0.008, 0.008, FLAG.high, 8);
   const cloth = new BufferGeometry();
-  cloth.setAttribute('position', new BufferAttribute(new Float32Array([0, FLAG.high, 0, 0, FLAG.high - FLAG.drop, 0, FLAG.wide, FLAG.high - FLAG.drop / 2, 0.02]), 3));
+  cloth.setAttribute('position', new BufferAttribute(new Float32Array([0, FLAG.high, 0, 0, FLAG.high - 0.13, 0, FLAG.wide, FLAG.high - 0.065, 0.02]), 3));
   cloth.computeVertexNormals();
   const red = new MeshStandardNodeMaterial({ color: 0x7a1109, roughness: 0.9, side: DoubleSide });
 
