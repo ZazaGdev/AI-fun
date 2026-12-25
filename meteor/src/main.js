@@ -102,12 +102,12 @@ async function start() {
   scene.add(sea.mesh);
   await say('Loading: lighting the lamps');
   const baking = performance.now();
-  lamps.fill(bakeLamps(lampList(city.places, buildings), buildings, { sun: { azimuth: SUN_AZIMUTH, elevation: sky.elevation } }).data);
+  lamps.fill(bakeLamps([...lampList(city.places, buildings), ...city.lights], [...buildings, ...city.blocks], { sun: { azimuth: SUN_AZIMUTH, elevation: sky.elevation } }).data);
   marks.bake = Math.round(performance.now() - baking);
   mark('lamps');
 
   const picture = createPicture(renderer, scene, camera, 1);
-  const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) }))]);
+  const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) })), ...city.walls]);
   const world = { groundAt: groundHeight, walls };
   const flight = createFlight(camera, canvas, world);
   const scale = createScale(renderer, camera, picture);

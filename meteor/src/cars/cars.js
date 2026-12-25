@@ -36,7 +36,7 @@ export function parkedCars(buildings, seed = 5) {
       if (random() < 0.17) put(c + side * (STREET_HALF - 1.15), z, side > 0 ? 0 : Math.PI, 5.9);
     }
   }
-  for (const [x, z] of [[131, 26], [134, 26], [140, 26], [149, 26.5], [155, 26.5], [158, 26.5], [164, 26.5], [170, 26.5], [165, 5], [134, -2]]) {
+  for (const [x, z] of [[131, 26], [134, 26], [140, 26], [149, 26.5], [155, 26.5], [158, 26.5], [164, 26.5], [170, 26.5]]) {
     put(x, z, (random() < 0.5 ? 0 : Math.PI) + (z < 10 ? Math.PI / 2 : 0), 5.6);
   }
   return out;

@@ -1,10 +1,13 @@
-import { cityHeight, groundHeight } from '../ground/height.js';
+import { SQUARE, cityHeight, groundHeight } from '../ground/height.js';
 import { LAMP_MAP } from '../materials/lamplight.js';
 
 export const LAMP_SIZE = { width: Math.round(LAMP_MAP.wide / LAMP_MAP.texel), height: Math.round(LAMP_MAP.deep / LAMP_MAP.texel) };
 export const LAMP_REACH = 24;
 export const LANTERN = { out: 1.55, up: 7 };
-const STREET_POWER = 170;
+const STREET_POWER = 128;
+// Weaker and shorter, because ten wide pools overlapped into one even orange with no shade left between them.
+const SQUARE_POWER = 112;
+const SQUARE_REACH = 15;
 const SHOP_POWER = 9;
 const ANGLES = 720;
 const SOFT = 0.4;
@@ -14,7 +17,8 @@ export function lampList(places, buildings) {
   const out = [];
   for (const p of places) {
     if (p.kind !== 'lamp') continue;
-    out.push({ x: p.x - LANTERN.out * Math.sin(p.yaw), z: p.z - LANTERN.out * Math.cos(p.yaw), y: groundHeight(p.x, p.z) + LANTERN.up, power: STREET_POWER });
+    const square = p.x > SQUARE.x0 && p.x < SQUARE.x1 && p.z > SQUARE.z0 && p.z < SQUARE.z1;
+    out.push({ x: p.x - LANTERN.out * Math.sin(p.yaw), z: p.z - LANTERN.out * Math.cos(p.yaw), y: groundHeight(p.x, p.z) + LANTERN.up, power: square ? SQUARE_POWER : STREET_POWER, reach: square ? SQUARE_REACH : LAMP_REACH });
   }
   for (const b of buildings) for (const s of b.shops ?? []) {
     if (s.lit) out.push({ x: s.x + s.nx * 1.3, z: s.z + s.nz * 1.3, y: s.y, power: SHOP_POWER * s.wide });
@@ -113,12 +117,13 @@ export function bakeLamps(lamps, buildings, { sun } = {}) {
   const { state, pushed } = walls(buildings);
   const depth = new Float32Array(ANGLES);
   for (const lamp of lamps) {
+    const reach = lamp.reach ?? LAMP_REACH;
     const near = buildings.filter((b) => Math.hypot(Math.max(b.x0 - lamp.x, 0, lamp.x - b.x1), Math.max(b.z0 - lamp.z, 0, lamp.z - b.z1)) < LAMP_REACH);
     reachOfLight(lamp, near, depth);
-    const i0 = Math.max(0, Math.floor((lamp.x - LAMP_REACH - x0) / texel));
-    const i1 = Math.min(width - 1, Math.ceil((lamp.x + LAMP_REACH - x0) / texel));
-    const j0 = Math.max(0, Math.floor((lamp.z - LAMP_REACH - z0) / texel));
-    const j1 = Math.min(height - 1, Math.ceil((lamp.z + LAMP_REACH - z0) / texel));
+    const i0 = Math.max(0, Math.floor((lamp.x - reach - x0) / texel));
+    const i1 = Math.min(width - 1, Math.ceil((lamp.x + reach - x0) / texel));
+    const j0 = Math.max(0, Math.floor((lamp.z - reach - z0) / texel));
+    const j1 = Math.min(height - 1, Math.ceil((lamp.z + reach - z0) / texel));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = j * width + i;
       if (state[k] === 2) continue;
@@ -128,7 +133,7 @@ export function bakeLamps(lamps, buildings, { sun } = {}) {
       const dx = x - lamp.x;
       const dz = z - lamp.z;
       const flat = dx * dx + dz * dz;
-      if (flat >= LAMP_REACH * LAMP_REACH) continue;
+      if (flat >= reach * reach) continue;
       const far = Math.sqrt(flat);
       const turn = (Math.atan2(dz, dx) / (Math.PI * 2) + 1) % 1 * ANGLES;
       const a = Math.floor(turn) % ANGLES;
@@ -137,7 +142,7 @@ export function bakeLamps(lamps, buildings, { sun } = {}) {
       const reach1 = Math.min(1, Math.max(0, (depth[(a + 1) % ANGLES] + SOFT / 2 - far) / SOFT));
       const seen = reach0 + (reach1 - reach0) * t;
       if (seen <= 0) continue;
-      const edge = 1 - flat / (LAMP_REACH * LAMP_REACH);
+      const edge = 1 - flat / (reach * reach);
       const strength = (lamp.power * edge * edge * seen) / (flat + high * high);
       data[k * 4] += strength;
       data[k * 4 + 1] -= strength * dx;

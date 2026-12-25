@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh, MeshPhysicalNodeMaterial, Vector2 } from 'three/webgpu';
-import { Fn, If, abs, atan, attribute, cameraPosition, dot, float, fract, hash, log, max, mix, normalize, positionGeometry, positionWorld, sin, smoothstep, texture, transformNormalToView, uniform, varying, vec2, vec3 } from 'three/tsl';
+import { Fn, If, abs, attribute, cameraPosition, dot, exp2, float, floor, fract, hash, log2, max, mix, normalize, positionGeometry, positionWorld, sin, smoothstep, texture, transformNormalToView, uint, uniform, varying, vec2, vec3 } from 'three/tsl';
 import { HARBOUR, WALL_X, groundHeight, inHarbour } from '../ground/height.js';
 
 const DEEP_BODY = vec3(0.008, 0.022, 0.03);
@@ -32,28 +32,41 @@ function hulls(boats, p, ray) {
   })();
 }
 
-// Single flashes on a grid that is even on the screen at every distance, so that none is ever smaller than a pixel.
+// Flashes lie in cells fixed to the water. A cell grows with the distance so that no flash is smaller than a pixel, and two
+// sizes are blended, because one size chosen by distance would pop as the camera moves.
 function sparkle(p, odds, chop, shift, sun, time) {
   // Clumps that travel with the small waves, so that dark water lies between the flashes.
   const clump = texture(chop, turnBy(p.xz, 0.4).div(vec2(9, 6)).add(shift.mul(23))).a.add(texture(chop, turnBy(p.xz, -0.8).div(31).add(shift.mul(9))).x.mul(0.6));
-  const chance = odds.mul(smoothstep(-0.55, 0.45, clump).mul(1.5).add(0.12)).min(0.93);
-  const eye = p.xz.sub(vec2(cameraPosition.x, cameraPosition.z));
+  const chance = odds.mul(smoothstep(-0.55, 0.45, clump).mul(1.5).add(0.12)).min(0.93).toVar();
   const ahead = normalize(vec2(sun.x, sun.z));
-  const bearing = atan(eye.x.mul(ahead.y).sub(eye.y.mul(ahead.x)), dot(eye, ahead));
-  const dip = cameraPosition.y.sub(p.y).div(eye.length().max(1));
-  const even = vec2(bearing.div(0.0064), log(dip.add(0.1)).div(0.013));
-  // Each row is slid along, or the flashes stand in columns.
-  const grid = vec2(even.x.add(hash(even.y.floor().add(512)).mul(7)), even.y).toVar();
-  // Small numbers, because above 2^24 a float cannot tell neighbouring cells apart.
-  const cell = grid.floor().add(vec2(1024, 512)).toVar();
-  const id = cell.x.add(cell.y.mul(2048)).toVar();
-  const lot = hash(id);
-  const jitter = vec2(hash(id.add(17)), hash(id.add(31))).sub(0.5).mul(0.35);
-  const flash = sin(time.mul(hash(id.add(53)).mul(4).add(3)).add(hash(id.add(71)).mul(6.283))).mul(0.35);
-  const lit = smoothstep(-0.05, 0.05, chance.sub(lot.mul(flash.add(1)).mul(0.85).add(0.07)));
-  const size = hash(id.add(97)).mul(0.9).add(0.7);
-  const flash2 = smoothstep(1.1, 0.25, fract(grid).sub(0.5).sub(jitter).mul(vec2(1.5, 2.3)).length().div(size));
-  return lit.mul(flash2).mul(size);
+  const spot = vec2(p.x.mul(ahead.y).sub(p.z.mul(ahead.x)), dot(p.xz, ahead)).toVar();
+  const eye = p.xz.sub(vec2(cameraPosition.x, cameraPosition.z)).length().max(1).toVar();
+  const dip = cameraPosition.y.sub(p.y).max(0.3).div(eye).max(0.004);
+  // Cells about eight pixels wide and five high, seen from a camera that looks along the water.
+  const across = log2(eye.mul(0.018).max(0.09)).toVar();
+  const along = log2(eye.mul(0.0066).div(dip).max(0.16)).toVar();
+  const [fx, fz] = [smoothstep(0.2, 0.8, fract(across)).toVar(), smoothstep(0.2, 0.8, fract(along)).toVar()];
+
+  const layer = (i, j) => {
+    const [lx, lz] = [floor(across).add(i), floor(along).add(j)];
+    const even = spot.div(vec2(exp2(lx), exp2(lz))).toVar();
+    // Bent, because straight rows of cells show as ruled lines in the glitter.
+    const at = vec2(even.x, even.y.add(sin(even.x.mul(0.83).add(sin(even.x.mul(0.31).add(lx)).mul(3))).mul(0.6))).toVar();
+    const row = floor(at.y).toVar();
+    const level = uint(lx.add(32)).mul(uint(64)).add(uint(lz.add(32))).toVar();
+    // Each row is slid along, or the flashes stand in columns.
+    const slid = at.x.add(hash(uint(row.add(1048576)).add(level.mul(uint(2654435761)))).mul(7)).toVar();
+    const id = uint(floor(slid).add(1048576)).mul(uint(73856093)).bitXor(uint(row.add(1048576)).mul(uint(19349663))).add(level.mul(uint(83492791))).toVar();
+    const lot = hash(id);
+    const jitter = vec2(hash(id.add(uint(17))), hash(id.add(uint(31)))).sub(0.5).mul(0.3);
+    const flash = sin(time.mul(hash(id.add(uint(53))).mul(4).add(3)).add(hash(id.add(uint(71))).mul(6.283))).mul(0.4);
+    const lit = smoothstep(-0.12, 0.12, chance.sub(lot.mul(flash.add(1)).mul(0.85).add(0.07)));
+    const size = hash(id.add(uint(97))).mul(0.55).add(0.65);
+    const from = vec2(fract(slid), fract(at.y)).sub(0.5).sub(jitter);
+    const soft = smoothstep(1, 0.15, from.div(vec2(0.46, 0.38).mul(size)).length());
+    return lit.mul(soft).mul(size);
+  };
+  return mix(mix(layer(0, 0), layer(1, 0), fx), mix(layer(0, 1), layer(1, 1), fx), fz);
 }
 
 function lines(edges) {

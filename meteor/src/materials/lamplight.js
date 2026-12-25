@@ -2,7 +2,7 @@ import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from 
 import { cameraPosition, dot, float, max, mix, normalize, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { HIT } from '../ground/height.js';
 
-export const LAMP_MAP = { x0: 40, z0: -212, wide: 380, deep: 424, texel: 0.4, high: 4.5 };
+export const LAMP_MAP = { x0: -20, z0: -212, wide: 440, deep: 424, texel: 0.4, high: 4.5 };
 export const LAMP_COLOR = vec3(1.0, 0.56, 0.23);
 
 export const lampUv = (xz) => xz.sub(vec2(LAMP_MAP.x0, LAMP_MAP.z0)).div(vec2(LAMP_MAP.wide, LAMP_MAP.deep));

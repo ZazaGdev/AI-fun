@@ -93,7 +93,7 @@ export function propPlaces(buildings, seed = 21) {
     put('bollard', SQUARE.x0 + 0.4, z);
     if (z > CHURCH_PLOT.z1) put('bollard', SQUARE.x1 - 0.4, z);
   }
-  for (const [x, z] of [[126, -10], [126, 16], [150, -20], [152, 18], [168, 14], [176, 30], [150, 33], [126, 32], [153, -4], [176, -1]]) put('lamp', x, z, facing(150 - x, 4 - z));
+  for (const [x, z] of [[126, -10], [127, 16], [152, 18], [169, 14], [154, -2.5], [150, 33]]) put('lamp', x, z, facing(150 - x, 4 - z));
   for (const [x, z] of [[145, 24], [163, 14], [132, 29]]) put('bin', x, z, random() * 6, { tint: BIN[1] });
   for (const [x, z] of [[176, 11], [176, -1.5], [125.5, -2], [125.5, 10]]) put('planter', x, z, 0);
 

@@ -3,6 +3,7 @@ import { HARBOUR, WALL_TOP, WALL_X } from '../ground/height.js';
 import { createGlassMaterial } from '../materials/glass.js';
 import { KIND, createSolidMaterial } from '../materials/solid.js';
 import { createCars } from '../cars/cars.js';
+import { writeChurch } from './church.js';
 import { addBuilding } from './buildings.js';
 import { createFar } from './far.js';
 import { createHerd, createPieces } from './pieces.js';
@@ -76,6 +77,16 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
     if (detailed) for (let id = from; id < to; id++) pieces.list[id].group = meshes;
   }
   show(seaWall(pieces), materials.solid);
+  const [lights, blocks, walls] = [[], [], []];
+  const landmark = (made, meshes) => {
+    for (let id = made.from; id < made.to; id++) pieces.list[id].group = meshes;
+    lights.push(...made.lights);
+    blocks.push(...made.blocks);
+    walls.push(...made.walls);
+  };
+  await say('Loading: building the church');
+  const church = writeChurch(pieces);
+  landmark(church, [show(church.writer, materials.solid)]);
 
   const herds = [];
   const tools = {
@@ -100,7 +111,7 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
 
   const forward = new Vector3();
   return {
-    pieces, herds, signs, materials, cars, places, plants,
+    pieces, herds, signs, materials, cars, places, plants, lights, blocks, walls,
     update(camera, time) {
       camera.updateMatrixWorld();
       camera.getWorldDirection(forward);
