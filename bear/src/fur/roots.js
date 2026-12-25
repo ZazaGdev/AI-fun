@@ -100,13 +100,16 @@ const CLUMPS = [
   { centres: 4200, reach: 0.008, share: 0.27 },
 ];
 const CELL = 0.028;
+const NONE = [];
+
+const keyOf = (x, y, z) => ((x + 64) * 128 + y + 64) * 128 + z + 64;
 
 const gridOf = (strands, from, count) => {
   const grid = new Map();
   for (let i = from; i < Math.min(from + count, strands.length); i++) {
     const s = strands[i];
     const tip = curveAt(s.root, s.T0, s.bend, s.length * (s.guard ? 1 : 1.7), 1);
-    const key = s.root.map((v) => Math.floor(v / CELL)).join();
+    const key = keyOf(...s.root.map((v) => Math.floor(v / CELL)));
     if (!grid.has(key)) grid.set(key, []);
     grid.get(key).push({ s, tip });
   }
@@ -120,7 +123,7 @@ const nearest = (grid, s, reach) => {
   for (let dx = -1; dx <= 1; dx++) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dz = -1; dz <= 1; dz++) {
-        for (const c of grid.get(`${at[0] + dx},${at[1] + dy},${at[2] + dz}`) ?? []) {
+        for (const c of grid.get(keyOf(at[0] + dx, at[1] + dy, at[2] + dz)) ?? NONE) {
           const d = Math.hypot(c.s.root[0] - s.root[0], c.s.root[1] - s.root[1], c.s.root[2] - s.root[2]);
           if (d < bestD && dot(c.s.n, s.n) > 0.3) {
             best = c;

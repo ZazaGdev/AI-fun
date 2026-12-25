@@ -2,7 +2,8 @@ import { DirectionalLight, Matrix4, PCFShadowMap, PerspectiveCamera, Scene, WebG
 import { FOV, PITCH_DOWN, SPEED, headAt, walked } from './body/gait.js';
 import { bare } from './body/materials.js';
 import { createMuzzle } from './body/muzzle.js';
-import { createPaws } from './body/paws.js';
+import { growPaws } from './body/grow.js';
+import { STRANDS, createPaws } from './body/paws.js';
 import { createShadowBear } from './body/shadow-bear.js';
 import { furLook } from './fur/light.js';
 import { setFrame, viewProj, viewProjBefore } from './picture/frame.js';
@@ -51,6 +52,8 @@ async function start() {
 
   const marks = {};
   const mark = (name) => { marks[name] = Math.round(performance.now()); };
+  const growing = growPaws(STRANDS);
+  growing.catch(() => {});
   await say('Loading: the morning sky');
   const sky = await createSky('./textures/qwantani_morning_puresky_2k.hdr');
   const scene = new Scene();
@@ -69,7 +72,7 @@ async function start() {
   await say('Loading: the moss');
   scene.add(...createMoss(growMoss()));
   mark('moss');
-  const paws = await createPaws(say);
+  const paws = await createPaws(say, growing);
   scene.add(...paws.meshes);
   const shadow = createShadowBear();
   scene.add(shadow.group);

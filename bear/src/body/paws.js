@@ -1,24 +1,20 @@
 import { Vector3 } from 'three/webgpu';
-import { growRoots, mirroredRoots } from '../fur/roots.js';
 import { createFur } from '../fur/strands.js';
 import { groundHeight } from '../place/ground-height.js';
 import { pawPrints } from '../place/ground.js';
 import { SIDES, WRIST, pawAt, forearm, recentLandings } from './gait.js';
 import { createHorn, createSkin, geometryOf } from './materials.js';
-import { buildClaws, buildPaw, mirrored } from './paw-mesh.js';
+import { growPaws } from './grow.js';
+import { buildClaws, mirrored } from './paw-mesh.js';
 import { createPose } from './pose-uniforms.js';
 import { HAND, poseBones } from './skeleton.js';
 
 export const STRANDS = 150000;
 
-export async function createPaws(say) {
-  await say('Loading: shaping the paws');
-  const right = buildPaw();
+export async function createPaws(say, growing = growPaws(STRANDS)) {
+  await say('Loading: growing the paws');
+  const { mesh: right, coats } = await growing;
   const meshes = [mirrored(right), right];
-  await say('Loading: growing the fur');
-  const roots = growRoots(right, STRANDS, 3);
-  const other = growRoots(right, STRANDS, 8);
-  const coats = [mirroredRoots(other), roots];
 
   const paws = SIDES.map((side, i) => {
     const pose = createPose();
