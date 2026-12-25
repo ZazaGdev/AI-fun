@@ -1,9 +1,9 @@
-import { Vector3 } from 'three/webgpu';
-import { clamp, dot, float, inverseSqrt, mix, smoothstep, sqrt, texture3D, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Vector2, Vector3 } from 'three/webgpu';
+import { clamp, cos, dot, exp, float, inverseSqrt, length, mix, sin, smoothstep, sqrt, texture3D, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { HIT_POINT, ease } from '../event/script.js';
 import { BILLOW_MEAN } from './billows.js';
 import { cycleAt } from './flow.js';
-import { CELLS, headDrift, headRing } from './grid.js';
+import { CELLS, bodyAt, headDrift, headRing, turnAt } from './grid.js';
 
 export const EXTINCTION = 0.45;
 const CUT = 2;
@@ -26,8 +26,10 @@ export function createSurface({ sim, billows }) {
   const origin = uniform(new Vector3());
   const cell = uniform(1.4);
   const since = uniform(0);
-  const sets = [0, 1].map(() => ({ weight: uniform(1), tile: uniform(20), offset: uniform(new Vector3()), even: uniform(new Vector3()) }));
+  const sets = [0, 1].map(() => ({ weight: uniform(1), tile: uniform(20), offset: uniform(new Vector3()), even: uniform(new Vector3()), rolled: uniform(0) }));
   const headFrom = uniform(100);
+  const carried = uniform(new Vector2());
+  const ring = uniform(new Vector3(30, 100, 30));
   const loosed = uniform(0);
   const soft = uniform(0.1);
   // The fluid spreads its matter thinner and thinner: without this the lobes give way to veils far too early.
@@ -39,12 +41,27 @@ export function createSurface({ sim, billows }) {
 
   const uvwOf = (p) => p.sub(origin).div(size.mul(cell));
   // The stem's shear combs carried noise into hair, so that late on it follows mostly the whole cloud's even motion.
-  const driftAt = (uvw) => sim.drift.map((map, k) => {
-    const height = origin.y.add(uvw.y.mul(size.y).mul(cell)).sub(HIT_POINT[1]);
+  const driftAt = (uvw) => {
+    const rel = origin.add(uvw.mul(size).mul(cell)).sub(vec3(...HIT_POINT)).toVar();
+    const height = rel.y;
     const inHead = smoothstep(headFrom.sub(60), headFrom.add(40), height);
-    const own = mix(float(1), mix(float(STEM_FOLLOWS), float(HEAD_FOLLOWS), inHead), loosed);
-    return mix(sets[k].even, texture3D(map, uvw, 0).xyz, own).toVar();
-  });
+    const own = mix(float(1), mix(float(STEM_FOLLOWS), float(HEAD_FOLLOWS), inHead), loosed).toVar();
+
+    const axis = rel.xz.sub(carried).toVar();
+    const rad = length(axis).max(0.5).toVar();
+    const out = axis.div(rad).toVar();
+    const off = vec2(rad.sub(ring.x), height.sub(ring.y)).toVar();
+    const within = exp(dot(off, off).div(ring.z.mul(ring.z)).mul(-0.7)).mul(smoothstep(0, ring.x, rad)).toVar();
+
+    return sim.drift.map((map, k) => {
+      // The fluid rolls the head too little to be seen, and it cannot turn the noise far without combing it out.
+      const angle = sets[k].rolled.mul(within).toVar();
+      const [c, s] = [cos(angle), sin(angle)];
+      const r = off.x.mul(c).sub(off.y.mul(s)).sub(off.x);
+      const y = off.x.mul(s).add(off.y.mul(c)).sub(off.y);
+      return mix(sets[k].even, texture3D(map, uvw, 0).xyz, own).sub(vec3(out.x.mul(r), y, out.y.mul(r))).toVar();
+    });
+  };
 
   function noiseAt(p, drift) {
     const [a, b] = sets.map(({ tile, offset }, k) => texture3D(billows, p.sub(vec3(...HIT_POINT)).sub(drift[k]).div(tile).add(offset), 0));
@@ -87,6 +104,11 @@ export function createSurface({ sim, billows }) {
     veil.value = ease(60, 120, age);
     sheer.value = Math.exp(-VEILED * veil.value);
     bite.value = CUT * (1 + 0.15 * ease(9, 24, age));
+    const [headX, , headZ] = headDrift(age);
+    carried.value.set(headX, headZ);
+    const body = bodyAt(age);
+    ring.value.set(body.half * 0.62, body.top - body.deep * 1.25, Math.max(10, body.half * 0.55));
+    const roll = turnAt(age) * 1.6 * ease(9, 16, age) * (1 - ease(90, 140, age));
     let width = 0;
     let total = 0;
     sets.forEach((set, k) => {
@@ -94,6 +116,8 @@ export function createSurface({ sim, billows }) {
       set.weight.value = cycle.weight;
       set.tile.value = cycle.lobe * 4;
       set.offset.value.set(...cycle.offset);
+      // Counted from the set's full weight, so that it is turned least when it shows most.
+      set.rolled.value = roll * (age - cycle.peak);
       const [driftX, , driftZ] = headDrift(age);
       const [startX, , startZ] = headDrift(cycle.start);
       set.even.value.set(driftX - startX, headRing(age).height - headRing(cycle.start).height, driftZ - startZ);

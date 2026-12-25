@@ -54,6 +54,7 @@ export function cycleAt(since, set) {
   const peak = sinceOfPhase(cycle + 0.5 - set * 0.5);
   return {
     start: sinceOfPhase(cycle - set * 0.5),
+    peak,
     weight: weightOf(since, set),
     lobe: lobeAt(peak),
     offset: [part(cycle * 0.618034 + set * 0.37), part(cycle * 0.754878 + set * 0.11), part(cycle * 0.569841 + set * 0.71)],
