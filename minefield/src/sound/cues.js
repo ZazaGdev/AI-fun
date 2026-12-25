@@ -39,7 +39,7 @@ export function createCues() {
     add('thud', landsAt(move), move.slot.position.toArray(), square, 6, { variants: 3 });
     const number = stage.board.numberAt(square);
     if (number > 0) add('plate', signLands(move.start), here, square, 8, { variants: 3, spread: 0.1 });
-    if (stage.board.state === 'lost' && stage.board.isMine(square)) add('clack', move.start + JERK, here, square, 10, { spread: 0.08 });
+    if (stage.board.state === 'lost' && stage.board.isMine(square)) add('clack', move.clack ?? move.start + JERK, here, square, 10, { spread: 0.08 });
   }
 
   function flag(stage, square, entry) {

@@ -13,10 +13,15 @@ const euler = new Euler();
 
 export const mineShows = (start, time) => time >= start + JERK;
 
-export function mineAt(seed, square, start, time, position, quaternion) {
+export function placeOf(seed, square) {
   const [x, z] = centreOf(square);
+  return [x + (hash(seed, square, 91) * 2 - 1) * 0.012, z + (hash(seed, square, 92) * 2 - 1) * 0.012];
+}
+
+export function mineAt(seed, square, start, time, position, quaternion) {
   const own = (salt) => hash(seed, square, salt) * 2 - 1;
   const up = smooth(0, 1, (time - start - JERK) / RISE);
-  position.set(x + own(91) * 0.012, SOIL - SUNK + (SUNK - BARE) * up, z + own(92) * 0.012);
+  const [x, z] = placeOf(seed, square);
+  position.set(x, SOIL - SUNK + (SUNK - BARE) * up, z);
   quaternion.setFromEuler(euler.set(own(93) * 0.09, own(94) * 0.4, own(95) * 0.09, 'YXZ'));
 }

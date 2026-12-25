@@ -4,6 +4,7 @@ import { clamp, hash, mix, smooth } from '../field/noise.js';
 import { liftOf, tiltOf, yawOf } from '../field/sod-shape.js';
 
 export const JERK = 0.06;
+export const JUMP = 0.05;
 export const ROCK = 0.15;
 export const RING = 0.035;
 export const WAVE_LONGEST = 0.6;
@@ -53,11 +54,14 @@ export function poseOf(square, now, move, lift, into) {
   let open = 0;
   const t = move ? now - move.start : -1;
   const sag = move ? smooth(0, 1, clamp((t - JERK - move.duration) / ROCK, 0, 1)) : 0;
+  const hit = move?.clack === undefined ? -1 : now - move.clack;
+  const jump = hit < 0 ? 0 : JUMP * Math.sin((Math.PI / 2) * clamp(hit / 0.05, 0, 1));
   if (t < 0) {
-    at.y += lift;
+    at.y += lift + jump;
+    if (hit >= 0) out.premultiply(spin.setFromAxisAngle(axis.set(0.7, 0, -1).normalize(), jump * 0.9));
   } else {
     open = clamp(t / 0.25, 0, 1);
-    const up = 0.028 * Math.sin((Math.PI / 2) * clamp(t / JERK, 0, 1)) + lift * (1 - clamp(t / JERK, 0, 1));
+    const up = 0.028 * Math.sin((Math.PI / 2) * clamp(t / JERK, 0, 1)) + lift * (1 - clamp(t / JERK, 0, 1)) + jump;
     at.y += up;
     out.premultiply(spin.setFromAxisAngle(axis.set(1, 0, 0.6).normalize(), move.lean * 0.15 * clamp(t / JERK, 0, 1)));
     const u = clamp((t - JERK) / move.duration, 0, 1);

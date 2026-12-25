@@ -1,4 +1,5 @@
 import { createBoard, createClock, BEGINNER } from '../rules/board.js';
+import { blastsOf } from '../blast/script.js';
 import { PER_SIDE } from '../field/heaps.js';
 import { SQUARES, columnOf } from '../field/layout.js';
 import { POSE } from '../field/sod-pose.js';
@@ -6,7 +7,6 @@ import { RING, WAVE_LONGEST, flightOf, landsAt, poseOf } from './motion.js';
 import { WON_APART } from '../things/flag-pose.js';
 
 const HOVER = 0.015;
-const MINE_GAP = 0.11;
 
 export function createStage({ slots, seed }) {
   const clock = createClock();
@@ -19,6 +19,7 @@ export function createStage({ slots, seed }) {
   let hover = -1;
   let rung = null;
   let blown = 0;
+  let blasts = [];
   const used = [0, 0];
 
   function fly(square, start) {
@@ -28,6 +29,14 @@ export function createStage({ slots, seed }) {
     if (used[side] >= PER_SIDE) return;
     const index = side * PER_SIDE + used[side]++;
     moves.set(square, flightOf(board.seed, square, start, slots[index], index));
+  }
+
+  function blow(event) {
+    blown = event.mines.length;
+    blasts = blastsOf({ mines: event.mines, hit: event.at, seed: board.seed, start: now });
+    for (const blast of blasts) fly(blast.square, blast.torn);
+    const move = moves.get(event.at);
+    if (move) move.clack = now;
   }
 
   function play(events) {
@@ -41,9 +50,7 @@ export function createStage({ slots, seed }) {
         for (const { at, far } of [...event.squares].sort((a, b) => a.far - b.far || a.at - b.at)) fly(at, now + Math.min(WAVE_LONGEST, far * RING));
       }
       if (event.type === 'won' || event.type === 'lost') clock.stop();
-      // Stands in for the blasts, which are not built yet: the sods over the mines go, so that a lost game is seen.
-      if (event.type === 'lost') event.mines.forEach((square, k) => fly(square, now + k * MINE_GAP));
-      if (event.type === 'lost') blown = event.mines.length;
+      if (event.type === 'lost') blow(event);
     }
     return events;
   }
@@ -57,6 +64,7 @@ export function createStage({ slots, seed }) {
     get seconds() { return clock.shown; },
     get rung() { return rung; },
     get blown() { return blown; },
+    get blasts() { return blasts; },
     ring() {
       rung = now;
     },
@@ -72,6 +80,7 @@ export function createStage({ slots, seed }) {
       flags.clear();
       lift.fill(0);
       used.fill(0);
+      blasts = [];
     },
     pass(seconds) {
       now += seconds;

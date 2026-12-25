@@ -186,10 +186,13 @@ export function createMines(scene, library) {
     for (const attribute of Object.values(lumps)) attribute.needsUpdate = true;
   }
 
-  function update({ board, moves, now }) {
+  function update({ board, moves, blasts, now }) {
     const shown = [];
     if (board.state === 'lost') {
-      for (const [square, move] of moves) if (board.isMine(square) && mineShows(move.start, now)) shown.push([square, move.start]);
+      for (const { square, at } of blasts) {
+        const move = moves.get(square);
+        if (move && now < at && mineShows(move.start, now)) shown.push([square, move.start]);
+      }
     }
     const before = clockBefore.value;
     const key = shown.length ? `${board.seed} ${shown.map((mine) => mine.join(':')).join()}` : '';
