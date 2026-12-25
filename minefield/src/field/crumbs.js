@@ -1,5 +1,5 @@
 import { IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, Quaternion, Sphere, Vector3 } from 'three/webgpu';
-import { attribute, cameraViewMatrix, float, int, normalize, positionWorld, step, varying, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraViewMatrix, float, int, mix, normalize, positionWorld, smoothstep, step, varying, vec3, vec4 } from 'three/tsl';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRandom } from '../rules/random.js';
 import { marked } from '../picture/frame.js';
@@ -10,7 +10,8 @@ import { gridDistance, groundAt, riseAt, soilHeight } from './soil-height.js';
 import { earthAt } from './soil.js';
 import { bent, poseNode, turned } from './sod-pose.js';
 
-export function lump(detail, salt, rough = 0.34) {
+// Low on purpose: on so few points a rough lump grows thorns.
+export function lump(detail, salt, rough = 0.15) {
   const base = new IcosahedronGeometry(1, detail);
   base.deleteAttribute('uv');
   base.deleteAttribute('normal');
@@ -19,32 +20,56 @@ export function lump(detail, salt, rough = 0.34) {
   const point = new Vector3();
   for (let i = 0; i < at.count; i++) {
     point.fromBufferAttribute(at, i);
-    const k = 1 + wave(point.x * 1.7 + salt, point.y * 1.7 + point.z * 2.3, salt) * rough + wave(point.x * 4.1 - point.z * 3.3, point.y * 4.3 + salt, salt + 1) * rough * 0.55;
+    const k = 1 + wave(point.x * 2.7 + salt, point.y * 2.7 + point.z * 3.4, salt) * rough + wave(point.x * 6.1 - point.z * 5.3, point.y * 6.4 + salt, salt + 1) * rough * 0.6;
     at.setXYZ(i, point.x * k, point.y * k * 0.62, point.z * k);
   }
   geometry.computeVertexNormals();
   return geometry;
 }
 
-function scatter(count, random, sizeOf, tintOf, sink) {
+const UP = new Vector3(0, 1, 0);
+
+// A lump settles on its flat side, so it is turned freely about the upright and only tipped a little.
+function settled(q, tip, random) {
+  q.setFromAxisAngle(UP, random() * Math.PI * 2);
+  return q.multiply(tip.set((random() - 0.5) * 0.6, 0, (random() - 0.5) * 0.6, 1).normalize());
+}
+
+function anywhere(random) {
+  const square = Math.floor(random() * SQUARES);
+  const [cx, cz] = centreOf(square);
+  let x = cx + (random() - 0.5) * 0.59;
+  let z = cz + (random() - 0.5) * 0.59;
+  // Because loose earth rolls to the foot of a ridge, where an even scatter would look sown.
+  if (random() < 0.22 && gridDistance(x, z) > 0.07) {
+    const side = random() < 0.5 ? -1 : 1;
+    if (random() < 0.5) x = cx + side * (0.255 + random() * 0.04);
+    else z = cz + side * (0.255 + random() * 0.04);
+  }
+  return { square, x, z };
+}
+
+// Where a cut between two sods runs out, the loose earth of it has rolled into the open corner.
+function inCorners(random, i) {
+  const square = Math.floor(i / (4 * PER_CORNER));
+  const corner = Math.floor(i / PER_CORNER) % 4;
+  const [cx, cz] = centreOf(square);
+  return { square, x: cx + (corner & 1 ? 1 : -1) * (0.3 - random() ** 1.6 * 0.13), z: cz + (corner & 2 ? 1 : -1) * (0.3 - random() ** 1.6 * 0.13) };
+}
+
+const PER_CORNER = 20;
+
+function scatter(count, random, sizeOf, tintOf, sink, spot = anywhere) {
   const place = new Float32Array(count * 4);
   const turn = new Float32Array(count * 4);
   const tint = new Float32Array(count * 4);
   const q = new Quaternion();
+  const tip = new Quaternion();
   for (let i = 0; i < count; i++) {
-    const square = Math.floor(random() * SQUARES);
-    const [cx, cz] = centreOf(square);
-    let x = cx + (random() - 0.5) * 0.59;
-    let z = cz + (random() - 0.5) * 0.59;
-    // Because loose earth rolls to the foot of a ridge, where an even scatter would look sown.
-    if (random() < 0.22 && gridDistance(x, z) > 0.07) {
-      const side = random() < 0.5 ? -1 : 1;
-      if (random() < 0.5) x = cx + side * (0.255 + random() * 0.04);
-      else z = cz + side * (0.255 + random() * 0.04);
-    }
+    const { square, x, z } = spot(random, i);
     const size = sizeOf(random);
     place.set([x, soilHeight(x, z) + size * sink, z, size], i * 4);
-    q.set(random() - 0.5, random() - 0.5, random() - 0.5, random() - 0.5).normalize();
+    settled(q, tip, random);
     turn.set([q.x, q.y, q.z, q.w], i * 4);
     tint.set([...tintOf(random, groundAt(x, z, riseAt(x, z))), square], i * 4);
   }
@@ -70,8 +95,9 @@ const attributes = () => ({
   facing: attribute('normal', 'vec3'),
 });
 
-function finish(geometry, { position, before, normal, color, roughness, casts }) {
+function finish(geometry, { position, before, normal, color, roughness, casts, occlusion }) {
   const material = new MeshStandardNodeMaterial();
+  if (occlusion) material.aoNode = occlusion;
   material.positionNode = position;
   material.normalNode = normalize(normal);
   material.colorNode = color;
@@ -94,25 +120,27 @@ function onSoil(base, data, poses, library, { roughness, casts }) {
   const earth = earthAt(library, positionWorld, normalize(world), vec3(damp.max(0), own.z, 1));
   const isEarth = own.x.lessThan(0);
   const color = isEarth.select(earth.color.mul(own.y).mul(1.05), own);
-  const normal = cameraViewMatrix.mul(vec4(normalize(world).add(earth.bump.mul(isEarth.select(float(0.9), float(0.4)))), 0)).xyz;
-  return finish(instanced(base, data), { position, before: position, normal, color, roughness, casts });
+  const normal = cameraViewMatrix.mul(vec4(normalize(world).add(earth.bump.mul(isEarth.select(float(1.7), float(0.6)))), 0)).xyz;
+  const under = smoothstep(-0.35, 0.4, varying(local.y));
+  return finish(instanced(base, data), { position, before: position, normal, color, roughness, casts, occlusion: mix(float(0.4), float(1), under) });
 }
 
 export function createCrumbs(poses, library) {
   const random = createRandom(6100);
   const earth = (next, ground) => [-1 - ground.damp, (0.75 + next() * 0.6) * ground.tone, ground.dry - ground.deep];
-  const fine = (next) => 0.0013 + next() ** 2 * 0.0036;
-  const coarse = (next) => 0.0042 + next() ** 3 * 0.0064;
-  const meshes = [5, 6, 7].map((salt) => onSoil(lump(0, salt, 0.55), scatter(10500, random, fine, earth, 0.05), poses, library, { roughness: 0.95, casts: false }));
-  meshes.push(...[8, 9].map((salt) => onSoil(lump(1, salt, 0.55), scatter(2400, random, coarse, earth, -0.05), poses, library, { roughness: 0.95, casts: true })));
+  const fine = (next) => 0.0009 + next() ** 2 * 0.0022;
+  const coarse = (next) => 0.0034 + next() ** 3 * 0.0038;
+  const meshes = [5, 6, 7].map((salt) => onSoil(lump(0, salt), scatter(14000, random, fine, earth, 0.2), poses, library, { roughness: 0.95, casts: false }));
+  meshes.push(...[8, 9].map((salt) => onSoil(lump(1, salt), scatter(1700, random, coarse, earth, 0.18), poses, library, { roughness: 0.95, casts: true })));
   // Clods between the crumbs and the mesh's own bumps, without which the ground has no middle size.
-  meshes.push(onSoil(lump(2, 12, 0.5), scatter(900, random, (next) => 0.008 + next() ** 2 * 0.012, earth, -0.15), poses, library, { roughness: 0.96, casts: true }));
+  meshes.push(onSoil(lump(2, 12), scatter(320, random, (next) => 0.0075 + next() ** 2 * 0.0075, earth, 0.15), poses, library, { roughness: 0.96, casts: true }));
+  meshes.push(onSoil(lump(1, 16), scatter(SQUARES * 4 * PER_CORNER, random, (next) => 0.0018 + next() ** 3 * 0.0065, earth, 0.2, inCorners), poses, library, { roughness: 0.96, casts: true }));
   const stone = (next) => {
     const k = 0.4 + next() * 0.7;
     const warm = next();
     return [(0.065 + warm * 0.035) * k, (0.056 + warm * 0.02) * k, 0.046 * k];
   };
-  meshes.push(onSoil(lump(1, 11, 0.38), scatter(1100, random, (next) => 0.0028 + next() ** 4 * 0.011, stone, -0.1), poses, library, { roughness: 0.82, casts: true }));
+  meshes.push(onSoil(lump(1, 11), scatter(600, random, (next) => 0.0024 + next() ** 4 * 0.008, stone, 0.12), poses, library, { roughness: 0.82, casts: true }));
   return meshes;
 }
 
@@ -143,7 +171,7 @@ export function createHeapCrumbs(slots, taken) {
   const shown = step(1.5, taken.node.element(int(nodes.tint.w)));
   const position = turned(nodes.local, nodes.turn).mul(nodes.place.w.mul(shown)).add(nodes.place.xyz);
   const normal = cameraViewMatrix.mul(vec4(varying(turned(nodes.facing, nodes.turn)), 0)).xyz;
-  return finish(instanced(lump(0, 15, 0.55), { place, turn, tint }), { position, before: position, normal, color: varying(nodes.tint.xyz), roughness: 0.95, casts: true });
+  return finish(instanced(lump(0, 15),{ place, turn, tint }), { position, before: position, normal, color: varying(nodes.tint.xyz), roughness: 0.95, casts: true });
 }
 
 // The walls of the pit around the field, which a smooth picture alone leaves looking like wood.
@@ -171,7 +199,7 @@ export function createWallCrumbs(half) {
   const nodes = attributes();
   const position = turned(nodes.local, nodes.turn).mul(nodes.place.w).add(nodes.place.xyz);
   const normal = cameraViewMatrix.mul(vec4(varying(turned(nodes.facing, nodes.turn)), 0)).xyz;
-  return finish(instanced(lump(0, 14, 0.55), { place, turn, tint }), { position, before: position, normal, color: varying(nodes.tint.xyz), roughness: 0.95, casts: false });
+  return finish(instanced(lump(0, 14),{ place, turn, tint }), { position, before: position, normal, color: varying(nodes.tint.xyz), roughness: 0.95, casts: false });
 }
 
 // Crumbs that hang on the cut walls of a sod and ride with it, so that a cut reads as earth and not as a black line.
@@ -206,5 +234,5 @@ export function createSodCrumbs(poses) {
   };
   const own = poseNode(poses.now, nodes.tint.w).turn;
   const normal = cameraViewMatrix.mul(vec4(varying(turned(turned(nodes.facing, nodes.turn), own)), 0)).xyz;
-  return finish(instanced(lump(0, 13, 0.55),{ place, turn, tint }), { position: at(poses.now), before: at(poses.before), normal, color: varying(nodes.tint.xyz), roughness: 0.95, casts: true });
+  return finish(instanced(lump(0, 13), { place, turn, tint }),{ position: at(poses.now), before: at(poses.before), normal, color: varying(nodes.tint.xyz), roughness: 0.95, casts: true });
 }

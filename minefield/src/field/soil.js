@@ -141,12 +141,22 @@ function filling(poses) {
   const open = (c, r) => poseNode(poses.now, int(r.clamp(0, ROWS - 1)).mul(COLUMNS).add(int(c.clamp(0, COLUMNS - 1)))).at.w.clamp(0, 1);
   const own = open(column, row).oneMinus();
   const near = (there, distance) => there.oneMinus().mul(smoothstep(0.07, 0.015, distance));
-  return own.mul(
-    near(open(column.sub(1), row), inside.x.mul(CELL))
-      .max(near(open(column.add(1), row), float(1).sub(inside.x).mul(CELL)))
-      .max(near(open(column, row.sub(1)), inside.y.mul(CELL)))
-      .max(near(open(column, row.add(1)), float(1).sub(inside.y).mul(CELL))),
-  );
+  const cut = near(open(column.sub(1), row), inside.x.mul(CELL))
+    .max(near(open(column.add(1), row), float(1).sub(inside.x).mul(CELL)))
+    .max(near(open(column, row.sub(1)), inside.y.mul(CELL)))
+    .max(near(open(column, row.add(1)), float(1).sub(inside.y).mul(CELL)));
+  // Because heaped earth cannot stand against an open square: it runs out over the last 12 cm, or it is a spike like split wood.
+  const past = [inside.x.mul(CELL), float(0), float(1).sub(inside.x).mul(CELL)];
+  const beyond = [inside.y.mul(CELL), float(0), float(1).sub(inside.y).mul(CELL)];
+  let held = float(1);
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (!dc && !dr) continue;
+      const away = vec2(past[dc + 1], beyond[dr + 1]).length();
+      held = held.mul(mix(float(1), smoothstep(0.005, 0.125, away), open(column.add(dc), row.add(dr))));
+    }
+  }
+  return own.mul(cut).mul(held);
 }
 
 export async function createSoil(library, poses, tick) {
