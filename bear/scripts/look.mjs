@@ -41,6 +41,14 @@ const SHOTS = {
   'paw-claws': { at: 6.5, view: 'claws' },
   'paw-bare': { at: 6.5, view: 'bare-front', bare: true },
   strip: { at: at(9), view: 'bear', frames: 6 },
+  // Moments of day 1, seed 1: a throw is at its top a second after it leaves.
+  'fish-side': { phase: 'fishing', at: 16.22, view: 'fish-side' },
+  'fish-front': { phase: 'fishing', at: 16.22, view: 'fish-front' },
+  'fish-gold': { phase: 'fishing', at: 13.05, view: 'fish-side' },
+  'fish-leave': { phase: 'fishing', at: 15.62, view: 'bear', look: { pitch: -10 * DEG } },
+  leap: { phase: 'fishing', at: 16.2, view: 'bear' },
+  'leap-strip': { phase: 'fishing', at: 15.85, view: 'bear', frames: 6, step: 12 },
+  'fish-slide': { phase: 'fishing', at: 33.42, view: 'bear', look: { pitch: -18 * DEG } },
 };
 
 const words = process.argv.slice(2);

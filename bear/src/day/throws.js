@@ -22,7 +22,7 @@ export function placeAt(thrown, age) {
 }
 
 // The stream is its own, so that nothing the player does can change what is thrown.
-export function planThrows(seed, day) {
+export function planThrows(seed, day, hazards = true) {
   const random = randomFrom(Math.floor(hash2(seed, day, 5484) * 4294967296));
   const between = ([a, b]) => mix(a, b, random());
   const pace = paceOf(day);
@@ -32,7 +32,8 @@ export function planThrows(seed, day) {
     times.push(at);
     if (random() < pace.doubles) times.push(at);
   }
-  const kinds = chooseKinds(times, day, pace, random);
+  // A salmon in the place of each, until the boot, the wood and the crab are made to be seen.
+  const kinds = chooseKinds(times, day, pace, random).map((kind) => (hazards || !isHazard(kind) ? kind : 'salmon'));
 
   const throws = [];
   times.forEach((at, index) => {

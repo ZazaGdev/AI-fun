@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from 'three/webgpu';
 import { WRIST } from '../body/gait.js';
 import { groundHeight } from '../place/ground-height.js';
 import { trees } from '../place/layout.js';
@@ -47,7 +48,24 @@ const PLACES = {
   side: () => looking(9, { turn: 60, up: -8 }),
 };
 
-export function closeView(name, paw, sun) {
+function atFish(fish, [along, flank, up], far, fov) {
+  const pose = [...fish].sort((a, b) => b.position[1] - a.position[1])[0];
+  if (!pose) return { from: [0, 1, -18], to: [0, -1, -22], fov };
+  const q = new Quaternion().fromArray(pose.quaternion);
+  const x = new Vector3(1, 0, 0).applyQuaternion(q);
+  const z = new Vector3(0, 0, 1).applyQuaternion(q);
+  if (z.z < 0) z.negate();
+  const way = x.multiplyScalar(along).addScaledVector(z, flank).add(new Vector3(0, up, 0)).normalize();
+  return { from: way.multiplyScalar(far).add(new Vector3(...pose.position)).toArray(), to: pose.position, fov };
+}
+
+const FISH = {
+  'fish-side': (fish) => atFish(fish, [0, 1, 0.45], 0.7, 52),
+  'fish-front': (fish) => atFish(fish, [0.75, 0.65, 0.2], 0.7, 52),
+};
+
+export function closeView(name, paw, sun, fish) {
+  if (FISH[name]) return FISH[name](fish);
   if (PLACES[name]) return PLACES[name]();
   const [x, y, z] = paw.state.at;
   const ground = y - WRIST[1];

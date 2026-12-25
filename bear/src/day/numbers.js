@@ -5,7 +5,7 @@ export const STEPS_PER_SECOND = 120;
 export const PHASES = ['waking', 'bed', 'stretch', 'walk', 'fishing', 'sunset', 'home', 'asleep', 'card'];
 export const LENGTHS = { waking: 5, bed: 8, stretch: 3, walk: 15, fishing: 38, sunset: 5, home: 9, asleep: 6, card: 0 };
 
-export const PLACE = { lipHeight: -1.0, lipEdge: -0.55, pool: -3.3, slideSpeed: 0.8 };
+export const PLACE = { lipHeight: -0.89, lipEdge: -1.38, pool: -3.3, slideSpeed: 0.8 };
 
 export const DAYS = {
   faster: 1.06, // per day, on the pace of throws

@@ -3,19 +3,26 @@ import { PHASES, STEPS_PER_SECOND } from '../day/numbers.js';
 
 const STEP = 1 / STEPS_PER_SECOND;
 
-export function createClock(seed = 1) {
+const SHUT = 2;
+
+// Endless, because the evening is not made yet and the page must be playable round after round.
+export function createClock(seed = 1, { hazards = true, endless = false, onStep } = {}) {
+  const made = (day) => createDay({ seed, day, hazards });
   let owed = 0;
   let pressed = false;
   const clock = {
-    day: createDay({ seed, day: 1 }),
+    day: made(1),
     paused: false,
     press() {
       pressed = true;
     },
     steps(count, { yaw = 0, pitch = 0 } = {}) {
       for (let i = 0; i < count; i++) {
-        clock.day.step({ yaw, pitch, press: pressed });
+        const events = clock.day.step({ yaw, pitch, press: pressed });
+        const { state } = clock.day;
+        onStep?.(events, state, clock.day);
         pressed = false;
+        if (endless && state.phase === 'sunset' && state.phaseTime >= SHUT) clock.day = made(state.day + 1);
       }
     },
     pass(seconds, look) {
@@ -28,7 +35,7 @@ export function createClock(seed = 1) {
     // From the start of the day with no input, so that every run sees the same moment.
     runTo(phase, seconds = 0) {
       if (!PHASES.includes(phase)) throw new Error(`There is no phase called ${phase}: use ${PHASES.join(', ')}.`);
-      clock.day = createDay({ seed, day: 1 });
+      clock.day = made(1);
       clock.paused = true;
       pressed = false;
       for (let i = 0; clock.day.state.phase !== phase; i++) {

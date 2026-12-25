@@ -18,6 +18,7 @@ import { InsideHemisphere, insideEnvironment, insideShare, insideTune } from './
 import { growCave } from './place/cave-rock.js';
 import { createPlace } from './place/place.js';
 import { createClock } from './play/clock.js';
+import { createSchool } from './fish/school.js';
 import { EXPOSURE, poseAt } from './play/pose.js';
 import { createKeys } from './ui/keys.js';
 import { createLook } from './ui/look.js';
@@ -90,13 +91,17 @@ async function start() {
   near.add(...muzzle.meshes);
   mark('muzzle');
 
+  const school = createSchool(sky.sunColor);
+  school.warm(true);
+  scene.add(...school.meshes);
+
   const shafts = createShafts(renderer, sky.sun, sky.sunColor);
   const picture = createPicture(renderer, scene, camera, near, EXPOSURE, shafts);
   const scale = createScale(renderer, camera, picture);
   scale.fit();
   addEventListener('resize', scale.fit);
 
-  const clock = createClock();
+  const clock = createClock(1, { hazards: false, endless: true, onStep: school.note });
   let view = 'bear';
   const mouse = createLook();
   const keys = createKeys(clock);
@@ -123,12 +128,13 @@ async function start() {
       const pitch = Math.min(up, Math.max(down, head.pitch + held(look.pitch, pose.look.pitch)));
       camera.rotation.set(pitch, head.yaw + held(look.yaw, pose.look.yaw), head.roll);
     } else {
-      const { from, to, fov } = typeof view === 'string' ? closeView(view, paws.list[1], sky.sun) : view;
+      const { from, to, fov } = typeof view === 'string' ? closeView(view, paws.list[1], sky.sun, school.poses()) : view;
       camera.fov = fov;
       camera.position.fromArray(from);
       camera.lookAt(...to);
     }
     camera.updateProjectionMatrix();
+    school.update(state, camera.position);
     setFrame(camera, canvas.height, pictures);
     picture.exposed.value = pose.exposure;
     // The muzzle is lit apart from the scene, so the rock has to be told to it.
@@ -155,11 +161,15 @@ async function start() {
   };
 
   await say('Loading: building the picture');
-  const still = [...paws.meshes, ...place.moss, ...muzzle.meshes];
+  const still = [...paws.meshes, ...place.moss, ...muzzle.meshes, ...school.meshes];
   await picture.compile(renderer);
   mark('compiled');
   draw();
+  // The first picture cleared them: shown once more, so that the shadow maps build their shaders too.
+  school.warm(true);
+  picture.render(pictures++);
   await renderer.backend.device.queue.onSubmittedWorkDone();
+  school.warm(false);
   mark('first');
   await shafts.draw(scene, still);
   mark('sun');
@@ -189,7 +199,7 @@ async function start() {
     draw();
   };
   window.__bear = {
-    ready: true, renderer, scene, camera, picture, paws, place, shafts, furLook, insideTune, marks, loaded: Math.round(performance.now()),
+    ready: true, renderer, scene, camera, picture, paws, place, shafts, school, furLook, insideTune, marks, loaded: Math.round(performance.now()),
     state: () => ({ ...clock.day.state, walked: walked(poseAt(clock.day.state).walkTime ?? 0), paused: clock.paused, view }),
     pause: () => { clock.paused = true; },
     play: () => { clock.paused = false; byHand = false; },

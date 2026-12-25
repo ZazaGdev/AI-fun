@@ -136,6 +136,7 @@ function furrowsAt(t) {
 function lidsAt(phase, t) {
   if (phase === 'waking') return keyed([[0, 1], [0.35, 1], [1.05, 0.46], [1.5, 1], [1.75, 1], [2.45, 0.3], [2.85, 0.92], [3.1, 0.88], [4.3, 0]], Math.min(t, 4.3));
   if (phase === 'stretch') return keyed([[0, 0], [0.4, 0], [0.8, 0.45], [1.1, 0.45], [1.45, 0], [STRETCH, 0]], t);
+  if (phase === 'sunset') return smooth(0, 2, t);
   return 0;
 }
 

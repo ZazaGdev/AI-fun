@@ -32,8 +32,8 @@ const steps = (seconds) => Math.round(seconds * STEPS_PER_SECOND);
 
 const coneOf = (day) => mix(CHOMP.cone, CHOMP.coneLeast, (Math.min(day, CHOMP.coneLeastDay) - 1) / (CHOMP.coneLeastDay - 1));
 
-export function createDay({ seed = 1, day = 1 } = {}) {
-  const throws = planThrows(seed, day);
+export function createDay({ seed = 1, day = 1, hazards = true } = {}) {
+  const throws = planThrows(seed, day, hazards);
   const { gravity } = paceOf(day);
   const cone = coneOf(day);
   const events = [];

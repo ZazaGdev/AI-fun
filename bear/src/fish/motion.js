@@ -1,0 +1,110 @@
+import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
+import { STEPS_PER_SECOND } from '../day/numbers.js';
+import { clamp, hash2, mix } from '../place/noise.js';
+import { dayToWorld, turnToWorld } from './space.js';
+
+export const KIND = { silver: 0, red: 1, golden: 2 };
+export const SPINE = { samples: 20, from: -0.56, to: 0.54, still: 0.08 };
+const BEATS = 3.5;
+const LAG = 0.07;
+
+export function looksOf(thing) {
+  const chance = (n) => hash2(thing.id, n, 5485);
+  return {
+    kind: thing.kind === 'golden' ? KIND.golden : chance(1) < 0.55 ? KIND.red : KIND.silver,
+    male: chance(2) < 0.6 ? 1 : 0.15,
+    seed: chance(3),
+    hand: chance(4) < 0.5 ? -1 : 1,
+  };
+}
+
+export function spineAngle(s, { curl, wave, phase }) {
+  const tailward = clamp((0.34 - s) / 0.84, 0, 1);
+  return curl * (s - SPINE.still) + wave * (0.08 + 0.92 * tailward ** 1.5) * Math.sin(phase + s * 7.5);
+}
+
+// Walked out from one still point in equal steps, so that the body keeps its length however it bends.
+export function spineInto(out, offset, pose) {
+  const step = (SPINE.to - SPINE.from) / (SPINE.samples - 1);
+  const still = Math.round((SPINE.still - SPINE.from) / step);
+  const set = (i, x, z) => {
+    const s = SPINE.from + i * step;
+    out.set([x, z, spineAngle(s, pose), 0], offset + i * 4);
+  };
+  const home = SPINE.from + still * step;
+  set(still, home, 0);
+  for (const way of [1, -1]) {
+    let x = home;
+    let z = 0;
+    for (let i = still + way; i >= 0 && i < SPINE.samples; i += way) {
+      const middle = spineAngle(SPINE.from + (i - way / 2) * step, pose);
+      x += way * step * Math.cos(middle);
+      z += way * step * Math.sin(middle);
+      set(i, x, z);
+    }
+  }
+  return out;
+}
+
+const X = new Vector3();
+const Y = new Vector3();
+const Z = new Vector3();
+const M = new Matrix4();
+const Q = new Quaternion();
+
+export function facing(forward, up, roll, out = new Quaternion()) {
+  X.fromArray(forward).normalize();
+  Y.fromArray(up).addScaledVector(X, -Y.dot(X)).normalize();
+  Z.crossVectors(X, Y);
+  out.setFromRotationMatrix(M.makeBasis(X, Y, Z));
+  return out.multiply(Q.setFromAxisAngle(X.set(1, 0, 0), roll));
+}
+
+export const velocityOf = ({ arc }, time) => [arc.velocity[0], arc.velocity[1] - arc.gravity * (time - arc.from / STEPS_PER_SECOND), arc.velocity[2]];
+
+export function poseOf(thing, time, slid) {
+  const looks = looksOf(thing);
+  const { seed, hand } = looks;
+  const age = time - thing.startTime;
+  const velocity = velocityOf(thing, time);
+  const phase = age * BEATS * Math.PI * 2 + seed * 6.3;
+  const gravity = thing.arc.gravity || 0;
+  const late = turnToWorld([velocity[0], velocity[1] + gravity * LAG, velocity[2]]);
+  const flat = Math.hypot(late[0], late[2]) || 1e-4;
+  const h = [late[0] / flat, 0, late[2] / flat];
+  const pitch = Math.atan2(late[1], flat);
+  const top = Math.exp(-((velocity[1] / 2.4) ** 2));
+  // Turned from the line of flight, because a fish seen head on is a thin oval and the player aims at it.
+  const twist = hand * (0.5 + 0.45 * top);
+  const c = Math.cos(twist);
+  const s = Math.sin(twist);
+  const forward = [(h[0] * c + h[2] * s) * Math.cos(pitch), Math.sin(pitch), (h[2] * c - h[0] * s) * Math.cos(pitch)];
+  const up = [-h[0] * Math.sin(pitch), Math.cos(pitch), -h[2] * Math.sin(pitch)];
+  let roll = hand * 0.62 + clamp(thing.spin * 0.22 * (age - 0.9), -0.8, 0.8);
+  let curl = hand * mix(0.55, 2.1, top) * (0.85 + 0.3 * seed);
+  let wave = 0.34 + 0.08 * Math.sin(age * 3 + seed * 9);
+  let gape = 0.06 + 0.3 * top + 0.05 * Math.sin(phase * 0.5);
+  const place = [...thing.place];
+  let beat = phase;
+  if (slid !== undefined) {
+    const since = time - slid;
+    const down = thing.sliding ? 1 : Math.exp(-Math.max(0, since - 0.3) / 0.15);
+    roll = mix(roll, hand * 1.42 + 0.3 * Math.sin(since * 23), down);
+    curl = mix(curl, 2.2 * Math.sin(since * 17 + seed * 5), down);
+    wave = mix(wave, 0.5, down);
+    beat = since * 34;
+    gape = mix(gape, 0.2 + 0.15 * Math.sin(since * 19), down);
+    place[1] += thing.length * (0.06 + 0.05 * Math.abs(Math.sin(since * 17))) * (thing.sliding ? 1 : down);
+  }
+  return {
+    id: thing.id,
+    position: dayToWorld(place),
+    quaternion: facing(forward, up, roll).toArray(),
+    length: thing.length,
+    curl,
+    wave,
+    phase: beat,
+    gape,
+    ...looks,
+  };
+}
