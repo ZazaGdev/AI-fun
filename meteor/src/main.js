@@ -138,8 +138,7 @@ async function start() {
   const clock = createClock({ onStep: (time) => cloud.advanceTo(time), onRestart: () => cloud.restart() });
   let pictures = 0;
   let shown = null;
-  const draw = () => {
-    const { time } = clock;
+  const draw = (time = clock.time) => {
     if (shown !== time) {
       sea.update(time);
       shown = time;
@@ -158,6 +157,14 @@ async function start() {
   const bar = createBar({ clock, view: flight.view, restart });
 
   await say('Loading: building the picture');
+  // Half a second of the strike is drawn once unseen, or its passes are built at the hit and the picture stands still there.
+  const early = HIT_AT + 0.5;
+  cloud.advanceTo(early);
+  draw(early);
+  await renderer.backend.device.queue.onSubmittedWorkDone();
+  restart();
+  // A picture drawn twice within one frame of the browser would keep the passes of the first.
+  await new Promise(requestAnimationFrame);
   draw();
   await renderer.backend.device.queue.onSubmittedWorkDone();
   mark('picture');

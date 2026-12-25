@@ -3,7 +3,7 @@ import { PACES } from '../src/event/clock.js';
 import { withPage } from './chrome.mjs';
 import { cloud } from './checks/cloud.mjs';
 import { flicker } from './checks/flicker.mjs';
-import { clean, failed, report } from './checks/report.mjs';
+import { clean, failed, limit, report } from './checks/report.mjs';
 import { strike } from './checks/strike.mjs';
 import { wave } from './checks/wave.mjs';
 
@@ -31,6 +31,28 @@ const hold = async (page, key) => {
 async function start(page) {
   const { loaded } = await read(page);
   report('start', loaded < 15000, `ready after ${(loaded / 1000).toFixed(1)} s (under 15 s)`);
+}
+
+// Before all others, because the strike is only seen for the first time once in the life of a page.
+async function firstHit(page) {
+  const now = await page.evaluate(async () => {
+    const t = window.__meteor;
+    await t.runTo(20);
+    t.play();
+    return new Promise((done) => {
+      let most = 0;
+      let last = null;
+      const step = (at) => {
+        if (last !== null && t.time > 20.5) most = Math.max(most, at - last);
+        last = at;
+        if (t.time < 23) requestAnimationFrame(step);
+        else done(most);
+      };
+      requestAnimationFrame(step);
+    });
+  });
+  await page.evaluate(() => { window.__meteor.restart(); window.__meteor.play(); });
+  limit('first-hit', { now, allowed: 120, broken: 273, unit: 'ms' }, 'is the longest a picture stands from 20.5 to 23 s when the strike is seen for the first time; draw every new pass once while loading, in src/main.js');
 }
 
 async function views(page) {
@@ -168,7 +190,7 @@ async function slow(page) {
   report('pace-same', round(full.state) === round(sixteenth.state), `to ${sixteenth.time.toFixed(4)} s at pace 1/16 gives what pace 1 gives at ${full.time.toFixed(4)} s`);
 }
 
-const CHECKS = { start, views, pause, pace, restart, move, bar, still, again, slow, cloud, flicker, wave, strike };
+const CHECKS = { start, firstHit, views, pause, pace, restart, move, bar, still, again, slow, cloud, flicker, wave, strike };
 const chosen = Object.keys(CHECKS).filter((name) => !only || only.includes(name));
 if (only && chosen.length !== only.length) {
   console.error(`There is no check called ${only.filter((name) => !CHECKS[name])}: use ${Object.keys(CHECKS).join(', ')}.`);
