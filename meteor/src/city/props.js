@@ -164,7 +164,8 @@ export const PROPS = {
     w.lathe([0, 0, 0], [[0.13, 0], [0.13, 0.7], [0.085, 0.8], [0.075, 3.5], [0.05, 6.6]], 10);
     w.tube([[0, 6.5, 0], [0, 7, -0.25], [0, 7.15, -0.9], [0, 7.12, -1.35]], 0.035, 7);
     w.sheet((s, t) => { const a = s * 6.283; const r = Math.sin(Math.min(1, t * 1.02) * Math.PI) ** 0.6; return [Math.cos(a) * 0.13 * r, 7.11 + Math.sin(a) * 0.055 * r, -1.25 - t * 0.62]; }, 12, 8, { both: true });
-    w.set({ color: [0.7, 0.68, 0.6], kind: KIND.lamp }).box([-0.09, 7.04, -1.76], [0.09, 7.06, -1.36]);
+    w.set({ color: [0.95, 0.62, 0.28], kind: KIND.glow }).box([-0.09, 7.02, -1.76], [0.09, 7.06, -1.36]);
+    w.sheet((s, t) => { const a = s * 6.283; const r = Math.sin(t * Math.PI) ** 0.7; return [Math.cos(a) * 0.085 * r, 7.06 - 0.075 * Math.sin(t * Math.PI) * (0.6 + 0.4 * Math.cos(a) ** 2), -1.34 - t * 0.44]; }, 12, 6, { both: true });
     w.set({ color: DARK, kind: KIND.metal }).box([-0.05, 0.25, 0.115], [0.05, 0.6, 0.135]);
   } },
   pole: { size: [1.7, 8.6, 0.4], mass: 320, write(w) {

@@ -16,6 +16,18 @@ export function sidesOf(b) {
 
 export const spot = ({ from, t, n, y }, u, v, w) => [from[0] + t[0] * u + n[0] * w, y + v, from[1] + t[1] * u + n[1] * w];
 
+const draw = (...words) => words.reduce((h, w) => Math.imul(h ^ Math.round(w), 0x5bd1e995) ^ (h >>> 13), 0x2545f491) >>> 0;
+const share = (...words) => (draw(...words, 41) % 10007) / 10007;
+
+// 0 is a dark window, 0.2 to 0.8 a lamp from warm white to amber, above 0.9 the blue of a television.
+export function windowLight(building, level, side, along) {
+  const mood = share(building, level, 2);
+  const rate = (0.16 + 0.36 * share(building, 1)) * (mood < 0.25 ? 0.35 : mood > 0.75 ? 1.65 : 1);
+  if (share(building, level, side, along, 3) >= rate) return 0;
+  if (share(building, level, side, along, 4) < 0.1) return 0.95;
+  return 0.2 + 0.3 * share(building, 5) + 0.3 * share(building, level, side, along, 6);
+}
+
 export function createFace(kit, b, side) {
   const { pieces, core, trim, glass, clear } = kit;
   const at = (u, v, w) => spot(side, u, v, w);
@@ -82,7 +94,9 @@ export function createFace(kit, b, side) {
   function pane([u0, u1, v0, v1], w, { roomAt, see = false, seed, dim = 1, mass = 12 }) {
     const writer = see ? clear : glass;
     const id = piece('glass', [u0, u1, v0, v1, w - 0.006, w], mass * (u1 - u0) * (v1 - v0));
-    writer.set({ ...id, color: [1, dim, dim], kind: KIND.gloss, shade: 1 });
+    const light = windowLight(b.id, Math.floor((v0 + 0.3) / FLOOR), nx * 2 + nz, u0 * 10);
+    // Squared, because the writer keeps the square root of a colour.
+    writer.set({ ...id, color: [light * light, dim, dim], kind: KIND.gloss, shade: 1 });
     const [r0, r1, floor] = roomAt;
     writer.quad([at(u0, v0, w), at(u1, v0, w), at(u1, v1, w), at(u0, v1, w)], [nx, 0, nz], null, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => [u - r0, v - floor, r1 - r0, seed]));
     return id.piece;

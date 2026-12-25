@@ -12,4 +12,7 @@ export const SPOTS = {
   'close-square': { at: 4, from: [133, 9, 24], to: [156, 6, -8], fov: 60 },
   'close-promenade': { at: 4, from: [66, 4.4, 36], to: [30, 3.5, 84], fov: 58 },
   'close-harbour': { at: 4, from: [72, 7, 91], to: [44, 0.5, 118], fov: 58 },
+  'close-lamp': { at: 4, from: [141.5, 7.1, 63], to: [132.5, 7.4, 57.5], fov: 68 },
+  'close-window': { at: 4, from: [131, 8.2, 63], to: [131, 8.4, 56], fov: 62 },
+  'close-sea': { at: 4, from: [20, 2.6, -80], to: [-40, 0.4, -61], fov: 55 },
 };

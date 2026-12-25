@@ -1,6 +1,7 @@
 import { MAIN, ROAD_END, TERRACE, TOWN, groundHeight, onTerrace, scrubAt } from '../ground/height.js';
 import { noise2, randomFrom } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
+import { windowLight } from './facade.js';
 import { createWriter } from './writer.js';
 
 const WALLS = [[0.48, 0.43, 0.34], [0.46, 0.44, 0.39], [0.44, 0.31, 0.21], [0.37, 0.37, 0.34], [0.47, 0.34, 0.25]];
@@ -35,11 +36,16 @@ function writeHouse(w, h, pieces) {
   const [x0, x1, z0, z1] = [h.x - h.w / 2, h.x + h.w / 2, h.z - h.d / 2, h.z + h.d / 2];
   const top = h.y + h.floors * 3;
   w.box([x0, h.y - 4, z0], [x1, top, z1], h.flat ? 'xXYzZ' : 'xXzZ');
-  w.set({ color: [0.045, 0.05, 0.055], kind: KIND.smooth, shade: 0.7 });
+  const dark = { color: [0.045, 0.05, 0.055], kind: KIND.smooth, shade: 0.7 };
+  const pane = (low, high, face, side, along, f) => {
+    const light = windowLight(Math.round(h.x * 7 + h.z * 13), f, side, along * 10);
+    w.set(light ? { color: light > 0.9 ? [0.07, 0.11, 0.2] : [0.32, 0.19 - light * 0.08, 0.07 - light * 0.05], kind: KIND.glow, shade: 1 } : dark);
+    w.box(low, high, face);
+  };
   for (let f = 0; f < h.floors; f++) {
     const y = h.y + f * 3 + 0.95;
-    for (let z = z0 + 1.4; z < z1 - 1; z += 2.7) w.box([x0 - 0.03, y, z - 0.5], [x0 - 0.02, y + 1.3, z + 0.5], 'x');
-    for (let x = x0 + 1.4; x < x1 - 1; x += 2.7) w.box([x - 0.5, y, z0 - 0.03], [x + 0.5, y + 1.3, z0 - 0.02], 'z');
+    for (let z = z0 + 1.4; z < z1 - 1; z += 2.7) pane([x0 - 0.03, y, z - 0.5], [x0 - 0.02, y + 1.3, z + 0.5], 'x', 0, z - z0, f);
+    for (let x = x0 + 1.4; x < x1 - 1; x += 2.7) pane([x - 0.5, y, z0 - 0.03], [x + 0.5, y + 1.3, z0 - 0.02], 'z', 1, x - x0, f);
   }
   if (h.flat) return;
   const rise = h.w * 0.21;

@@ -5,6 +5,7 @@ import { createFlight } from './camera/flight.js';
 import { boxOf, createWalls } from './camera/walls.js';
 import { createCity } from './city/city.js';
 import { createLayout } from './city/layout.js';
+import { LAMP_SIZE, bakeLamps, lampList } from './city/lamps.js';
 import { farHouses } from './city/far.js';
 import { createClock } from './event/clock.js';
 import { groundHeight } from './ground/height.js';
@@ -15,7 +16,7 @@ import { createLampField } from './materials/lamplight.js';
 import { loadLibrary } from './materials/library.js';
 import { createPicture } from './picture/pipeline.js';
 import { createScale } from './picture/scale.js';
-import { AMBIENT, createSky } from './picture/sky.js';
+import { AMBIENT, SUN_AZIMUTH, createSky } from './picture/sky.js';
 import { bakeChop, createSeaTiles } from './sea/bake.js';
 import { createSea } from './sea/sea.js';
 import { createBar } from './ui/bar.js';
@@ -85,7 +86,7 @@ async function start() {
 
   const chop = bakeChop(renderer);
   const dust = createDustMap();
-  const lamps = createLampField({ data: new Float32Array(4), width: 1, height: 1 });
+  const lamps = createLampField({ data: new Float32Array(LAMP_SIZE.width * LAMP_SIZE.height * 4), ...LAMP_SIZE });
   const fields = { chop, dust, lamps };
   for (const mesh of createGround(createGroundMaterial(library, fields))) scene.add(mesh);
   const sea = createSea({ tiles: createSeaTiles(renderer), chop, sky });
@@ -93,6 +94,11 @@ async function start() {
   mark('ground');
   const city = await createCity({ scene, buildings, library, fields, sky, say });
   mark('town');
+  await say('Loading: lighting the lamps');
+  const baking = performance.now();
+  lamps.fill(bakeLamps(lampList(city.places, buildings), buildings, { sun: { azimuth: SUN_AZIMUTH, elevation: sky.elevation } }).data);
+  marks.bake = Math.round(performance.now() - baking);
+  mark('lamps');
 
   const picture = createPicture(renderer, scene, camera, 1);
   const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) }))]);

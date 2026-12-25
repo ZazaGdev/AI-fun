@@ -1,4 +1,4 @@
-import { KIND } from '../materials/solid.js';
+import { KIND, LIT } from '../materials/solid.js';
 import { DEEP, INDOORS } from './facade.js';
 import { FLOOR } from './layout.js';
 import { slab } from './pieces.js';
@@ -26,6 +26,10 @@ export function shopFront(kit, face, { box: [u0, u1, v0, v1], seed, home, style,
   face.panel(core, [u0, u1, v0 - 0.02, v1], [a + 0.001, c - 0.001, d + 0.001, e], { back: INDOORS });
   const closed = seed < 0.28;
   let leftPane = null;
+  if (!closed && b.detailed) {
+    const middle = face.at((a + c) / 2, v0 + 2.2, 0);
+    (b.shops ??= []).push({ x: middle[0], y: middle[1], z: middle[2], nx: face.nx, nz: face.nz, wide: c - a, lit: seed > 0.34 });
+  }
   if (closed) rollerShutter(core, face, [a, c, d, e], pick([[0.32, 0.33, 0.33], [0.13, 0.2, 0.24], [0.35, 0.3, 0.22], [0.2, 0.24, 0.2]], random), 0);
   else {
     const low = seed < 0.62 ? d + 0.42 : d + 0.08;
@@ -103,6 +107,8 @@ export function rooms({ pieces, core, trim }, b, style) {
   const middle = [(x0 + x1) / 2, y + 1.4, (z0 + z1) / 2];
   const id = pieces.add({ kind: 'rooms', at: middle, size: [x1 - x0, 2.9, z1 - z0], mass: 0, building: b.id });
   const pen = { piece: id, middle, shade: 0.24 };
+  // A house with no lit shop still has someone at home now and then.
+  const lit = b.shops?.some((s) => s.lit) || (b.id * 37) % 10 < 2 ? LIT : 0;
   const cells = [Math.max(1, Math.ceil((x1 - x0) / 2)), Math.max(1, Math.ceil((z1 - z0) / 2))];
   const plate = (h, out, color, kind) => {
     core.set({ ...pen, color, kind });
@@ -112,11 +118,11 @@ export function rooms({ pieces, core, trim }, b, style) {
       core.quad(ring, [0, out, 0], ring.map(([x, , z]) => 0.09 + 0.42 * Math.exp(-Math.min(x - x0, x1 - x, z - z0, z1 - z) / 1.6)));
     }
   };
-  plate(y, 1, [[0.33, 0.3, 0.25], [0.24, 0.17, 0.12], [0.36, 0.35, 0.33]][b.id % 3], KIND.paving);
-  plate(top, -1, [0.52, 0.51, 0.47], KIND.concrete);
+  plate(y, 1, [[0.33, 0.3, 0.25], [0.24, 0.17, 0.12], [0.36, 0.35, 0.33]][b.id % 3], KIND.paving + lit);
+  plate(top, -1, [0.52, 0.51, 0.47], KIND.concrete + lit);
   const paint = [[0.5, 0.46, 0.38], [0.38, 0.44, 0.44], [0.55, 0.44, 0.34]][(b.id * 3) % 3];
   const deepX = x1 - x0 > 9;
-  core.set({ ...pen, color: paint, kind: KIND.plaster, shade: 0.17 });
+  core.set({ ...pen, color: paint, kind: KIND.plaster + lit, shade: 0.17 });
   const mid = deepX ? (x0 + x1) / 2 : null;
   if (mid) core.box([mid - 0.07, y, z0], [mid + 0.07, top, z1], 'xX');
   for (let z = z0 + 5 + random() * 2; z < z1 - 3; z += 4.5 + random() * 3) {
@@ -128,7 +134,7 @@ export function rooms({ pieces, core, trim }, b, style) {
   const thing = (x, z, w, d, h, color) => {
     const at = [x + w / 2, y + h / 2, z + d / 2];
     const mass = 30 + w * d * h * 90;
-    core.set({ piece: pieces.add({ kind: 'furniture', at, size: [w, h, d], mass, building: b.id }), middle: at, color, kind: KIND.smooth, shade: near(x, z) });
+    core.set({ piece: pieces.add({ kind: 'furniture', at, size: [w, h, d], mass, building: b.id }), middle: at, color, kind: KIND.smooth + lit, shade: near(x, z) });
     return core.pen;
   };
   const goods = [[0.42, 0.1, 0.07], [0.5, 0.4, 0.12], [0.1, 0.24, 0.32], [0.45, 0.44, 0.4], [0.12, 0.28, 0.14], [0.3, 0.16, 0.08]];

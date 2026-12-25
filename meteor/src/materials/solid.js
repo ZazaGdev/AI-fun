@@ -28,7 +28,10 @@ const TABLE = {
   leafy: [ROCKS, 3.1, 2.6, 0, 0, 0.95, 1, 0],
   rock: [ROCKS, 3.4, 1.6, 0, 1, 0, 1, 0],
   lamp: [CONCRETE, 1.4, 0.02, 0, 0, 0.12, 0, 0],
+  glow: [CONCRETE, 1.4, 0.02, 0, 0, 0.3, 0, 0],
 };
+// Added to a kind for surfaces inside a room whose lights are on.
+export const LIT = 64;
 export const KIND = Object.fromEntries(Object.keys(TABLE).map((name, i) => [name, i]));
 
 export function createSolidMaterial(library, fields, pieces, { paint = false } = {}) {
@@ -44,7 +47,9 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   const means = uniformArray(library.means.map(([r, g, b]) => ({ x: r, y: g, z: b, w: 0, isVector4: true })), 'vec4');
 
   const look = varying(attribute('look', 'vec4'));
-  const kind = int(look.w.mul(255).add(0.5)).toVar();
+  const code = int(look.w.mul(255).add(0.5)).toVar();
+  const indoors = step(LIT - 0.5, float(code)).toVar();
+  const kind = code.sub(int(indoors).mul(LIT)).toVar();
   const [a, b] = [first.element(kind).toVar(), second.element(kind).toVar()];
   const n = normalize(nodes.normal).toVar();
   const plain = varying(attribute('normal', 'vec4').xyz);
@@ -121,7 +126,10 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   material.metalnessNode = a.w.mul(float(1).sub(got.dirt)).mul(float(1).sub(rust));
   // Rooms are shaded for closed walls, so without this they stay black once those walls are torn out.
   material.aoNode = max(nodes.shade.mul(nodes.shade.mul(0.3).add(0.7)), nodes.soil.mul(nodes.shade.add(0.3)));
-  material.emissiveNode = shown.mul(lampLight(fields, p, n).irradiance).mul(nodes.shade);
+  const glows = step(abs(float(kind).sub(KIND.glow)), 0.5);
+  const on = fields.lamps.on(p.xz);
+  material.emissiveNode = shown.mul(lampLight(fields, p, n).irradiance).mul(nodes.shade)
+    .add(pure.mul(glows.mul(GLOW)).add(roomLight(shown, p, n).mul(indoors)).mul(on));
   material.normalNode = transformNormalToView(bent);
   if (paint) {
     material.clearcoatNode = isGloss.mul(float(1).sub(got.dirt)).mul(0.9).mul(float(1).sub(inside));
@@ -132,6 +140,19 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
     material.specularIntensityNode = mix(1, 0.2, isGloss);
   }
   return material;
+}
+
+const GLOW = 7;
+const WARM = vec3(1, 0.68, 0.4);
+
+// Ceiling lamps on a grid, as cheap as one distance: no light source, only what their light would leave on a surface.
+function roomLight(color, p, n) {
+  const off = fract(p.xz.div(2.4)).sub(0.5).mul(2.4).length();
+  const under = float(1).div(off.mul(off).mul(0.7).add(1));
+  const ceiling = smoothstep(-0.5, -0.8, n.y);
+  const fitting = ceiling.mul(smoothstep(0.24, 0.18, off)).mul(5);
+  const facing = mix(float(0.55).add(n.y.max(0).mul(0.45)), float(0.45), ceiling);
+  return WARM.mul(color.mul(under.mul(1.5).add(0.45).mul(facing)).add(fitting));
 }
 
 function four(rows, v, i) {

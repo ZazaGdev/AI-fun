@@ -1,5 +1,5 @@
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from 'three/webgpu';
-import { cameraPosition, dot, float, max, normalize, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { cameraPosition, dot, float, max, mix, normalize, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { HIT } from '../ground/height.js';
 
 export const LAMP_MAP = { x0: 40, z0: -212, wide: 380, deep: 424, texel: 0.4, high: 4.5 };
@@ -14,7 +14,12 @@ export function createLampField({ data, width, height }) {
   Object.assign(map, { magFilter: LinearFilter, minFilter: LinearFilter, needsUpdate: true });
   const dark = uniform(0);
   const on = (xz) => step(dark, xz.sub(vec2(HIT.x, HIT.z)).length());
-  return { map, dark, on };
+  const fill = (values) => {
+    const held = map.image.data;
+    for (let i = 0; i < values.length; i++) held[i] = values[i] ? DataUtils.toHalfFloat(values[i]) : 0;
+    map.needsUpdate = true;
+  };
+  return { map, dark, on, fill };
 }
 
 export function lampLight({ lamps }, p, n) {
@@ -23,9 +28,11 @@ export function lampLight({ lamps }, p, n) {
   const flat = seen.yz.dot(seen.yz).toVar();
   const rise = seen.w.sub(p.y).toVar();
   const low = flat.add(LAMP_MAP.high ** 2);
-  const near = flat.add(rise.mul(rise)).max(1);
+  const near = flat.add(rise.mul(rise)).max(9);
   const toward = normalize(vec3(seen.y, rise, seen.z)).toVar();
-  const strength = seen.x.mul(low.div(near)).mul(smoothstep(-0.6, 0.5, rise)).mul(lamps.on(p.xz)).toVar();
+  // A street lantern is hooded, so little of its light leaves it sideways.
+  const hood = mix(float(0.12), float(1), smoothstep(0.25, 0.92, rise.div(near.sqrt())));
+  const strength = seen.x.mul(low.div(near)).mul(hood).mul(smoothstep(-0.6, 0.5, rise)).mul(lamps.on(p.xz)).toVar();
   return { strength, toward, irradiance: LAMP_COLOR.mul(strength.mul(max(0, dot(n, toward)).add(0.06))) };
 }
 

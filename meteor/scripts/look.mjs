@@ -6,9 +6,10 @@ import { SPOTS } from './spots.mjs';
 const words = process.argv.slice(2);
 const folder = words.find((w) => !w.startsWith('--'));
 const only = words.find((w) => w.startsWith('--only='))?.slice(7).split(',');
+const strip = words.includes('--strip');
 const width = Number(words.find((w) => w.startsWith('--width='))?.slice(8) ?? 1920);
 if (!folder) {
-  console.error('Say where the stills go: npm run look -- <folder outside the project> [--only=name,name] [--width=1920]');
+  console.error('Say where the stills go: npm run look -- <folder outside the project> [--only=name,name] [--width=1920] [--strip]');
   process.exit(2);
 }
 const out = resolve(folder);
@@ -26,7 +27,7 @@ try {
     const info = await page.evaluate(() => ({ loaded: window.__meteor.loaded, marks: window.__meteor.marks }));
     console.log(`page ready after ${(info.loaded / 1000).toFixed(1)} s (${JSON.stringify(info.marks)})`);
     for (const [name, { at, ...spot }] of spots) {
-      const data = await page.evaluate(async ([goal, where, gather]) => {
+      const pictures = await page.evaluate(async ([goal, where, gather, count]) => {
         const t = window.__meteor;
         t.pause();
         await t.byHand();
@@ -34,11 +35,19 @@ try {
         t.runTo(goal);
         t.view(where);
         for (let i = 0; i < gather; i++) await t.byHand();
-        return document.querySelector('canvas').toDataURL('image/png');
-      }, [at, spot, GATHER]);
-      const path = join(out, `${name}.png`);
-      writeFileSync(path, Buffer.from(data.split(',')[1], 'base64'));
-      console.log(`  ${path}`);
+        const taken = [];
+        for (let k = 0; k < count; k++) {
+          // Two steps of the clock are one thirtieth of a second.
+          if (k) await t.byHand(2);
+          taken.push(document.querySelector('canvas').toDataURL('image/png'));
+        }
+        return taken;
+      }, [at, spot, GATHER, strip ? 6 : 1]);
+      for (const [k, data] of pictures.entries()) {
+        const path = join(out, strip ? `${name}-${k + 1}.png` : `${name}.png`);
+        writeFileSync(path, Buffer.from(data.split(',')[1], 'base64'));
+        console.log(`  ${path}`);
+      }
     }
     // Counted within one task, because the page's own frame loop sets the counters back to zero.
     console.log(JSON.stringify(await page.evaluate(() => {

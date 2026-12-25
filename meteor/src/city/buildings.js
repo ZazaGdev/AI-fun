@@ -34,6 +34,7 @@ const streetSide = ({ from, t, n, long }) => [0.25, 0.5, 0.75].some((k) => [4.2,
 export function addBuilding(kit, b) {
   const { pieces, core } = kit;
   const style = styleOf(b);
+  delete b.shops;
   const { random } = style;
   const middle = [(b.x0 + b.x1) / 2, b.ground + b.height / 2, (b.z0 + b.z1) / 2];
   const size = [b.x1 - b.x0, b.height, b.z1 - b.z0];
