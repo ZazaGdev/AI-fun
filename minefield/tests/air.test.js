@@ -50,6 +50,16 @@ describe('the box of air', () => {
     expect(into.slice(at + 23 * 4, at + 23 * 4 + 4)).toEqual(new Float32Array([1, 0, 2, 1.2]));
   });
 
+  it('writes the same numbers whatever the game\'s clock stood at', () => {
+    const written = [3.1, 517.73].map((start) => {
+      const list = blastsOf({ mines: [42, 33, 50], hit: 42, seed: 7, start });
+      const into = new Float32Array(PER_BLAST * 4);
+      writeBlast(into, 0, list[1], list[0].at, [{ p: [1, 0, 2], release: Math.fround(list[1].at + 0.05317), v: [3, 4, 5], drag: 0.5 }]);
+      return into;
+    });
+    expect(written[0]).toEqual(written[1]);
+  });
+
   it('is drawn only where dust can be, and never outside itself', () => {
     expect(boundsOf(blasts, first - 1)).toBe(null);
     const early = boundsOf(blasts, first + 0.1);

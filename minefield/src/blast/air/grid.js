@@ -22,7 +22,10 @@ export const PER_BLAST = 1 + 2 * FINGERS + 2 * TRAILS;
 
 const EARLY = 1e-3;
 
-export const fadeRate = (sinceLast) => Math.max(0, sinceLast - THINS_FROM) * THINNING;
+// Because the game's clock differs from run to run, and microseconds of it grow into another cloud within 2 s.
+const sinceFirst = (time, first) => Math.round((time - first) * 1000) / 1000;
+
+export const fadeRate =(sinceLast) => Math.max(0, sinceLast - THINS_FROM) * THINNING;
 
 export const stepsIn = (blasts) => (blasts.length ? Math.ceil((blasts[blasts.length - 1].at + ENDS - blasts[0].at) / STEP - EARLY) : 0);
 
@@ -35,14 +38,14 @@ export function stepsDue(blasts, now, done) {
 export function writeBlast(into, slot, blast, first, trails = []) {
   const at = slot * PER_BLAST * 4;
   into.fill(0, at, at + PER_BLAST * 4);
-  into.set([blast.x, blast.z, blast.at - first, blast.strength], at);
+  into.set([blast.x, blast.z, sinceFirst(blast.at, first), blast.strength], at);
   blast.fingers.slice(0, FINGERS).forEach((finger, i) => {
     const speed = finger.speed * blast.strength ** 0.3;
     const direction = [Math.sin(finger.lean) * Math.cos(finger.heading), Math.cos(finger.lean), Math.sin(finger.lean) * Math.sin(finger.heading)];
     into.set([...direction.map((v) => v * speed), finger.drag, finger.width, 0, 0, 0], at + (1 + i * 2) * 4);
   });
   trails.slice(0, TRAILS).forEach((one, i) => {
-    into.set([...one.p, one.release - first, ...one.v, one.drag], at + (1 + 2 * FINGERS + i * 2) * 4);
+    into.set([...one.p, sinceFirst(one.release, first), ...one.v, one.drag],at + (1 + 2 * FINGERS + i * 2) * 4);
   });
 }
 

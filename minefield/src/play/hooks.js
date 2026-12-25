@@ -3,6 +3,7 @@ import { SOIL, SQUARES } from '../field/layout.js';
 import { sunWorld } from '../picture/frame.js';
 import { renderSound } from '../sound/render.js';
 import { BELL, onDrum } from '../things/board-place.js';
+import { placeOf } from '../things/mine-pose.js';
 import { PLATE_MIDDLE, PLATE_OUT, PLATE_UP, restingSign } from '../things/sign-pose.js';
 
 // A sheet towards the sun that only the shadow's camera sees, so that the whole field lies as in the shadow of a sod.
@@ -97,6 +98,7 @@ export function createHooks({ renderer, scene, sun, camera, view, stage, plates,
     },
     point: (square) => stage.point(square),
     air: (x, z) => air.probe(x, z),
+    place: (square) => placeOf(stage.board.seed, square),
     airOnly: (count) => air.only(count),
     airDrawn: () => air.drawn(),
     force: (numbers) => plates.force(numbers),

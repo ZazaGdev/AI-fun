@@ -1,4 +1,5 @@
 import { openPage, serve } from './chrome.mjs';
+import { air } from './checks/air.mjs';
 import { counters } from './checks/counters.mjs';
 import { flags } from './checks/flags.mjs';
 import { games } from './checks/games.mjs';
@@ -8,7 +9,7 @@ import { report } from './checks/shared.mjs';
 import { speed } from './checks/speed.mjs';
 import { squares } from './checks/squares.mjs';
 
-const RULES = { squares, games, page: pageRules, numbers, flags, counters };
+const RULES = { squares, games, page: pageRules, numbers, flags, counters, air };
 // The card and the processor are shared with other work on this PC.
 const AT_ONCE = 3;
 const PARTS = [...Object.keys(RULES), 'speed'];

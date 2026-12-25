@@ -4,7 +4,7 @@ import { GRAVITY } from '../script.js';
 import { CELL, EMIT_FOR, FINGERS, MOST_BLASTS, PER_BLAST, SMOKE_FOR, STEP, TRAILS, TRAIL_FOR, writeBlast } from './grid.js';
 
 const REACH = 3;
-const PUSH = 4;
+const PUSH = 3.6;
 
 export function createSource() {
   const data = instancedArray(new Float32Array(MOST_BLASTS * PER_BLAST * 4), 'vec4');
