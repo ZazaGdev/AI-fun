@@ -54,11 +54,11 @@ export function framesOf(fine, normals, tangents) {
       const nx = uy * vz - uz * vy;
       const ny = uz * vx - ux * vz;
       const nz = ux * vy - uy * vx;
-      const n = Math.hypot(nx, ny, nz) || 1;
+      const n = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
       normals[id] = nx / n;
       normals[id + 1] = ny / n;
       normals[id + 2] = nz / n;
-      const u = Math.hypot(ux, uy, uz) || 1;
+      const u = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1;
       ux /= u;
       uy /= u;
       uz /= u;

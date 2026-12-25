@@ -67,20 +67,22 @@ function cloths() {
 
 const COORDS = clothCoords();
 
+// The pleats that pull from each eyelet stand still on the cloth, so they are worked out once.
+const PLEATS = Float32Array.from(COORDS, ([u, v]) => [-1, 1].reduce((sum, eye) => {
+  const across = v - eye * (HEIGHT / 2);
+  return sum + Math.sin(Math.atan2(across, u) * 11 + eye) * Math.exp(-Math.hypot(u, across) / 0.055) * Math.min(1, u / 0.02);
+}, 0));
+const SHARE = Float32Array.from(COORDS, ([u]) => (u / LENGTH) ** 0.8);
+
 // Folds too small for points so far apart to make, run along the cloth from the rod to the tip and only drawn.
 function ripple(fine, normals, state, ground, still) {
   const time = state.cloth.time;
   for (let k = 0; k < FINE_POINTS; k++) {
     const [u, v] = COORDS[k];
-    const share = (u / LENGTH) ** 0.8 * (1 - still);
+    const share = SHARE[k] * (1 - still);
     const wide = Math.sin(2 * Math.PI * (u / 0.125 - time * 2.8) + v * 13 + state.phase);
     const fine2 = Math.sin(2 * Math.PI * (u / 0.07 - time * 4.1) - v * 26 + state.phase * 1.7);
-    let pleat = 0;
-    for (const eye of [-1, 1]) {
-      const away = Math.hypot(u, v - eye * (HEIGHT / 2));
-      pleat += Math.sin(Math.atan2(v - eye * (HEIGHT / 2), u) * 11 + eye) * Math.exp(-away / 0.055) * Math.min(1, u / 0.02);
-    }
-    const by = share * (0.017 * wide + 0.0055 * fine2) + 0.006 * pleat;
+    const by = share * (0.017 * wide + 0.0055 * fine2) + 0.006 * PLEATS[k];
     const at = k * 3;
     fine[at] += normals[at] * by;
     fine[at + 1] = Math.max(ground, fine[at + 1] + normals[at + 1] * by);
