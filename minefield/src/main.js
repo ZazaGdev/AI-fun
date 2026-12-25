@@ -8,6 +8,8 @@ import { createCrumbs, createHeapCrumbs, createSodCrumbs, createWallCrumbs } fro
 import { createDust } from './field/dust.js';
 import { createEarth } from './blast/earth.js';
 import { createPlume } from './blast/plume.js';
+import { createFlash } from './blast/flash.js';
+import { drawShaken, shakeAt } from './blast/shake.js';
 import { setRing } from './blast/ring.js';
 import { createTwins } from './blast/twin.js';
 import { createFalling } from './field/falling.js';
@@ -19,7 +21,7 @@ import { createSods, hovered } from './field/sods.js';
 import { soilHeight } from './field/soil-height.js';
 import { createSoil, setCraters, cratersDrawn } from './field/soil.js';
 import { loadLibrary } from './materials/library.js';
-import { createView } from './picture/camera.js';
+import { FAR, createView } from './picture/camera.js';
 import { clockBefore, clockNow, setFrame } from './picture/frame.js';
 import { createPicture } from './picture/pipeline.js';
 import { createScale } from './picture/scale.js';
@@ -108,6 +110,8 @@ async function start() {
   const earth = createEarth(library, soil.heightAt);
   scene.add(...earth.meshes);
   const plume = createPlume(picture);
+  const flash = createFlash(picture);
+  scene.add(...flash.lights);
   const dust = createDust(picture);
   const twins = createTwins(scene);
   const scale = createScale(renderer, camera, picture);
@@ -141,14 +145,18 @@ async function start() {
     twins.set(cratersDrawn() > 0);
     earth.update(stage, camera.position);
     plume.update(stage);
+    flash.update(stage);
     dust.update(stage);
     words.update(stage);
     sound.update(stage);
     sun.follow(view.target, view.distance);
     picture.focus.value = camera.position.distanceTo(view.target);
-    setFrame(camera, Math.round(canvas.height * scale.value));
-    renderer.info.reset();
-    picture.render(pictures++);
+    const shake = shakeAt(stage.blasts, stage.now, { target: view.target, zoom: view.zoom, farShare: view.distance / FAR.distance });
+    drawShaken(camera, shake, () => {
+      setFrame(camera, Math.round(canvas.height * scale.value));
+      renderer.info.reset();
+      picture.render(pictures++);
+    });
     if (restartFrom !== null) {
       const from = restartFrom;
       restartFrom = null;
@@ -241,6 +249,7 @@ async function start() {
   mines.warm();
   falling.warm(flightOf(1, 40, 0, slots[0], 0));
   plume.warm();
+  flash.warm();
   dust.warm();
   earth.warm();
   twins.warm();
@@ -255,7 +264,7 @@ async function start() {
     window.__minefield = createHooks({
       renderer, scene, sun, camera, view, stage, plates, sound, scale, draw, restart, centreOf, squareUnder,
       hand: (on) => (byHand = on),
-      thrown: () => ({ craters: cratersDrawn(), pieces: earth.drawn(), clouds: [plume.drawn(), dust.blowing()].filter(Boolean).length }),
+      thrown: () => ({ craters: cratersDrawn(), pieces: earth.drawn(), clouds: [plume.drawn(), dust.blowing(), flash.drawn()].filter(Boolean).length }),
       restarted: () => restartMs,
     });
   }
