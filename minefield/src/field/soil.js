@@ -3,6 +3,7 @@ import { attribute, cameraViewMatrix, cross, dFdx, dFdy, float, fwidth, int, lum
 import { CRUMB, MUD } from '../materials/library.js';
 import { CELL, COLUMNS, HALF, PIT, ROWS } from './layout.js';
 import { groundAt, soilHeight } from './soil-height.js';
+import { ringHere } from './rings.js';
 import { poseNode } from './sod-pose.js';
 import { hovered } from './sods.js';
 
@@ -172,7 +173,10 @@ export async function createSoil(library, poses, tick) {
   const faceted = normalize(cross(dFdx(positionWorld), dFdy(positionWorld)));
   const geo = normalize(mix(normalWorldGeometry, faceted.mul(sign(faceted.y)), filled.clamp(0, 1)));
   // No dry crest along the loose earth in a cut, because that lies between two sods and stays damp.
-  const earth = earthAt(library, positionWorld, geo, vec3(shade.y, mix(shade.z, shade.z.min(0), filled.clamp(0, 1)), shade.w));
+  const ring = ringHere();
+  const damp = shade.y.max(ring);
+  const dry = mix(shade.z, shade.z.min(0), filled.clamp(0, 1).max(ring));
+  const earth = earthAt(library, positionWorld, geo, vec3(damp, dry, shade.w));
   const world = normalize(geo.add(earth.bump.mul(0.95)));
   const covered = buried(poses);
 
@@ -181,10 +185,10 @@ export async function createSoil(library, poses, tick) {
   material.specularIntensityNode = float(0.35);
   const lumps = mx_noise_float(vec3(positionLocal.x.mul(28), 0, positionLocal.z.mul(28))).mul(0.4).add(mx_noise_float(vec3(positionLocal.x.mul(11), 3, positionLocal.z.mul(11))).mul(0.5)).add(1);
   material.positionNode = positionLocal.add(vec3(0, fill.mul(0.055).mul(lumps.clamp(0.4, 1.4)), 0));
-  material.colorNode = mix(earth.color.mul(covered.mul(0.6).add(0.4)), earth.color.mul(vec3(1.0, 0.85, 0.72)), filled);
+  material.colorNode = mix(earth.color.mul(covered.mul(0.6).add(0.4)), earth.color.mul(vec3(1.0, 0.85, 0.72)), filled).mul(ring.mul(-0.18).add(1));
   material.aoNode = covered.mul(shade.x.min(1)).mul(earth.ao);
   material.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz;
-  material.roughnessNode = mix(float(0.97), float(0.7), shade.y.mul(shade.y)).max(shade.z.clamp(0, 1));
+  material.roughnessNode = mix(float(0.97), float(0.7), damp.mul(damp)).max(dry.clamp(0, 1));
   material.metalnessNode = float(0);
 
   const mesh = new Mesh(geometry, material);

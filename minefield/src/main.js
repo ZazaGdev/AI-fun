@@ -27,6 +27,7 @@ import { flightOf } from './play/motion.js';
 import { createHooks } from './play/hooks.js';
 import { createPlates } from './things/plates.js';
 import { createFlags } from './things/flags.js';
+import { createMines } from './things/mines.js';
 
 const EXPOSURE = 4.1;
 const message = document.getElementById('message');
@@ -91,6 +92,7 @@ async function start() {
   await say('Loading: the signs and flags');
   const plates = createPlates(scene, library);
   const flags = createFlags(scene, library);
+  const mines = createMines(scene, library);
   const stage = createStage({ slots, seed: freshSeed() });
   const picture = createPicture(renderer, scene, camera, EXPOSURE);
   const falling = createFalling(library);
@@ -117,6 +119,7 @@ async function start() {
     hovered.value = stage.board.state === 'fresh' || stage.board.state === 'playing' ? stage.hover : -1;
     flags.update(stage, poses.array);
     plates.update(stage);
+    mines.update(stage);
     falling.update(stage);
     dust.update(stage);
     sun.follow(view.target, view.distance);
@@ -202,6 +205,7 @@ async function start() {
   await nextFrame();
   flags.warm();
   plates.warm();
+  mines.warm();
   falling.warm(flightOf(1, 40, 0, slots[0], 0));
   dust.warm();
   picture.render(pictures++);

@@ -42,7 +42,7 @@ function material(position, before, { color, normal, roughness, metalness }) {
 }
 
 // Painted steel with rust on it, so only how far its blue falls behind its red is read, as the strength of the rust.
-function rustAt(library, uv, size = 0.11) {
+export function rustAt(library, uv, size = 0.11) {
   const layer = library.layer(RUST, uv, size);
   const deep = layer.color.r.sub(layer.color.b).mul(2.2).clamp(0, 1);
   // Blotched at two sizes, because a chip one even brown reads as paint.
