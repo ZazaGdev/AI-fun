@@ -12,16 +12,25 @@ const q0 = new Quaternion();
 const spin = new Quaternion();
 const out = new Quaternion();
 const axis = new Vector3();
+const flatAxis = new Vector3();
 const euler = new Euler();
 
+// Kept, because every picture asks for all 81 and new objects each time would feed the collector.
+const rests = [];
 export function restOf(square) {
-  const [x, z] = centreOf(square);
-  const [tx, tz] = tiltOf(square);
-  return {
-    position: new Vector3(x, -THICK / 2 + liftOf(square), z),
-    quaternion: new Quaternion().setFromEuler(euler.set(tx, yawOf(square), tz)),
-  };
+  if (!rests[square]) {
+    const [x, z] = centreOf(square);
+    const [tx, tz] = tiltOf(square);
+    rests[square] = {
+      position: new Vector3(x, -THICK / 2 + liftOf(square), z),
+      quaternion: new Quaternion().setFromEuler(euler.set(tx, yawOf(square), tz)),
+    };
+  }
+  return rests[square];
 }
+
+const at = new Vector3();
+const from = new Vector3();
 
 export function flightOf(seed, square, start, slot, index) {
   return {
@@ -39,7 +48,7 @@ export const landsAt = (move) => move.start + JERK + move.duration;
 
 export function poseOf(square, now, move, lift, into) {
   const rest = restOf(square);
-  const at = rest.position;
+  at.copy(rest.position);
   out.copy(rest.quaternion);
   let open = 0;
   const t = move ? now - move.start : -1;
@@ -54,9 +63,9 @@ export function poseOf(square, now, move, lift, into) {
     const u = clamp((t - JERK) / move.duration, 0, 1);
     if (u > 0) {
       const end = move.slot.position;
-      const from = at.clone();
+      from.copy(at);
       q0.copy(out);
-      const flat = axis.set(end.z - from.z, 0, from.x - end.x).normalize().clone();
+      const flat = flatAxis.set(end.z - from.z, 0, from.x - end.x).normalize();
       at.x = mix(from.x, end.x, u);
       at.z = mix(from.z, end.z, u);
       const arc = move.apex - (from.y + end.y) / 2;

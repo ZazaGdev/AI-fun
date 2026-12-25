@@ -23,6 +23,7 @@ import { AMBIENT, createSky } from './picture/sky.js';
 import { createSun } from './picture/sun.js';
 import { pick } from './play/pick.js';
 import { createStage } from './play/stage.js';
+import { flightOf } from './play/motion.js';
 import { createHooks } from './play/hooks.js';
 import { createStandIns } from './things/stand-ins.js';
 
@@ -196,7 +197,7 @@ async function start() {
   draw();
   await nextFrame();
   standIns.warm();
-  falling.warm();
+  falling.warm(flightOf(1, 40, 0, slots[0], 0));
   dust.warm();
   picture.render(pictures++);
   await nextFrame();

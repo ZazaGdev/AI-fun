@@ -12,6 +12,7 @@ export function createStage({ slots, seed }) {
   const moves = new Map();
   const lift = new Float32Array(SQUARES);
   let board = createBoard({ ...BEGINNER, seed });
+  const one = new Float32Array(POSE);
   let now = 0;
   let hover = -1;
   const used = [0, 0];
@@ -67,7 +68,6 @@ export function createStage({ slots, seed }) {
       }
     },
     write(array) {
-      const one = new Float32Array(POSE);
       for (let square = 0; square < SQUARES; square++) array.set(poseOf(square, now, moves.get(square), lift[square], one), square * POSE);
     },
     // 0 to 1 as the sod leaves its square, and 1 more once it lies on the heap: the grass goes down before the crumbs show.

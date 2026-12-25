@@ -39,7 +39,7 @@ export function createDust(picture) {
   const wind = windNode(at.x, at.z, clockNow);
   const centre = at.xyz.add(vec3(cos(one.x).mul(out), age.max(0).mul(one.w.mul(0.16)).add(one.y.mul(0.06)), sin(one.x).mul(out)))
     .add(vec3(wind.x, 0, wind.z).mul(age.max(0).mul(0.6)));
-  const size = mix(float(0.06), float(0.17), lived.sqrt()).mul(one.z.mul(0.5).add(0.7)).mul(alive);
+  const size = mix(float(0.08), float(0.22), lived.sqrt()).mul(one.z.mul(0.5).add(0.7)).mul(alive);
   const seen = cameraViewMatrix.mul(vec4(centre, 1)).xyz.add(vec3(positionGeometry.xy.mul(vec2(1.15, 0.75)).mul(size), 0));
 
   const corner = varying(positionGeometry.xy);
@@ -64,7 +64,7 @@ export function createDust(picture) {
   material.vertexNode = cameraProjectionMatrix.mul(vec4(seen, 1));
   material.colorNode = color;
   material.colorNode = color;
-  material.opacityNode = body.mul(fade).mul(soft).mul(mine.z).mul(0.34);
+  material.opacityNode = body.mul(fade).mul(soft).mul(mine.z).mul(0.44);
   Object.assign(material, { transparent: true, depthTest: false, depthWrite: false, fog: false });
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
@@ -72,12 +72,13 @@ export function createDust(picture) {
   picture.addAir(mesh);
 
   const written = new Array(SLOTS).fill(null);
+  const taken = new Array(SLOTS);
   return {
     warm() {
       mesh.visible = true;
     },
     update({ moves, now }) {
-      const taken = new Array(SLOTS).fill(null);
+      taken.fill(null);
       let flying = false;
       for (const move of moves.values()) {
         taken[move.index] = move;

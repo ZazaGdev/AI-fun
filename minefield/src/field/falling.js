@@ -12,6 +12,7 @@ import { earthAt } from './soil.js';
 
 export const EACH = 36;
 export const NEVER = 1e9;
+const PER_PICTURE = 3;
 const GRAVITY = 9.8;
 const STEP = 0.008;
 
@@ -22,6 +23,12 @@ const worldAt = (square, t, move, local, into) => {
   turn.set(pose[4], pose[5], pose[6], pose[7]);
   return into.copy(local).applyQuaternion(turn).add({ x: pose[0], y: pose[1], z: pose[2] });
 };
+
+const room = () => ({ start: new Float32Array(EACH * 4), velocity: new Float32Array(EACH * 4), look: new Float32Array(EACH * 4) });
+const local = new Vector3();
+const at = new Vector3();
+const ahead = new Vector3();
+const behind = new Vector3();
 
 // Where a crumb that leaves at p with velocity v comes to rest, and after how long: on the soil in the pit, on the turf outside it.
 function fall(p, v, size) {
@@ -47,15 +54,9 @@ function fall(p, v, size) {
 }
 
 // The crumbs one flying sod loses: a pure function of the square and its flight, so that a moment can be taken again.
-export function crumbsOf(square, move) {
+export function crumbsOf(square, move, into = room()) {
   const random = createRandom(8100 + square * 131 + Math.round(move.start * 997));
-  const start = new Float32Array(EACH * 4);
-  const velocity = new Float32Array(EACH * 4);
-  const look = new Float32Array(EACH * 4);
-  const local = new Vector3();
-  const at = new Vector3();
-  const ahead = new Vector3();
-  const behind = new Vector3();
+  const { start, velocity, look } = into;
   for (let k = 0; k < EACH; k++) {
     // Most as the sod tears loose, the rest along its way.
     const released = move.start + JERK * 0.6 + (k < EACH * 0.55 ? random() * 0.08 : random() * move.duration * 0.8);
@@ -77,7 +78,7 @@ export function crumbsOf(square, move) {
     velocity.set([v.x, v.y, v.z, rest], k * 4);
     look.set([size, dampAt(at.x + v.x * rest, at.z + v.z * rest), 8 + random() * 18, 0.75 + random() * 0.6], k * 4);
   }
-  return { start, velocity, look };
+  return into;
 }
 
 export function createFalling(library) {
@@ -128,26 +129,42 @@ export function createFalling(library) {
   mesh.visible = false;
 
   const written = new Array(SQUARES).fill(null);
+  const scratch = room();
+  const list = Object.entries(buffers);
   return {
     mesh,
-    warm() {
+    // One flight worked through at loading, so that the first opening does not run this code cold.
+    warm(move) {
       mesh.visible = true;
+      crumbsOf(0, move, scratch);
     },
     update({ moves }) {
       let changed = false;
       for (let square = 0; square < SQUARES; square++) {
-        const move = moves.get(square) ?? null;
-        if (written[square] === move) continue;
-        written[square] = move;
-        changed = true;
-        if (move) {
-          const data = crumbsOf(square, move);
-          for (const name of ['start', 'velocity', 'look']) buffers[name].array.set(data[name], square * EACH * 4);
-        } else {
+        if (written[square] !== null && moves.get(square) !== written[square]) {
+          written[square] = null;
+          changed = true;
           for (let k = 0; k < EACH; k++) buffers.start.array[(square * EACH + k) * 4 + 3] = NEVER;
         }
       }
-      if (changed) for (const buffer of Object.values(buffers)) buffer.needsUpdate = true;
+      // Because an opening starts up to 80 flights at once, and working them all out in one picture stops it.
+      for (let left = PER_PICTURE; left > 0; left--) {
+        let next = -1;
+        let first = Infinity;
+        for (const [square, move] of moves) {
+          if (written[square] !== move && move.start < first) {
+            next = square;
+            first = move.start;
+          }
+        }
+        if (next < 0) break;
+        const move = moves.get(next);
+        written[next] = move;
+        changed = true;
+        crumbsOf(next, move, scratch);
+        for (const [name, buffer] of list) buffer.array.set(scratch[name], next * EACH * 4);
+      }
+      if (changed) for (const [, buffer] of list) buffer.needsUpdate = true;
       mesh.visible = moves.size > 0;
     },
   };
