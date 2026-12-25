@@ -133,9 +133,14 @@ Metres, y up, +x inland, z along the shore, sea at x < 0, as in the tsunami. Its
 
 ### The fall
 
-- Way: from the sea, from high on the right as seen from the hill, 48 degrees steep, over (150, 4). Head, core and smoke band as described above. The band is a
-  ribbon that faces the camera and is shaded as a round, lumpy body: thickness, noise in world space that travels with the wind, lit by the sun,
-  by the head and by its own heat. It has to hold when the camera looks along it and when it passes 100 m away.
+- Way: straight, from over the sea, 28 degrees steep, ending at (150, 4): head = hit + distance * (0.883 h, 0.469), h = (-0.86, -0.51) in x and z. Seen
+  from the hill and from the main street it comes from the right of the sun and stays in the picture. Shadows are long and turn far.
+- An untouched ready view follows it: it tilts up softly by up to about 9 degrees while the light grows and is back on the square 0.5 s before
+  the hit. A viewer who has taken the camera is never moved.
+- Head, core and smoke band as described above. The band is a **tube around the way with a short ray march** (12 to 20 steps through it): a lumpy body
+  from noise in world space that travels with the wind, wider and softer with its age, lit by the sun, by the head and by its own heat. It has to hold
+  when the camera looks along it, when it passes 100 m away, and for minutes after.
+- Light by seconds to go, with the low sun as 11: 9 s: 0.01, 7: 0.15, 5: 1.2, 3.6: 6, 3: 60 (flare), 2.6: 22, 1.5: 24, 0.7: 40, 0.2: 70, 0: 90.
 - Light: one directional light from the head with one 4096 shadow map over the town, alive from the first second with intensity 0 (a
   light that is added later rebuilds every shader and stops the picture). Strength by distance and burning, with a flare at 3 s before the hit that is brighter
   than the sun by far. The haze around the head glows too, and lights the clouds of the sky picture.
@@ -216,15 +221,21 @@ sees the whole event from view 1.
 Each leaves a page that runs, tests that pass, and commits on `main` that hold only files in `meteor/` (`feat:`, `fix:`, `docs:`, `test:`, no attribution lines,
 never push). State and lessons go under `## Outcome`, short.
 
-1. **The evening and the fall.** Project, clock with paces, camera, bar, town with its own plan, houses that can come apart (whole here), sky, sun, sea, lamp light, lit
-   windows, the meteor with trail, light, turning shadows and exposure up to the hit; `look.mjs`, `npm test`, `check.mjs` with pause, restart and start. At the hit it fades to calm again for now.
+1. **The evening and the fall**, in three parts, each by a fresh builder. At the hit the light fades to calm again for now.
+   - 1a **The town runs.** The copied parts fitted to the new plan of the town, ground, street things, cars, plants, sky, sun, evening exposure, simple
+     sea, clock with paces, camera with views and walls, bar, `main.js`, `look.mjs`, first tests.
+   - 1b **The town is worth looking at.** Houses that come apart (whole here), church, square, harbour, lamp light, lit windows, the sea with its
+     glitter, stills up close.
+   - 1c **The fall.** Way, head, trail, light, turning shadows, the eye, the tilt of the views, `check.mjs` with pause, restart, pace, camera and start.
 2. **The strike.** Blast formulas, crater, simulated cloud, jets, their light and shadow on the town, ray march, fire light, street dust, front in the air, mist dome, ring on the sea.
 3. **The damage.** Plan, support graph, bodies on the card, heaps, cars, glass, tiles, small pieces, trees, settled dust.
    Then the owner's first look.
 4. **The after and the sound.** Fires, embers, lamps, clearing air, sound.
 5. **Up close and ready for the web.** Rounds of stills against the realism list at every distance and time, speed, loading time, the build in a sandboxed subfolder, README, credits.
 
-Lead check after chunk 1
+Lead check after chunk 1a
+Lead check after chunk 1b
+Lead check after chunk 1c
 Lead check after chunk 2
 Lead check after chunk 3
 Lead check after chunk 4
@@ -268,5 +279,21 @@ card. Stills go to a folder outside the repo, never into it.
 - **Loading** over 15 s because every house comes apart: write geometry straight into typed arrays, build in groups, measure early in chunk 1.
 - **Light at the hit** hides poor detail or blinds for too long: judge stills at 0.05, 0.2, 0.5 and 1 s after the hit.
 - **Public repo**: no private paths, names or e-mails in any file that is committed.
+
+## Design notes for chunk 1
+
+- Sun: azimuth PI - 0.3 (towards the sea, a little left), 6.1 degrees high in the picture, intensity about 11, colour (1, 0.62, 0.36), environment about 1.2.
+- Lots: columns in x 84 to 112.5, 123.5 to 176.5, 187.5 to 234.5, 245.5 to 290.5, 301.5 to 330; rows in z between the streets of `ground/height.js`.
+  Lots beside the main street face it, others the streets across. One row each at z -52.5 to -29 and 37 to 56.5 beside the square. A flat roof at x 187.5
+  to 200, z 12 to 26 for view 3.
+- Church in its own `church.js`: nave x 162 to 177, z -24 to -10, tower 27 m high, x 158 to 164, z -10 to -4. Fountain at (138, 14). Harbour z 92 to
+  150, pier along z = 150.
+- Pieces: `add` also takes `floor`, `bay`, `side`. One texture seed per building, not per piece, or split walls show seams. Panels per bay and floor,
+  end bays reach the corner. Back and edge faces start 4 mm behind the front and are drawn in 12 mm at the corners of the house, so that nothing
+  flickers against its neighbour.
+- Lamp map: lanterns 4.5 m high, channels S = sum of I / (r^2 + H^2), offset x, offset z, lamp height, I about 120, no light through houses, shop fronts as
+  weak lamps.
+- Views, to be tuned by looking: 1 (402, 43.5, 22) to (150, 6, 0); 2 (318, 16.8, 2) to (150, 9, 2); 3 roof near (193, 22) to the square and the sea;
+  4 (66, 4.4, 36) to (30, 3.5, 84); 5 (420, 110, -190) to (130, 0, 20).
 
 ## Outcome
