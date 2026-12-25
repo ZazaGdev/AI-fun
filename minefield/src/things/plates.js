@@ -1,4 +1,5 @@
-import { Color, DataArrayTexture, InstancedBufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute,LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardNodeMaterial, Quaternion, RedFormat, RGBAFormat, Sphere, Vector3 } from 'three/webgpu';
+import { Color, DataArrayTexture, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, MeshStandardNodeMaterial, Quaternion, RedFormat, RGBAFormat, Vector3 } from 'three/webgpu';
+import { instanced, meshOf, moving, stands } from './instances.js';
 import { attribute, cameraViewMatrix, float, fwidth, int, mix, mx_noise_float, normalize, positionGeometry, smoothstep, texture, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { RUST } from '../materials/library.js';
 import { SQUARES } from '../field/layout.js';
@@ -23,40 +24,9 @@ function arrayTexture(data, size, layers, format) {
   return made;
 }
 
-function instanced(base, buffers) {
-  const geometry = new InstancedBufferGeometry();
-  geometry.setIndex(base.index);
-  for (const [name, buffer] of Object.entries(base.attributes)) geometry.setAttribute(name, buffer);
-  for (const [name, buffer] of Object.entries(buffers)) geometry.setAttribute(name, buffer);
-  geometry.boundingSphere = new Sphere(new Vector3(), 12);
-  geometry.instanceCount = SQUARES;
-  return geometry;
-}
-
 const four = () => new InstancedBufferAttribute(new Float32Array(SQUARES * 4), 4);
 
-const MOVING = ['sAt', 'sTurn', 'sAtBefore', 'sTurnBefore', 'sLook'];
-const STRIDE = MOVING.length * 4;
-
-// All in one buffer, because a pipeline takes no more than 8 vertex buffers.
-function together() {
-  const buffer = new InstancedInterleavedBuffer(new Float32Array(SQUARES * STRIDE), STRIDE);
-  const attributes = Object.fromEntries(MOVING.map((name, i) => [name, new InterleavedBufferAttribute(buffer, 4, i * 4)]));
-  return { buffer, attributes, at: (name, slot) => slot * STRIDE + MOVING.indexOf(name) * 4 };
-}
-
-function meshOf(geometry, material) {
-  const mesh = new Mesh(geometry, material);
-  Object.assign(mesh, { castShadow: true, receiveShadow: true, frustumCulled: false, visible: false });
-  return mesh;
-}
-
 const viewOf = (world) => cameraViewMatrix.mul(vec4(world, 0)).xyz;
-
-function stands(local) {
-  const place = (at, turn) => turned(local, attribute(turn, 'vec4')).add(attribute(at, 'vec4').xyz);
-  return { position: place('sAt', 'sTurn'), before: place('sAtBefore', 'sTurnBefore') };
-}
 
 const worldOf = (vector) => turned(vector, varying(attribute('sTurn', 'vec4')));
 
@@ -220,10 +190,10 @@ function footMaterial(library) {
 export function createPlates(scene, library) {
   const signs = arrayTexture(bakeSigns(), TEXELS, SIGNS.length, RedFormat);
   const wear = arrayTexture(bakeWear(), WEAR_TEXELS, LEVELS.length, RGBAFormat);
-  const moving = together();
+  const rows = moving(['sLook']);
   const resting = { sFoot: four(), sFootTurn: four() };
-  const plate = instanced(plateGeometry(), moving.attributes);
-  const stake = instanced(stakeGeometry(), moving.attributes);
+  const plate = instanced(plateGeometry(), rows.attributes);
+  const stake = instanced(stakeGeometry(), rows.attributes);
   const foot = instanced(footGeometry(), resting);
   const meshes = [meshOf(plate, plateMaterial(library, signs, wear)), meshOf(stake, stakeMaterial(library)), meshOf(foot, footMaterial(library))];
   scene.add(...meshes);
@@ -243,18 +213,18 @@ export function createPlates(scene, library) {
   };
 
   function write(slot, seed, square, digit, start, now, before) {
-    const { array } = moving.buffer;
+    const { array } = rows.buffer;
     signAt(seed, square, start, now, position, quaternion);
-    array.set([position.x, position.y, position.z, digit], moving.at('sAt', slot));
-    quaternion.toArray(array, moving.at('sTurn', slot));
+    array.set([position.x, position.y, position.z, digit], rows.at('sAt', slot));
+    quaternion.toArray(array, rows.at('sTurn', slot));
     signAt(seed, square, start, before, position, quaternion);
-    array.set([position.x, position.y, position.z, digit], moving.at('sAtBefore', slot));
-    quaternion.toArray(array, moving.at('sTurnBefore', slot));
-    array.set([Math.floor(hash(seed, square, 66) * LEVELS.length), hash(seed, square, 67), 0, 0], moving.at('sLook', slot));
+    array.set([position.x, position.y, position.z, digit], rows.at('sAtBefore', slot));
+    quaternion.toArray(array, rows.at('sTurnBefore', slot));
+    array.set([Math.floor(hash(seed, square, 66) * LEVELS.length), hash(seed, square, 67), 0, 0], rows.at('sLook', slot));
   }
 
   const upload = () => {
-    moving.buffer.needsUpdate = true;
+    rows.buffer.needsUpdate = true;
     for (const attribute of Object.values(resting)) attribute.needsUpdate = true;
   };
 
