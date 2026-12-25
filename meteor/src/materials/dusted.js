@@ -30,7 +30,8 @@ function thrownEarth({ chop, strike }, p) {
   const far = r.sub(broad.mul(85)).sub(narrow.a.mul(24)).toVar();
   const density = smoothstep(122, 46, far).toVar();
   const torn = patches.a.mul(0.6).add(narrow.r.mul(float(1).sub(density)).mul(0.8)).add(clods.r.mul(0.35));
-  const cover = smoothstep(-0.12, 0.18, density.mul(1.65).sub(0.9).add(torn)).mul(smoothstep(134, 96, r.sub(broad.mul(48))));
+  // Not in the hole, which is fresh earth of its own and would lose its layers and stones under this.
+  const cover = smoothstep(-0.12, 0.18, density.mul(1.65).sub(0.9).add(torn)).mul(smoothstep(134, 96, r.sub(broad.mul(48)))).mul(smoothstep(25, 38, r));
   const arrives = r.sub(30).div(100).saturate().mul(5).add(3.4).add(narrow.a.mul(0.6));
   const laid = smoothstep(arrives.sub(0.7), arrives.add(0.9), strike.since);
 

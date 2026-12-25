@@ -90,7 +90,7 @@ function skirt(out, random, x, z, reach, high) {
     top.push(new Vector3(tx, ejectaGround(tx, tz) + high * (0.6 + random() * 0.8), tz));
   }
   const under = new Vector3(x, ejectaGround(x, z) - 4, z);
-  const color = shaded(EARTH, 0.8 + random() * 0.45);
+  const color = shaded(EARTH, 1.25 + random() * 0.55);
   for (let k = 0; k < 6; k++) {
     const next = (k + 1) % 6;
     out.face(foot[k], foot[next], top[k], color, MUD, under);
@@ -227,7 +227,7 @@ export function ejectaGeometry(buildings, seed = 57) {
     const clod = random() < 0.6;
     record('stone', x, z, size, () => lump(out, random, {
       x, z, size, fine: size > 0.42, sunk: 0.22 + random() * 0.2,
-      color: clod ? shaded(EARTH, 0.85 + random() * 0.6) : [[0.17, 0.145, 0.115], [0.24, 0.215, 0.175], [0.12, 0.1, 0.08]][Math.floor(random() * 3)],
+      color: clod ? shaded(EARTH, 1 + random() * 0.7) : [[0.16, 0.128, 0.094], [0.22, 0.185, 0.14], [0.12, 0.096, 0.072]][Math.floor(random() * 3)],
       layer: clod ? MUD : ROCKS,
     }));
     if (size > 0.28) skirt(out, random, x, z, size * 0.72, size * 0.09);
