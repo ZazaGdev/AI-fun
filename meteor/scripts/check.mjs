@@ -5,6 +5,7 @@ import { cloud } from './checks/cloud.mjs';
 import { flicker } from './checks/flicker.mjs';
 import { clean, failed, report } from './checks/report.mjs';
 import { strike } from './checks/strike.mjs';
+import { wave } from './checks/wave.mjs';
 
 const only = process.argv.slice(2).find((word) => word.startsWith('--only='))?.slice(7).split(',');
 const WAIT = 600;
@@ -167,7 +168,7 @@ async function slow(page) {
   report('pace-same', round(full.state) === round(sixteenth.state), `to ${sixteenth.time.toFixed(4)} s at pace 1/16 gives what pace 1 gives at ${full.time.toFixed(4)} s`);
 }
 
-const CHECKS = { start, views, pause, pace, restart, move, bar, still, again, slow, cloud, flicker, strike };
+const CHECKS = { start, views, pause, pace, restart, move, bar, still, again, slow, cloud, flicker, wave, strike };
 const chosen = Object.keys(CHECKS).filter((name) => !only || only.includes(name));
 if (only && chosen.length !== only.length) {
   console.error(`There is no check called ${only.filter((name) => !CHECKS[name])}: use ${Object.keys(CHECKS).join(', ')}.`);

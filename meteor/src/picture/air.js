@@ -207,6 +207,7 @@ export function createAir({ seen, cloud, trail }) {
   const node = new AirNode(render);
 
   return {
+    dust: texture(joined.textures[1]),
     over(color, scene) {
       const depth = scene.getTextureNode('depth');
       build(depth);

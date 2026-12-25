@@ -6,8 +6,9 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { createAir } from './air.js';
+import { createShock } from './shock.js';
 
-export function createPicture(renderer, scene, camera, exposure, fall, cloud) {
+export function createPicture(renderer, scene, camera, exposure, fall, cloud, strike) {
   renderer.toneMapping = NoToneMapping;
   const pipeline = new RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
@@ -41,7 +42,9 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud) {
   const exposed = uniform(exposure);
   const flash = uniform(0);
 
-  const light = hazy.rgb.max(0).add(fall.shine(before));
+  const shock = createShock({ seen: fall.trail.seen, strike });
+  // After both histories, which would smear a thing that runs this fast.
+  const light = shock.bend(hazy, beforeDepth, air.dust).rgb.max(0).add(fall.shine(before));
   const glow = bloom(vec4(light, 1), 0.14, 0.7, 2.2 / exposure);
   const graded = Fn(() => {
     const lit = light.add(glow.rgb).toVar();
@@ -57,6 +60,7 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud) {
   pipeline.outputNode = graded();
 
   return {
+    shock: shock.state,
     render(tick, clock) {
       // By the clock, so that the grain stands still while the time does.
       if (clock !== undefined) {
@@ -64,6 +68,7 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud) {
         air.setTime(clock);
       }
       fall.tick();
+      shock.update(camera.position);
       exposed.value = exposure * fall.eye.exposure;
       // Against what is shown, or the closing eye would leave sunlit walls glowing.
       glow.threshold.value = 2.2 / exposed.value;
