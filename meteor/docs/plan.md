@@ -1,0 +1,272 @@
+# Meteor: a live three.js scene
+
+Helper: sonnet high (a big build with judgement in light and dust; every chunk has a check by the lead)
+
+The owner's words: "Let's start working on the meteor strike, and let's make it ultra realistic and mesmerizing to
+watch". Then: "we don't need to make 3 different types. We can have one setup. That we can explore."
+
+**One strike, one size, one place, staged as well as it can be.** The viewer explores it: free camera from the first
+second, pause, slow motion, restart, a few ready views. Realism and beauty up close are what the owner judges, before,
+during and long after the strike. **A round orange ball and a grey ring is a fail.**
+
+## Goal
+
+On http://localhost:5210/ a clear evening over a small invented coastal town. The sun is low over the sea, the streets lie in
+shade, lamps and some windows are lit. A second light appears in the sky, grows, throws shadows that turn through every street, and
+strikes the main square. Flash, thrown earth, a shock wave that runs through town and breaks what it meets, a cloud that rolls and
+rises with fire inside, dust that runs down the streets. Then stones and embers fall, fires burn, dust drifts, and the evening
+light comes back over a ruined middle and a damaged edge.
+
+## Out of scope
+
+- A choice of place or size, a menu, a strike in the sea, a wave. A trailer, the web page, posts, any `git push`.
+- People or bodies, not even far away or on signs. No real place, no joke about victims.
+- Blender, downloaded or generated 3D models. **All geometry and animation is three.js code.**
+- Any change outside `meteor/`. `../tsunami/` is read only and another session works in it: copy files, never edit them.
+- A WebGL fallback: without WebGPU show one clear sentence at once.
+
+## The numbers of the strike
+
+All of it follows from these, in `src/event/script.js` and `src/blast/blast.js` (pure code, tested).
+
+- A stone 10 m across, 1.6 million kg, braked by the air to 565 m/s: 2.5e11 J, 60 t of TNT. A quarter goes into the air: **15 t**.
+- Crater: rim to rim 56 m, 11 m deep, rim 3 m high, uneven, grown in 1.6 s. The main square and all around it is gone.
+- Overpressure after Kinney and Graham, with Z = r / (1.8 W)^(1/3) (r in m, W in kg) and p0 = 101.3 kPa:
+  `p/p0 = 808 (1 + (Z/4.5)^2) / sqrt((1 + (Z/0.048)^2) (1 + (Z/0.32)^2) (1 + (Z/1.35)^2))`.
+  Known values to test against, within 25 %: 83 kPa at 88 m, 24 kPa at 176 m, 16 kPa at 235 m, 8.3 kPa at 392 m.
+- Speed of the front `340 sqrt(1 + 6p / (7 p0))`, arrival by integration into a table, wind behind the front from
+  `q = 2.5 p^2 / (7 p0 + p)`, pressure over time after Friedlander with a longer, weaker negative phase that sucks back.
+- What it does, before shelter and chance:
+
+  | Distance | kPa | What happens |
+  |---|---|---|
+  | to 30 m | | gone, thrown out with the earth |
+  | 30 to 90 m | over 80 | houses are heaps, concrete blocks a torn frame or a slope of slabs, cars thrown and burnt |
+  | 90 to 150 m | 80 to 32 | timber houses flat, brick houses half down, blocks without the walls that faced the blast: floors and rooms open |
+  | 150 to 230 m | 32 to 16 | roofs stripped or lifted off, gables and doors in, every window, cars pushed and dented, trees broken |
+  | over 230 m | under 16 | standing: windows out, loose tiles, hanging shutters, signs down, dust on everything |
+
+- Time, in seconds of the event: 0 to 12 calm; 12 first light, 70 km away; **21.0 the hit**; until 260 the after, and then it goes on
+  burning and drifting quietly until restart. Distance left before the hit, with s seconds to go:
+  `565 * 1.1 * (exp(s / 1.1) - 1)`, its speed never over 14 km/s. No sound of it before the hit: it is faster than sound.
+
+## What it must look like
+
+Read this before writing any shader, and compare every still with it.
+
+- **Fall (Chelyabinsk 2013).** Seconds of silence. A star that does not move but grows, then flares brighter than the sun. The sky turns
+  pale around it, the whole town is lit hard and white, and every shadow turns and shortens, fast at the end. Cameras darken the rest
+  of the picture. The trail is not a line of light: a thin glowing core that cools from white to red within a second, and
+  behind it a thick rolling band of smoke, white and gold where the low sun meets it, twisting slowly with the wind for minutes.
+- **First tenth of a second.** The picture goes nearly white, then the eye adapts and there is structure: a low, wide, torn dome of
+  glowing gas, white to yellow, already broken by dark earth. It is never a smooth ball.
+- **First three seconds (cratering shots, Sailor Hat 1965).** A cone of earth stands up like a crown: hundreds of dark
+  jets of different length, each with a head of clods and a tail of dust, curving outward and falling. Fire shows only in the gaps between.
+- **Shock wave (Beirut 2020, Sailor Hat).** A thin shimmering line that bends what is behind it, racing outward faster than all
+  dust. The air is moist here by the sea: behind the front a white dome of mist forms for about a second and is gone. On the ground
+  a skirt of dust jumps up where the front passes, trees whip, tiles lift in rows, windows go house by house, away from the strike.
+  On the sea a dark ring runs outward.
+- **Cloud.** Brown, grey and dark, dense like cauliflower, each lobe rolling up and inward, lobes on lobes, hard edges on the sunny
+  side and deep shadow in the folds, golden rim where the low sun shines through. Red and orange glow from deep inside, seen through
+  cracks, dying within 10 to 15 s. The head becomes a ring that rolls, on a stem that draws in dust from all sides. Then it leans with the wind and thins into veils.
+- **Streets.** A wall of dust 5 to 15 m high rolls out between the houses at 25 m/s, slows down, squeezes through gaps, and
+  stays as a slowly drifting haze with shafts of light. It thins over two minutes.
+- **After.** Stones hit for 10 s, small ones patter longer. Embers rise and drift. Papers and leaves come down for a minute.
+  Fires with black smoke that leans with the wind. Lamps and windows are dark where the front passed.
+
+## Files
+
+Plain JavaScript modules, each under 800 lines, comments only for a reason the code cannot show. Exact version `three@0.188.0`; dev:
+`vite`, `vitest`, `playwright` as in `../tsunami/package.json`. **No Rapier**: bodies move on the graphics card (below), which also makes the page
+smaller. Look up three.js in `node_modules/three/examples/jsm` and in Context7 (`/mrdoob/three.js`), not from memory.
+
+Copy from `../tsunami/` and then change: `src/city`, `src/cars`, `src/materials`, `src/ground`, `src/picture`, `src/camera`,
+`src/ui`, `src/event/clock.js`, `scripts/chrome.mjs`, `scripts/look.mjs`, `scripts/checks/report.mjs`, `scripts/checks/pace.mjs`, `scripts/checks/speed.mjs`, and
+the calm sea waves (`createSeaTiles` in `src/water/bake.js`, the look of the clear sea in `src/water/bay.js`). Leave everything of the flood behind: solver,
+dressing fields, rubbish, Rapier, `weather.js`. Its `docs/plan.md` tells what each part does and every fault that was found; read the chapters on
+flicker, trees and nothing hanging in the air.
+
+| Folder | Job |
+|---|---|
+| `src/main.js`, `src/ui/`, `src/camera/` | start, slim bar, free flight, ready views |
+| `src/event/` | the clock with slow motion, the script of the event |
+| `src/blast/` | pressure, arrival, crater shape, jets: pure functions, each also as a shader function |
+| `src/fall/` | the meteor, its trail, its light |
+| `src/cloud/` | the simulated cloud, street dust, mist dome, their light, the ray march |
+| `src/damage/` | the plan of what breaks when, the bodies on the card, small pieces, trees |
+| `src/ground/`, `src/city/`, `src/cars/`, `src/materials/`, `src/picture/` | as in the tsunami, changed as named here |
+| `src/sound/` | chunk 4 |
+| `public/textures/` | the CC0 surfaces as AVIF, the sky, listed in `docs/CREDITS.md` |
+
+All addresses in the code are relative (`base: './'`, `./textures/...`), so that the build runs from any subfolder in a sandboxed frame, with no
+request to the outside. `window.__meteor` for scripts: `ready`, `time`, `pause()`, `play()`, `pace(x)`, `restart()`, `runTo(s)`, `byHand(steps)`,
+`view(name | {from, to, fov})`, `buffers()`, `stats()`.
+
+### Time, pause and slow motion
+
+One clock in fixed steps of 1/60 s, as in the tsunami: two runs do exactly the same. New: paces 1, 1/4 and 1/16 (button and key T), and at
+1/16 there is one step in 16 pictures. So the clock also gives `part`, how far the picture stands between the last two steps, and **everything
+is drawn at the time between**: what is a formula takes the exact time; bodies mix their last two states (and hand TRAA the place that was
+really drawn in the picture before); the cloud is moved along its own speed to the time shown. Movement must be as smooth at 1/16 as
+at 1. No `Math.random` and no wall clock in anything that moves. Pause stops all of it, the camera flies on, and the picture gets
+calmer while it stands: noise of the ray march averages out.
+
+### The town
+
+Metres, y up, +x inland, z along the shore, sea at x < 0, as in the tsunami. Its own plan, not the tsunami's grid:
+
+- Sea wall and promenade at x = 60, shore road 72 to 81, a small harbour with a stone pier and moored fishing boats at z = 90 to 150.
+- Main square x 124 to 178, z -26 to 34, paved, with trees, benches, a fountain, parked cars, cafe tables, and a church with a 27 m
+  bell tower on its inland side. **The stone hits at (150, 4)**, in the middle of it.
+- Streets across at x = 118, 182, 240 and 296, streets inland at z = -168, -112, -58, 62, 118 and 172, and a wider main street with trees at z = 4 from the
+  sea to the square and on uphill. Uneven gaps, blocks of 40 to 60 m. Ground from 2.5 m at the sea wall to 14 m at x = 300, then a hill to about 70 m with
+  scattered houses, walls, trees and a road with a parapet. Headlands and far houses as in the tsunami.
+- About 110 buildings. Those within 190 m of the strike fully detailed, those beyond simpler but still with own windows, roofs and gables that can break.
+- **Every detailed building comes apart**: wall panels per bay and floor with a back and an edge, floor slabs, a few inner
+  walls, roof parts, gables, frame. In the tsunami only timber houses did. A torn wall shows floors and rooms, never an empty shell.
+- Lit: about a third of the windows warm from inside, street lamps with warm pools of light on ground and walls. Many small lights are too dear:
+  bake one map of lamp light over the town, faded by height, added in the materials, and switched off by the arrival of the front.
+- Sky: `qwantani_sunset_puresky` 2k from Poly Haven (CC0), turned so that the sun stands low over the sea, a little to the left as seen from
+  the hill, direct sun matched to it as in `picture/sky.js`. If its sun is too veiled for clear long shadows, try `syferfontein_6d_clear_puresky` and
+  keep the better one. Calm sea with a road of glitter.
+- The surfaces are the 42 AVIF files that the lead puts into `public/textures/`, so nothing is downloaded but the sky.
+
+### The fall
+
+- Way: from the sea, from high on the right as seen from the hill, 48 degrees steep, over (150, 4). Head, core and smoke band as described above. The band is a
+  ribbon that faces the camera and is shaded as a round, lumpy body: thickness, noise in world space that travels with the wind, lit by the sun,
+  by the head and by its own heat. It has to hold when the camera looks along it and when it passes 100 m away.
+- Light: one directional light from the head with one 4096 shadow map over the town, alive from the first second with intensity 0 (a
+  light that is added later rebuilds every shader and stops the picture). Strength by distance and burning, with a flare at 3 s before the hit that is brighter
+  than the sun by far. The haze around the head glows too, and lights the clouds of the sky picture.
+- The eye: exposure follows the light that reaches the camera, as a formula of time and place, not by reading the card back: fast to darken
+  (0.1 s), slow to open (2 s).
+
+### The strike
+
+1. **Crater.** One function `craterAt(r, angle, time)` for height, used by a round patch of fine ground (rings close at the rim), by
+   the bodies and by the camera. The flat ground is cut out under the patch. Fresh, dark, damp earth with stones, layers in the
+   wall, torn asphalt and slabs standing up at the rim, rays of thrown earth over streets out to 120 m, thinner further out.
+2. **The cloud is a fluid simulation on the card.** `Storage3DTexture`, rgba16float, 128 x 160 x 128 cells, step 1/60 s for the first 3 s and
+   then 1/30 s: move (semi-Lagrangian, MacCormack for the densities), lift by heat, weight by dust, swirl kept alive (vorticity confinement), pressure solve of
+   about 16 rounds, ground as a floor, cells inside standing houses closed.
+   - **The box grows with the cloud**: cells of 1.4 m at the hit, 5 m after 25 s, and it drifts with the wind. Each step looks up the old state at the old
+     cell size. So the first second is as sharp as the last minute, and the cloud never touches a side.
+   - Kept per cell: light dust, dark earth and soot, heat. Started by the hit (a flat, uneven dome of heat, outward speed), fed for 3 s by
+     the jets and for 30 s by the hot crater, later by the fires.
+   - **Jets**: 72 heads on ballistic paths with air drag, 30 to 95 m/s, 35 to 75 degrees steep, uneven in size and angle. Each puts dark earth and its own speed
+     into the cells it passes, so its tail is real. The same heads carry clods and stones (small pieces, below).
+   - **Fine detail travels with the cloud.** The tsunami's worst fault was a pattern through which the wave slid: it flickered. So move texture
+     coordinates with the fluid (two sets, renewed in turn every 3 s, faded over), and carve the densities with a tiling 3D noise (rounded
+     billows and fine wisps, 128 cells, made once on the card) at those coordinates: strong at the edges, weak inside, finer near the camera.
+3. **Its light.** A coarse volume, renewed with each step: how much sun reaches each cell, how much sky, and the glow of hot cells spread
+   through the dust by a few rounds of blur. In the march: two-lobed scattering (bright rim against the sun), several orders of
+   scattering approximated so that thick dust is not black, heat as black body colour. **The cloud shades the town**: a map of the sun behind
+   it multiplies the sun light, a map of the sky above it dims the ambient light.
+4. **Ray march** at half resolution: through the box, the street dust and the mist dome in one go, stopped by the depth of the scene, about 70 steps
+   that skip empty space, start moved by a blue-noise pattern, smoothed over pictures with its own reprojection by the
+   depth of the dust and a clamp to the neighbours, then enlarged with regard to depth edges. Laid over the picture after TRAA, as the spray in the
+   tsunami. The camera can fly through it: no cut at the near side, dust close to the eye is soft.
+5. **Street dust.** A second, flat simulation over the whole town, cells of 2 m: height, speed and load of a heavy cloud that runs outward, is held by houses,
+   takes in air, slows, settles. Fed by the hit, by the front (dust jumps up everywhere it passes) and by each house that falls. What settles is kept:
+   it greys roofs, cars, leaves and ground (the `dusted` function that replaces `weathered` in all materials).
+6. **The front in the air.** In the last pass, bend the picture where the eye grazes the sphere of the front, with a fine bright and dark
+   edge. Mist dome: thin, uneven, inside the negative phase between 60 and 260 m, about a second. Ring on the sea.
+7. **Light of the fire**: a point light with cube shadows over the crater, alive with intensity 0 from the first second, shadows renewed every picture for 1.5 s and then
+   every fourth. Colour and strength from the heat, fading within 15 s, flickering softly.
+
+### Damage
+
+The strike is always the same, so **what breaks when is a plan made once at the start, in plain code that can be tested**
+(`src/damage/plan.js`): for every piece the pressure at its place and side (walls that face the strike get it doubled by reflection, sides once, backs 0.6, less in
+the shelter of bigger houses), its strength with chance, and from that the time it lets go, its push and its spin.
+
+- **Nothing hangs in the air**: a support graph per building (panels on slabs, slabs on walls and frame, roof on walls, signs and shutters
+  on panels). Whatever loses its support lets go a moment later. `npm test` proves it for the whole town.
+- Falling houses go from the side of the blast and from below, over 1 to 4 s, not all at once and not straight into the ground.
+- **Bodies on the card** (`src/damage/bodies.js`): place, turn, speed and spin of up to 65,536 pieces in storage buffers, a box with 8 corners
+  against a height map: ground with crater, standing houses, heaps. Gravity, wind of the blast from the formula, air drag by area, bounce, friction, sleep when at rest. No contact
+  between pieces, so a fallen house gets a heap: a height map that rises while it falls, and each piece comes to rest at its own share of that
+  height, tilted as it lies. A real pile of slabs, beams and bricks, with dust and small rubble that fills the gaps.
+- Cars: near ones roll and land on roof or side, burnt, further ones are shoved, dented, without glass. Boats rock and sink at their ropes.
+- Glass bursts inward on the near side in shards that catch the light. Tiles leave roofs in rows, as single tiles.
+- Small pieces, about 100,000 on the card: shards, tiles, bricks, splinters, clods, stones with thin tails of dust, leaves,
+  papers. With weight: stones fly and drop, papers flutter.
+- Trees with the slow bend of the tsunami (`bend.js`): whipped by the front, swinging back, leaves torn off, near ones broken or burnt.
+
+### After (chunk 4)
+
+- Fires at about 25 places that follow from the damage (cars, roofs, broken shops), with flames that have depth, smoke that enters the cloud or
+  leans off as its own column, light on walls nearby, embers. A few start late.
+- Lamps and windows go dark as the front passes, a few flicker first, one far row of lamps stays on. Dust in shafts of the low sun. Water from the broken fountain. Hanging wires and
+  signs that still swing.
+- From 90 s on the air clears, and at 200 s the evening sun lies on the ruins and on the leaning cloud. It is quiet and detailed enough to walk through for minutes.
+- Sound (`src/sound/`), CC0 recordings only, each in the credits: evening by the sea, no sound of the fall, then the bang after distance over 340 m/s,
+  long rumble with echo from the hill, glass and falling houses near the camera, patter of stones, fires. All follow the camera and the pace, pause stops them, sound button and key M.
+
+### Camera and bar
+
+As in the tsunami: drag, W A S D, E and Q, Shift, wheel, Space pause, R restart, H bar, 1 to 5 views; new T slow motion, later M sound. **The camera is never
+inside things**: it slides along standing houses and heaps, stays over ground and crater. Views: 1 hill terrace towards town, sea and sun (start), 2 street at eye height with the
+square at its end, about 170 m away, 3 rooftop near the strike, 4 promenade, 5 high above. They have to be beautiful before, during and after. A viewer who touches nothing
+sees the whole event from view 1.
+
+## Chunks
+
+Each leaves a page that runs, tests that pass, and commits on `main` that hold only files in `meteor/` (`feat:`, `fix:`, `docs:`, `test:`, no attribution lines,
+never push). State and lessons go under `## Outcome`, short.
+
+1. **The evening and the fall.** Project, clock with paces, camera, bar, town with its own plan, houses that can come apart (whole here), sky, sun, sea, lamp light, lit
+   windows, the meteor with trail, light, turning shadows and exposure up to the hit; `look.mjs`, `npm test`, `check.mjs` with pause, restart and start. At the hit it fades to calm again for now.
+2. **The strike.** Blast formulas, crater, simulated cloud, jets, their light and shadow on the town, ray march, fire light, street dust, front in the air, mist dome, ring on the sea.
+3. **The damage.** Plan, support graph, bodies on the card, heaps, cars, glass, tiles, small pieces, trees, settled dust.
+   Then the owner's first look.
+4. **The after and the sound.** Fires, embers, lamps, clearing air, sound.
+5. **Up close and ready for the web.** Rounds of stills against the realism list at every distance and time, speed, loading time, the build in a sandboxed subfolder, README, credits.
+
+Lead check after chunk 1
+Lead check after chunk 2
+Lead check after chunk 3
+Lead check after chunk 4
+
+## Verification
+
+Headless only, `scripts/chrome.mjs` (it refuses anything but the NVIDIA card), port 5210, one browser at a time, runs under two minutes, closed after. Other projects share the
+card. Stills go to a folder outside the repo, never into it.
+
+- `npm test`: pressures against the four known values, arrival grows with distance, crater height joins the ground without a step, layout (no overlaps, streets
+  free, nothing on the square's middle), every triangle of the houses faces outward, parked cars on the right side beside the kerb, clock (same steps at every pace), damage plan
+  (nothing stays without support, near houses fall, houses beyond 230 m stand).
+- `npm run check`: on the card. Pause for 3 s changes no buffer while the camera moves; restart equals the first start bit for bit; running to 30 s at pace 1/16 gives the same
+  state as at pace 1; no value that is not a number; no body rests in the air or under the ground; the cloud never touches its box; console clean.
+- `npm run check -- --flicker`: 24 pictures in a row at 22, 26 and 40 s, from three views: share of cloud points whose brightness goes up and down again by more than 14 of 255 in three
+  pictures at most 2 %; paused, two pictures one second apart differ by less than 1 of 255 on average. At pace 1/16 too.
+- `npm run check -- --camera`: a flight at houses, heaps and crater wall never ends inside.
+- `npm run check -- --start`: ready in under 15 s, all requests inside the folder, from a subfolder in `sandbox="allow-scripts"`, one clear sentence without WebGPU.
+- `npm run check -- --pace` (260 s of the event in at most 273 s at 60 pictures a second) and `--speed` (1920 x 1080, average at least 60 a second, 99 % under 22 ms, scale 1): only when
+  the lead says the PC is free.
+- `npm run look -- <folder> [--only=name]`: stills at fixed times and views, with strips of six pictures 1/30 s apart for the fall, the hit and the front.
+
+**Realism list**, by looking at every still at full size and in crops, each "no" fixed or written down honestly:
+
+1. Would a stranger take the calm evening for a photo or a good film shot?
+2. Does the light of the fall feel dangerous: hard shadows that turn, sky and streets that answer, a trail with a body?
+3. Is the hit torn, dark and fiery, with jets, and at no moment a smooth ball, ring or disc?
+4. Does the cloud have lobes on lobes, folds in shadow, a lit rim, depth, and does it roll rather than slide or boil?
+5. Is the front visible in air, dust, trees, tiles, glass and sea, in the right order by distance?
+6. Do things have weight: heavy ones slow and short, light ones fluttering, nothing hanging, nothing sinking in, no pile that is too tidy?
+7. Is the damage right for its distance and side, and do torn houses show real insides?
+8. Do dust, shade and fire light change the town as they should: dim under the cloud, golden where the sun comes through?
+9. Any surface over 2 m wide without detail at 3 m, any visible repeat, any flat sprite?
+10. Is it still worth flying through at 60, 120 and 240 s?
+
+## Risks
+
+- **A cloud like cotton or like a game effect.** Most effort of chunk 2 goes there: detail that travels, folds in shadow, dark earth against fire.
+- **Flicker and smear** of ray march, small pieces and TRAA: strips of pictures in every round, not only stills.
+- **Speed**: cloud, march, two extra shadow lights and the town compete. Give up march steps first, then shadow size, then cells of the light volume; cells of the cloud last.
+- **Loading** over 15 s because every house comes apart: write geometry straight into typed arrays, build in groups, measure early in chunk 1.
+- **Light at the hit** hides poor detail or blinds for too long: judge stills at 0.05, 0.2, 0.5 and 1 s after the hit.
+- **Public repo**: no private paths, names or e-mails in any file that is committed.
+
+## Outcome
