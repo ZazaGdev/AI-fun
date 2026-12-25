@@ -407,26 +407,59 @@ View 3 at its new place made far tile roofs crawl (flicker 2.05 % at 22 s): the 
 Short: the rim is barely seen to roll; pictures in motion are a little softer than still ones; the head is 488 m at 121 s; the town is small on view 1 at 150 to 190 s.
 Short: on view 4 at 51 and 81 s the dust ends below in a ruler-straight edge above the street; on view 2 and 3 at 81 s it is a flat brown wall with little shape; on view 3 at 51 s the stem shows upright streaks.
 
-### Lead check up to 2c, and what comes next
+### Lead check up to 2d
 
-Parts 1a to 2c are checked by the lead: tests (56) run again, contact sheets looked at. The calm evening, the fall, the hit and the first 3 s are good,
-close to film. The calm town runs at 150 to 190 pictures a second at 1920 x 1080, so there is room.
+Parts 1a to 2d are checked by the lead: 62 tests and `npm run check` run again, contact sheets looked at. The evening, the fall, the hit and the cloud up to
+three minutes are good. What is missing is everything on the ground: from the street the cloud stands behind untouched houses. That is 2e, in three parts, each by
+a fresh builder, in this order.
 
-**2d, the late cloud, is next, because 2c made it worse than 2b had it.** From 10 s on (`film-v1` and `film-v5` at 31 to 170 s):
+**Faults for the last round (chunk 5):** green fringe in the sun's glitter far out on the sea (also in the bloom), mottled pattern over the sea in the last tenth
+of a second before the hit, small head in the flare, paving on square and pier too new, asphalt patches like puddles in hard light, flicker at 22 s close to
+its limit, rim of the cloud barely seen to roll, streaks in the stem from view 3 at 51 s, town small on view 1 at 150 to 190 s.
 
-- At 31 to 41 s it is a thin column with a spike on top. In 2b at 31 and 51 s it was a broad, dark, billowing mass: that body has to come back, together
-  with 2c's limits on the ground dust. `git diff 4865f5f 2cef387 -- src/cloud src/blast` shows what changed; take back or soften `beyond` and the settling.
-- From 51 s it looks like combed hair: the carried noise coordinates are drawn out by the shear. Renew a set as soon as it is stretched too far
-  (or let its life follow the shear), and let old dust go over to softer round noise.
-- At 81 to 120 s the head is an open hoop with a hole, 634 m wide against 330 wanted, and pale pink. Wanted: a closed, rolling cap on a stem, brown and grey,
-  gold only where the sun meets it, that thins evenly and lets the ruined middle through from about 90 s.
-- At 3 s a little more fire may show again between the earth (about a third), and view 3 needs a clear moment: its camera may stand further back.
-- Watch it in motion: six pictures half a second apart at 28, 40, 60 and 90 s.
+### Design of 2e
 
-**2e after it**: pressure formulas (`src/blast/blast.js`), crater with patch and cut ground, pieces within about 34 m gone in the flash (church, square), dust that runs through the
-streets, the front that bends the air, skirt of dust under it, mist dome, ring on the sea, lamps and windows out as it passes (`fields.lamps.dark`).
+One place holds what the strike does by time: `fields.strike`, uniforms set once per picture from the exact time: `since` (seconds after the hit, -1 before), `front`
+(radius of the front in m, 0 before). Everything below reads these, so pause, pace and restart need nothing of their own. Restart gives the first state again bit for bit.
 
-Faults for the last round: green fringe in the sun's glitter far out on the sea (also in the bloom), mottled pattern over the sea in the last tenth of a second before
-the hit, small head in the flare, paving on square and pier too new, asphalt patches like puddles in hard light, flicker at 22 s close to its limit.
+**2e-1, the numbers, the crater, the middle gone, the lamps out**
 
-Ways that worked: one fresh sonnet high builder per part, a brief with exact files, numbers and a contact sheet of the present state, about 230K tokens each.
+- `src/blast/blast.js`, pure: `pressureAt(r)`, `speedAt(p)`, `arrivalAt(r)` and its inverse `frontAt(since)` from one table integrated outward from 6 m, `windAt(r, since)`
+  and `overAt(r, since)` (Friedlander, longer weaker negative phase). Tests against the four known values above, arrival grows, inverse holds.
+- `src/blast/crater.js`: `craterAt(x, z, since)` in plain code and as a shader function that agree within 2 cm: rim radius 28 m, uneven by 12 % with angle, 11 m deep,
+  slumped terraces in the wall, rim 3 m high, outside falling as (28 / r)^3 with radial ridges and lumps, to nothing at 46 m; grown in 1.6 s with an overshoot of the
+  rim that settles. Below r = 46 m the flat ground is cut out in its material from the hit on, and a round patch (rings close together at the rim, at
+  most 60,000 triangles) stands there with the same material plus fresh earth. It casts shadows, because the low sun on the rim is what makes it read.
+- Fresh earth: dark, damp, clods and stones at two sizes, paler layers in the wall, the bottom glowing in cracks for about 40 s. About 160 torn slabs of asphalt
+  and paving stick out of the rim at angles, about 900 stones and clods lie from 24 to 90 m, dense near the rim, all as fixed geometry that shows from 1 s on (dust hides it then).
+- Thrown earth on everything that faces up: rays, dense to 60 m and torn into patches and streaks out to 130 m, laid down between 3 and 9 s, in `dusted`, so that ground, roofs,
+  cars and leaves share it.
+- Gone at the hit: every piece within 34 m, the whole church, all of the square's things, its trees, cars, lamps, cafe tables, the fountain's water, their blocks for the camera and their
+  shadows. The camera stands on the crater's ground (`walkHeight` with time).
+- Lamps, signs and lit windows go out house by house as the front passes, a third of them flicker for up to half a second first. Beyond 330 m they stay on.
+
+**2e-2, dust in the streets**
+
+- `src/cloud/street.js`: a flat simulation, 256 x 256 cells of 2 m, middle at the strike, over town, beach and harbour: thickness, speed (2), load. A heavy layer: pushed by its own
+  thickness, slowed on the ground, held by houses (from the layout, half cells kept open so that every street and alley lets it through), takes in air, settles. Fed at the crater edge for 5 s at about 28 m/s
+  and 6 to 14 m thick, uneven by angle and in surges, and a little by the foot of the big cloud until 40 s. A wall 5 to 15 m high reaches view 2 (170 m) after about 9 to 12 s, slows, stays as haze, thins over two minutes.
+- What settles is kept in a map that replaces the empty one in `dusted.js` (`DUST`): it greys everything it lay on, more near the strike.
+- Marched in `march.js` or a file beside it into the same half size layer, 20 to 28 steps in its own slab of air over the ground: billowing front with a steep lobed
+  face, ragged top, thin veils behind; noise carried by its own speed (two sets in turn as in `flow.js`); sunlight through the shade map, dark at the foot, gold where the low sun comes along a street. The camera
+  can stand in it: soft, about 25 to 40 m of sight in the thick of it.
+- The big cloud follows the ground: today its floor is one height, so that toward the sea it ends in a straight edge 3 m above the street (view 4 at 51 and 81 s). Shift the lookup by the slope of the town near the ground.
+
+**2e-3, the front in the air, and what it moves**
+
+- In the last pass, before the bloom: where the ray grazes the half ball of the front, and nothing nearer hides it, the picture is bent (up to about 14 pixels at 1080 lines near the strike,
+  weaker by pressure), with a thin bright line and a darker one inside. Never a drawn ring: uneven strength, gone by about 900 m.
+- Mist dome: thin, torn, white to gold against the sun, between 60 and 260 m, 0.25 to 1.3 s after the hit, drawn in the dust layer.
+- Skirt: dust jumps up 1 to 3 m from streets, roofs and beach as the front passes, for about 2 s, fed into the street dust and as short puffs.
+- Trees bow away from the strike as the front reaches them, swing back past upright and calm down in 4 s (`city/bending.js` has the bend), leaves lighter from below. Lanterns, wires and signs tremble.
+- On the sea a dark, rough band runs out with the front, 15 m wide, with a paler line of spray behind it to about 500 m, then fades.
+- Strips of six pictures 1/30 s apart from views 1, 2 and 4 prove that it runs outward and hits near things first.
+
+**Then the lead's check of the whole chunk 2 and the owner's first look.**
+
+Ways that worked: one fresh sonnet high builder per part, a brief with exact files, numbers and a contact sheet of the present state. A part of more than three
+different things fills a builder's memory.
