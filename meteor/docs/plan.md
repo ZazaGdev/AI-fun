@@ -228,7 +228,8 @@ never push). State and lessons go under `## Outcome`, short.
      glitter, stills up close.
    - 1c **The fall.** Way, head, trail, light, turning shadows, the eye, the tilt of the views, `check.mjs` with pause, restart, pace, camera and start.
 2. **The strike.** Blast formulas, crater, simulated cloud, jets, their light and shadow on the town, ray march, fire light, street dust, front in the air, mist dome, ring on the sea.
-   Built in parts: 2a simulation, 2b look, 2c motion, shadow and camera (all built), 2d the late cloud, 2e crater, street dust, front, mist, sea ring.
+   Built in parts: 2a simulation, 2b look, 2c motion, shadow and camera (all built), 2d the late cloud (shape and motion built; left:
+   2d-1 light in the folds and the late camera of view 1, 2d-2 checks, cost and outcome), 2e crater, street dust, front, mist, sea ring.
    **Then the owner's first look** (the brief wants it early: one strike from light to dust cloud), while chunk 3 goes on.
 3. **The damage.** First the houses that come apart (moved here from 1b, all other houses are whole boxes of panels without backs and insides), then
    plan, support graph, bodies on the card, heaps, cars, glass, tiles, small pieces, trees, settled dust.
