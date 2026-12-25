@@ -1,5 +1,5 @@
 import { cardLoad } from '../chrome.mjs';
-import { FIRST, SEED } from './shared.mjs';
+import { FIRST, SEED, truthOf } from './shared.mjs';
 
 const MOST_MS = 12;
 // The middle too, because a picture that is slow every time can pass the limit for the slowest ones and still eat its reserve.
@@ -11,6 +11,7 @@ const VIEWS = {
   'usual view': { view: { zoom: 0 } },
   'the opening': { view: { zoom: 0 }, first: FIRST },
   'closest view': { view: { zoom: 1, target: [0, 0, 1.2] } },
+  'half played with ten flags and the plates': { view: { zoom: 0 }, first: FIRST, flags: truthOf(SEED).mines },
 };
 
 const share = () => Number(cardLoad().match(/(\d+) %/)?.[1] ?? NaN);
@@ -27,16 +28,21 @@ async function othersLoad(page) {
 }
 
 async function measure(page, spot) {
-  return page.evaluate(async ({ view, first, seed, count }) => {
+  return page.evaluate(async ({ view, first, flags, seed, count }) => {
     const t = window.__minefield;
     t.hand(true);
     t.seed(seed);
     t.view(view);
     await t.run(0.5);
     if (first !== undefined) t.click(first);
+    if (flags) {
+      await t.run(1.5);
+      for (const square of flags) t.click(square, 2);
+      await t.run(2.6);
+    }
     const times = (await t.frameTimes(count)).sort((a, b) => a - b);
     const at = (part) => times[Math.min(count - 1, Math.floor(part * count))];
-    return { middle: at(0.5), high: at(0.99), worst: at(1) };
+    return { middle: at(0.5), high: at(0.99), worst: at(1), triangles: t.stats().triangles };
   }, { ...spot, seed: SEED, count: PICTURES });
 }
 
@@ -53,7 +59,7 @@ export async function speed(page, out) {
     }
   }
   for (const [name, rounds] of Object.entries(found)) {
-    out.note(`${name}, ${ROUNDS} times: ${rounds.map((r) => `${r.middle.toFixed(1)}/${r.high.toFixed(1)} (${r.load} %)`).join(', ')} (middle/99th ms, others on the card)`);
+    out.note(`${name}, ${ROUNDS} times: ${rounds.map((r) => `${r.middle.toFixed(1)}/${r.high.toFixed(1)} (${r.load} %)`).join(', ')} (middle/99th ms, others on the card), ${(rounds[0].triangles / 1e6).toFixed(2)} million triangles`);
     // Only the rounds with a free card are a measurement, but a time within the limit beside others' work holds too.
     const calm = rounds.filter((r) => r.load <= BUSY);
     const judged = calm.length >= 2 ? calm : rounds;
