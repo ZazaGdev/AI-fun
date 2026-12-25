@@ -5,6 +5,8 @@ import { halves } from './field/strip.js';
 import { fieldBlades, litter, meadowTiles, sodRoots, soilRootData, thatch } from './field/blade-data.js';
 import { createFlora } from './field/flora.js';
 import { createCrumbs, createHeapCrumbs, createSodCrumbs, createWallCrumbs } from './field/crumbs.js';
+import { createDust } from './field/dust.js';
+import { createFalling } from './field/falling.js';
 import { createGround, intoTheDistance } from './field/ground.js';
 import { PER_SIDE, createSlotUnder, makeSlots } from './field/heaps.js';
 import { PIT, centreOf } from './field/layout.js';
@@ -87,6 +89,9 @@ async function start() {
   const standIns = createStandIns(scene);
   const stage = createStage({ slots, seed: freshSeed() });
   const picture = createPicture(renderer, scene, camera, EXPOSURE);
+  const falling = createFalling();
+  scene.add(falling.mesh);
+  const dust = createDust(picture);
   const scale = createScale(renderer, camera, picture);
   scale.fit();
   addEventListener('resize', scale.fit);
@@ -107,6 +112,8 @@ async function start() {
     before = stage.now;
     hovered.value = stage.board.state === 'fresh' || stage.board.state === 'playing' ? stage.hover : -1;
     standIns.update(stage, poses.array);
+    falling.update(stage);
+    dust.update(stage);
     sun.follow(view.target, view.distance);
     picture.focus.value = camera.position.distanceTo(view.target);
     setFrame(camera, Math.round(canvas.height * scale.value));
@@ -189,6 +196,8 @@ async function start() {
   draw();
   await nextFrame();
   standIns.warm();
+  falling.warm();
+  dust.warm();
   picture.render(pictures++);
   await nextFrame();
   draw();

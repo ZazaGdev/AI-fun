@@ -1,0 +1,133 @@
+import { InstancedBufferAttribute, InstancedBufferGeometry, Sphere, Vector3, Quaternion } from 'three/webgpu';
+import { attribute, cameraViewMatrix, cos, float, sin, step, varying, vec3, vec4 } from 'three/tsl';
+import { createRandom } from '../rules/random.js';
+import { clockBefore, clockNow } from '../picture/frame.js';
+import { JERK, poseOf } from '../play/motion.js';
+import { finish, lump } from './crumbs.js';
+import { PIT, SQUARES, THICK } from './layout.js';
+import { HALF_SOD } from './sod-shape.js';
+import { turned } from './sod-pose.js';
+import { soilHeight } from './soil-height.js';
+
+export const EACH = 36;
+export const NEVER = 1e9;
+const GRAVITY = 9.8;
+const STEP = 0.008;
+
+const pose = new Float32Array(12);
+const turn = new Quaternion();
+const worldAt = (square, t, move, local, into) => {
+  poseOf(square, t, move, 0, pose);
+  turn.set(pose[4], pose[5], pose[6], pose[7]);
+  return into.copy(local).applyQuaternion(turn).add({ x: pose[0], y: pose[1], z: pose[2] });
+};
+
+// Where a crumb that leaves at p with velocity v comes to rest, and after how long: on the soil in the pit, on the turf outside it.
+function fall(p, v, size) {
+  let ground = -THICK + 0.006;
+  let time = 0;
+  for (let round = 0; round < 2; round++) {
+    time = (v.y + Math.sqrt(Math.max(0, v.y * v.y + 2 * GRAVITY * (p.y - ground)))) / GRAVITY;
+    const x = p.x + v.x * time;
+    const z = p.z + v.z * time;
+    ground = Math.abs(x) < PIT && Math.abs(z) < PIT ? soilHeight(x, z) + size * 0.25 : 0.004 + size * 0.3;
+  }
+  return { time: Math.max(0, (v.y + Math.sqrt(Math.max(0, v.y * v.y + 2 * GRAVITY * (p.y - ground)))) / GRAVITY) };
+}
+
+// The crumbs one flying sod loses: a pure function of the square and its flight, so that a moment can be taken again.
+export function crumbsOf(square, move) {
+  const random = createRandom(8100 + square * 131 + Math.round(move.start * 997));
+  const start = new Float32Array(EACH * 4);
+  const velocity = new Float32Array(EACH * 4);
+  const look = new Float32Array(EACH * 4);
+  const local = new Vector3();
+  const at = new Vector3();
+  const ahead = new Vector3();
+  const behind = new Vector3();
+  for (let k = 0; k < EACH; k++) {
+    // Most as the sod tears loose, the rest along its way.
+    const released = move.start + JERK * 0.6 + (k < EACH * 0.55 ? random() * 0.08 : random() * move.duration * 0.8);
+    const side = Math.floor(random() * 4);
+    const along = (random() - 0.5) * 2 * HALF_SOD;
+    const edge = HALF_SOD * (0.75 + random() * 0.25);
+    local.set([edge, -edge, along, along][side], -THICK / 2 + random() * THICK * 0.8, [along, along, edge, -edge][side]);
+    worldAt(square, released, move, local, at);
+    worldAt(square, released + STEP, move, local, ahead);
+    worldAt(square, released - STEP, move, local, behind);
+    const carried = 0.15 + random() * 0.45;
+    const v = ahead.sub(behind).multiplyScalar(carried / (2 * STEP));
+    v.x += (random() - 0.5) * 0.5;
+    v.z += (random() - 0.5) * 0.5;
+    v.y += (random() - 0.6) * 0.3;
+    const size = 0.0035 + random() ** 3 * 0.01;
+    start.set([at.x, at.y, at.z, released], k * 4);
+    velocity.set([v.x, v.y, v.z, fall(at, v, size).time], k * 4);
+    look.set([size, random() * Math.PI * 2, 8 + random() * 18, 0.6 + random() * 0.8], k * 4);
+  }
+  return { start, velocity, look };
+}
+
+export function createFalling() {
+  const count = SQUARES * EACH;
+  // Rougher than the crumbs of the soil, because a smooth lump in the air against the grass reads as a pebble.
+  const base = lump(0, 17, 0.45);
+  const geometry = new InstancedBufferGeometry();
+  geometry.setIndex(base.index);
+  geometry.setAttribute('position', base.getAttribute('position'));
+  geometry.setAttribute('normal', base.getAttribute('normal'));
+  const make = () => new InstancedBufferAttribute(new Float32Array(count * 4), 4);
+  const buffers = { start: make(), velocity: make(), look: make() };
+  for (let i = 0; i < count; i++) buffers.start.array[i * 4 + 3] = NEVER;
+  for (const [name, buffer] of Object.entries(buffers)) geometry.setAttribute(`f${name}`, buffer);
+  geometry.instanceCount = count;
+  geometry.boundingSphere = new Sphere(new Vector3(), 10);
+
+  const start = attribute('fstart', 'vec4');
+  const velocity = attribute('fvelocity', 'vec4');
+  const look = attribute('flook', 'vec4');
+  const local = attribute('position', 'vec3');
+  // A turn about an axis tipped out of the upright, so that a falling crumb tumbles and then lies still.
+  const axis = vec3(cos(look.y).mul(0.8), 0.6, sin(look.y).mul(0.8));
+  const spinOf = (time) => {
+    const half = time.mul(look.z).mul(0.5);
+    return vec4(axis.mul(sin(half)), cos(half));
+  };
+  const timeAt = (clock) => clock.sub(start.w).clamp(0, velocity.w);
+  const place = (clock) => {
+    const time = timeAt(clock);
+    const drop = vec3(0, time.mul(time).mul(-GRAVITY / 2), 0);
+    const shown = step(start.w, clock);
+    return turned(local, spinOf(time)).mul(look.x.mul(shown)).add(start.xyz.add(velocity.xyz.mul(time)).add(drop));
+  };
+  const facing = turned(attribute('normal', 'vec3'), spinOf(timeAt(clockNow)));
+  const normal = cameraViewMatrix.mul(vec4(varying(facing), 0)).xyz;
+  const color = varying(vec3(0.028, 0.019, 0.012).mul(look.w));
+  const mesh = finish(geometry, { position: place(clockNow), before: place(clockBefore), normal, color, roughness: 0.98, casts: false, occlusion: float(0.55) });
+  mesh.visible = false;
+
+  const written = new Array(SQUARES).fill(null);
+  return {
+    mesh,
+    warm() {
+      mesh.visible = true;
+    },
+    update({ moves }) {
+      let changed = false;
+      for (let square = 0; square < SQUARES; square++) {
+        const move = moves.get(square) ?? null;
+        if (written[square] === move) continue;
+        written[square] = move;
+        changed = true;
+        if (move) {
+          const data = crumbsOf(square, move);
+          for (const name of ['start', 'velocity', 'look']) buffers[name].array.set(data[name], square * EACH * 4);
+        } else {
+          for (let k = 0; k < EACH; k++) buffers.start.array[(square * EACH + k) * 4 + 3] = NEVER;
+        }
+      }
+      if (changed) for (const buffer of Object.values(buffers)) buffer.needsUpdate = true;
+      mesh.visible = moves.size > 0;
+    },
+  };
+}

@@ -95,7 +95,7 @@ const attributes = () => ({
   facing: attribute('normal', 'vec3'),
 });
 
-function finish(geometry, { position, before, normal, color, roughness, casts, occlusion }) {
+export function finish(geometry, { position, before, normal, color, roughness, casts, occlusion }) {
   const material = new MeshStandardNodeMaterial();
   if (occlusion) material.aoNode = occlusion;
   material.positionNode = position;

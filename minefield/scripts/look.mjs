@@ -10,6 +10,7 @@ const SPOTS = {
   fresh: { view: HOME },
   narrow: { view: HOME, width: 480 },
   opening: { view: HOME, clicks: [[MIDDLE, 0]], strip: { first: 0.3, apart: 0.1, count: 6 } },
+  settling: { view: HOME, clicks: [[MIDDLE, 0]], strip: { first: 0.85, apart: 0.2, count: 6 } },
   landing: { view: { zoom: 0.55, target: [-3.4, 0, 0] }, clicks: [[MIDDLE, 0]], film: 1.0 },
   played: { view: HOME, ...OPENED },
   heap: { view: { zoom: 0.62, target: [-3.6, 0, 0.3] }, ...OPENED },
