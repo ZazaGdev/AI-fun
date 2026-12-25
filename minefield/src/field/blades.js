@@ -109,7 +109,7 @@ export function createBladeMaterial({ kind, poses, taken, least = 0.8, shading =
   const black = smoothstep(0.35, 0.8, along.add(scorched.sub(1).mul(0.45)).add(dryness.sub(0.5).mul(0.3))).mul(scorched);
   const charred = mix(singed, vec3(0.012, 0.01, 0.008), black);
   const shining = varying(ringAt(home, clockNow).z);
-  const colour = mix(charred, charred.mul(1.5).add(vec3(0.13, 0.12, 0.07)), shining.mul(0.85).min(1));
+  const colour = mix(charred, charred.mul(1.7).add(vec3(0.2, 0.18, 0.11)), shining.min(1));
   const shade = green ? mix(float(0.22), float(1), smoothstep(0, 0.66, along)) : mix(float(0.55), float(1), along);
 
   const normalView = cameraViewMatrix.mul(vec4(varying(rounded), 0)).xyz;

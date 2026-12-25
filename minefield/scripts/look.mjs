@@ -21,12 +21,16 @@ const LOST = { clicks: [[MIDDLE, 0]], run: 1.5, later: { clicks: [[mines[0], 0]]
 const HIT = at(42);
 // Counted from the moment the hit mine goes off, which is HIT_AT after its click.
 const BLAST = { clicks: [[MIDDLE, 0]], run: 1.5, later: { clicks: [[42, 0]], run: 0 }, strip: { moments: [0.02, 0.08, 0.25, 0.6, 1.5, 3].map((t) => HIT_AT + t) } };
+// Two mines further off, so that the near ones still go off and their wind reaches the flags.
+const FLAGS_BY_HIT = mines.filter((square) => square !== 42).sort((a, b) => Math.hypot(at(a)[0] - HIT[0], at(a)[1] - HIT[1]) - Math.hypot(at(b)[0] - HIT[0], at(b)[1] - HIT[1])).slice(2, 4).map((square) => [square, 2]);
 const SPOTS = {
   blast: { view: HOME, ...BLAST },
   near: { view: { zoom: 0.5, target: [HIT[0], 0, HIT[1]] }, ...BLAST },
   // Twelve seconds after the last mine, which goes off before LAST_BY.
   after: { view: HOME, ...LOST, later: { clicks: [[42, 0]], run: LAST_BY + 12 } },
   crater: { view: HOME, eye: [[HIT[0] - 0.25, 1.25, HIT[1] + 0.75], [HIT[0], -0.1, HIT[1]]], ...LOST, later: { clicks: [[42, 0]], run: LAST_BY + 12 } },
+  front: { view: HOME, ...BLAST, strip: { moments: [0.03, 0.07, 0.12, 0.18, 0.25, 0.4].map((t) => HIT_AT + t) } },
+  around: { view: { zoom: 0.5, target: [HIT[0], 0, HIT[1]] }, ...LOST, later: { clicks: [...FLAGS_BY_HIT, [42, 0]], run: LAST_BY + 12 } },
   fresh: { view: HOME },
   narrow: { view: HOME, width: 480 },
   narrowPlayed: { view: HOME, width: 480, ...OPENED },
