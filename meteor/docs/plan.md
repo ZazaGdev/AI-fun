@@ -298,20 +298,22 @@ card. Stills go to a folder outside the repo, never into it.
 
 ## Outcome
 
-### Chunk 1a (partly built, 41ede71)
+### Chunk 1a (built, 2e35c05)
 
-The town runs with a clean console, 127 buildings, ready in 5.4 to 7.8 s, seen only through `scripts/look.mjs`. Reported by the builder, not yet
-checked by the lead.
+The town runs with a clean console, 127 buildings, ready in 5.8 to 7.8 s, 358 draw calls and 8.7 M triangles in view over all passes at 1280 wide.
+`npm test` (17 tests) and `npm run check` (keys 1 to 5, Space, T, R, H, W, drag, console, start time) pass. `docs/CREDITS.md` is there. Reported by
+the builder, not yet checked by the lead.
 
-Open, in this order:
+New since 41ede71: a sun disc in the background only and a soft limit on the sea's glitter; `src/city/slope.js` plants the slope under view 1; views
+3 to 5 moved (the old view 4 is the still `close-promenade`); exposure 1.0 and `AMBIENT` 1.45.
 
-1. Tests: no footprints overlap or cover a street or the square; house triangles face outward (`writeBuildings` with `createPieces` and stub signs);
-   parked cars beside the kerb on the right, heading along the street; the clock gives the same steps at each pace. None is written yet.
-2. Views 4 and 5 and the three close-ups were never looked at. Known faults: view 3 is blocked by the roof hut and the tank (skip them for `b.flat` in
-   `flatRoof`, `src/city/roofs.js`); view 1 has bare flat ground below the terrace and dark lumps at the left; view 2 is too dark (exposure about 1.0
-   and not 0.8 in `src/main.js`) and the square at its end does not read.
-3. Never tried in the page: `npm run dev`, the keys T, R, Space and 1 to 5, pause, slow motion, restart, sliding along houses.
-4. `docs/CREDITS.md` is missing. `scripts/check.mjs` and the pace, speed and start checks were deleted: chunk 1c writes them again after the tsunami's.
+Still falls short:
+
+- Squares, streets and roofs in shade are flat and grey until 1b adds lit windows and lamps; the square is empty without church and fountain.
+- The glitter road shows even dashes and faint rays more than single glints.
+- Far houses and hills are plain from view 5.
+- Not tried by hand: `npm run dev`; sliding along houses is only tested without a browser.
+- The pace, speed and start checks of the tsunami are still to come in 1c.
 
 Names for later parts:
 
