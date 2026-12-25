@@ -468,5 +468,17 @@ One place holds what the strike does by time: `fields.strike`, uniforms set once
 
 **Then the lead's check of the whole chunk 2 and the owner's first look.**
 
+### State of 2e, and what comes next
+
+2e-1 is built and checked. Of 2e-2 the simulation (`cloud/street.js`, `street-map.js`, `street-phase.js`) and its picture (`street-march.js`) are built, 83 tests pass, the builder's last
+`npm run check` passed (flicker at most 1.21 %), the layer costs at most 1.4 ms. The lead has not yet judged the last pictures.
+
+1. **Sheets and a look by the lead**: views 1, 2, 4, 5 at 24, 27, 31, 36, 45, 60, 90, 130 s and strips in motion. Known: view 1 is not yet a continuous sea of haze over the lower town, inland veils in
+   view 5 are faint, the lower face of the wall in view 2 is dark at 36 s, its rags ahead can hardly be seen, a faint weave of dots in the big cloud's fire while the clock runs.
+2. **2e-2c**: settled dust kept in a map and shown by `dusted.js`; the big cloud follows the slope of the ground (straight edge in view 4 at 51 to 81 s); Outcome of 2e-2.
+3. **2e-3** as designed above. Then the lead's check of chunk 2 and the owner's first look on port 5210.
+
+Also open: `runTo` in `main.js` never returns for a time that is not a whole sixtieth of a second; the wall reaches view 2 after 7.7 s and not 9 to 12 s, which is fine if it looks right.
+
 Ways that worked: one fresh sonnet high builder per part, a brief with exact files, numbers and a contact sheet of the present state. A part of more than three
 different things fills a builder's memory.
