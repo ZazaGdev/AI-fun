@@ -13,7 +13,6 @@ export const GAP = { widest: 0.5, narrowest: 0.15 };
 export const GRAVITY = 9.8;
 const DEG = Math.PI / 180;
 
-// How high a clod gets that is thrown up at vy under gravity and a drag that grows with its speed.
 export const apexOf = (vy, drag) => vy / drag - (GRAVITY / drag ** 2) * Math.log1p((drag * vy) / GRAVITY);
 
 export function dragFor(vy, reach) {

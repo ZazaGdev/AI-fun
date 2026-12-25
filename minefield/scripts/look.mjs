@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { HIT_AT, LAST_BY } from '../src/blast/script.js';
 import { truthOf } from './checks/shared.mjs';
 import { cardLoad, withPage } from './chrome.mjs';
 
@@ -16,7 +17,16 @@ const [x, z] = at(42);
 // 35, because no plate stands just before it to hide the ball.
 const [mx, mz] = at(35);
 const LOST = { clicks: [[MIDDLE, 0]], run: 1.5, later: { clicks: [[mines[0], 0]], run: 4 } };
+// 42, because it lies near the middle among open squares, where a blast is seen whole.
+const HIT = at(42);
+// Counted from the moment the hit mine goes off, which is HIT_AT after its click.
+const BLAST = { clicks: [[MIDDLE, 0]], run: 1.5, later: { clicks: [[42, 0]], run: 0 }, strip: { moments: [0.02, 0.08, 0.25, 0.6, 1.5, 3].map((t) => HIT_AT + t) } };
 const SPOTS = {
+  blast: { view: HOME, ...BLAST },
+  near: { view: { zoom: 0.5, target: [HIT[0], 0, HIT[1]] }, ...BLAST },
+  // Twelve seconds after the last mine, which goes off before LAST_BY.
+  after: { view: HOME, ...LOST, later: { clicks: [[42, 0]], run: LAST_BY + 12 } },
+  crater: { view: { zoom: 1, target: [HIT[0], -0.1, HIT[1]] }, ...LOST, later: { clicks: [[42, 0]], run: LAST_BY + 12 } },
   fresh: { view: HOME },
   narrow: { view: HOME, width: 480 },
   narrowPlayed: { view: HOME, width: 480, ...OPENED },
@@ -71,13 +81,15 @@ async function take(spot) {
   const picture = async (data) => createImageBitmap(await (await fetch(data)).blob());
   if (spot.key) window.dispatchEvent(new KeyboardEvent('keydown', { key: spot.key }));
   if (spot.strip) {
-    const { first, apart, count, crop } = spot.strip;
+    const { first, apart, moments, crop } = spot.strip;
+    const count = moments?.length ?? spot.strip.count;
     if (spot.run) await t.run(spot.run);
+    for (const [square, button] of spot.later?.clicks ?? []) t.click(square, button);
     const sheet = document.createElement('canvas');
     Object.assign(sheet, { width: 2880, height: 1080 });
     const context = sheet.getContext('2d');
     for (let i = 0; i < count; i++) {
-      const image = await picture(await t.shoot(i ? apart : first));
+      const image = await picture(await t.shoot(moments ? moments[i] - (moments[i - 1] ?? 0) : i ? apart : first));
       context.drawImage(image, ...(crop ?? [0, 0, image.width, image.height]), (i % 3) * 960, Math.floor(i / 3) * 540, 960, 540);
     }
     return sheet.toDataURL('image/png');

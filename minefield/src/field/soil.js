@@ -57,7 +57,20 @@ async function grid(tick) {
   geometry.setAttribute('aShade', new BufferAttribute(shade, 4));
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.computeBoundingSphere();
-  return geometry;
+  // Read back from the mesh's own points, because soilHeight() is too dear to ask a few thousand times in one picture.
+  const heightAt = (x, z) => {
+    const u = (x + span / 2) / step;
+    const v = (z + span / 2) / step;
+    if (!(u >= 0 && v >= 0 && u < POINTS - 1 && v < POINTS - 1)) return soilHeight(x, z);
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const fx = u - i;
+    const fz = v - j;
+    const low = at(i, j) + (at(i + 1, j) - at(i, j)) * fx;
+    const high = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * fx;
+    return low + (high - low) * fz;
+  };
+  return { geometry, heightAt };
 }
 
 // The mean brightness of farm_soil's colour picture, linear.
@@ -165,7 +178,7 @@ function filling(poses) {
 }
 
 export async function createSoil(library, poses, tick) {
-  const geometry = await grid(tick);
+  const { geometry, heightAt } = await grid(tick);
   const shade = varying(attribute('aShade', 'vec4'));
   const fill = filling(poses);
   const filled = varying(fill);
@@ -193,5 +206,5 @@ export async function createSoil(library, poses, tick) {
 
   const mesh = new Mesh(geometry, material);
   Object.assign(mesh, { castShadow: true, receiveShadow: true });
-  return { mesh };
+  return { mesh, heightAt };
 }

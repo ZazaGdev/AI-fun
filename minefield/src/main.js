@@ -6,6 +6,7 @@ import { fieldBlades, litter, meadowTiles, sodRoots, soilRootData, thatch } from
 import { createFlora } from './field/flora.js';
 import { createCrumbs, createHeapCrumbs, createSodCrumbs, createWallCrumbs } from './field/crumbs.js';
 import { createDust } from './field/dust.js';
+import { createEarth } from './blast/earth.js';
 import { createFalling } from './field/falling.js';
 import { createGround, intoTheDistance } from './field/ground.js';
 import { PER_SIDE, createSlotUnder, makeSlots } from './field/heaps.js';
@@ -102,6 +103,8 @@ async function start() {
   const picture = createPicture(renderer, scene, camera, EXPOSURE);
   const falling = createFalling(library);
   scene.add(falling.mesh);
+  const earth = createEarth(library, soil.heightAt);
+  scene.add(...earth.meshes);
   const dust = createDust(picture);
   const scale = createScale(renderer, camera, picture);
   scale.fit();
@@ -129,6 +132,7 @@ async function start() {
     mines.update(stage);
     signboard.update(stage);
     falling.update(stage);
+    earth.update(stage);
     dust.update(stage);
     words.update(stage);
     sound.update(stage);
@@ -229,6 +233,7 @@ async function start() {
   mines.warm();
   falling.warm(flightOf(1, 40, 0, slots[0], 0));
   dust.warm();
+  earth.warm();
   picture.render(pictures++);
   await nextFrame();
   draw();
