@@ -326,3 +326,14 @@ Names for later parts:
 - `window.__meteor` as named above, plus `loaded` and `marks`; `runTo` does not wait for anything.
 
 Learned: a builder reaches its limit at about one of these parts. Give it exact files and little to read.
+
+### Chunk 1b, light
+
+Lamp and shop light baked in one map, about a third of the windows lit, lit shop rooms and lanterns, a sea that does not tile with single glints and
+dark hulls. `npm test` (22 tests) and `npm run check` pass; bake 0.4 s, ready 6.5 to 8.9 s, 358 draw calls in `close-harbour`.
+
+- Names: `lampList(places, buildings)`, `bakeLamps(lamps, buildings, {sun})`, `LAMP_SIZE`; `b.shops` (filled by the city build, read by the bake);
+  `windowLight(building, level, side, along)`; `KIND.glow`, `LIT` (added to a kind: a lit room); `createSea({tiles, chop, sky, boats})`.
+- Anything electric must multiply `fields.lamps.on(xz)`; the lamp map, windows, lanterns, far windows and rooms already do.
+- Short: shop rooms are bare seen straight on (goods stand on the side walls only); pools and windows hardly show from view 5; the glint grid is
+  made for 1280 to 1920 wide, lives in screen angles and reshuffles while the camera flies; lamp light casts no shadow from trees, cars or posts.

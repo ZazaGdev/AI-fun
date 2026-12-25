@@ -4,7 +4,7 @@ import { dusted } from './dusted.js';
 
 const hash = (v) => fract(sin(v.mul(127.1).add(3.7)).mul(43758.5453));
 const between = (v, from, to) => step(from, v).mul(step(v, to));
-const WINDOW = 4.2;
+const WINDOW = 5.5;
 
 function room(at, look, size, seed, daylight, power, glowColor, isScreen) {
   const deep = hash(seed.add(0.11)).mul(2).add(3).toVar();

@@ -108,6 +108,8 @@ export function createGroundMaterial(library, fields) {
   const promenade = between(x, WALL_X - 0.02, SHORE_ROAD.from).toVar();
   const town = between(x, SHORE_ROAD.to, TOWN.x1 + 2).mul(between(z, TOWN.z0 - 2, TOWN.z1 + 2)).toVar();
   const paving = broken(library, PAVING, uv, 2.2, patchy);
+  // Walked and driven surfaces are polished, which lets them carry a sheen of the bright sky.
+  paving.rough = paving.rough.mul(mix(1, 0.74, smoothstep(0.35, 0.85, wide)));
   paving.color = paving.color.mul(mix(0.62, 0.92, patchy)).mul(mix(vec3(0.95, 0.93, 0.9), vec3(1.05, 1.0, 0.94), wide));
   all = blend(all, paving, max(promenade, town));
   const earth = town.mul(smoothstep(0.62, 0.72, texture(chop, uv.div(57).add(0.41)).a.mul(0.5).add(0.5).add(fine.mul(0.04))));
@@ -138,7 +140,7 @@ export function createGroundMaterial(library, fields) {
   asphalt.color = mix(asphalt.color, vec3(0.17, 0.145, 0.11), worn.gravel);
   asphalt.color = mix(asphalt.color, mix(vec3(0.16, 0.09, 0.03), vec3(0.09, 0.1, 0.03), wide), worn.leaves);
   // Under a sun this low, a seam glossier or flatter than the road around it shines as a bright yellow line.
-  asphalt.rough = asphalt.rough.mul(float(1).sub(worn.oil.mul(0.12))).add(worn.seal.mul(0.15)).min(1);
+  asphalt.rough = asphalt.rough.mul(float(1).sub(worn.oil.mul(0.12))).mul(mix(1, 0.8, smoothstep(0.35, 0.8, patchy))).add(worn.seal.mul(0.15)).min(1);
   asphalt.slope = asphalt.slope.mul(float(1).sub(worn.seal.mul(0.25)));
   all = blend(all, asphalt, road.mask);
 

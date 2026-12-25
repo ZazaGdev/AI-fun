@@ -152,7 +152,7 @@ function roomLight(color, p, n) {
   const ceiling = smoothstep(-0.5, -0.8, n.y);
   const fitting = ceiling.mul(smoothstep(0.24, 0.18, off)).mul(5);
   const facing = mix(float(0.55).add(n.y.max(0).mul(0.45)), float(0.45), ceiling);
-  return WARM.mul(color.mul(under.mul(1.5).add(0.45).mul(facing)).add(fitting));
+  return WARM.mul(color.mul(under.mul(4).add(1.6).mul(facing)).add(fitting));
 }
 
 function four(rows, v, i) {
