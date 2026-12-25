@@ -62,6 +62,14 @@ export function createStandIns(scene) {
   }
 
   return {
+    // Shown for one picture at loading, because a material's first drawing stops the game for a sixth of a second.
+    warm() {
+      plates.forEach(({ group, face }, i) => {
+        group.visible = true;
+        face.material = faces[i % faces.length];
+      });
+      for (const flag of flags) flag.visible = true;
+    },
     update(stage, poses) {
       const { board, moves, now } = stage;
       for (let square = 0; square < SQUARES; square++) {

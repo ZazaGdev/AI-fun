@@ -3,6 +3,16 @@ import { BufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, I
 export const STRIDE = 16;
 export const NAMES = ['aRoot', 'aLean', 'aTint', 'aMore'];
 
+// Every second strip and the others, so that only one half is drawn into the shadow map.
+export function halves(data) {
+  const two = [[], []];
+  for (let i = 0; i < data.length; i += STRIDE) {
+    const half = two[(i / STRIDE) % 2];
+    for (let k = i; k < i + STRIDE; k++) half.push(data[k]);
+  }
+  return two.map((half) => new Float32Array(half));
+}
+
 export function stripGeometry(data, pieces, sphere) {
   const geometry = new InstancedBufferGeometry();
   const points = new Float32Array((pieces + 1) * 2 * 3);

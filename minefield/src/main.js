@@ -1,6 +1,7 @@
 import { PCFShadowMap, Raycaster, Scene, Vector2, WebGPURenderer } from 'three/webgpu';
 import './ui/page.css';
 import { createBladeMaterial, createStrips, createTaken } from './field/blades.js';
+import { halves } from './field/strip.js';
 import { fieldBlades, litter, meadowTiles, sodRoots, soilRootData, thatch } from './field/blade-data.js';
 import { createFlora } from './field/flora.js';
 import { createCrumbs, createHeapCrumbs, createSodCrumbs, createWallCrumbs } from './field/crumbs.js';
@@ -74,7 +75,8 @@ async function start() {
   const torn = createBladeMaterial({ kind: 'soil', poses, least: 0.4, shading: 'root' });
   const meadow = createBladeMaterial({ kind: 'meadow', poses, taken });
   meadow.outputNode = intoTheDistance(sky);
-  scene.add(createStrips(fieldBlades(), 3, field), createStrips(thatch(), 3, roots, { casts: false }), createStrips(sodRoots(), 4, roots), createStrips(soilRootData(soilHeight), 4, torn, { casts: false }));
+  const [casting, bare] = halves(fieldBlades());
+  scene.add(createStrips(casting, 3, field), createStrips(bare, 3, field, { casts: false }), createStrips(thatch(), 3, roots, { casts: false }), createStrips(sodRoots(), 4, roots), createStrips(soilRootData(soilHeight), 4, torn, { casts: false }));
   const under = createSlotUnder(slots);
   scene.add(createHeapCrumbs(slots, taken));
   for (const tile of meadowTiles(under)) scene.add(createStrips(tile.data, tile.pieces, meadow, tile));
@@ -182,6 +184,13 @@ async function start() {
   addEventListener('visibilitychange', () => (last = null));
 
   await say('Loading: the picture');
+  // Two pictures, each in its own animation frame: three draws the scene once a frame.
+  const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
+  draw();
+  await nextFrame();
+  standIns.warm();
+  picture.render(pictures++);
+  await nextFrame();
   draw();
   await renderer.backend.device.queue.onSubmittedWorkDone();
   message.textContent = '';

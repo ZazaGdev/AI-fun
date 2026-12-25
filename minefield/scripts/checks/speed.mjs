@@ -3,7 +3,7 @@ import { FIRST, SEED } from './shared.mjs';
 
 const MOST_MS = 10;
 const BUSY = 20;
-const ROUNDS = 3;
+const ROUNDS = 5;
 const PICTURES = 180;
 const VIEWS = {
   'usual view': { view: { zoom: 0 } },
@@ -16,10 +16,10 @@ const share = () => Number(cardLoad().match(/(\d+) %/)?.[1] ?? NaN);
 async function othersLoad(page) {
   const found = [];
   // While the page stands still, so that what is read is not its own work.
-  await page.waitForTimeout(1200);
-  for (let i = 0; i < 3; i++) {
+  await page.waitForTimeout(800);
+  for (let i = 0; i < 2; i++) {
     found.push(share());
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(300);
   }
   return Math.max(...found);
 }
@@ -38,6 +38,8 @@ async function measure(page, spot) {
   }, { ...spot, seed: SEED, count: PICTURES });
 }
 
+const middleOf = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+
 export async function speed(page, out) {
   await page.evaluate(() => window.__minefield.hand(true));
   const found = {};
@@ -45,17 +47,20 @@ export async function speed(page, out) {
     for (const [name, spot] of Object.entries(VIEWS)) {
       const before = await othersLoad(page);
       const times = await measure(page, spot);
-      (found[name] ??= []).push({ ...times, load: before });
+      (found[name] ??= []).push({ ...times, load: Math.max(before, await othersLoad(page)) });
     }
   }
   for (const [name, rounds] of Object.entries(found)) {
-    const high = rounds.map((r) => r.high).sort((a, b) => a - b)[Math.floor(ROUNDS / 2)];
-    const busiest = Math.max(...rounds.map((r) => r.load));
-    out.note(`${name}, ${ROUNDS} times: ${rounds.map((r) => `${r.middle.toFixed(1)} / ${r.high.toFixed(1)} ms (others on the card ${r.load} %)`).join(', ')} (middle / 99th)`);
+    out.note(`${name}, ${ROUNDS} times: ${rounds.map((r) => `${r.middle.toFixed(1)}/${r.high.toFixed(1)} (${r.load} %)`).join(', ')} (middle/99th ms, others on the card)`);
     const title = `${name}: under ${MOST_MS} ms at the 99th percentile`;
-    if (high < MOST_MS) out.expect(title, true, `${high.toFixed(1)} ms, the middle one of ${ROUNDS}`);
-    else if (!(busiest <= BUSY)) out.notRun(title, `${high.toFixed(1)} ms, but others used up to ${busiest} % of the card, so it is a hint and not a measurement: run npm run check speed again when the card is free`);
-    else out.expect(title, false, `${high.toFixed(1)} ms with the card free`, 'take blades away where nobody sees them first: RINGS and litter() in src/field/blade-data.js');
+    // Only the rounds with a free card are a measurement, but a time within the limit beside others' work holds too.
+    const calm = rounds.filter((r) => r.load <= BUSY);
+    const judged = calm.length >= 2 ? calm : rounds;
+    const high = middleOf(judged.map((r) => r.high));
+    const got = `${high.toFixed(1)} ms, the middle one of ${judged.length} ${judged === calm ? 'rounds with the card free' : 'rounds'}`;
+    if (high < MOST_MS) out.expect(title, true, got);
+    else if (judged !== calm) out.notRun(title, `${got}, but others used up to ${Math.max(...rounds.map((r) => r.load))} % of the card, so it is a hint and not a measurement: run npm run check speed again when the card is free`);
+    else out.expect(title, false, got, 'take blades away where nobody sees them first: RINGS and litter() in src/field/blade-data.js');
   }
   out.note(JSON.stringify(await page.evaluate(() => window.__minefield.stats())));
 }
