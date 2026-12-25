@@ -19,8 +19,8 @@ function onTheRock({ positions, normals }) {
   return points;
 }
 
-export async function createPlace(mark) {
-  const caving = createCave().then((made) => (mark('cave'), made));
+export async function createPlace(mark, growingCave) {
+  const caving = createCave(growingCave).then((made) => (mark('cave'), made));
   const wood = trees();
   const things = scatter(wood);
   const [ground, standing, strewn, cave] = await Promise.all([

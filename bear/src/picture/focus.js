@@ -11,7 +11,7 @@ export function createFocus(color, viewZ) {
     set({ distance: far, strength }) {
       distance.value = far;
       range.value = 0.18 + far * far * 0.22;
-      bokeh.value = 1.9 * strength;
+      bokeh.value = 3 * strength;
     },
   };
 }

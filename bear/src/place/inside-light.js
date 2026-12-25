@@ -1,9 +1,9 @@
 import { HemisphereLight, HemisphereLightNode } from 'three/webgpu';
-import { float, max, mix, normalWorld, pmremTexture, positionWorld, saturate, smoothstep, uniform, vec3 } from 'three/tsl';
+import { cameraViewMatrix, float, max, mix, normalWorld, pmremTexture, positionWorld, saturate, smoothstep, uniform, vec3 } from 'three/tsl';
 
 export const MOUTH_DISC = { at: [0.1, 1.05, -5.3], radius: 1.75 };
 
-export const insideTune = { floor: uniform(0.045), sky: uniform(1.5), warm: uniform(7) };
+export const insideTune = { floor: uniform(0.05), sky: uniform(1.5), warm: uniform(4.5), lamp: uniform(22) };
 
 // The same numbers on both sides: the muzzle is lit outside the shaders' scene and needs them in plain code.
 function parts(px, py, pz, math) {
@@ -53,7 +53,10 @@ export function insideLight(position, normal) {
   const inside = parts(position.x, position.y, position.z, inShader);
   const mouth = mouthShare(position, normal);
   const sky = mix(float(1), max(insideTune.floor, mouth.mul(insideTune.sky).add(insideTune.floor.mul(0.6))).min(1), inside);
-  return { sky, warm: mouth.mul(inside), inside };
+  const to = vec3(...MOUTH_DISC.at).sub(position);
+  const r2 = MOUTH_DISC.radius ** 2;
+  const lamp = float(r2).div(to.dot(to).add(r2)).mul(inside);
+  return { sky, warm: mouth.mul(inside), inside, lamp, to: to.normalize() };
 }
 
 export function insideShare([x, y, z], [nx, ny, nz] = [0, 1, 0]) {
@@ -67,20 +70,31 @@ export function insideShare([x, y, z], [nx, ny, nz] = [0, 1, 0]) {
   return { sky: 1 + (lit - 1) * inside, warm: mouth * inside, inside };
 }
 
-export const insideEnvironment = (environment) => pmremTexture(environment).mul(insideLight(positionWorld, normalWorld).sky);
+// One node for every material, because each copy would be written out and compiled again.
+let here = null;
+const insideHere = () => (here ??= insideLight(positionWorld, normalWorld));
+
+export const insideEnvironment = (environment) => pmremTexture(environment).mul(insideHere().sky);
 
 // Sunlit ground outside throws warm light in through the mouth.
-const WARM = vec3(1, 0.7, 0.42);
+const WARM = vec3(1, 0.79, 0.56);
 
 class InsideHemisphereNode extends HemisphereLightNode {
   setup(builder) {
     const { colorNode, groundColorNode } = this;
-    const light = insideLight(positionWorld, normalWorld);
+    const light = insideHere();
     this.colorNode = colorNode.mul(light.sky);
     this.groundColorNode = groundColorNode.mul(light.sky);
     super.setup(builder);
     Object.assign(this, { colorNode, groundColorNode });
     builder.context.irradiance.addAssign(WARM.mul(light.warm).mul(insideTune.warm));
+    // A lamp as well as a glow, because only a direction puts a rim on the fur and shines through its tips.
+    const { lightingModel, reflectedLight } = builder.context;
+    lightingModel.direct({
+      lightDirection: cameraViewMatrix.transformDirection(light.to),
+      lightColor: WARM.mul(light.lamp).mul(insideTune.lamp),
+      reflectedLight,
+    }, builder);
   }
 }
 

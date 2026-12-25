@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, InstancedMesh, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, NoColorSpace, Quaternion, RepeatWrapping, SphereGeometry, TubeGeometry, Vector3 } from 'three/webgpu';
-import { attribute, float, mix, mx_noise_float, normalWorldGeometry, normalize, positionWorld, smoothstep, texture, uniform, vec3 } from 'three/tsl';
+import { attribute, float, luminance, mix, mx_noise_float, normalWorldGeometry, normalize, positionWorld, smoothstep, texture, uniform, vec3 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inView } from '../fur/strands.js';
 import { ownSpeed, sunWorld } from '../picture/frame.js';
 import { nearEye } from './clear.js';
@@ -9,7 +10,7 @@ import { loadModel, loadTexture, stood } from './models.js';
 import { randomFrom } from './noise.js';
 import { fromThreeSides } from './triplanar.js';
 
-const inWorker = () => new Promise((done, failed) => {
+export const growCave = () => new Promise((done, failed) => {
   const worker = new Worker(new URL('./cave-worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => {
     worker.terminate();
@@ -43,9 +44,10 @@ function rockMaterial(face, lichen) {
 
   const patch = mx_noise_float(p.mul(1.3)).add(mx_noise_float(p.mul(4.1)).mul(0.5));
   const grain = mx_noise_float(p.mul(23)).mul(0.22).add(mx_noise_float(p.mul(83)).mul(0.25)).add(1);
-  const stone = a.color.mul(vec3(0.8, 0.82, 0.86)).mul(fine.color.g.mul(2.4).add(0.6)).mul(patch.mul(0.28).add(1));
+  const stone = a.color.mul(vec3(0.66, 0.68, 0.7)).mul(fine.color.g.mul(2.4).add(0.6)).mul(patch.mul(0.28).add(1));
   const weathered = smoothstep(-0.35, 0.35, patch.add(mx_noise_float(p.mul(0.8).add(11))).add(float(0.7).sub(inside.mul(1.3))));
-  const rock = mix(stone, b.color.mul(0.85), weathered.mul(float(1).sub(inside.mul(0.55))));
+  const mixed = mix(stone, b.color.mul(0.85), weathered.mul(float(1).sub(inside.mul(0.55))));
+  const rock = mix(mixed, vec3(luminance(mixed)), inside.mul(0.55).add(0.12));
 
   const damp = smoothstep(0.85, 0.05, p.y.add(patch.mul(0.35))).mul(inside).max(smoothstep(0.75, 0.25, open).mul(0.6));
   const run = mx_noise_float(vec3(p.x.mul(9), p.y.mul(0.8), p.z.mul(9)).add(mx_noise_float(p.mul(3)).mul(0.5)));
@@ -61,7 +63,7 @@ function rockMaterial(face, lichen) {
 
   const material = new MeshStandardNodeMaterial();
   material.colorNode = mix(stoneColor, green.mul(dark), moss);
-  material.roughnessNode = mix(mix(mix(float(0.86), float(0.55), damp), float(0.2), streak), float(1), moss);
+  material.roughnessNode = mix(mix(mix(float(0.97), float(0.82), damp), float(0.66), streak), float(1), moss);
   material.aoNode = open.mul(0.6).add(0.4);
   const bumpy = a.normal.add(fine.normal.sub(n)).add(vec3(mx_noise_float(p.mul(61)), mx_noise_float(p.mul(61).add(9)), mx_noise_float(p.mul(61).add(17))).mul(0.16));
   const soft = vec3(mx_noise_float(p.mul(27)), mx_noise_float(p.mul(27).add(3)), mx_noise_float(p.mul(27).add(7))).mul(0.6);
@@ -85,11 +87,10 @@ function rockMesh(data, material) {
 
 // The scans are open at the back, so that side has to stay buried in the rock.
 const CLIFFS = [
-  { model: 'rock_face_02', at: [-3.15, 0.1, -4.4], facing: [-0.45, 0, -1], size: 0.75 },
-  { model: 'rock_face_02', at: [3.05, -0.1, -4.2], facing: [0.6, 0, -1], size: 0.95 },
-  { model: 'rock_face_01', at: [1.1, 1.55, -3.9], facing: [0.15, 0.25, -1], size: 0.55 },
-  { model: 'rock_face_01', at: [4.45, 0, -0.8], facing: [1, 0.1, -0.2], size: 0.7 },
-  { model: 'rock_face_01', at: [-4.5, -0.1, -0.2], facing: [-1, 0.15, -0.3], size: 0.75 },
+  { model: 'rock_face_02', at: [-2.75, -0.2, -3.95], facing: [-0.45, 0, -1], size: 0.85 },
+  { model: 'rock_face_02', at: [2.75, -0.25, -3.85], facing: [0.6, 0, -1], size: 1 },
+  { model: 'rock_face_01', at: [4.2, -0.2, -0.8], facing: [1, 0.1, -0.2], size: 0.7 },
+  { model: 'rock_face_01', at: [-4.2, -0.3, -0.2], facing: [-1, 0.15, -0.3], size: 0.75 },
 ];
 
 function frontOf(geometry) {
@@ -106,25 +107,31 @@ function frontOf(geometry) {
   return sum.normalize();
 }
 
+function cliffMaterial(old) {
+  const material = new MeshStandardNodeMaterial({ normalMap: old.normalMap, roughness: 0.92 });
+  material.normalScale.set(1.4, 1.4);
+  const grain = mx_noise_float(positionWorld.mul(31)).mul(0.3).add(mx_noise_float(positionWorld.mul(120)).mul(0.3)).add(1);
+  const patch = mx_noise_float(positionWorld.mul(3.2)).add(mx_noise_float(positionWorld.mul(17)).mul(0.6));
+  const moss = smoothstep(0.3, 0.75, normalWorldGeometry.y.mul(0.8).add(patch.mul(0.55)));
+  const green = mix(vec3(0.02, 0.036, 0.007), vec3(0.08, 0.108, 0.017), smoothstep(-0.4, 0.6, patch));
+  material.colorNode = mix(texture(old.map).rgb.mul(0.58), green, moss).mul(grain);
+  material.mrtNode = ownSpeed(positionWorld, positionWorld);
+  material.receivedShadowPositionNode = positionWorld.add(sunWorld.mul(0.04));
+  return material;
+}
+
 async function cliffs() {
   const names = [...new Set(CLIFFS.map((c) => c.model))];
   const models = await Promise.all(names.map(loadModel));
+  const materials = new Map();
   return CLIFFS.map(({ model, at, facing, size }) => {
     const part = models[names.indexOf(model)][0];
     stood(part);
     const front = frontOf(part.geometry);
     const want = new Vector3(...facing).normalize();
     const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(want.x, want.z) - Math.atan2(front.x, front.z));
-    const material = new MeshStandardNodeMaterial({ normalMap: part.material.normalMap, roughness: 0.92 });
-    material.normalScale.set(1.4, 1.4);
-    const grain = mx_noise_float(positionWorld.mul(31)).mul(0.3).add(mx_noise_float(positionWorld.mul(120)).mul(0.3)).add(1);
-    const patch = mx_noise_float(positionWorld.mul(3.2)).add(mx_noise_float(positionWorld.mul(17)).mul(0.6));
-    const moss = smoothstep(0.3, 0.75, normalWorldGeometry.y.mul(0.8).add(patch.mul(0.55)));
-    const green = mix(vec3(0.02, 0.036, 0.007), vec3(0.08, 0.108, 0.017), smoothstep(-0.4, 0.6, patch));
-    material.colorNode = mix(texture(part.material.map).rgb.mul(0.62), green, moss).mul(grain);
-    material.mrtNode = ownSpeed(positionWorld, positionWorld);
-    material.receivedShadowPositionNode = positionWorld.add(sunWorld.mul(0.04));
-    const mesh = new Mesh(part.geometry, material);
+    if (!materials.has(model)) materials.set(model, cliffMaterial(part.material));
+    const mesh = new Mesh(part.geometry, materials.get(model));
     mesh.position.set(...at);
     mesh.quaternion.copy(turn);
     mesh.scale.setScalar(size);
@@ -182,7 +189,7 @@ function hangingRoots() {
   const grain = mx_noise_float(positionWorld.mul(vec3(90, 22, 90))).mul(0.55).add(1);
   material.colorNode = mix(vec3(0.028, 0.017, 0.01), vec3(0.11, 0.075, 0.045), mx_noise_float(positionWorld.mul(14)).add(0.5)).mul(grain);
   material.mrtNode = ownSpeed(positionWorld, positionWorld);
-  const meshes = [];
+  const tubes = [];
   for (let k = 0; k < 46; k++) {
     const x = (random() < 0.5 ? -1 : 1) * (0.25 + random() * 1.35) + 0.15;
     const z = -4.55 - random() * 1.15;
@@ -194,11 +201,11 @@ function hangingRoots() {
     for (let i = 1; i <= 4; i++) {
       points.push(new Vector3(x + (random() - 0.5) * 0.13, top - (long * i) / 4, z + (random() - 0.5) * 0.11));
     }
-    const mesh = new Mesh(tube(points, 0.003 + random() ** 3 * 0.014, random), material);
-    Object.assign(mesh, { castShadow: true, receiveShadow: true });
-    meshes.push(mesh);
+    tubes.push(tube(points, 0.003 + random() ** 3 * 0.014, random));
   }
-  return meshes;
+  const mesh = new Mesh(mergeGeometries(tubes), material);
+  Object.assign(mesh, { castShadow: true, receiveShadow: true });
+  return mesh;
 }
 
 const FALL_EVERY = 4.2;
@@ -233,9 +240,9 @@ function drops() {
   return { mesh, update };
 }
 
-export async function createCave() {
-  const [data, face, lichen, scans] = await Promise.all([inWorker(), loadSet('rock_face_03'), loadSet('mossy_rock'), cliffs()]);
+export async function createCave(growing = growCave()) {
+  const [data, face, lichen, scans] = await Promise.all([growing, loadSet('rock_face_03'), loadSet('mossy_rock'), cliffs()]);
   const rock = rockMesh(data, rockMaterial(face, lichen));
   const falling = drops();
-  return { rock, data, meshes: [rock, ...scans, ...hangingRoots(), falling.mesh], update: falling.update };
+  return { rock, data, meshes: [rock, ...scans, hangingRoots(), falling.mesh], update: falling.update };
 }

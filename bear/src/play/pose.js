@@ -4,7 +4,7 @@ import { groundHeight } from '../place/ground-height.js';
 import { clamp, mix, smooth } from '../place/noise.js';
 
 export const EXPOSURE = 2.7;
-const INSIDE_GAIN = 1.9;
+const INSIDE_GAIN = 1.75;
 const LOOK = { yaw: Math.PI / 3, down: 35 / 180 * Math.PI };
 const IN_BED = 25 / 60;
 const EASE = 0.8;
@@ -12,7 +12,7 @@ const EASE = 0.8;
 // The walk's own clock starts from a stand, so that the first step is not at full speed at once.
 export const walkClock = (seconds) => (seconds < EASE ? (seconds * seconds) / (2 * EASE) : seconds - EASE / 2);
 
-const exposureAt = (s) => EXPOSURE * mix(INSIDE_GAIN, 1, smooth(2.5, 7, s));
+const exposureAt = (s) => EXPOSURE * mix(INSIDE_GAIN, 1, smooth(1, 6, s));
 
 const breath = (time) => Math.sin((time / 3.7) * Math.PI * 2);
 
@@ -21,11 +21,11 @@ const BED_HEAD = { x: 0.02, up: 0.25, z: 0.06, yaw: 0.04, pitch: -0.2, roll: 1.2
 
 // Wrists and elbows as heights above the ground, so that the moss may change under them.
 const BED_PAWS = [
-  { wrist: [-0.42, 0.07, -0.5], elbow: [-0.52, 0.1, 0.02], yaw: -0.5, pitch: 0.05, roll: 0.25, spread: 0.3, curl: 0.3, load: 0.2 },
-  { wrist: [0.13, 0.085, -0.34], elbow: [0.56, 0.09, -0.03], yaw: 1.2, pitch: 0.06, roll: -0.35, spread: 0.45, curl: 0.38, load: 0.15 },
+  { wrist: [-0.66, 0.07, -0.5], elbow: [-0.7, 0.1, 0.02], yaw: -0.6, pitch: 0.05, roll: 0.25, spread: 0.3, curl: 0.3, load: 0.2 },
+  { wrist: [0.22, 0.09, -0.48], elbow: [0.66, 0.08, -0.24], yaw: 1.12, pitch: 0.1, roll: 0.5, spread: 0.6, curl: 0.3, load: 0.15 },
 ];
 
-const REACH = [-1, 1].map((side) => ({ wrist: [side * 0.21, 0.062, -0.9], elbow: [side * 0.34, 0.2, -0.33], yaw: -side * 0.06, pitch: -0.04, roll: 0, spread: 1.7, curl: -0.35, load: 0.5 }));
+const REACH = [-1, 1].map((side) => ({ wrist: [side * 0.24, 0.062, -0.86], elbow: [side * 0.48, 0.1, -0.34], yaw: -side * 0.06, pitch: -0.04, roll: 0, spread: 1.7, curl: -0.35, load: 0.5 }));
 
 const lifted = (p) => [p[0], p[1] + groundHeight(p[0], p[2]), p[2]];
 
@@ -86,10 +86,10 @@ function stretchHead(t, time) {
   return {
     s: 0,
     x,
-    y: of('y', [REACHED, 0.47], [DRAG, 0.37], [DRAGGED, 0.5]) + groundHeight(x, z),
+    y: of('y', [REACHED, 0.56], [DRAG, 0.42], [DRAGGED, 0.5]) + groundHeight(x, z),
     z,
     yaw: of('yaw', [REACHED, 0]),
-    pitch: of('pitch', [REACHED, -0.42], [DRAG, -0.58], [DRAGGED, -0.36]),
+    pitch: of('pitch', [REACHED, -0.5], [DRAG, -0.64], [DRAGGED, -0.36]),
     roll: of('roll', [0.3, rest.roll * 0.82], [REACHED, 0]),
   };
 }

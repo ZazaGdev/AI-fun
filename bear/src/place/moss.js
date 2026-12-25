@@ -34,7 +34,12 @@ function shuffled(out, random) {
 
 function grower(out, random) {
   const push = (root, length, dir, width, color, lie) => {
-    out.push(root[0], root[1], root[2], length, dir[0], dir[1], dir[2], width, color[0], color[1], color[2], lie, random(), 0, 0, 0);
+    const seed = random();
+    const bed = 1 - smooth(0.7, 1.8, Math.hypot(root[0], root[2] + 0.4));
+    // Short and nearly bare by the bed, because from a hand away needles read as straw and long moss as grass.
+    if (lie && seed < bed * 0.93) return;
+    const short = 1 - bed * 0.45;
+    out.push(root[0], root[1], root[2], length * short, dir[0], dir[1], dir[2], width * short, color[0], color[1], color[2], lie, seed, 0, 0, 0);
   };
   const greenAt = (x, z) => {
     const hue = noise2(x * 4, z * 4, 58) * 1.7 + noise2(x * 13, z * 13, 59) + (random() - 0.5) * 0.7;
@@ -130,16 +135,16 @@ function bedPiece(seed) {
   const random = randomFrom(seed);
   const out = [];
   const { tuft, needle } = grower(out, random);
-  for (let i = 0; i < 34000; i++) {
+  for (let i = 0; i < 70000; i++) {
     const turn = random() * Math.PI * 2;
     const far = BED_REACH * random() ** 0.7;
     const x = Math.cos(turn) * far;
     const z = -0.3 + Math.sin(turn) * far;
     const clump = noise2(x * 5, z * 5, 68) + noise2(x * 13, z * 13, 69) * 0.5;
     if (random() > 0.55 + clump - smooth(1.5, BED_REACH, far) * 0.8) continue;
-    const size = (0.008 + random() ** 2 * 0.022) * (1 + Math.max(0, clump) * 0.5);
-    tuft(x, groundHeight(x, z) - 0.006, z, size, 6, 0.0017);
-    if (random() < 0.2) needle(x, groundHeight(x, z) + size * 0.6, z);
+    const size = (0.008 + random() ** 2 * 0.016) * (1 + Math.max(0, clump) * 0.6);
+    tuft(x, groundHeight(x, z) - 0.004, z, size, 6, 0.0016);
+    if (random() < 0.05) needle(x, groundHeight(x, z) + size * 0.6, z);
   }
   return { from: -PIECE, data: shuffled(out, random) };
 }

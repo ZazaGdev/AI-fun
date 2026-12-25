@@ -15,6 +15,7 @@ import { createShafts } from './picture/shafts.js';
 import { createSun } from './picture/sun.js';
 import { furrows } from './place/ground.js';
 import { InsideHemisphere, insideEnvironment, insideShare, insideTune } from './place/inside-light.js';
+import { growCave } from './place/cave-rock.js';
 import { createPlace } from './place/place.js';
 import { createClock } from './play/clock.js';
 import { EXPOSURE, poseAt } from './play/pose.js';
@@ -56,6 +57,8 @@ async function start() {
   const mark = (name) => { marks[name] = Math.round(performance.now()); };
   const growing = growPaws(STRANDS);
   growing.catch(() => {});
+  const caving = growCave();
+  caving.catch(() => {});
   await say('Loading: the morning sky');
   const sky = await createSky('./textures/qwantani_morning_puresky_2k.hdr');
   const scene = new Scene();
@@ -70,7 +73,7 @@ async function start() {
   scene.add(new InsideHemisphere(0x9dbcec, 0x5a4c38, 3.6));
 
   await say('Loading: the cave and the forest');
-  const place = await createPlace(mark);
+  const place = await createPlace(mark, caving);
   scene.add(...place.meshes);
   const paws = await createPaws(say, growing);
   scene.add(...paws.meshes);

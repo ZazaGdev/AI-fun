@@ -19,6 +19,8 @@ const OUTER = [
   [[0.5, 2.75, -4.6], [2.3, 0.85, 1.35]],
   [[-2.35, 0.1, -4.9], [1.05, 1.5, 0.9]],
   [[2.15, 0.1, -5.15], [1.05, 1.15, 0.95]],
+  [[2.35, 1.35, -3.9], [1.35, 1.65, 1.35]],
+  [[-2.75, 0.9, -3.3], [1.1, 1.7, 1.35]],
 ];
 const INNER = [
   [[0.25, 0.35, 0.7], [2.3, 1.5, 1.9]],
@@ -98,7 +100,9 @@ export function rockAt(p) {
   const rough = noise3(x * 0.85, y * 1.1, z * 0.85, 1) * 0.24
     + noise3(x * 2.6, y * 3.4, z * 2.6, 2) * 0.085
     + noise3(x * 8, y * 10, z * 8, 3) * 0.022;
-  const r = base + rough + blocks(x, y, z) + crackAt(p) * 0.075;
+  // Broken harder where the weather gets at it, because the outer face otherwise reads as one smooth boulder.
+  const worn = 1 + Math.min(1, Math.max(0, cavityAt(p) - 0.35)) * 0.9;
+  const r = base + rough + blocks(x, y, z) * worn + crackAt(p) * 0.075;
   return Math.max(r, FLOOR - y);
 }
 

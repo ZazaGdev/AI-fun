@@ -1,4 +1,4 @@
-import { exp, float, fract, mix, mx_noise_float, screenUV, sin, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+import { exp, float, fract, mix, mx_noise_float, screenUV, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
 
 export const lids = uniform(0);
 export const mist = uniform(0);
@@ -10,13 +10,18 @@ export function throughLids(color) {
   const y = screenUV.y;
   const bow = x.mul(x).mul(4);
   const ragged = mx_noise_float(vec2(x.mul(9), 1)).mul(0.012);
-  const top = mix(float(-0.42), float(0.57), lids).sub(bow.mul(float(0.2).mul(float(1).sub(lids)).add(0.03))).add(ragged);
-  const low = mix(float(1.34), float(0.52), lids.pow(1.2)).add(bow.mul(float(0.14).mul(float(1).sub(lids)).add(0.02))).sub(ragged);
+  // Lids meet at the corners first, so the opening stays an almond while it shuts.
+  const arch = float(1).sub(lids).mul(0.2).add(0.07);
+  const top = mix(float(-0.46), float(0.54), lids).add(bow.mul(arch)).add(ragged);
+  const low = mix(float(1.38), float(0.53), lids.pow(1.2)).sub(bow.mul(arch.mul(0.75))).sub(ragged);
   const upper = smoothstep(top.add(0.11), top.sub(0.07), y);
   const lower = smoothstep(low.sub(0.09), low.add(0.07), y);
-  const stroke = sin(x.mul(330).add(mx_noise_float(vec2(x.mul(37), 3)).mul(7))).mul(0.5).add(0.5);
-  const reach = mx_noise_float(vec2(x.mul(61), 7)).mul(0.035).add(0.085);
-  const lash = smoothstep(0.35, 1, stroke).mul(smoothstep(top.add(reach), top, y)).mul(0.62).mul(smoothstep(0.02, 0.2, lids));
+  // Leaning and curled, because straight upright hairs read as a bar code.
+  const down = y.sub(top).max(0);
+  const lean = x.sub(down.mul(x.mul(2.2))).sub(down.mul(down).mul(x.sign()).mul(2.5));
+  const stroke = mx_noise_float(vec2(lean.mul(150), down.mul(7).add(2))).mul(0.8).add(mx_noise_float(vec2(lean.mul(61), down.mul(3))).mul(0.6));
+  const reach = mx_noise_float(vec2(x.mul(43), 7)).mul(0.05).add(0.09);
+  const lash = smoothstep(0.08, 0.6, stroke).mul(smoothstep(reach, reach.mul(0.2), y.sub(top))).mul(0.55).mul(smoothstep(0.02, 0.2, lids));
   const shut = upper.max(lower);
   // Never black, because light comes through the skin of a lid.
   const flesh = vec3(0.022, 0.006, 0.003).mul(mx_noise_float(screenUV.mul(vec2(7, 11))).mul(0.3).add(1)).mul(float(1).sub(lids.mul(0.55)));
