@@ -1,0 +1,70 @@
+// Metres, seconds and degrees. The origin is the eye of the bear at the falls, -z is downstream.
+
+export const STEPS_PER_SECOND = 120;
+
+export const PHASES = ['waking', 'bed', 'stretch', 'walk', 'fishing', 'sunset', 'home', 'asleep', 'card'];
+export const LENGTHS = { waking: 5, bed: 8, stretch: 3, walk: 15, fishing: 38, sunset: 5, home: 9, asleep: 6, card: 0 };
+
+export const PLACE = { lipHeight: -1.0, lipEdge: -0.55, pool: -3.3, slideSpeed: 0.8 };
+
+export const DAYS = {
+  faster: 1.06, // per day, on the pace of throws
+  last: 8, // days beyond this one are as fast as this one
+};
+
+export const THROWS = {
+  first: 0.3,
+  every: 1.5,
+  gravity: 7.4,
+  gravityMost: 9.8,
+  doubleFrom: 3,
+  // With the shorter gap this comes to one thing every 0.75 s on the last day.
+  doubleShare: 0.33,
+  doubleFirst: 0.08,
+  lastBefore: 1.5, // no throw this close to the end of the afternoon
+  introLength: 6, // day 1: only salmon through the middle
+  introSpread: [0.12, 0.08],
+  startAhead: [2.2, 4.5],
+  startAside: 0.5,
+  passAfterTop: [-0.04, 0.08], // seconds from the top of the arc to the point in the window
+};
+
+export const WINDOW = {
+  ahead: [1.0, 1.7],
+  aside: 1.3,
+  height: [-0.5, 0.45],
+  // The next two pull in the corners of the box, which the head could not turn to or the mouth could not reach.
+  yawMost: 49,
+  distanceMost: 1.8,
+};
+
+export const KINDS = {
+  salmon: { length: [0.45, 0.65], spin: 2.5, belly: 0.04 },
+  golden: { length: [0.45, 0.55], spin: 3.5, belly: 0.1, pace: 1.25, share: 1 / 9 },
+  boot: { length: [0.28, 0.32], spin: 4, daze: 1.4 },
+  driftwood: { length: [0.5, 0.8], spin: 3, daze: 1.0 },
+  crab: { length: [0.18, 0.24], spin: 5, daze: 1.6 },
+};
+
+export const HAZARDS = {
+  kinds: ['boot', 'driftwood', 'crab'],
+  share: 0.12,
+  shareMost: 0.3,
+  seenBy: 24, // one of each kind is thrown before this, so that an early full belly still meets them
+  apart: 10, // degrees: closer than this a hazard covers a fish
+};
+
+export const CHOMP = {
+  lunge: 0.1,
+  cone: 16,
+  coneLeast: 13,
+  coneLeastDay: 4,
+  reach: 1.9,
+  hold: 0.45,
+  afterHit: 0.55,
+  afterMiss: 0.45,
+  early: 0.12, // a press this long before the bear is free is kept
+  struggle: 0.25, // taken off the pinch by one press
+  struggles: 2,
+  full: 0.8, // the afternoon goes on this long after the belly is full
+};

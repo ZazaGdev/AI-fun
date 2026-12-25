@@ -206,3 +206,23 @@ No ambient-occlusion pass. The moss scan only gives colour grain. The fern was l
 **Still gives the picture away.** The far ground is a bare smooth plain under an empty sky (chunk 3 replaces it). In the middle of a step the forearm is the bigger shape, its long hair reads as
 brushed and smooth at the outline, and the hand beyond it is small with claws as grey dots. In shade the paws are dim. The muzzle stands in front of a paw for a moment as that paw leaves the
 picture at the lower middle.
+
+### Outcome, Chunk 2
+
+**Built.** `src/day/`: `createDay({ seed, day })`, `step(input)`, `state`, `events`, with all numbers in `numbers.js`; the whole day's throws are planned at the start from their own random stream. Tests:
+`throws.test.js`, `day.test.js`, `players.test.js`, the made-up player in `tests/player.js`. Nothing on the page uses it yet.
+
+**Events** (the head of `day.js` has their fields): daybreak, phase, throw, splash, slide, press, caught, swallow, missed, hazard, struggle, recovered, combo, bellyFull, timeUp, card, next. `input.next` on the card asks
+for the next day.
+
+**Numbers changed, because they contradicted each other.**
+
+- Salmon +4 % and golden +10 % (8 and 20). With 8 % the made-up player filled the belly every day: about 21 fish can be caught and 12 were enough.
+- The window's far corners are pulled in: at most 49 degrees to the side (1.3 m at 1.0 m ahead is 52) and at most 1.8 m from the eye (the box's corner is 2.2 m, past the reach).
+- 6 % a day gives only 1.5 times the pace by day 8, not one thing every 0.75 s. The gap shrinks by 6 % a day and two at once make up the rest (a third of the throws by day 8). Gravity rises 6 % a day and stops at 9.8.
+
+**Choices the plan left open.** Cone 16, 15, 14, 13 degrees on days 1 to 4. One of each hazard is thrown in the first 24 s. A press in `waking` is ignored. The player takes its reaction time again after each time it was
+busy; without that, 0.6 s hardly differed from 0.25 s.
+
+**Made-up players, 200 seeds, days 1, 2, 3.** Full belly: the one who tries 60, 61, 71 % (64 % in all, 21.4 fish a day); the lazy one 14, 3, 0 % (6 %, 17.3 fish); one who only hammers the button 0 % (5.1 fish).
+A day with the one who tries lasts 72 to 82 s.
