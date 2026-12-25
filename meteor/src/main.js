@@ -9,6 +9,7 @@ import { LAMP_SIZE, bakeLamps, lampList } from './city/lamps.js';
 import { farHouses } from './city/far.js';
 import { PROPS } from './city/props.js';
 import { createClock } from './event/clock.js';
+import { createFall } from './fall/fall.js';
 import { walkHeight } from './ground/height.js';
 import { createGround } from './ground/mesh.js';
 import { createDustMap } from './materials/dusted.js';
@@ -106,7 +107,8 @@ async function start() {
   marks.bake = Math.round(performance.now() - baking);
   mark('lamps');
 
-  const picture = createPicture(renderer, scene, camera, 1);
+  const fall = createFall({ renderer, scene, camera, sky });
+  const picture = createPicture(renderer, scene, camera, 1, fall);
   const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) })), ...city.walls]);
   const world = { groundAt: walkHeight, walls };
   const flight = createFlight(camera, canvas, world);
@@ -124,7 +126,9 @@ async function start() {
       sea.update(time);
       shown = time;
     }
+    flight.follow(time);
     city.update(camera, time);
+    fall.update(time);
     picture.render(pictures++);
   };
   const restart = () => {
@@ -152,7 +156,7 @@ async function start() {
   };
 
   window.__meteor = {
-    ready: true, renderer, scene, camera, city, buildings, clock, flight, picture, sky, marks, loaded: Math.round(performance.now()),
+    ready: true, renderer, scene, camera, city, buildings, clock, flight, picture, sky, fall, marks, loaded: Math.round(performance.now()),
     get time() { return clock.time; },
     pause: clock.pause,
     play() {
@@ -171,13 +175,15 @@ async function start() {
     async byHand(steps = 0) {
       byHand = true;
       clock.advance(steps);
+      // A picture drawn twice within one frame of the browser would keep the passes of the first.
+      await new Promise(requestAnimationFrame);
       flight.update(0);
       draw();
       bar.update();
       await renderer.backend.device.queue.onSubmittedWorkDone();
     },
     async buffers() {
-      return { pieces: city.pieces.dump(), bends: city.plants.bending.dump() };
+      return { pieces: city.pieces.dump(), bends: city.plants.bending.dump(), fall: fall.dump() };
     },
     stats: () => ({ sun: { elevation: sky.elevation * 180 / Math.PI, up: sky.up, haze: sky.rim }, time: clock.time, steps: clock.steps, pace: clock.pace, paused: clock.paused, scale: scale.value, size: [canvas.width, canvas.height], pieces: city.pieces.list.length, calls: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles }),
   };

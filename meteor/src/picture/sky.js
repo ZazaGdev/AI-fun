@@ -74,6 +74,9 @@ export async function createSky(url) {
   const sun = new Vector3(Math.cos(SUN_AZIMUTH) * Math.cos(elevation), Math.sin(elevation), Math.sin(SUN_AZIMUTH) * Math.cos(elevation));
   const haze = uniform(new Color(...rim).multiplyScalar(0.7));
 
+  // The head of the meteor, written every picture: where it stands, the way to it from the eye and how bright it lights.
+  const head = { at: uniform(new Vector3(0, 1000, 0)), toward: uniform(new Vector3(0, 1, 0)), color: uniform(new Color(1, 1, 1)), power: uniform(0) };
+
   const skyAt = (direction) => {
     const raised = normalize(vec3(direction.x, direction.y.max(0.004), direction.z));
     const seen = texture(picture, equirectUV(raised), 0).rgb;
@@ -97,9 +100,22 @@ export async function createSky(url) {
     return softer(skyAt(direction)).mul(glare).add(vec3(...DISC_COLOR).mul(disc.add(aureole)).mul(veil));
   };
 
+  const around = (direction) => {
+    const off = direction.sub(head.toward).length();
+    const clouds = texture(picture, equirectUV(direction), 0).rgb.dot(vec3(0.3, 0.59, 0.11));
+    const wide = off.div(-0.45).exp();
+    const glow = off.div(-0.01).exp().mul(0.9).add(off.div(-0.06).exp().mul(0.13)).add(wide.mul(0.035))
+      .add(off.div(-0.7).exp().mul(smoothstep(0.35, 2.5, clouds)).mul(0.035));
+    return head.color.mul(glow.mul(head.power));
+  };
+  const hazeToward = () => {
+    const facing = positionWorld.sub(cameraPosition).normalize().dot(head.toward).max(0);
+    return haze.add(head.color.mul(head.power.mul(facing.pow(6).mul(0.035).add(0.004))));
+  };
+
   return {
-    environment, sun, elevation, sunLight: SUN_LIGHT, skyLight: bright, sunColor: new Color(...SUN_COLOR), haze, rim, up, skyAt, hazeAmount,
-    background: vec4(withDisc(normalWorldGeometry.normalize()), 1),
-    fog: fog(haze, hazeAmount),
+    environment, sun, head, elevation, sunLight: SUN_LIGHT, skyLight: bright, sunColor: new Color(...SUN_COLOR), haze, rim, up, skyAt, hazeAmount,
+    background: vec4(withDisc(normalWorldGeometry.normalize()).add(around(normalWorldGeometry.normalize())), 1),
+    fog: fog(hazeToward(), hazeAmount),
   };
 }

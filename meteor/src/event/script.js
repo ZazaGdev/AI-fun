@@ -1,7 +1,78 @@
+import { HIT, groundHeight } from '../ground/height.js';
+
 export const STEP = 1 / 60;
 export const HIT_AT = 21;
+export const FIRST_LIGHT = 12;
 export const EVENT_END = 260;
 
 export const PHASES = [[0, 'Evening'], [6, 'A second light'], [HIT_AT, 'The strike'], [45, 'Dust and fire'], [150, 'The evening after']];
 
 export const phaseAt = (time) => PHASES.findLast(([from]) => time >= from)?.[1] ?? PHASES[0][1];
+
+export const HIT_POINT = [HIT.x, groundHeight(HIT.x, HIT.z), HIT.z];
+const raw = [0.883 * -0.86, 0.469, 0.883 * -0.51];
+export const UP = raw.map((v) => v / Math.hypot(...raw));
+
+export const FINAL_SPEED = 565;
+export const TOP_SPEED = 14000;
+export const BRAKING = 1.1;
+export const REACH = FINAL_SPEED * BRAKING;
+export const FAST_FOR = BRAKING * Math.log(TOP_SPEED / FINAL_SPEED);
+export const FAST_FROM = REACH * (TOP_SPEED / FINAL_SPEED - 1);
+
+export function distanceLeft(seconds) {
+  if (seconds <= 0) return 0;
+  return seconds <= FAST_FOR ? REACH * Math.expm1(seconds / BRAKING) : FAST_FROM + TOP_SPEED * (seconds - FAST_FOR);
+}
+
+export const along = (distance) => HIT_POINT.map((v, k) => v + UP[k] * distance);
+export const headAt = (time) => along(distanceLeft(HIT_AT - time));
+
+export function passedAt(distance) {
+  const far = Math.max(0, distance);
+  return HIT_AT - (far <= FAST_FROM ? BRAKING * Math.log1p(far / REACH) : FAST_FOR + (far - FAST_FROM) / TOP_SPEED);
+}
+
+export const ease = (from, to, value) => {
+  const k = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return k * k * k * (k * (k * 6 - 15) + 10);
+};
+
+// Seconds to go against the light on the town, with the low sun as 11.
+export const LIGHT_TABLE = [[0, 90], [0.2, 70], [0.7, 40], [1.5, 24], [2.6, 22], [3, 60], [3.6, 6], [5, 1.2], [7, 0.15], [9, 0.01]];
+
+const logs = LIGHT_TABLE.map(([, light]) => Math.log(light));
+const rises = LIGHT_TABLE.slice(1).map(([s], k) => (logs[k + 1] - logs[k]) / (s - LIGHT_TABLE[k][0]));
+// Slopes after Fritsch and Carlson, so that the curve never swings past a value of the table.
+const slopes = logs.map((_, k) => {
+  const [a, b] = [rises[k - 1], rises[k]];
+  if (a === undefined) return b;
+  if (b === undefined) return a;
+  return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+});
+
+export function lightAt(time) {
+  const left = HIT_AT - time;
+  if (left < 0) return 90 * Math.exp(left / 0.25) * (1 - ease(1.2, 2, -left));
+  const first = LIGHT_TABLE.at(-1)[0];
+  if (left >= first) return LIGHT_TABLE.at(-1)[1] * (1 - ease(first, first + 0.6, left));
+  const k = LIGHT_TABLE.findLastIndex(([s]) => s <= left);
+  const wide = LIGHT_TABLE[k + 1][0] - LIGHT_TABLE[k][0];
+  const u = (left - LIGHT_TABLE[k][0]) / wide;
+  const [u2, u3] = [u * u, u * u * u];
+  return Math.exp((2 * u3 - 3 * u2 + 1) * logs[k] + (u3 - 2 * u2 + u) * wide * slopes[k] + (3 * u2 - 2 * u3) * logs[k + 1] + (u3 - u2) * wide * slopes[k + 1]);
+}
+
+const ORANGE = [1, 0.68, 0.4];
+const BLUE = [0.74, 0.85, 1];
+const WARM = [1, 0.9, 0.77];
+
+export function lightColorAt(time) {
+  const left = HIT_AT - time;
+  const flare = ease(3.9, 3.2, left);
+  const late = ease(2.7, 1.5, left);
+  return ORANGE.map((v, k) => {
+    const flared = v + (BLUE[k] - v) * flare;
+    return flared + (WARM[k] - flared) * late;
+  });
+}

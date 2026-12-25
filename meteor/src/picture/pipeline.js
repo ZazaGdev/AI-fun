@@ -1,12 +1,12 @@
 import { AgXToneMapping, HalfFloatType, NoToneMapping, RGFormat, RenderPipeline, UnsignedByteType } from 'three/webgpu';
 import {
-  Fn, builtinAOContext, float, fract, luminance, mix, mrt, normalView, output, packNormalToRGB, pass, renderOutput, sample, screenCoordinate, screenUV, sin, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
+  Fn, builtinAOContext, float, fract, luminance, mix, mrt, normalView, output, packNormalToRGB, pass, renderOutput, rtt, sample, screenCoordinate, screenUV, sin, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 
-export function createPicture(renderer, scene, camera, exposure) {
+export function createPicture(renderer, scene, camera, exposure, fall) {
   renderer.toneMapping = NoToneMapping;
   const pipeline = new RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
@@ -33,11 +33,13 @@ export function createPicture(renderer, scene, camera, exposure) {
   Object.assign(mainSpeed, { type: HalfFloatType, format: RGFormat });
   main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r);
 
-  const smooth = traa(main.getTextureNode('output'), main.getTextureNode('depth'), main.getTextureNode('velocity'), camera);
+  const beauty = rtt(fall.smoke(main.getTextureNode('output'), before), null, null, { type: HalfFloatType });
+  const smooth = traa(beauty, main.getTextureNode('depth'), main.getTextureNode('velocity'), camera);
   const time = uniform(0);
   const exposed = uniform(exposure);
+  const flash = uniform(0);
 
-  const light = smooth.rgb.max(0);
+  const light = smooth.rgb.max(0).add(fall.shine(before));
   const glow = bloom(vec4(light, 1), 0.14, 0.7, 2.2 / exposure);
   const graded = Fn(() => {
     const lit = light.add(glow.rgb).toVar();
@@ -48,18 +50,23 @@ export function createPicture(renderer, scene, camera, exposure) {
     const corner = screenUV.sub(0.5).length();
     shown.mulAssign(float(1).sub(smoothstep(0.35, 0.85, corner).mul(0.2)));
     const grain = fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233)).add(time)).mul(43758.5453)).sub(0.5);
-    return vec4(shown.add(grain.mul(0.018)), 1);
+    return vec4(mix(shown, vec3(1, 0.98, 0.95), flash).add(grain.mul(0.018)), 1);
   });
   pipeline.outputNode = graded();
 
   return {
-    exposed,
     render(tick) {
       time.value = tick % 97;
+      fall.tick();
+      exposed.value = exposure * fall.eye.exposure;
+      // Against what is shown, or the closing eye would leave sunlit walls glowing.
+      glow.threshold.value = 2.2 / exposed.value;
+      flash.value = fall.eye.flash;
       pipeline.render();
     },
     setScale(scale) {
-      for (const one of [before, main]) one.setResolutionScale(scale);
+      for (const one of [before, main, beauty]) one.setResolutionScale(scale);
+      fall.trail.setScale(scale);
     },
     dispose: () => pipeline.dispose(),
   };

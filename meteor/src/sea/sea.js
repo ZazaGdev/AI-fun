@@ -34,10 +34,12 @@ function hulls(boats, p, ray) {
 
 // Flashes lie in cells fixed to the water. A cell grows with the distance so that no flash is smaller than a pixel, and two
 // sizes are blended, because one size chosen by distance would pop as the camera moves.
-function sparkle(p, odds, chop, shift, sun, time) {
+function sparkle(p, odds, second, chop, shift, sun, time) {
   // Clumps that travel with the small waves, so that dark water lies between the flashes.
   const clump = texture(chop, turnBy(p.xz, 0.4).div(vec2(9, 6)).add(shift.mul(23))).a.add(texture(chop, turnBy(p.xz, -0.8).div(31).add(shift.mul(9))).x.mul(0.6));
-  const chance = odds.mul(smoothstep(-0.55, 0.45, clump).mul(1.5).add(0.12)).min(0.93).toVar();
+  const broken = smoothstep(-0.55, 0.45, clump).mul(1.5).add(0.12).toVar();
+  const chance = odds.mul(broken).min(0.93).toVar();
+  const other = second.mul(broken).min(0.93).toVar();
   const ahead = normalize(vec2(sun.x, sun.z));
   const spot = vec2(p.x.mul(ahead.y).sub(p.z.mul(ahead.x)), dot(p.xz, ahead)).toVar();
   const eye = p.xz.sub(vec2(cameraPosition.x, cameraPosition.z)).length().max(1).toVar();
@@ -60,7 +62,8 @@ function sparkle(p, odds, chop, shift, sun, time) {
     const lot = hash(id);
     const jitter = vec2(hash(id.add(uint(17))), hash(id.add(uint(31)))).sub(0.5).mul(0.3);
     const flash = sin(time.mul(hash(id.add(uint(53))).mul(4).add(3)).add(hash(id.add(uint(71))).mul(6.283))).mul(0.4);
-    const lit = smoothstep(-0.12, 0.12, chance.sub(lot.mul(flash.add(1)).mul(0.85).add(0.07)));
+    const need = lot.mul(flash.add(1)).mul(0.85).add(0.07).toVar();
+    const lit = vec2(smoothstep(-0.12, 0.12, chance.sub(need)), smoothstep(-0.12, 0.12, other.sub(need)));
     const size = hash(id.add(uint(97))).mul(0.55).add(0.65);
     const from = vec2(fract(slid), fract(at.y)).sub(0.5).sub(jitter);
     const soft = smoothstep(1, 0.15, from.div(vec2(0.46, 0.38).mul(size)).length());
@@ -181,11 +184,19 @@ export function createSea({ tiles, chop, sky, boats = [] }) {
   const spread = mix(float(0.068), float(0.11), smoothstep(10, 600, away)).mul(wind.mul(0.6).add(0.7));
   const chance = dot(miss.div(vec2(spread, spread.mul(3.4))), miss.div(vec2(spread, spread.mul(3.4)))).negate().exp().toVar();
   const joined = smoothstep(350, 2200, away);
-  const flashes = mix(sparkle(p, chance, chop, shift, sun, time), chance.mul(0.3), joined).add(chance.mul(0.05).mul(smoothstep(60, 600, away)));
+  // The second road, of the meteor's head. It stands high, so only steep waves mirror it and the road is far wider.
+  const headHalf = normalize(eye.add(normalize(sky.head.at.sub(p))));
+  const headNeed = headHalf.xz.div(headHalf.y.max(0.02)).negate().sub(slope);
+  const headMiss = headNeed.div(spread.mul(2.6));
+  const headChance = dot(headMiss, headMiss).negate().exp().toVar();
+  const cells = sparkle(p, chance, headChance, chop, shift, sun, time).toVar();
+  const flashes = mix(cells.x, chance.mul(0.3), joined).add(chance.mul(0.05).mul(smoothstep(60, 600, away)));
+  const headFlashes = mix(cells.y, headChance.mul(0.3), joined).add(headChance.mul(0.06));
+  const headRoad = sky.head.color.mul(sky.head.power.mul(headFlashes.mul(0.22).add(mirrored.sub(sky.head.toward).length().div(-0.3).exp().mul(0.012))));
   // Weaker further off, where dense bright flashes come out of the smoothing over time with green and blue fringes.
   const gold = mix(vec3(1, 0.66, 0.32), vec3(1, 0.56, 0.3), smoothstep(30, 220, away)).mul(flashes.mul(mix(float(GLINT), float(0.7), smoothstep(20, 160, away))));
 
-  material.emissiveNode = mirror.mul(fresnel).add(gold).mul(float(1).sub(foam))
+  material.emissiveNode = mirror.mul(fresnel).add(gold).add(headRoad).mul(float(1).sub(foam))
     // The far sea would mirror the dark ground of the environment picture through steep waves, so the horizon colour fills in.
     .add(sky.haze.mul(smoothstep(600, 3500, away).mul(0.04)));
 

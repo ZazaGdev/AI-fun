@@ -1,10 +1,14 @@
 import { Euler, Vector3 } from 'three/webgpu';
+import { ease } from '../event/script.js';
 import { clamp } from '../ground/noise.js';
 import { VIEWS } from './views.js';
 
 const KEYS = { KeyW: [0, 0, -1], KeyS: [0, 0, 1], KeyA: [-1, 0, 0], KeyD: [1, 0, 0], KeyE: [0, 1, 0], KeyQ: [0, -1, 0] };
 const LOWEST_OVER_GROUND = 0.35;
 const LOWEST_OVER_SEA = 0.5;
+
+// Back on the square half a second before the hit.
+export const followAt = (time) => ease(11, 14, time) * (1 - ease(19, 20.5, time));
 
 export function createFlight(camera, element, { groundAt, walls }) {
   const held = new Set();
@@ -15,7 +19,17 @@ export function createFlight(camera, element, { groundAt, walls }) {
   let pace = 9;
   let dragging = false;
 
+  let spot = null;
+  let tilt = 0;
+  // The tilt of the moment becomes the viewer's own, so that taking the camera does not make it jump.
+  const take = () => {
+    spot = null;
+    turn.x += tilt;
+    turnTo.x += tilt;
+    tilt = 0;
+  };
   const look = (x, y) => {
+    take();
     turnTo.y -= x * 0.0022;
     turnTo.x = clamp(turnTo.x - y * 0.0022, -1.55, 1.55);
   };
@@ -30,10 +44,13 @@ export function createFlight(camera, element, { groundAt, walls }) {
   element.addEventListener('pointermove', (event) => { if (dragging || document.pointerLockElement === element) look(event.movementX, event.movementY); });
   element.addEventListener('wheel', (event) => {
     event.preventDefault();
+    take();
     pace = clamp(pace * Math.exp(-event.deltaY * 0.001), 0.8, 90);
   }, { passive: false });
   addEventListener('keydown', (event) => {
-    if (!event.ctrlKey && !event.metaKey) held.add(event.code);
+    if (event.ctrlKey || event.metaKey) return;
+    held.add(event.code);
+    if (event.code in KEYS) take();
   });
   addEventListener('keyup', (event) => held.delete(event.code));
   addEventListener('blur', () => {
@@ -47,7 +64,8 @@ export function createFlight(camera, element, { groundAt, walls }) {
   };
 
   function view(target) {
-    const spot = typeof target === 'string' ? VIEWS[target] : target;
+    spot = typeof target === 'string' ? VIEWS[target] : target;
+    tilt = 0;
     if (!spot) throw new Error(`There is no viewpoint "${target}": use ${Object.keys(VIEWS).join(', ')} or {from, to, fov}.`);
     camera.position.set(...spot.from);
     camera.fov = spot.fov ?? 58;
@@ -79,5 +97,17 @@ export function createFlight(camera, element, { groundAt, walls }) {
     camera.quaternion.setFromEuler(turn);
   }
 
-  return { view, update };
+  function follow(time) {
+    if (!spot?.follow) return;
+    const much = followAt(time);
+    tilt = (spot.follow.tilt * much * Math.PI) / 180;
+    camera.quaternion.setFromEuler(new Euler(turn.x + tilt, turn.y, 0, 'YXZ'));
+    const fov = (spot.fov ?? 58) + spot.follow.widen * much;
+    if (fov !== camera.fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  return { view, update, follow };
 }

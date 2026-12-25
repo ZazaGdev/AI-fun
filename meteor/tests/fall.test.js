@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { followAt } from '../src/camera/flight.js';
+import { FAST_FOR, FAST_FROM, HIT_AT, HIT_POINT, LIGHT_TABLE, STEP, TOP_SPEED, distanceLeft, headAt, lightAt, passedAt } from '../src/event/script.js';
+import { piecesAt } from '../src/fall/head.js';
+import { exposureAt, flashAt } from '../src/picture/eye.js';
+
+describe('the way', () => {
+  it('joins its two speeds without a step or a kink', () => {
+    const speed = (s) => (distanceLeft(s + 1e-4) - distanceLeft(s - 1e-4)) / 2e-4;
+    expect(distanceLeft(FAST_FOR - 1e-9)).toBeCloseTo(FAST_FROM, 3);
+    expect(distanceLeft(FAST_FOR + 1e-9)).toBeCloseTo(FAST_FROM, 3);
+    expect(speed(FAST_FOR - 1e-3) / TOP_SPEED).toBeCloseTo(1, 2);
+    expect(speed(FAST_FOR + 1e-3) / TOP_SPEED).toBeCloseTo(1, 4);
+  });
+  it('is inverted by passedAt', () => {
+    for (const s of [0, 0.01, 0.5, 2, FAST_FOR, 5, 9]) expect(passedAt(distanceLeft(s))).toBeCloseTo(HIT_AT - s, 9);
+  });
+  it('ends on the square', () => {
+    headAt(HIT_AT).forEach((v, k) => expect(v).toBeCloseTo(HIT_POINT[k], 9));
+    expect(headAt(HIT_AT - 1)[1]).toBeGreaterThan(headAt(HIT_AT)[1] + 100);
+  });
+});
+
+describe('the light on the town', () => {
+  it('meets its table', () => {
+    for (const [s, light] of LIGHT_TABLE) expect(lightAt(HIT_AT - s)).toBeCloseTo(light, 6);
+  });
+  it('is nothing before the first light and two seconds after the hit', () => {
+    expect(lightAt(10)).toBe(0);
+    expect(lightAt(HIT_AT + 2)).toBe(0);
+  });
+});
+
+describe('the eye', () => {
+  it('never jumps by more than a fifth in one step, but in the flare and at the hit', () => {
+    for (let time = 0; time < 40; time += STEP) {
+      const left = HIT_AT - time;
+      if ((left > 2.6 && left < 3.6) || (left < 0.05 && left > -1)) continue;
+      expect(Math.abs(exposureAt(time + STEP) / exposureAt(time) - 1), `at ${time.toFixed(2)} s`).toBeLessThan(0.2);
+    }
+  });
+  it('closes in the flare and is open again after the event', () => {
+    expect(exposureAt(HIT_AT - 2.8)).toBeLessThan(0.45);
+    expect(exposureAt(HIT_AT + 2.5)).toBeGreaterThan(0.9);
+    expect(exposureAt(60)).toBe(1);
+    expect(flashAt(HIT_AT - STEP)).toBe(0);
+    expect(flashAt(HIT_AT + 2)).toBe(0);
+  });
+});
+
+describe('the pieces', () => {
+  it('break off in the flare and are all gone before the hit', () => {
+    expect(piecesAt(HIT_AT - 4).every((p) => p.power === 0)).toBe(true);
+    expect(piecesAt(HIT_AT - 2).some((p) => p.power > 0)).toBe(true);
+    expect(piecesAt(HIT_AT - 0.2).every((p) => p.power === 0)).toBe(true);
+  });
+});
+
+describe('the following camera', () => {
+  it('is back on the square half a second before the hit', () => {
+    expect(followAt(12)).toBe(0);
+    expect(followAt(17)).toBe(1);
+    expect(followAt(HIT_AT - 0.5)).toBe(0);
+  });
+});
