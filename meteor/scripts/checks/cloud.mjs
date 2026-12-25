@@ -1,7 +1,38 @@
+import { boxAt, sinceAt } from '../../src/cloud/grid.js';
+import { headShape } from '../../src/cloud/shape.js';
+import { HIT_POINT } from '../../src/event/script.js';
 import { report } from './report.mjs';
 
 // A tenth of a thousandth: far below what the march draws.
 const EMPTY = 0.0001;
+
+// The broken cloud was 361, 629 and 702 m wide at these times and filled 0.88, 0.59 and 0.20.
+const HEAD = [
+  { time: 51, wide: [240, 330], top: [350, 430], filled: 0.9 },
+  { time: 81, wide: [280, 400], top: [470, 580], filled: 0.9 },
+  { time: 121, wide: [0, 510] },
+];
+const within = (value, [low, high]) => value >= low && value <= high;
+
+async function head(page) {
+  const said = [];
+  let ok = true;
+  for (const want of HEAD) {
+    const { slice, steps } = await page.evaluate(async (goal) => {
+      const t = window.__meteor;
+      t.pause();
+      if (t.clock.stepped > goal) t.restart();
+      await t.runTo(goal);
+      const found = await t.cloud.probe();
+      return { slice: Array.from(found.slice), steps: found.steps };
+    }, want.time);
+    const { cell, origin } = boxAt(sinceAt(steps));
+    const { wide, top, filled } = headShape({ slice, cell, origin, ground: HIT_POINT[1] });
+    ok &&= within(wide, want.wide) && (!want.top || within(top, want.top)) && (!want.filled || filled >= want.filled);
+    said.push(`${want.time} s: ${wide.toFixed(0)} m wide (${want.wide.join(' to ')}), ${top.toFixed(0)} m high${want.top ? ` (${want.top.join(' to ')})` : ''}, filled ${filled.toFixed(2)}${want.filled ? ` (at least ${want.filled})` : ''}`);
+  }
+  report('cloud-head', ok, `${said.join(' | ')}${ok ? '' : ': look at how the head is held in src/cloud/body.js and fed in src/cloud/source.js'}`);
+}
 
 export async function cloud(page) {
   const at = (time) => page.evaluate(async (goal) => {
@@ -37,4 +68,6 @@ export async function cloud(page) {
   await page.waitForTimeout(1000);
   const held = await at(24);
   report('cloud-pause', held.mark === again.mark && held.steps === again.steps, 'a pause changes nothing in the cloud');
+
+  await head(page);
 }
