@@ -41,8 +41,13 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade, building
     surface.update(sim.steps, box, age, since);
     marcher.lead.value = Math.max(0, timeAt(sim.steps) - Math.max(HIT_AT, time));
     marcher.blast.value = blastAt(time);
+    const wider = surface.margin.value;
     trail.boxLow.value.set(...box.origin);
     trail.boxHigh.value.set(...CELLS).multiplyScalar(box.cell).add(trail.boxLow.value);
+    trail.boxLow.value.x -= wider;
+    trail.boxLow.value.z -= wider;
+    trail.boxHigh.value.x += wider;
+    trail.boxHigh.value.z += wider;
     if (lit !== sim.steps) {
       light.update(box.cell);
       shade.update(box);

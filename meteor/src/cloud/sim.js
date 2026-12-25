@@ -21,6 +21,7 @@ const SWIRL = 5;
 const BREAK_UP = 9;
 const SETTLE = 0.5;
 const COOLS_IN = 30;
+const SPINE = 0.45;
 
 export function createStorage(dims) {
   const texture = new Storage3DTexture(...dims);
@@ -251,7 +252,14 @@ export function createSim(renderer, noise) {
     const aside = dot(rel.xz, normalize(vec2(ALOFT[2], -ALOFT[0])));
     const layer = texture3D(noise, vec3(aside.div(190), height.div(75), 0.37), 0).r;
     const parted = smoothstep(0.56, 0.4, layer).mul(smoothstep(85, 120, since)).mul(0.028);
-    const keep = exp(dt.mul(fades.add(low).add(clearing).add(parted)).negate());
+    // Spared and fed, otherwise the head hangs tied to nothing while the wind tears it.
+    const unbroken = rags.sub(0.25).div(1.7).toVar();
+    const spine = smoothstep(48, 18, source.offAxis(p).add(torn.mul(0.25))).mul(smoothstep(10, 45, height)).mul(smoothstep(460, 360, height))
+      .mul(smoothstep(72, 80, since)).mul(smoothstep(142, 118, since)).mul(unbroken).toVar();
+    const keep = exp(dt.mul(fades.add(low.add(clearing).add(parted).mul(spine.oneMinus()))).negate());
+    const fed = spine.mul(SPINE).sub(m.x.add(m.y)).max(0).mul(dt.mul(0.3)).toVar();
+    m.x.addAssign(fed.mul(0.4));
+    m.y.addAssign(fed.mul(0.6));
     m.assign(vec4(
       m.x.mul(keep),
       m.y.mul(keep),
@@ -263,7 +271,7 @@ export function createSim(renderer, noise) {
     // not by step, or a wide margin eats whatever stands in it within seconds: the foot of the stem and the edge of the head.
     const round = length(vec3(c).xz.add(0.5).div(size.xz).mul(2).sub(1));
     const ragged = texture3D(noise, p.sub(HIT_POINT_NODE).div(170), 0).g.sub(0.5).mul(0.5);
-    const rim = smoothstep(0.74, 0.96, round.add(ragged)).mul(smoothstep(40, 60, since));
+    const rim = smoothstep(0.74, 0.96, round.add(ragged)).mul(smoothstep(40, 60, since)).mul(spine.oneMinus());
     put(matA, id, m.mul(exp(dt.mul(rim).mul(-0.7))).mul(smoothstep(2.5, 6, float(faceGap(c)).add(0.5))));
   });
 

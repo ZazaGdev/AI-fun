@@ -427,6 +427,18 @@ The wall reaches view 2 after 7.7 s. The layer costs at most 1.4 ms.
 Short: view 1 is not yet one sea of haze over the lower town; inland veils in view 5 are faint; the lower face of the wall in view 2 is dark at 36 s and its rags ahead hardly show;
 close to the camera the wall's side is a soft rounded bulge with little fine detail. No check for the streaks: no number from the page tells them from the dust's own shape.
 
+### Chunk 2e-2d
+
+The head only widens: 284, 358, 399, 440, 461, 484, 487, 471, 468, 472 m at 36, 40, 45, 48, 51, 54, 57, 60, 70, 81 s (before it fell from 359 to 282).
+The seam in the trail came from two formulas for light and an order of layers that flipped at the box's outline; `smoke-seam` checks it.
+From about 95 s the old head is torn in the lookup (`tornAt` in `cloud/surface.js`): layers slid and stretched along the wind, with gaps, lumpy cores and thinner ends; at 200 s thin veils are left.
+The march and the trail's box reach past the fluid's box by `margin`. A column along the stem's line is spared and topped up (`cloud/sim.js`), so a thin broken stem leads to the town until about 150 s.
+What combed the cloud into hair: fine noise in the shifts of the lookup, and the carried noise's drift read at the shifted place. Shifts are broad sine waves and drift is read unshifted.
+`npm test` (87) and `npm run check` pass, flicker at most 1.61 %. Picture time at 31, 60, 130 s at most 0.4 ms over the version before, on a card other programs shared.
+The trail's weave of dots: the shared `jitterOf` gave the same grain, so the trail keeps its own jitter.
+Short: from 110 to 120 s a rounded tail stands out on the upwind side; late veils look soft, like motion blur, more than frayed; the shadow map is not torn
+(late the shadow falls far inland of the town); the flicker check ends at 40 s, so the veils' flicker is not measured. No check for the tearing: it is judged by eye.
+
 ### Lead check up to 2d
 
 Parts 1a to 2d are checked by the lead: 62 tests and `npm run check` run again, contact sheets looked at. The evening, the fall, the hit and the cloud up to

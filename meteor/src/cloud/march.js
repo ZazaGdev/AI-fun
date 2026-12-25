@@ -15,7 +15,12 @@ const SHADOW = [[0.45, 1], [1.6, 1.8], [4, 3.6]];
 
 export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
   const surface = createSurface({ sim, billows, land });
-  const { cell, since, uvwOf, lowered, driftAt, noiseAt, grainOf, density, size, origin } = surface;
+  const { cell, since, margin, uvwOf, tornAt, lowered, driftAt, noiseAt, grainOf, density, size, origin } = surface;
+  // The tear of the point being lit serves its shadow samples too, or each would cost four more reads of the noise.
+  const matterAt = (p, tear) => {
+    const m = texture3D(sim.matter, uvwOf(p.add(tear.xyz)), 0).toVar();
+    return vec4(m.xy.mul(tear.w), m.zw).toVar();
+  };
   const lead = uniform(0);
   const blast = uniform(0);
   const sun = vec3(sky.sun.x, sky.sun.y, sky.sun.z);
@@ -38,8 +43,8 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
       deepOut.assign(vec4(0));
       const ray = rayOf(seen, screenUV).toVar();
       const safe = ray.add(vec3(1e-6)).toVar();
-      const t0 = origin.sub(vec3(0, SINK, 0)).sub(seen.eye).div(safe);
-      const t1 = origin.add(size.mul(cell)).sub(seen.eye).div(safe);
+      const t0 = origin.sub(vec3(margin, SINK, margin)).sub(seen.eye).div(safe);
+      const t1 = origin.add(size.mul(cell)).add(vec3(margin, 0, margin)).sub(seen.eye).div(safe);
       const [nearer, farther] = [min(t0, t1).toVar(), max(t0, t1).toVar()];
       const from = max(max(max(nearer.x, nearer.y), nearer.z), 0.5).toVar();
       const to = min(min(min(farther.x, farther.y), farther.z), awayAt(seen, depth, screenUV, ray)).toVar();
@@ -63,7 +68,9 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
           If(t.greaterThanEqual(to).or(clear.lessThan(0.012)), () => { Break(); });
           const p = seen.eye.add(ray.mul(t)).toVar();
           const low = lowered(p).toVar();
-          const uvw = uvwOf(low).toVar();
+          const spot = tornAt(low).toVar();
+          const tear = vec4(spot.xyz.sub(low), spot.w).toVar();
+          const uvw = uvwOf(spot.xyz).toVar();
           const lit = texture3D(light.map, uvw, 0).toVar();
           const inHull = float(0).toVar();
           If(trail.smoking.greaterThan(0), () => {
@@ -83,8 +90,9 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
               const step = close.greaterThan(0).select(fine.mul(0.34), fine).toVar();
               const carried = texture3D(sim.velocity, uvw, 0).xyz.mul(lead).toVar();
               const at = low.add(carried).toVar();
-              const atUvw = uvwOf(at).toVar();
+              const atUvw = uvwOf(spot.xyz.add(carried)).toVar();
               const m = texture3D(sim.matter, atUvw, 0).toVar();
+              m.assign(vec4(m.xy.mul(spot.w), m.zw));
               const trailing = vec2(0).toVar();
               If(inHull.greaterThan(0), () => { trailing.assign(trail.trailAt(p, trail.time)); });
               const smoke = trail.extinctionOf(trailing).toVar();
@@ -92,7 +100,8 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
               const smoked = trailing.x.greaterThan(0.0004).or(trailing.y.greaterThan(0.02)).toVar();
               const back = float(0).toVar();
               If(m.x.add(m.y).add(m.w).greaterThan(0.012).or(smoked), () => {
-                const drift = driftAt(atUvw);
+                // Must be the unwarped place, otherwise the tear's own slide combs the noise into hair.
+                const drift = driftAt(uvwOf(at));
                 const n = noiseAt(at, drift).toVar();
                 const d = density(m, n, grainOf(at, drift)).toVar();
                 const solid = d.x.toVar();
@@ -129,7 +138,7 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                       const thick = float(0).toVar();
                       for (const [away, long] of SHADOW) {
                         const toward = at.add(sun.mul(cell.mul(away))).toVar();
-                        const there = texture3D(sim.matter, uvwOf(toward), 0).toVar();
+                        const there = matterAt(toward, tear);
                         If(there.x.add(there.y).greaterThan(0.012), () => {
                           thick.addAssign(density(there, noiseAt(toward, drift)).x.mul(cell.mul(long)));
                         });
@@ -141,7 +150,7 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                       // What stands above takes the sky away, which shapes the lobes on the side the sun does not reach.
                       const over = at.add(vec3(0, 1, 0).mul(cell.mul(1.7))).toVar();
                       const overNoise = noiseAt(over, drift).toVar();
-                      const roof = density(texture3D(sim.matter, uvwOf(over), 0).toVar(), overNoise).toVar();
+                      const roof = density(matterAt(over, tear), overNoise).toVar();
                       const above = exp(roof.x.mul(cell.mul(2)).mul(-0.7)).mul(0.75).add(0.25).toVar();
                       const direct = exp(thick.negate()).mul(phase).add(exp(thick.mul(-0.45)).mul(rim).mul(mix(float(0.16), float(0.42), smoothstep(5, 16, since)))).add(exp(thick.mul(-0.22)).mul(wide).mul(mix(float(0.24), float(0.11), aged))).add(exp(thick.mul(-0.05)).mul(wide).mul(0.045));
                       const folded = d.w.smoothstep(0.35, 0.9).mul(mix(float(0.55), float(0.85), aged)).add(mix(float(0.55), float(0.28), aged));

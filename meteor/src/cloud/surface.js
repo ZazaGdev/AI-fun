@@ -1,5 +1,5 @@
 import { Vector2, Vector3 } from 'three/webgpu';
-import { If, clamp, cos, dot, exp, float, inverseSqrt, length, mix, sin, smoothstep, sqrt, texture, texture3D, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { If, abs, clamp, cos, dot, exp, float, inverseSqrt, length, mix, sin, smoothstep, sqrt, texture, texture3D, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { HIT_POINT, ease } from '../event/script.js';
 import { BILLOW_MEAN } from './billows.js';
 import { cycleAt } from './flow.js';
@@ -43,8 +43,57 @@ export function createSurface({ sim, billows, land }) {
   const bite = uniform(CUT);
   const size = vec3(...CELLS);
   const mean = vec4(...BILLOW_MEAN);
+  const torn = uniform(0);
+  const stretch = uniform(1);
+  const gaps = uniform(0);
+  // Lobes and drawn out noise give way less where the head is torn, because smooth streaks read as a blur of the camera.
+  const smoothed = uniform(0);
+  const drawnBy = uniform(0);
+  const blurred = uniform(0);
+  // The marches must reach past the box of the fluid, otherwise the veils end at its sides.
+  const margin = uniform(0);
+  const way = vec2(ALOFT[0], ALOFT[2]).normalize();
+  const across = vec2(way.y.negate(), way.x);
 
   const uvwOf = (p) => p.sub(origin).div(size.mul(cell));
+
+  // The fluid's cells are too coarse to keep a veil, so the old head is torn in the lookup: xyz is where the matter for a
+  // place in the world lies, w the share of it that is there.
+  const tornAt = (p) => {
+    const out = vec4(p, 1).toVar();
+    If(torn.greaterThan(0), () => {
+      const rel = p.sub(vec3(...HIT_POINT)).toVar();
+      const along = dot(rel.xz.sub(carried), way).toVar();
+      const aside = dot(rel.xz.sub(carried), across).toVar();
+      const high = smoothstep(headFrom.sub(180), headFrom.sub(80), rel.y).mul(torn).toVar();
+      If(high.greaterThan(0), () => {
+        // Broad waves only, because finer noise in a shift combs the cloud into hair and cell noise folds it into points.
+        // Heights wave too, otherwise the veils lie level like drawn lines.
+        const wave = sin(aside.mul(0.0083).add(along.mul(0.0041))).add(sin(along.mul(0.0097).sub(aside.mul(0.0035)).add(2.1))).mul(28).mul(high).toVar();
+        const up = rel.y.add(wave).toVar();
+        // The higher wind is the faster one, so the low layers hang back.
+        const slid = sin(up.mul(0.031).add(sin(aside.mul(0.0072)).mul(1.9))).mul(125)
+          .add(sin(up.mul(0.017).sub(aside.mul(0.0118)).add(since.mul(0.004)).add(4)).mul(95))
+          .add(up.sub(headFrom.add(80)).mul(0.8));
+        const back = along.sub(slid.mul(high)).div(mix(float(1), stretch, high)).toVar();
+        const side = aside.div(high.mul(0.25).add(1)).toVar();
+        const shifted = p.xz.add(way.mul(back.sub(along))).add(across.mul(side.sub(aside))).toVar();
+        // Read where the matter lies and not where it is seen, so that the gaps are drawn out with it and do not slide through.
+        const tilted = up.sub(back.mul(0.07)).toVar();
+        // Broad across and thin in height, otherwise lanes behind one another fill each other's gaps.
+        const lane = texture3D(billows, vec3(side.div(850), tilted.div(290), back.div(3600).add(0.13)), 0).a.toVar();
+        const broken = texture3D(billows, vec3(side.div(430), up.div(330), back.div(800).add(0.57)), 0).a;
+        const fray = texture3D(billows, vec3(side.div(330), tilted.div(240), back.div(700)), 0).toVar();
+        const field = lane.mul(0.6).add(broken.mul(0.4)).add(fray.a.sub(0.5).mul(0.42)).add(fray.y.sub(0.68).mul(0.09));
+        const cores = mix(float(0.55), fray.x.mul(2.6).sub(0.65).max(0.15), smoothstep(0.48, 0.64, lane));
+        const tail = smoothstep(90, 270, abs(back)).toVar();
+        const low = gaps.add(tail.mul(0.03)).add(0.465).toVar();
+        const share = smoothstep(low, low.add(0.11), field).mul(2.4).mul(cores).mul(tail.mul(-0.45).add(1));
+        out.assign(vec4(shifted.x, p.y.add(wave), shifted.y, mix(float(1), share, high)));
+      });
+    });
+    return out;
+  };
   // Where the cloud's own data for a place in the world lies. Not before the crater has opened, or the first fire would hang in a hole.
   const lowered = (p) => {
     const drop = float(0).toVar();
@@ -81,7 +130,7 @@ export function createSurface({ sim, billows, land }) {
 
   const downwind = vec3(...ALOFT).normalize();
   // The noise of old dust must be drawn out along the wind, because round noise there reads as a cluster of spots.
-  const drawn = (q) => q.sub(downwind.mul(dot(q, downwind)).mul(veil.mul(0.7)));
+  const drawn = (q) => q.sub(downwind.mul(dot(q, downwind)).mul(drawnBy));
 
   function noiseAt(p, drift) {
     const [a, b] = sets.map(({ tile, offset }, k) => texture3D(billows, drawn(p.sub(vec3(...HIT_POINT)).sub(drift[k])).div(tile).add(offset), 0));
@@ -102,14 +151,14 @@ export function createSurface({ sim, billows, land }) {
 
   function density(m, n, grain = BILLOW_MEAN[0]) {
     const held = m.x.add(m.y).toVar();
-    const billow = mix(billowOf(n), n.w.mul(0.5).add(0.43), veil).toVar();
+    const billow = mix(billowOf(n), n.w.mul(0.5).add(0.43), smoothed).toVar();
     const level = levelOf(held.mul(gather)).toVar();
     // Much at the edge and little inside, or the creases go right through and leave holes and rings.
     const cut = billow.oneMinus().add(float(grain).oneMinus().mul(0.22).mul(veil.oneMinus())).mul(bite).mul(smoothstep(0.55, 1.35, level).mul(0.5).oneMinus());
     const inside = level.sub(cut).sub(CRUST).toVar();
     const share = m.y.div(held.max(1e-3)).toVar();
-    const drifts = mix(float(1), smoothstep(0.3, 0.72, n.w).mul(2.2), veil);
-    const firm = smoothstep(veil.mul(-0.3), soft.add(veil.mul(0.7)), inside).mul(mix(clamp(held.mul(gather.sqrt()), 0.6, 2.5), held.min(1.2), veil)).mul(drifts).toVar();
+    const drifts = mix(float(1), smoothstep(0.3, 0.72, n.w).mul(2.2), smoothed);
+    const firm = smoothstep(blurred.mul(-0.3), soft.add(blurred.mul(0.7)), inside).mul(mix(clamp(held.mul(gather.sqrt()), 0.6, 2.5), held.min(1.2), veil)).mul(drifts).toVar();
     const thin = smoothstep(0.45, 0.04, held).mul(smoothstep(0.34, 0.8, n.w)).mul(held).mul(mix(0.35, 1.6, smoothstep(12, 60, since)));
     return vec4(firm.add(thin).mul(share.mul(0.7).add(1)).mul(sheer).mul(EXTINCTION), share, inside, billow);
   }
@@ -122,7 +171,15 @@ export function createSurface({ sim, billows, land }) {
     headFrom.value = headRing(age).height - headRing(age).radius;
     loosed.value = ease(5, 12, age);
     veil.value = ease(60, 120, age);
-    sheer.value = Math.exp(-VEILED * veil.value);
+    torn.value = ease(74, 112, age);
+    stretch.value = 1 + 0.9 * ease(74, 165, age);
+    smoothed.value = veil.value * (1 - 0.8 * torn.value);
+    drawnBy.value = veil.value * (0.7 - 0.45 * torn.value);
+    blurred.value = veil.value * (1 - 0.5 * torn.value);
+    margin.value = 340 * torn.value + 220 * (stretch.value - 1);
+    // What is left between the gaps must stay dense enough to be seen as a veil.
+    gaps.value = 0.035 * ease(100, 175, age);
+    sheer.value = Math.exp(-VEILED * veil.value) * (1 + 0.4 * torn.value) * (1 - 0.55 * ease(120, 185, age));
     bite.value = CUT * (1 + 0.15 * ease(9, 24, age));
     const [headX, , headZ] = headDrift(age);
     carried.value.set(headX, headZ);
@@ -147,5 +204,5 @@ export function createSurface({ sim, billows, land }) {
     soft.value = Math.min(0.22, Math.max(0.05, (CUT * 2) / (width / total)));
   }
 
-  return { origin, cell, since, sheer, uvwOf, lowered, driftAt, noiseAt, grainOf, density, update, size };
+  return { origin, cell, since, sheer, margin, uvwOf, tornAt, lowered, driftAt, noiseAt, grainOf, density, update, size };
 }

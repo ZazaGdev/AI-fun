@@ -155,6 +155,7 @@ export function createSource(noise) {
     update,
     since,
     dt,
+    offAxis: (p) => length(fromAxis(p.sub(hit))),
 
     velocity(p, cellId, v) {
       const q = p.sub(hit).toVar();
