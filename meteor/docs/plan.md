@@ -414,6 +414,19 @@ The crater (`blast/crater.js`), the middle gone, lamps out with the front, 160 t
 The page check's compare of piece and plant buffers was empty (an ArrayBuffer is `{}` in JSON) and passed always; it reads them now.
 Short: the camera walks into slabs and blocks; few blocks lie on the floor; big stones show flat facets close up; upright streaks on the walls; lamps going out show only on shaded fronts, the flash hides the rest; not watched in motion.
 
+### Chunk 2e-2
+
+Dust in the streets: a flat flow on 256 x 256 cells of 2 m held by the houses (`cloud/street.js`, `street-map.js`, `street-phase.js`), marched into the half size layer (`street-march.js`).
+It has lobed creased skin, soft swells and tongues seen from afar, a haze over the lanes and rags ahead of the wall; the march's jitter no longer leaves woven dots.
+Settled dust is kept on the same grid and greys the town (`materials/dusted.js`); the big cloud follows the slope of the ground; the dust ends raggedly at the border of its grid.
+The streaked column at the wall's side came from the carried noise: tens of metres of displacement in wet cells and none in dry ones beside them. Dry and thin cells now borrow it from 4 cells round.
+The sideways read of the map made sharp cones of its own and is gone. Instead the depth slopes down beside dry open ground and the map is read through still lumps of up to about 4 m.
+86 tests; `npm run check` passes with the settled dust in the restart compare, `dust-cleared`, `dust-stays` and `dust-laid` (0.81, 0.49, 0.19 at 60, 150, 230 m at 200 s).
+Flicker at most 1.67 % (1.47 before the last fix, limit 2). Picture time against the version before the fix, same card load: -0.3 to +0.3 ms in views 1 to 5 at 31 and 60 s.
+The wall reaches view 2 after 7.7 s. The layer costs at most 1.4 ms.
+Short: view 1 is not yet one sea of haze over the lower town; inland veils in view 5 are faint; the lower face of the wall in view 2 is dark at 36 s and its rags ahead hardly show;
+close to the camera the wall's side is a soft rounded bulge with little fine detail. No check for the streaks: no number from the page tells them from the dust's own shape.
+
 ### Lead check up to 2d
 
 Parts 1a to 2d are checked by the lead: 62 tests and `npm run check` run again, contact sheets looked at. The evening, the fall, the hit and the cloud up to
