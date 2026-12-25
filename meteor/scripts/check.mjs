@@ -4,6 +4,7 @@ import { withPage } from './chrome.mjs';
 import { cloud } from './checks/cloud.mjs';
 import { flicker } from './checks/flicker.mjs';
 import { clean, failed, report } from './checks/report.mjs';
+import { strike } from './checks/strike.mjs';
 
 const only = process.argv.slice(2).find((word) => word.startsWith('--only='))?.slice(7).split(',');
 const WAIT = 600;
@@ -87,7 +88,11 @@ async function bar(page) {
 
 // Run in the page: the state of everything that moves, and the picture made small so that grain averages out.
 const helpers = () => {
-  window.__state = async () => JSON.stringify(await window.__meteor.buffers(), (key, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v));
+  // A bare ArrayBuffer turns into {} in JSON, so that two of them always compare as the same.
+  window.__state = async () => JSON.stringify(await window.__meteor.buffers(), (key, v) => {
+    if (v instanceof ArrayBuffer) return Array.from(new Float32Array(v));
+    return ArrayBuffer.isView(v) ? Array.from(v) : v;
+  });
   window.__small = async () => {
     for (let i = 0; i < 24; i++) await window.__meteor.byHand();
     const small = Object.assign(document.createElement('canvas'), { width: 160, height: 90 });
@@ -162,7 +167,7 @@ async function slow(page) {
   report('pace-same', round(full.state) === round(sixteenth.state), `to ${sixteenth.time.toFixed(4)} s at pace 1/16 gives what pace 1 gives at ${full.time.toFixed(4)} s`);
 }
 
-const CHECKS = { start, views, pause, pace, restart, move, bar, still, again, slow, cloud, flicker };
+const CHECKS = { start, views, pause, pace, restart, move, bar, still, again, slow, cloud, flicker, strike };
 const chosen = Object.keys(CHECKS).filter((name) => !only || only.includes(name));
 if (only && chosen.length !== only.length) {
   console.error(`There is no check called ${only.filter((name) => !CHECKS[name])}: use ${Object.keys(CHECKS).join(', ')}.`);
