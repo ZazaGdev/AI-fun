@@ -83,7 +83,78 @@ async function bar(page) {
   report('bar', hidden.bar && !back.bar, `H hides the bar and shows it again (${hidden.bar}, ${back.bar})`);
 }
 
-const CHECKS = { start, views, pause, pace, restart, move, bar };
+// Run in the page: the state of everything that moves, and the picture made small so that grain averages out.
+const helpers = () => {
+  window.__state = async () => JSON.stringify(await window.__meteor.buffers(), (key, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v));
+  window.__small = async () => {
+    for (let i = 0; i < 24; i++) await window.__meteor.byHand();
+    const small = Object.assign(document.createElement('canvas'), { width: 160, height: 90 });
+    const context = small.getContext('2d', { willReadFrequently: true });
+    context.drawImage(document.querySelector('canvas'), 0, 0, 160, 90);
+    return Array.from(context.getImageData(0, 0, 160, 90).data);
+  };
+  window.__to = (time) => {
+    const t = window.__meteor;
+    t.pause();
+    if (t.clock.stepped > time) t.restart();
+    t.runTo(time);
+  };
+};
+const unlike = (a, b) => a.reduce((sum, v, k) => sum + Math.abs(v - b[k]), 0) / a.length;
+
+async function still(page) {
+  await press(page, 'Digit1');
+  await page.evaluate(helpers);
+  await page.evaluate(() => window.__to(19));
+  const before = await page.evaluate(() => window.__state());
+  await hold(page, 'KeyA');
+  await page.waitForTimeout(3000 - 2 * WAIT);
+  const after = await page.evaluate(() => window.__state());
+  report('pause-buffers', before === after, `3 s of pause at 19 s with the camera moving ${before === after ? 'changes nothing' : 'changes the buffers: something moves by the wall clock'}`);
+}
+
+async function again(page) {
+  await page.evaluate(helpers);
+  const run = () => page.evaluate(async () => {
+    const t = window.__meteor;
+    t.view('terrace');
+    window.__to(19);
+    await t.byHand();
+    return { state: await window.__state(), picture: await window.__small() };
+  });
+  const first = await run();
+  await page.evaluate(() => window.__meteor.restart());
+  const second = await run();
+  report('restart-same', first.state === second.state, 'the run after a restart has bit for bit the buffers of the first at 19 s');
+  await page.evaluate(() => window.__to(24));
+  await page.evaluate(() => window.__to(17));
+  const third = await run();
+  const far = unlike(first.picture, third.picture);
+  report('run-to', first.state === third.state && far < 1.5, `runTo from 17 s gives the picture of 19 s again (${far.toFixed(2)} of 255 apart, under 1.5)`);
+}
+
+async function slow(page) {
+  await page.evaluate(helpers);
+  const run = (pace) => page.evaluate(async (by) => {
+    const t = window.__meteor;
+    t.view('terrace');
+    t.restart();
+    await t.byHand();
+    t.clock.play();
+    t.pace(by);
+    while (t.clock.time < 20 - 1e-6) t.clock.tick(1 / 60);
+    t.pause();
+    t.pace(1);
+    await t.byHand();
+    return { time: t.clock.time, state: await window.__state() };
+  }, pace);
+  const [full, sixteenth] = [await run(1), await run(1 / 16)];
+  // To a millionth, because a time counted in sixteenths ends a rounding error apart.
+  const round = (state) => state.replace(/-?\d+\.\d+(e-?\d+)?/g, (v) => Number(v).toPrecision(6));
+  report('pace-same', round(full.state) === round(sixteenth.state), `to ${sixteenth.time.toFixed(4)} s at pace 1/16 gives what pace 1 gives at ${full.time.toFixed(4)} s`);
+}
+
+const CHECKS = { start, views, pause, pace, restart, move, bar, still, again, slow };
 const chosen = Object.keys(CHECKS).filter((name) => !only || only.includes(name));
 if (only && chosen.length !== only.length) {
   console.error(`There is no check called ${only.filter((name) => !CHECKS[name])}: use ${Object.keys(CHECKS).join(', ')}.`);

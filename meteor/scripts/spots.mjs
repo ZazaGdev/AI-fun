@@ -2,7 +2,17 @@ import { VIEWS } from '../src/camera/views.js';
 
 const view = (id, at = 4) => ({ at, ...VIEWS[id] });
 
+const TIMES = [14, 17, 17.9, 19.5, 20.6, 20.9, 21.05];
+const fall = Object.fromEntries([['v1', 'terrace'], ['v3', 'roof'], ['v4', 'promenade'], ['v5', 'above']]
+  .flatMap(([short, id]) => TIMES.map((at) => [`fall-${short}-${String(at).replace('.', '_')}`, view(id, at)])));
+const below = { from: [60, 4.6, 70], to: [-40, 90, -30], fov: 70 };
+
 export const SPOTS = {
+  ...fall,
+  'trail-24': view('terrace', 24),
+  'trail-60': view('terrace', 60),
+  'trail-below-24': { at: 24, ...below },
+  'trail-below-60': { at: 60, ...below },
   'view1-terrace': view('terrace'),
   'view2-street': view('street'),
   'view3-roof': view('roof'),
