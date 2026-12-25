@@ -154,16 +154,16 @@ export function createStreet(renderer, boxes, sun) {
         velocity.subAssign(slope.mul(dense).mul(DOWNHILL).mul(dt));
 
         const speed = length(velocity).toVar();
-        // Without the slow rise the standing haze would sink to a thin sheet once it stops.
-        const still = smoothstep(12, 30, since).mul(0.09).mul(smoothstep(8, 5, height)).mul(smoothstep(0.3, 1, height));
+        // Without the slow rise the standing haze would stay below the roofs, and the town would look clear again at once.
+        const still = smoothstep(9, 24, since).mul(0.36).mul(smoothstep(15, 10, height)).mul(smoothstep(0.3, 1.5, height));
         const grow = speed.mul(TAKES_IN).mul(smoothstep(0.05, 1, height)).mul(smoothstep(17, 14, height)).add(still).mul(dt).toVar();
         dense.assign(dense.mul(height).div(height.add(grow)));
         height.addAssign(grow);
         velocity.divAssign(dt.mul(speed.mul(ROUGH).div(height.max(1)).add(SLOWS)).add(1));
         velocity.addAssign(vec2(...WIND).sub(velocity).mul(dt.mul(0.05).mul(smoothstep(15, 40, since))));
         // Over water the fine dust is caught, or the flat sea would draw the whole cloud out to itself.
-        const wet = select(floorOf(c).lessThan(0.05).and(rel.x.lessThan(-HIT.x)), float(0.09), float(0));
-        const settling = float(SETTLES).div(height.mul(0.3).max(1)).add(wet).add(smoothstep(60, 140, since).mul(0.05));
+        const wet = select(floorOf(c).lessThan(0.05).and(rel.x.lessThan(-HIT.x)), float(0.18), float(0));
+        const settling = float(SETTLES).div(height.mul(0.3).max(1)).add(wet).add(smoothstep(85, 150, since).mul(0.045));
         dense.mulAssign(exp(dt.mul(settling).negate()));
         height.mulAssign(exp(dt.mul(wet).mul(-0.7)));
       });

@@ -12,7 +12,7 @@ import { setAt } from './street-phase.js';
 const SPAN = GRID.cells * GRID.cell;
 const BLOCKS = 32;
 const BLOCK = SPAN / BLOCKS;
-const STEPS = 72;
+const STEPS = 100;
 const LEAP = 7;
 const CEILING = 46;
 const EXTINCTION = 0.42;
@@ -20,7 +20,7 @@ const TILE = 34;
 const RAGGED = 97;
 // Only part of the way, otherwise the noise is drawn out into spikes where the front's speed falls off within a few metres.
 const FOLLOWS = 0.55;
-const DUST = [0.47, 0.34, 0.23];
+const DUST = [0.4, 0.29, 0.2];
 const OLD_DUST = [0.31, 0.275, 0.235];
 
 export function createStreetMarch({ street, billows, sky, seen, shade }) {
@@ -45,7 +45,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
   // Cut deep where the lobes are low, so that the skin is cauliflower and not a fog.
   const bodyOf = (cover, lobes) => smoothstep(0, 0.16, cover.mul(1.2).sub(lobes.oneMinus().mul(1.65)));
   // Thinned dust keeps its look longer this way, and it is gone by two and a half minutes.
-  const thickness = (load) => load.sub(0.015).max(0).sqrt().mul(smoothstep(150, 90, since)).mul(EXTINCTION);
+  const thickness = (load) => load.sub(0.004).max(0).sqrt().mul(smoothstep(150, 100, since)).mul(EXTINCTION);
 
   function noiseAt(xz, y, drift) {
     const read = (k, q) => {
@@ -74,7 +74,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
       const to = min(min(min(farther.x, farther.y), farther.z), awayAt(seen, depth, screenUV, ray)).toVar();
       If(to.greaterThan(from), () => {
         const jitter = interleavedGradientNoise(screenCoordinate.xy.add(seen.tick.mul(5.588238))).toVar();
-        const stepAt = (t) => clamp(t.mul(0.028), 0.8, 9);
+        const stepAt = (t) => clamp(t.mul(0.018), 0.7, 8);
         const t = from.add(stepAt(from).mul(jitter)).toVar();
         const clear = float(1).toVar();
         const sum = vec3(0).toVar();
@@ -83,14 +83,15 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
         const leaping = float(0).toVar();
         const close = int(0).toVar();
         const mu = dot(ray, sun).toVar();
-        const phase = lobe(0.55, mu).mul(0.3).add(lobe(-0.2, mu).mul(0.7)).toVar();
+        // Little is thrown back, because dust lit from behind the eye would otherwise turn to cream.
+        const phase = lobe(0.6, mu).mul(0.34).add(lobe(-0.2, mu).mul(0.36)).toVar();
         Loop(STEPS, () => {
           If(t.greaterThanEqual(to).or(clear.lessThan(0.015)), () => { Break(); });
           const p = seen.eye.add(ray.mul(t)).toVar();
           const ds = stepAt(t).toVar();
           const block = ivec2(floor(p.xz.sub(corner).div(BLOCK))).toVar();
           const tops = textureLoad(street.coarse, clamp(block, ivec2(0), ivec2(BLOCKS - 1))).toVar();
-          const empty = tops.x.lessThan(0.08).or(p.y.greaterThan(tops.y.add(tops.x.mul(0.6)).add(5))).toVar();
+          const empty = tops.x.lessThan(0.08).or(p.y.greaterThan(tops.y.add(tops.x.mul(1.1)).add(7))).toVar();
           If(empty.and(close.lessThanEqual(0)), () => {
             leaping.assign(1);
             t.addAssign(max(ds, LEAP));
@@ -105,7 +106,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
               const m = mapAt(p.xz).toVar();
               const land = landAt(p.xz).toVar();
               const y = p.y.sub(land.r).toVar();
-              If(y.greaterThan(-0.6).and(y.lessThan(topOf(m.x).mul(1.4).add(6))), () => {
+              If(y.greaterThan(-0.6).and(y.lessThan(m.x.mul(2.2).add(8))), () => {
                 const vel = m.zw.toVar();
                 const speed = length(vel).toVar();
                 const way = vel.div(max(speed, 0.5)).toVar();
@@ -121,7 +122,9 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                 const body = bodyOf(covered(top, y), lobes).toVar();
                 const veil = smoothstep(0.6, 0.95, n.w).mul(smoothstep(0.05, 0.9, m.x)).mul(smoothstep(m.x.mul(2.2).add(4), m.x.mul(0.6), y)).mul(0.16);
                 const load = max(behind.y, m.y.mul(0.6)).toVar();
-                const density = body.add(veil).toVar();
+                // A second, thin layer over the roofs, because otherwise the town looks clear from far off while its lanes are full.
+                const haze = smoothstep(m.x.mul(2).add(7), m.x.mul(0.6), y).mul(smoothstep(0.5, 5, m.x)).mul(smoothstep(8, 28, since)).mul(ragged.mul(0.14).sub(0.03).max(0.01));
+                const density = body.add(veil).add(haze).toVar();
                 const nearby = smoothstep(45, 6, t).toVar();
                 const swirls = float(1).toVar();
                 If(density.greaterThan(0.004).and(nearby.greaterThan(0)), () => {
@@ -150,12 +153,14 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                   const above = max(top.sub(y), 0);
                   const open = exp(above.mul(sigma).mul(-0.6)).mul(0.65).add(0.35).toVar();
                   // The upper side of a lobe takes the sky and its under side does not.
-                  const crown = clamp(lobes.sub(up).mul(2.4).add(0.85), 0.25, 1.9).toVar();
+                  const crown = clamp(lobes.sub(up).mul(4.2).add(0.85), 0.12, 2.4).toVar();
                   const low = smoothstep(-0.5, 7, y).mul(0.45).add(0.55);
-                  const crease = smoothstep(0.4, 0.95, lobes).mul(1.1).add(0.35).toVar();
-                  const skylit = vec3(0.4, 0.52, 0.8).mul(open).mul(crown).mul(0.9).add(vec3(0.36, 0.25, 0.16).mul(open.mul(0.5).add(0.3))).mul(crease).mul(low);
+                  // From the finer sizes, because the skin that shows has the largest lobes' value nearly the same everywhere.
+                  const crease = smoothstep(0.4, 0.95, dot(n.xyz, vec3(0.3, 0.45, 0.25))).mul(1.3).add(0.3).toVar();
+                  // More as the cloud thins out above, otherwise the standing haze goes black in its shade.
+                  const skylit = vec3(0.4, 0.52, 0.8).mul(open).mul(crown).mul(0.9).add(vec3(0.36, 0.25, 0.16).mul(open.mul(0.5).add(0.3))).mul(crease).mul(low).mul(smoothstep(18, 55, since).mul(0.7).add(1));
                   const albedo = mix(vec3(...DUST), vec3(...OLD_DUST), smoothstep(8, 70, since));
-                  const source = albedo.mul(sunLight.mul(direct).mul(0.5).mul(crease).add(skylit)).mul(swirls.mul(0.9).add(0.1)).mul(ragged.mul(0.85).add(0.45)).toVar();
+                  const source = albedo.mul(sunLight.mul(direct).mul(0.42).mul(crease).mul(open.mul(0.6).add(0.4)).add(skylit)).mul(swirls.mul(0.9).add(0.1)).mul(ragged.mul(0.85).add(0.45)).toVar();
                   const off = length(p.xz.sub(vec2(HIT.x, HIT.z))).toVar();
                   const fire = exp(max(off.sub(24), 0).div(-13)).mul(smoothstep(6.5, 2.5, since)).mul(smoothstep(10, 0, y)).toVar();
                   source.addAssign(vec3(5.5, 1.5, 0.16).mul(fire).mul(smoothstep(0.35, 0.85, n.w.add(lobes.oneMinus().mul(0.4)))));
