@@ -16,14 +16,21 @@ export function cardLoad() {
   }
 }
 
-export async function withPage(work, { size = { width: 1920, height: 1080 }, flags = [] } = {}) {
-  // Left out for parts that run side by side, because they would write the same build at the same time.
-  if (!process.argv.includes('--built')) await build({ root: ROOT, logLevel: 'error' });
-  const server = await preview({ root: ROOT, logLevel: 'error', preview: { port: PORT, strictPort: true } });
+export async function serve({ built = process.argv.includes('--built') } = {}) {
+  // Left out for runs side by side, because they would write the same build at the same time.
+  if (!built) await build({ root: ROOT, logLevel: 'error' });
+  try {
+    const server = await preview({ root: ROOT, logLevel: 'error', preview: { port: PORT, strictPort: true } });
+    return { origin: `http://localhost:${PORT}`, close: () => server.close() };
+  } catch (error) {
+    throw new Error(`Port ${PORT} cannot be served (${error.message}). Stop your own npm run dev or preview, or set MINEFIELD_PORT to a free port.`);
+  }
+}
+
+export async function openPage(origin, { size = { width: 1920, height: 1080 }, flags = [] } = {}) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...CARD_FLAGS, ...flags] });
   const problems = [];
   const strangers = [];
-  const origin = `http://localhost:${PORT}`;
   try {
     const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1 });
     const page = await context.newPage();
@@ -48,11 +55,25 @@ export async function withPage(work, { size = { width: 1920, height: 1080 }, fla
       return adapter && !adapter.info.isFallbackAdapter ? `${adapter.info.vendor} ${adapter.info.description || adapter.info.architecture}` : 'none';
     });
     if (!/nvidia/i.test(card)) throw new Error(`The browser got "${card}" and not the NVIDIA card, so nothing it shows counts: close other headless browsers, check the driver, run again.`);
-    console.log(`card: ${card}`);
-    await work({ page, problems, strangers });
-  } finally {
+    return { page, card, problems, strangers, close: () => browser.close() };
+  } catch (error) {
     await browser.close();
+    throw error;
+  }
+}
+
+export async function withPage(work, options) {
+  const server = await serve();
+  try {
+    const open = await openPage(server.origin, options);
+    try {
+      console.log(`card: ${open.card}`);
+      await work(open);
+      return { problems: open.problems, strangers: open.strangers };
+    } finally {
+      await open.close();
+    }
+  } finally {
     await server.close();
   }
-  return { problems, strangers };
 }

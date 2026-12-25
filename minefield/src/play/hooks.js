@@ -61,9 +61,9 @@ export function createHooks({ renderer, camera, view, stage, scale, draw, restar
     },
     view: (where) => view.set(where),
     point: (square) => stage.point(square),
-    screen(square, dx = 0, dz = 0) {
+    screen(square, dx = 0, dz = 0, up = 0) {
       const [x, z] = centreOf(square);
-      const at = new Vector3(x + dx, stage.board.isOpen(square) ? SOIL + 0.004 : 0, z + dz).project(camera);
+      const at = new Vector3(x + dx, (stage.board.isOpen(square) ? SOIL + 0.004 : 0) + up, z + dz).project(camera);
       const box = canvas.getBoundingClientRect();
       return [box.left + ((at.x + 1) / 2) * box.width, box.top + ((1 - at.y) / 2) * box.height];
     },
