@@ -92,6 +92,8 @@ async function start() {
 
   let pictures = 0;
   let before = 0;
+  let restartFrom = null;
+  let restartMs = null;
   const draw = () => {
     poses.keep();
     stage.write(poses.array);
@@ -108,6 +110,11 @@ async function start() {
     setFrame(camera, Math.round(canvas.height * scale.value));
     renderer.info.reset();
     picture.render(pictures++);
+    if (restartFrom !== null) {
+      const from = restartFrom;
+      restartFrom = null;
+      renderer.backend.device.queue.onSubmittedWorkDone().then(() => (restartMs = performance.now() - from));
+    }
   };
 
   const ray = new Raycaster();
@@ -124,14 +131,13 @@ async function start() {
     return pick(origin.toArray(), direction.toArray(), stage.board);
   };
   let pressed = -1;
-  let restartMs = null;
+  // Nothing is drawn here: three draws the scene once an animation frame, so a picture from inside the key's handler
+  // would only repeat the last one, and the time until the next full picture is what the player waits.
   const restart = (seed = freshSeed()) => {
-    const from = performance.now();
+    restartFrom = performance.now();
     stage.restart(seed);
     pressed = -1;
     restartMs = null;
-    draw();
-    renderer.backend.device.queue.onSubmittedWorkDone().then(() => (restartMs = performance.now() - from));
   };
 
   canvas.addEventListener('pointermove', (event) => (pointer = [event.clientX, event.clientY]));
