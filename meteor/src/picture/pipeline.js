@@ -6,7 +6,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 
-export function createPicture(renderer, scene, camera, exposure, fall) {
+export function createPicture(renderer, scene, camera, exposure, fall, cloud) {
   renderer.toneMapping = NoToneMapping;
   const pipeline = new RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
@@ -33,7 +33,7 @@ export function createPicture(renderer, scene, camera, exposure, fall) {
   Object.assign(mainSpeed, { type: HalfFloatType, format: RGFormat });
   main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r);
 
-  const beauty = rtt(fall.smoke(main.getTextureNode('output'), before), null, null, { type: HalfFloatType });
+  const beauty = rtt(cloud.over(main.getTextureNode('output'), before, fall.trail), null, null, { type: HalfFloatType });
   const smooth = traa(beauty, main.getTextureNode('depth'), main.getTextureNode('velocity'), camera);
   const time = uniform(0);
   const exposed = uniform(exposure);
@@ -67,6 +67,7 @@ export function createPicture(renderer, scene, camera, exposure, fall) {
     setScale(scale) {
       for (const one of [before, main, beauty]) one.setResolutionScale(scale);
       fall.trail.setScale(scale);
+      cloud.setScale(scale);
     },
     dispose: () => pipeline.dispose(),
   };

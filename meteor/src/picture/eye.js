@@ -27,4 +27,4 @@ function adaptedAt(time) {
 
 export const exposureAt = (time, reach = 1) => (1 + (adaptedAt(time) * reach) / SUN) ** -ADAPTS;
 
-export const flashAt = (time) => (time < HIT_AT ? 0 : 0.94 * Math.exp((HIT_AT - time) / 0.14) * (1 - ease(HIT_AT + 0.5, HIT_AT + 1, time)));
+export const flashAt = (time) => (time < HIT_AT ? 0 : 0.97 * (1 - ease(HIT_AT + 0.01, HIT_AT + 0.05, time)));

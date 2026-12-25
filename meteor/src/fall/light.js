@@ -1,5 +1,5 @@
 import { HemisphereLight, SpotLight, Vector3 } from 'three/webgpu';
-import { HIT_AT, HIT_POINT, along, distanceLeft, lightAt, lightColorAt } from '../event/script.js';
+import { HIT_AT, HIT_POINT, along, distanceLeft, fireAt, fireColorAt, lightAt, lightColorAt } from '../event/script.js';
 
 const NEAREST = 40;
 const FARTHEST = 3000;
@@ -11,6 +11,9 @@ const SHINES = 0.02;
 const FILL = 0.032;
 // The tone curve presses bright things together: without this a wall in the flare would not come near white.
 const GAIN = 2.4;
+// The fire of the crater: high enough that its shadow map covers the square's houses.
+const FIRE_HIGH = 22;
+const FIRE_REACH = 60;
 
 // The stock shadow of a spot light takes its view angle from the cone, which here is the whole sphere.
 function fit(light) {
@@ -54,7 +57,15 @@ export function createFallLight(scene) {
       light.intensity = GAIN * shine * away * away;
       light.color.setRGB(...lightColorAt(time));
       fill.intensity = shine * FILL;
-      if (shine > SHINES) light.shadow.needsUpdate = true;
+      const fire = fireAt(time);
+      if (time >= HIT_AT) {
+        light.position.set(HIT_POINT[0], HIT_POINT[1] + FIRE_HIGH, HIT_POINT[2]);
+        light.target.position.copy(light.position).y -= 1;
+        light.intensity = fire * FIRE_REACH * FIRE_REACH;
+        light.color.setRGB(...fireColorAt(time));
+        fill.intensity = fire * 0.006;
+      }
+      if (shine > SHINES || fire > SHINES) light.shadow.needsUpdate = true;
     },
   };
 }

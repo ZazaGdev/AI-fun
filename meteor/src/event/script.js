@@ -63,6 +63,21 @@ export function lightAt(time) {
   return Math.exp((2 * u3 - 3 * u2 + 1) * logs[k] + (u3 - 2 * u2 + u) * wide * slopes[k] + (3 * u2 - 2 * u3) * logs[k + 1] + (u3 - u2) * wide * slopes[k + 1]);
 }
 
+const FIRE_FOR = 10;
+
+export function fireAt(time) {
+  const since = time - HIT_AT;
+  if (since < 0 || since >= FIRE_FOR) return 0;
+  const first = since < 0.3 ? 25 + 65 * (1 - ease(0, 0.3, since)) : 25 * Math.exp((0.3 - since) / 3.5);
+  const flicker = 1 + ease(0.3, 1, since) * (0.13 * Math.sin(since * 23) + 0.09 * Math.sin(since * 37 + 1.3));
+  return first * flicker * (1 - ease(FIRE_FOR - 3, FIRE_FOR, since));
+}
+
+export function fireColorAt(time) {
+  const cooled = ease(0.05, 1.5, time - HIT_AT);
+  return [1, 0.95 - 0.45 * cooled, 0.85 - 0.66 * cooled];
+}
+
 const ORANGE = [1, 0.68, 0.4];
 const BLUE = [0.74, 0.85, 1];
 const WARM = [1, 0.9, 0.77];

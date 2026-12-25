@@ -1,5 +1,5 @@
 import { Vector2, Vector3 } from 'three/webgpu';
-import { Fn, float, perspectiveDepthToViewZ, screenUV, uniform, vec3 } from 'three/tsl';
+import { Fn, float, perspectiveDepthToViewZ, screenUV, vec3 } from 'three/tsl';
 import { HIT_AT, HIT_POINT, along, distanceLeft, lightAt, lightColorAt } from '../event/script.js';
 import { exposureAt, flashAt } from '../picture/eye.js';
 import { createHead } from './head.js';
@@ -60,9 +60,7 @@ export function createFall({ renderer, scene, camera, sky }) {
     update,
     light: lamp,
     trail,
-    smoke(color, before) {
-      return trail.over(color, before);
-    },
+    noise,
     shine(before) {
       const depth = before.getTextureNode('depth');
       return Fn(() => {

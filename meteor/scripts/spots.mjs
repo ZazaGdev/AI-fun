@@ -7,8 +7,15 @@ const fall = Object.fromEntries([['v1', 'terrace'], ['v3', 'roof'], ['v4', 'prom
   .flatMap(([short, id]) => TIMES.map((at) => [`fall-${short}-${String(at).replace('.', '_')}`, view(id, at)])));
 const below = { from: [60, 4.6, 70], to: [-40, 90, -30], fov: 70 };
 
+const HIT_TIMES = [21.05, 21.2, 21.5, 22, 24, 31, 51, 81];
+const hit = Object.fromEntries([['v1', 'terrace'], ['v3', 'roof'], ['v5', 'above']]
+  .flatMap(([short, id]) => HIT_TIMES.map((at) => [`hit-${short}-${String(at).replace('.', '_')}`, view(id, at)])));
+const near = Object.fromEntries([21.5, 22, 24].map((at) => [`hit-close-${String(at).replace('.', '_')}`, { at, from: [95, 9, -40], to: [150, 22, 4], fov: 70 }]));
+
 export const SPOTS = {
   ...fall,
+  ...hit,
+  ...near,
   'trail-24': view('terrace', 24),
   'trail-60': view('terrace', 60),
   'trail-below-24': { at: 24, ...below },

@@ -1,0 +1,27 @@
+import { Fn, Loop, float, floor, fract, mix, perspectiveDepthToViewZ, screenUV, vec2, vec4 } from 'three/tsl';
+
+export const rayOf = (seen, uv) => seen.forward.add(seen.right.mul(uv.x.mul(2).sub(1))).add(seen.up.mul(float(1).sub(uv.y.mul(2)))).normalize();
+
+export const awayAt = (seen, depth, uv, ray) => {
+  const z = perspectiveDepthToViewZ(depth.sample(uv).r, seen.near, seen.far).negate();
+  return z.greaterThan(seen.far.mul(0.93)).select(float(1e7), z.div(ray.dot(seen.forward.normalize())));
+};
+
+// Weighted by how near each half size sample's depth is, so that no house gets a soft rim.
+export const upsampled = (half, size, seen, depth, mine) => Fn(() => {
+  const at = screenUV.mul(size).sub(0.5).toVar();
+  const corner = floor(at).toVar();
+  const part = fract(at).toVar();
+  const sum = vec4(0).toVar();
+  const weights = float(0).toVar();
+  Loop(4, ({ i }) => {
+    const o = vec2(float(i.mod(2)), float(i.div(2)));
+    const uv = corner.add(o).add(0.5).div(size).toVar();
+    const bil = mix(part.x.oneMinus(), part.x, o.x).mul(mix(part.y.oneMinus(), part.y, o.y));
+    const theirs = awayAt(seen, depth, uv, rayOf(seen, uv));
+    const weight = bil.add(0.001).div(theirs.sub(mine).abs().div(mine).mul(40).add(1));
+    sum.addAssign(half.sample(uv).mul(weight));
+    weights.addAssign(weight);
+  });
+  return sum.div(weights);
+})();

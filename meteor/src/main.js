@@ -8,6 +8,7 @@ import { createLayout } from './city/layout.js';
 import { LAMP_SIZE, bakeLamps, lampList } from './city/lamps.js';
 import { farHouses } from './city/far.js';
 import { PROPS } from './city/props.js';
+import { createCloud } from './cloud/cloud.js';
 import { createClock } from './event/clock.js';
 import { createFall } from './fall/fall.js';
 import { walkHeight } from './ground/height.js';
@@ -19,6 +20,7 @@ import { loadLibrary } from './materials/library.js';
 import { createPicture } from './picture/pipeline.js';
 import { createScale } from './picture/scale.js';
 import { AMBIENT, SUN_AZIMUTH, createSky } from './picture/sky.js';
+import { Vector2 } from 'three/webgpu';
 import { bakeChop, createSeaTiles } from './sea/bake.js';
 import { createSea } from './sea/sea.js';
 import { createBar } from './ui/bar.js';
@@ -108,7 +110,9 @@ async function start() {
   mark('lamps');
 
   const fall = createFall({ renderer, scene, camera, sky });
-  const picture = createPicture(renderer, scene, camera, 1, fall);
+  const cloud = createCloud({ renderer, noise: fall.noise, sky, seen: fall.trail.seen });
+  cloud.warm();
+  const picture = createPicture(renderer, scene, camera, 1, fall, cloud);
   const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) })), ...city.walls]);
   const world = { groundAt: walkHeight, walls };
   const flight = createFlight(camera, canvas, world);
@@ -117,7 +121,8 @@ async function start() {
   addEventListener('resize', scale.fit);
   flight.view('terrace');
 
-  const clock = createClock({ onStep() {}, onRestart() {} });
+  const clock = createClock({ onStep: (time) => cloud.advanceTo(time), onRestart: () => cloud.restart() });
+  const drawing = new Vector2();
   let pictures = 0;
   let shown = null;
   const draw = () => {
@@ -129,6 +134,7 @@ async function start() {
     flight.follow(time);
     city.update(camera, time);
     fall.update(time);
+    cloud.update(time, renderer.getDrawingBufferSize(drawing));
     picture.render(pictures++);
   };
   const restart = () => {
@@ -156,7 +162,7 @@ async function start() {
   };
 
   window.__meteor = {
-    ready: true, renderer, scene, camera, city, buildings, clock, flight, picture, sky, fall, marks, loaded: Math.round(performance.now()),
+    ready: true, renderer, scene, camera, city, buildings, clock, flight, picture, sky, fall, cloud, marks, loaded: Math.round(performance.now()),
     get time() { return clock.time; },
     pause: clock.pause,
     play() {
@@ -166,9 +172,13 @@ async function start() {
     pace: (value) => clock.setPace(value),
     restart,
     view: flight.view,
-    runTo(goal) {
+    async runTo(goal) {
       clock.pause();
-      while (clock.stepped < goal - 1e-6) clock.advance(Math.min(60, Math.round((goal - clock.stepped) * 60)));
+      // In batches that wait for the card, or thousands of steps of the cloud queue up and it is taken for hung.
+      while (clock.stepped < goal - 1e-6) {
+        clock.advance(Math.min(30, Math.round((goal - clock.stepped) * 60)));
+        await renderer.backend.device.queue.onSubmittedWorkDone();
+      }
       draw();
       bar.update();
     },
@@ -183,7 +193,8 @@ async function start() {
       await renderer.backend.device.queue.onSubmittedWorkDone();
     },
     async buffers() {
-      return { pieces: city.pieces.dump(), bends: city.plants.bending.dump(), fall: fall.dump() };
+      const { steps, slice } = await cloud.probe();
+      return { pieces: city.pieces.dump(), bends: city.plants.bending.dump(), fall: fall.dump(), cloud: { steps, slice } };
     },
     stats: () => ({ sun: { elevation: sky.elevation * 180 / Math.PI, up: sky.up, haze: sky.rim }, time: clock.time, steps: clock.steps, pace: clock.pace, paused: clock.paused, scale: scale.value, size: [canvas.width, canvas.height], pieces: city.pieces.list.length, calls: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles }),
   };

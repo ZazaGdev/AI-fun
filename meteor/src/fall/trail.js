@@ -1,6 +1,6 @@
 import { HalfFloatType, Vector2, Vector3 } from 'three/webgpu';
 import {
-  Break, Fn, If, Loop, cos, dot, exp, float, floor, fract, interleavedGradientNoise, length, log, max, min, mix, perspectiveDepthToViewZ, pow, rtt, screenCoordinate, screenUV, sin, smoothstep, sqrt, texture3D, uniform, vec2, vec3, vec4,
+  Break, Fn, If, Loop, cos, dot, exp, float, interleavedGradientNoise, length, log, max, min, mix, perspectiveDepthToViewZ, pow, rtt, screenCoordinate, screenUV, sin, smoothstep, sqrt, texture3D, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { HIT_AT, HIT_POINT, UP, distanceLeft, lightColorAt, lightAt } from '../event/script.js';
 import { passedNode } from './head.js';
@@ -171,38 +171,13 @@ export function createTrail({ noise, sky }) {
 
   return {
     trailAt,
-    // Half as wide and high as the picture, then drawn over it with regard to the depth, so that no house gets a soft rim of smoke.
-    over(color, before) {
-      const depth = before.getTextureNode('depth');
+    layer(depth) {
       target = rtt(march(depth), null, null, { type: HalfFloatType });
       target.setResolutionScale(0.5 * scale);
-      const half = target;
-      return Fn(() => {
-        const base = color.sample(screenUV).toVar();
-        const out = base.toVar();
-        If(smoking.greaterThan(0), () => {
-          const ray = rayOf(screenUV).toVar();
-          const mine = awayAt(depth, screenUV, ray).toVar();
-          const at = screenUV.mul(seen.size).sub(0.5).toVar();
-          const corner = floor(at).toVar();
-          const part = fract(at).toVar();
-          const sum = vec4(0).toVar();
-          const weights = float(0).toVar();
-          Loop(4, ({ i }) => {
-            const o = vec2(float(i.mod(2)), float(i.div(2)));
-            const uv = corner.add(o).add(0.5).div(seen.size).toVar();
-            const bil = mix(part.x.oneMinus(), part.x, o.x).mul(mix(part.y.oneMinus(), part.y, o.y));
-            const theirs = awayAt(depth, uv, ray);
-            const weight = bil.add(0.001).div(theirs.sub(mine).abs().div(mine).mul(40).add(1));
-            sum.addAssign(half.sample(uv).mul(weight));
-            weights.addAssign(weight);
-          });
-          const smoke = sum.div(weights);
-          out.assign(vec4(base.rgb.mul(smoke.a.oneMinus()).add(smoke.rgb), base.a));
-        });
-        return out;
-      })();
+      return target;
     },
+    smoking,
+    size: seen.size,
     setScale(value) {
       scale = value;
       target?.setResolutionScale(0.5 * scale);

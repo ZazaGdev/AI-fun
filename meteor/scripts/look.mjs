@@ -32,7 +32,7 @@ try {
         t.pause();
         await t.byHand();
         if (t.time > goal + 1e-6) t.restart();
-        t.runTo(goal);
+        await t.runTo(goal);
         t.view(where);
         for (let i = 0; i < gather; i++) await t.byHand();
         const taken = [];
