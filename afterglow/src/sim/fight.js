@@ -20,13 +20,13 @@ export function createFight(seed = SEED) {
   };
 
   function openingShot(bot) {
-    const chest = [fight.player.x, PLAYER.chest, fight.player.z];
+    const beside = [fight.player.x + BOTS.openingMiss, PLAYER.eye, fight.player.z];
     const from = [bot.x, BOTS.hand, bot.z];
-    const dir = unit(minus(chest, from));
+    const dir = unit(minus(beside, from));
     const bullet = fight.shoot(bot.id, from, dir, BOTS.bulletSpeed);
     const eye = eyeOf(fight.player);
     let near = 0;
-    let far = length(minus(chest, from));
+    let far = length(minus(beside, from));
     for (let k = 0; k < 40; k++) {
       const middle = (near + far) / 2;
       if (length(minus(add(from, dir, middle), eye)) > BOTS.openingDistance) near = middle;

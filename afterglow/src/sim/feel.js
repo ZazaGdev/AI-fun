@@ -37,4 +37,6 @@ export const BOTS = {
   muzzle: { right: 0.18, ahead: 0.35 },
   arrivals: [1.5, 3.0, 4.5],
   openingDistance: 5,
+  // Close by and not at the player, because whoever stands and looks around for the first time must not be hit after ten seconds.
+  openingMiss: 0.5,
 };

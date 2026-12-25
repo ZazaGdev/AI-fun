@@ -55,6 +55,13 @@ describe('time', () => {
     expect(fight.bullets[0].by).not.toBe('player');
   });
 
+  it('lets the opening bullet pass a player who stands and looks around', () => {
+    const fight = createFight();
+    while (fight.bullets.some((bullet) => bullet.id === 0)) fight.step(STILL);
+    expect(fight.events.find((event) => event.type === 'end' && event.id === 0).on).toBe('wall');
+    expect(fight.steps * STEP).toBeGreaterThan(10);
+  });
+
   it('crawls while you stand: in one real second a bot bullet moves 0.45 m', () => {
     const fight = createFight();
     const from = [...fight.bullets[0].at];
