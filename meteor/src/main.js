@@ -115,7 +115,7 @@ async function start() {
   mark('ground');
   const city = await createCity({ scene, buildings, library, fields, sky, say });
   mark('town');
-  const sea = createSea({ tiles: createSeaTiles(renderer), chop, sky, boats: afloat(city.places) });
+  const sea = createSea({ tiles: createSeaTiles(renderer), chop, sky, strike, boats: afloat(city.places) });
   scene.add(sea.mesh);
   await say('Loading: lighting the lamps');
   const baking = performance.now();

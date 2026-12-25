@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh, MeshPhysicalNodeMaterial, Vector2 } from 'three/webgpu';
-import { Fn, If, abs, attribute, cameraPosition, dot, exp2, float, floor, fract, hash, log2, max, mix, normalize, positionGeometry, positionWorld, sin, smoothstep, texture, transformNormalToView, uint, uniform, varying, vec2, vec3 } from 'three/tsl';
-import { HARBOUR, WALL_X, groundHeight, inHarbour } from '../ground/height.js';
+import { Fn, If, abs, attribute, cameraPosition, dot, exp2, float, floor, fract, hash, log2, max, mix, normalize, positionGeometry, positionWorld, sin, smoothstep, texture, transformNormalToView, uint, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { HARBOUR, HIT, PIER, WALL_X, groundHeight, inHarbour } from '../ground/height.js';
 
 const DEEP_BODY = vec3(0.008, 0.022, 0.03);
 const SHALLOW_BODY = vec3(0.05, 0.085, 0.07);
@@ -29,6 +29,39 @@ function hulls(boats, p, ray) {
       }
     });
     return dark;
+  })();
+}
+
+// Speed of the front far out and what it lags at first, fitted to the table of arrivals because the shader has none.
+const PASSES = { speed: 350, late: 60 };
+
+function ruffled(p, { since, front }, chop, short, shift) {
+  return Fn(() => {
+    const out = vec4(0).toVar();
+    // A branch on the time alone, because a texture may not be read in a branch that differs from pixel to pixel.
+    If(since.greaterThan(0).and(since.lessThan(14)), () => {
+      const away = p.xz.sub(vec2(HIT.x, HIT.z)).length();
+      // Ragged at several sizes, because otherwise it is a circle drawn with compasses.
+      const d = away.add(texture(chop, p.xz.div(290)).a.mul(20)).add(texture(chop, p.xz.div(77).add(0.6)).x.mul(9))
+        .add(texture(chop, p.xz.div(19).add(0.2)).a.mul(4)).toVar();
+      const behind = front.sub(d).toVar();
+      const gusty = texture(chop, p.xz.div(137).add(0.3)).a.mul(0.9).add(0.7).clamp(0.2, 1);
+      const paws = smoothstep(-0.5, 0.4, texture(chop, p.xz.div(23).add(0.8)).x.add(texture(chop, p.xz.div(8)).a.mul(0.6)));
+      const patch = gusty.mul(paws.mul(0.55).add(0.45)).toVar();
+      // Weaker in the harbour, because its pier shelters it.
+      const open = mix(float(0.6), float(1), smoothstep(-16, -10, p.x).oneMinus().max(smoothstep(HARBOUR.z0 - 3, HARBOUR.z0 + 3, p.z).oneMinus()).max(smoothstep(PIER.z0, PIER.z1, p.z)));
+      const reach = smoothstep(620, 430, away).mul(open).toVar();
+      const band = smoothstep(-2, 2, behind).mul(smoothstep(23, 9, behind)).mul(reach).mul(patch.mul(1.25)).toVar();
+      const torn = smoothstep(-0.1, 0.4, texture(chop, p.xz.div(9).add(shift.mul(9))).a.add(texture(chop, p.xz.div(3.1)).x.mul(0.5)));
+      // Gone sooner than the band, because a pale line far off reads as drawn.
+      const spray = smoothstep(11, 17, behind).mul(smoothstep(33, 20, behind)).mul(torn).mul(reach).mul(gusty).mul(smoothstep(520, 280, away));
+      const age = since.sub(d.sub(PASSES.late).max(0).div(PASSES.speed));
+      const after = smoothstep(6, 18, behind).mul(smoothstep(9, 3, age)).mul(reach).mul(patch);
+      const rough = band.add(after.mul(0.32)).saturate().toVar();
+      const slope = tile(short, p.xz.add(shift.mul(60)), 3.9, 0.9).add(tile(short, p.xz.sub(shift.mul(45)), 9.7, -2.1)).mul(rough.mul(1.6));
+      out.assign(vec4(slope, rough, spray));
+    });
+    return out;
   })();
 }
 
@@ -112,7 +145,7 @@ function grid() {
   return geometry;
 }
 
-export function createSea({ tiles, chop, sky, boats = [] }) {
+export function createSea({ tiles, chop, sky, strike, boats = [] }) {
   const material = new MeshPhysicalNodeMaterial();
   const shift = uniform(new Vector2());
   const time = uniform(0);
@@ -135,7 +168,7 @@ export function createSea({ tiles, chop, sky, boats = [] }) {
   const other = smoothstep(50, 380, away);
   const swellFade = mix(float(1), float(0.22), smoothstep(250, 1300, away));
   const shortFade = smoothstep(700, 90, away);
-  const slope = tile(swell, p.xz, long, 0).mul(mix(float(1.1), float(0.3), other))
+  const waves = tile(swell, p.xz, long, 0).mul(mix(float(1.1), float(0.3), other))
     .add(tile(swell, p.xz, long * 2.37, 0.71).mul(mix(float(0.45), float(1), other))).mul(swellFade)
     .add(tile(short, p.xz, near, 0).mul(mix(float(0.9), float(0.25), other))
       .add(tile(short, p.xz, near * 2.9, -0.93).mul(mix(float(0.4), float(0.9), other))).mul(shortFade))
@@ -143,6 +176,9 @@ export function createSea({ tiles, chop, sky, boats = [] }) {
     .add(tile(short, p.xz.add(shift.mul(40)), 1.9, -0.5).mul(smoothstep(55, 6, away).mul(0.45)))
     .add(texture(chop, p.xz.div(211).add(shift)).yz.mul(0.0004))
     .mul(steady).mul(mix(float(0.45), float(1.3), wind)).toVar();
+  const struck = ruffled(p, strike, chop, short, shift).toVar();
+  const rough = struck.z;
+  const slope = waves.add(struck.xy).toVar();
   const normal = normalize(vec3(slope.x.negate(), 1, slope.y.negate())).toVar();
   const lace = texture(chop, p.xz.div(3.7).add(shift.mul(9))).x;
   const surge = texture(chop, p.xz.div(29).add(shift.mul(3))).a;
@@ -154,7 +190,8 @@ export function createSea({ tiles, chop, sky, boats = [] }) {
   const line = (at, from, to) => smoothstep(mix(float(from), float(to), swollen), 0, abs(wobbled.sub(at)));
   const broken = (size, turn) => smoothstep(-0.2, 0.35, texture(chop, p.xz.div(size).add(turn).add(shift.mul(4))).a);
   const foam = max(line(0.03, 0.035, 0.15).mul(broken(19, 0.2).mul(0.7).add(0.3)), line(0.34, 0.02, 0.09).mul(broken(27, 0.6)).mul(0.7))
-    .max(line(0.7, 0.015, 0.06).mul(broken(33, 0.45)).mul(0.4)).mul(fine).mul(smoothstep(-0.2, -0.05, depth)).toVar();
+    .max(line(0.7, 0.015, 0.06).mul(broken(33, 0.45)).mul(0.4)).mul(fine).mul(smoothstep(-0.2, -0.05, depth))
+    .max(struck.w.mul(0.75).mul(smoothstep(0, 0.3, depth))).toVar();
   const body = mix(SHALLOW_BODY, DEEP_BODY, smoothstep(0.1, 3.4, depth));
   material.colorNode = mix(body, FOAM, foam);
   material.colorNode = mix(body, FOAM, foam);
@@ -169,20 +206,22 @@ export function createSea({ tiles, chop, sky, boats = [] }) {
   const facing = max(dot(normal, eye), 0.02);
   const mirrored = normalize(eye.negate().add(normal.mul(dot(normal, eye).mul(2)))).toVar();
   // Waves too small to see tilt the mirrored ray up, more where the wind roughens the water.
-  const lifted = normalize(vec3(mirrored.x, mirrored.y.max(0).add(0.015).add(wind.mul(0.13).mul(smoothstep(15, 350, away))), mirrored.z));
+  const lifted = normalize(vec3(mirrored.x, mirrored.y.max(0).add(0.015).add(wind.mul(0.13).mul(smoothstep(15, 350, away))).add(rough.mul(0.22)), mirrored.z));
   const seen = sky.skyAt(lifted).toVar();
   const lum = seen.dot(vec3(0.3, 0.59, 0.11)).max(0.001);
   const eased = lum.min(SKY_KNEE).add(float(1).sub(lum.sub(SKY_KNEE).max(0).div(SKY_TOP - SKY_KNEE).negate().exp()).mul(SKY_TOP - SKY_KNEE));
   const fresnel = float(1).sub(facing).pow(5).mul(0.98).add(0.02).min(mix(float(0.78), float(0.55), smoothstep(40, 500, away)));
-  const mirror = mix(seen.mul(eased.div(lum)), vec3(0.018, 0.016, 0.014), hulls(boats, p, mirrored));
+  // Darkened outright, because from far off the waves of the band cannot be seen and only the lost sky light shows it.
+  const mirror = mix(seen.mul(eased.div(lum)), vec3(0.018, 0.016, 0.014), hulls(boats, p, mirrored)).mul(float(1).sub(rough.mul(0.55)));
 
   // Wider across than a true mirror would be, or so low a sun draws a road too thin to follow.
   const half = normalize(eye.add(sun));
   const need = half.xz.div(half.y.max(0.02)).negate().sub(slope);
   const ahead = normalize(vec2(sun.x, sun.z));
   const miss = vec2(dot(need, ahead), need.x.mul(ahead.y).sub(need.y.mul(ahead.x)));
-  const spread = mix(float(0.068), float(0.11), smoothstep(10, 600, away)).mul(wind.mul(0.6).add(0.7));
-  const chance = dot(miss.div(vec2(spread, spread.mul(3.4))), miss.div(vec2(spread, spread.mul(3.4)))).negate().exp().toVar();
+  const spread = mix(float(0.068), float(0.11), smoothstep(10, 600, away)).mul(wind.mul(0.6).add(0.7)).mul(rough.mul(1.8).add(1));
+  // Wider and dimmer, because rough water spreads the same light over more of the sea.
+  const chance = dot(miss.div(vec2(spread, spread.mul(3.4))), miss.div(vec2(spread, spread.mul(3.4)))).negate().exp().div(rough.mul(2.5).add(1)).toVar();
   const joined = smoothstep(350, 2200, away);
   // The second road, of the meteor's head. It stands high, so only steep waves mirror it and the road is far wider.
   const headHalf = normalize(eye.add(normalize(sky.head.at.sub(p))));
@@ -198,7 +237,9 @@ export function createSea({ tiles, chop, sky, boats = [] }) {
 
   material.emissiveNode = mirror.mul(fresnel).add(gold).add(headRoad).mul(float(1).sub(foam))
     // The far sea would mirror the dark ground of the environment picture through steep waves, so the horizon colour fills in.
-    .add(sky.haze.mul(smoothstep(600, 3500, away).mul(0.04)));
+    .add(sky.haze.mul(smoothstep(600, 3500, away).mul(0.04)))
+    // Added as light of its own, because flat foam under so low a sun stays grey and spray above the water would catch the sky.
+    .add(sky.haze.mul(struck.w.mul(0.3)));
 
   const mesh = new Mesh(grid(), material);
   mesh.receiveShadow = true;
