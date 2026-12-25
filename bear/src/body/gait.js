@@ -1,4 +1,5 @@
 import { groundHeight } from '../place/ground-height.js';
+import { footing } from '../place/river-stones.js';
 import { LENGTH, eyeAt, placeBeside, pointAt } from '../place/path.js';
 import { hash2, mix, smooth, clamp } from '../place/noise.js';
 import { FORE_METRES, SIZE, WRIST as SHAPE_WRIST } from './paw-shape.js';
@@ -14,8 +15,8 @@ export const LAND_AHEAD = 0.73;
 export const STANCE = 0.62;
 export const SIDES = [-1, 1];
 const PAW_X = 0.205;
-// Wider and further out at the end, so that both hands show beside the muzzle.
-const STAND = { x: 0.32, ahead: 1.03, apart: 0.06 };
+// Further out at the end, so that both hands show beside the muzzle. The stones of river-stones.js lie under these places.
+const STAND = { x: 0.27, ahead: 1.02, apart: 0.02 };
 const ARC = 0.13;
 const END_AHEAD = 0.04;
 const LONGEST_ARM = 0.85;
@@ -46,7 +47,7 @@ export function plant(paw, k) {
   const wide = last ? STAND.x : PAW_X;
   const at = placeBeside(s, side * (wide + (hash2(k, paw, 31) - 0.5) * 0.04));
   const toes = placeBeside(s + 0.09, side * wide);
-  return { x: at.x, z: at.z, y: groundHeight(toes.x, toes.z) - 0.004, yaw: at.yaw - side * (0.04 + hash2(k, paw, 33) * 0.09), spread: last ? 1.9 : 1 };
+  return { x: at.x, z: at.z, y: footing(toes.x, toes.z, groundHeight(toes.x, toes.z)) - 0.004, yaw: at.yaw - side * (0.04 + hash2(k, paw, 33) * 0.09), spread: last ? 2.2 : 1 };
 }
 
 function turned(at, pivot, pitch) {

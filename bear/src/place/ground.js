@@ -228,11 +228,14 @@ export async function createGround(wood, things, rock) {
   // Steep ground by the river is rock, because bare earth would not stand over falling water.
   const stone = fromThreeSides(rock.colors, rock.normals, 1.6, 1.4);
   const beside = smoothstep(END_U - 2, END_U, positionWorld.z.negate()).mul(smoothstep(19, 13, positionWorld.x.abs())).mul(smoothstep(END_U + 70, END_U + 45, positionWorld.z.negate()));
-  const rocky = smoothstep(0.9, 0.66, normalWorldGeometry.y.add(mx_noise_float(positionWorld.mul(1.7)).mul(0.12))).mul(beside).mul(smoothstep(WATER, WATER + 0.12, positionWorld.y));
+  const steep = smoothstep(0.93, 0.7, normalWorldGeometry.y.add(mx_noise_float(positionWorld.mul(1.7)).mul(0.12))).mul(smoothstep(WATER, WATER + 0.12, positionWorld.y));
+  // Below the lip everything is rock, because pebbles heaped up the bank stood there as grey cones.
+  const under = smoothstep(-0.56, -0.8, positionWorld.y);
+  const rocky = max(steep, under).mul(beside);
   const mossed = smoothstep(0.05, 0.5, mx_noise_float(positionWorld.mul(1.3)).add(mx_noise_float(positionWorld.mul(7)).mul(0.5)));
-  const stony = mix(stone.color.mul(0.42), vec3(0.03, 0.07, 0.008).mul(speckle), mossed.mul(0.8)).mul(float(1).sub(wet.mul(0.45)));
+  const stony = mix(stone.color.mul(vec3(0.27, 0.27, 0.24)), vec3(0.028, 0.044, 0.014).mul(speckle), mossed.mul(0.75)).mul(float(1).sub(wet.mul(0.3)));
   material.colorNode = mix(mix(grown, soil, furrowAt(positionWorld).mul(0.92)), stony, rocky);
-  material.roughnessNode = surface.rough.mul(0.5).add(0.5).mul(float(1).sub(wet.mul(0.45)));
+  material.roughnessNode = mix(surface.rough.mul(0.5).add(0.5).mul(float(1).sub(wet.mul(0.45))), mix(float(0.3), float(0.85), mossed), rocky);
   material.aoNode = surface.ao.mul(contact).mul(open.mul(0.45).add(0.55));
   material.normalNode = inView(normalize(mix(normalize(normalWorldGeometry.add(vec3(surface.bump.x, 0, surface.bump.y.negate()).mul(0.9))), stone.normal, rocky)));
   material.mrtNode = ownSpeed(positionWorld, positionWorld);

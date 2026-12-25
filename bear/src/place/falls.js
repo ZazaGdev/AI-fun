@@ -1,5 +1,6 @@
 import { recentLandings } from '../body/gait.js';
-import { createFace, faceGeometry } from './rock-face.js';
+import { createFace, createStone, faceGeometry, stoneGeometry } from './rock-face.js';
+import { PAW_STONES } from './river-stones.js';
 import { createSpray } from './spray.js';
 import { WATER } from './river-shape.js';
 import { makeNoise, wading, waterTime } from './water-kit.js';
@@ -11,7 +12,7 @@ export const waterAbove = () => WATER;
 
 export async function createFalls(rock, sunColor) {
   const noise = makeNoise();
-  const meshes = [createFace(faceGeometry(), rock), createPool(poolGeometry(), noise), createSheet(sheetGeometry(), noise), createSpray(noise, sunColor)];
+  const meshes = [createFace(faceGeometry(), rock), ...PAW_STONES.map((stone) => createStone(stoneGeometry(stone), rock)), createPool(poolGeometry(), noise), createSheet(sheetGeometry(), noise), createSpray(noise, sunColor)];
   return {
     meshes,
     // `paws` as poseAt gives them; `walkTime` is null while the bear is not walking.

@@ -71,8 +71,10 @@ function riverBed(x, u, forest) {
   const stones = noise2(x * 3.1, u * 3.1, 61) * 0.02 + noise2(x * 9, u * 9, 62) * 0.008;
   const side = Math.abs(x) + noise2(x * 0.7, u * 0.7, 63) * 1.1;
   const shore = smooth(7.4, 10.2, side);
-  const ends = smooth(APEX_U + 6, APEX_U + 9, u) * smooth(5.6, 7.8, side);
-  const upper = SILL + stones + shore * (0.8 + noise2(x * 0.5, u * 0.5, 64) * 0.3) + ends * 0.9 + smooth(-2.7, -3.6, d) * 0.45;
+  const ends = smooth(APEX_U + 9.4, APEX_U + 12, u) * smooth(6.2, 8.4, side);
+  // Raised, because behind the tight far end of an arm no rows of the sheet reach and the bed would lie dry.
+  const head = Math.exp(-(((Math.abs(x) - 5.6) / 1.2) ** 2) - (((u - APEX_U - 7.4) / 1.3) ** 2)) * smooth(-0.15, -0.9, d);
+  const upper = SILL + stones + shore * (0.8 + noise2(x * 0.5, u * 0.5, 64) * 0.3) + ends * 0.9 + head * 0.9 + smooth(-2.7, -3.6, d) * 0.45;
   const pool = POOL - 0.65 + shore * 2.9 + ends * 3;
   const made = mix(upper, pool, smooth(-0.04, 0.2, d));
   // Never below the forest where that already stands high, so the banks keep their hills.
@@ -82,6 +84,6 @@ function riverBed(x, u, forest) {
 export function underWater(x, z, above = 0.02) {
   const u = -z;
   if (u < END_U - 2.6) return false;
-  const level = u > APEX_U + 8 || lipNear(x, u).d > 0 ? POOL : WATER;
+  const level = u > APEX_U + 9 || lipNear(x, u).d > 0 ? POOL : WATER;
   return groundHeight(x, z) < level + above;
 }

@@ -4,7 +4,8 @@ import { inView } from '../fur/strands.js';
 import { ownSpeed } from '../picture/frame.js';
 import { loadTexture } from './models.js';
 import { clamp, hash2, noise2, smooth } from './noise.js';
-import { A_FROM, A_TO, BED, POOL, lipAt } from './river-shape.js';
+import { stoneHeight } from './river-stones.js';
+import { A_FROM, A_TO, BED, POOL, WATER, lipAt } from './river-shape.js';
 import { fromThreeSides } from './triplanar.js';
 
 const TOP = BED - 0.01;
@@ -69,12 +70,50 @@ export async function loadRock() {
   return { colors, normals };
 }
 
+export function stoneGeometry(stone) {
+  const [rings, turns] = [20, 56];
+  const positions = new Float32Array((rings + 1) * turns * 3);
+  const index = [];
+  for (let i = 0; i <= rings; i++) {
+    for (let j = 0; j < turns; j++) {
+      const turn = (j / turns) * Math.PI * 2;
+      const r = (i / rings) * 1.45;
+      const x = stone.x + Math.cos(turn) * stone.wide * r;
+      const z = stone.z + Math.sin(turn) * stone.long * r;
+      positions.set([x, stoneHeight(stone, x, z), z], (i * turns + j) * 3);
+      if (i === rings) continue;
+      const [a, b] = [i * turns + j, i * turns + ((j + 1) % turns)];
+      index.push(a, b, a + turns, b, b + turns, a + turns);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setIndex(new BufferAttribute(new Uint32Array(index), 1));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export function createStone(geometry, rock) {
+  const seen = fromThreeSides(rock.colors, rock.normals, 0.42, 1.2);
+  const material = new MeshStandardNodeMaterial();
+  material.colorNode = seen.color.mul(vec3(0.17, 0.165, 0.15)).mul(mx_noise_float(positionWorld.mul(60)).mul(0.35).add(1));
+  material.roughnessNode = mx_noise_float(positionWorld.mul(17)).mul(0.12).add(0.3);
+  material.normalNode = inView(seen.normal);
+  material.mrtNode = ownSpeed(positionWorld, positionWorld);
+  const mesh = new Mesh(geometry, material);
+  Object.assign(mesh, { receiveShadow: true, castShadow: true, frustumCulled: false });
+  return mesh;
+}
+
 export function createFace(geometry, rock) {
   const seen = fromThreeSides(rock.colors, rock.normals, 1.15, 1.5);
   const patch = mx_noise_float(positionWorld.mul(2.3)).add(mx_noise_float(positionWorld.mul(11)).mul(0.45));
-  const moss = smoothstep(0.28, 0.62, normalWorldGeometry.y.mul(0.75).add(patch.mul(0.6)));
+  const drowned = smoothstep(WATER + 0.02, WATER - 0.08, positionWorld.y);
+  const patches = smoothstep(-0.05, 0.45, mx_noise_float(positionWorld.mul(3.7).add(19)));
+  const moss = smoothstep(0.34, 0.7, normalWorldGeometry.y.mul(0.75).add(patch.mul(0.6))).mul(float(1).sub(drowned.mul(float(1).sub(patches.mul(0.7)))));
   const grain = mx_noise_float(positionWorld.mul(90)).mul(0.6).add(1);
-  const green = mix(vec3(0.016, 0.042, 0.004), vec3(0.09, 0.16, 0.012), smoothstep(-0.4, 0.5, patch.add(mx_noise_float(positionWorld.mul(34))))).mul(grain);
+  const green = mix(vec3(0.018, 0.028, 0.009), vec3(0.058, 0.08, 0.027), smoothstep(-0.4, 0.5, patch.add(mx_noise_float(positionWorld.mul(34))))).mul(grain)
+    .mul(float(1).sub(drowned.mul(0.45)));
   const dark = seen.color.mul(vec3(0.3, 0.3, 0.28));
   const material = new MeshStandardNodeMaterial();
   material.colorNode = mix(dark, green, moss);

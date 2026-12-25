@@ -35,10 +35,9 @@ function solid(old, model, bark) {
     body = mix(body, flat.color.mul(vec3(1.5, 1.25, 1.05)), steep.mul(0.75));
   }
   const wet = wetAt();
-  // Moss stays bright where the spray feeds it.
   // Under the water the moss is a dull weed and not the bright cushion of the spray.
   const drowned = smoothstep(wetLine.add(0.005), wetLine.sub(0.045), positionWorld.y).mul(wet);
-  material.colorNode = mix(body.mul(float(1).sub(wet.mul(0.62))), moss.mul(wet.mul(0.35).add(1)).mul(float(1).sub(drowned.mul(0.8))), green);
+  material.colorNode = mix(body.mul(float(1).sub(wet.mul(0.62))), mix(moss, vec3(luminance(moss)), wet.mul(0.4)).mul(float(1).sub(drowned.mul(0.8))), green);
   material.roughnessNode = mix(float(0.92), mix(float(0.45), float(0.85), green), wet);
   material.mrtNode = ownSpeed(positionWorld, positionWorld);
   return material;
@@ -121,7 +120,7 @@ export async function createScatter(things) {
     const kind = KINDS[list[0].kind];
     const mesh = new InstancedMesh(part.geometry, part.material, list.length);
     list.forEach((thing, i) => {
-      turn.setFromEuler(euler.set(0, thing.turn, thing.pitch));
+      turn.setFromEuler(euler.set(thing.tilt ?? 0, thing.turn, thing.pitch));
       m.compose(new Vector3(thing.x, thing.y, thing.z), turn, new Vector3(thing.size, thing.size, thing.size));
       // Left out, because dry wood lies as black bars across the moss that the eye rests on.
       const onBed = ['branch', 'roots', 'bark', 'cone'].includes(thing.kind) && fromBed(thing.x, thing.z) < 1.4;

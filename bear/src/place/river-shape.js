@@ -10,7 +10,15 @@ export const LIP_DROP = 0.035;
 export const FOOT = POOL - 0.12;
 export const UPSTREAM = 3.6;
 
-const CONTROL = [[-6.5, 7.6], [-6.3, 6.4], [-5.7, 4.6], [-4.7, 2.7], [-3.2, 1.2], [-1.45, 0.38], [0, 0], [1.55, 0.3], [3.2, 1.05], [4.6, 2.15], [5.6, 3.9], [6.15, 5.7], [6.2, 7.3]];
+// Where the water leaves the lip in a glassy tongue: place along the lip, depth of the cut.
+export const NOTCHES = [[-2.9, 0.24], [-1.35, 0.12], [1.55, 0.17], [2.95, 0.18]];
+export const notchAt = (a) => NOTCHES.reduce((most, [at, deep]) => Math.max(most, Math.exp(-(((a - at) / 0.2) ** 2)) * (deep / 0.24)), 0);
+// Held open by hand, because chance gaps would break the wide curtain that the ledge must see on each side.
+const CURTAINS = [[-7.55, 1.45], [7.35, 1.4]];
+const curtainAt = (a) => CURTAINS.reduce((most, [at, half]) => Math.max(most, smooth(half + 0.35, half - 0.35, Math.abs(a - at))), 0);
+
+// The arms bulge and come back in, because water on a straight arm is seen edge-on from the ledge.
+const CONTROL = [[-10, 8.2], [-8.4, 8.5], [-6.2, 8.8], [-4.2, 8.3], [-3.5, 6.9], [-4.15, 5.4], [-4.8, 3.9], [-4.5, 2.4], [-3.35, 1.25], [-1.6, 0.42], [0, 0], [1.65, 0.36], [3.45, 1.15], [4.65, 2.3], [4.95, 3.8], [4.35, 5.35], [3.65, 6.9], [4.3, 8.25], [6.2, 8.75], [8.4, 8.45], [10, 8.1]];
 
 const spline = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
 
@@ -36,8 +44,8 @@ function sampled() {
   const normals = points.map((_, i) => normal(i));
   // Broken up after the normals are taken, because a normal of a jagged line would cross its neighbours.
   const jagged = points.map((p, i) => {
-    const push = (noise2(a[i] * 1.6, 0.5, 41) * 0.17 + noise2(a[i] * 4.6, 2.5, 42) * 0.075) * smooth(0.05, 0.9, Math.abs(a[i]));
-    const notches = [[-0.78, 0.13], [-0.25, -0.03], [0.42, 0.09], [0.95, -0.05]].reduce((sum, [at, deep]) => sum + deep * Math.exp(-(((a[i] - at) / 0.17) ** 2)), 0);
+    const push = (noise2(a[i] * 1.25, 0.5, 41) * 0.2 + noise2(a[i] * 3.7, 2.5, 42) * 0.085) * smooth(0.3, 1.2, Math.abs(a[i]));
+    const notches = NOTCHES.reduce((sum, [at, deep]) => sum - deep * Math.exp(-(((a[i] - at) / 0.22) ** 2)), 0);
     return [p[0] + normals[i][0] * (push + notches), p[1] + normals[i][1] * (push + notches)];
   });
   return jagged.map((p, i) => ({ a: a[i], x: p[0], u: APEX_U + p[1], nx: normals[i][0], nu: normals[i][1] }));
@@ -91,16 +99,18 @@ export function lipNear(x, u) {
   return { d: Math.sqrt(best) * side, a };
 }
 
-export const GAPS = [[-6.2, 0.38, 0.62], [-4.15, 0.55, 0.8], [-2.25, 0.2, 0.34], [2.05, 0.27, 0.45], [3.85, 0.52, 0.72], [6.5, 0.4, 0.66]];
+export const GAPS = [[-11.4, 0.55, 0.5], [-9.35, 0.25, 0.24], [-5.85, 0.22, 0.22], [-3.9, 0.2, 0.2], [3.95, 0.2, 0.2], [5.75, 0.22, 0.22], [9.1, 0.25, 0.24], [11.3, 0.55, 0.5]];
 
 export function fluxAt(a) {
   let open = 1;
-  for (const [at, half] of GAPS) open *= smooth(half - 0.12, half + 0.22, Math.abs(a - at) + noise2(a * 4, 3, 43) * 0.08);
-  const uneven = 0.82 + 0.28 * noise2(a * 1.9, 7.5, 44) + 0.14 * noise2(a * 6.3, 1.5, 45) * smooth(0.7, 1.8, Math.abs(a));
-  return clamp(open * uneven, 0, 1) * smooth(A_FROM, A_FROM + 0.8, a) * smooth(A_TO, A_TO - 0.8, a);
+  for (const [at, half] of GAPS) open *= smooth(half - 0.12, half + 0.2, Math.abs(a - at) + noise2(a * 4, 3, 43) * 0.08);
+  const main = curtainAt(a);
+  const uneven = mix(0.84 + 0.28 * noise2(a * 1.9, 7.5, 44), 1.14 + 0.12 * noise2(a * 2.3, 2.5, 48), main)
+    + 0.14 * noise2(a * 6.3, 1.5, 45) * smooth(0.7, 1.8, Math.abs(a));
+  return clamp(open * uneven, 0, 1.2) * smooth(-11.6, -10.6, a) * smooth(11.6, 10.6, a);
 }
 
-export const throwAt = (a) => 0.92 + 0.2 * noise2(a * 1.4, 4.5, 46) + 0.08 * noise2(a * 5, 8.5, 47);
+export const throwAt = (a) => 0.92 + 0.2 * noise2(a * 1.4, 4.5, 46) + 0.08 * noise2(a * 5, 8.5, 47) + 0.18 * curtainAt(a) + 0.35 * notchAt(a);
 
 const upstreamSpeed = (n, v0) => mix(0.5, v0, smooth(-2.6, 0, n) ** 2);
 
@@ -116,7 +126,10 @@ export function flowLine(a, fallSteps = 56) {
   let tau = 0;
   let before = ns[0];
   const top = WATER - LIP_DROP;
-  for (const n of ns) {
+  // Shorter at the far ends, because there the lip turns so tightly that longer rows would fold over each other.
+  const reach = mix(1, 0.25, smooth(9.6, 11.2, Math.abs(a)));
+  for (const whole of ns) {
+    const n = whole * reach;
     const speed = upstreamSpeed(n, v0);
     tau += (n - before) / upstreamSpeed((n + before) / 2, v0);
     before = n;
@@ -141,4 +154,4 @@ export function strikeAt(a) {
 const FROM_U = uAt(16.9);
 const TO_U = uAt(17.9);
 
-export const zoneAt = (u) => smooth(FROM_U, TO_U, u) * (1 - smooth(APEX_U + 6.2, APEX_U + 9, u));
+export const zoneAt = (u) => smooth(FROM_U, TO_U, u) * (1 - smooth(APEX_U + 9.8, APEX_U + 13, u));
