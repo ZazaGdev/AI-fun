@@ -5,7 +5,7 @@ import { createRandom } from '../rules/random.js';
 import { marked } from '../picture/frame.js';
 import { SQUARES, THICK, centreOf } from './layout.js';
 import { wave } from './noise.js';
-import { HALF_SOD, warp } from './sod-shape.js';
+import { HALF_SOD, underDrop, wallAt, warp } from './sod-shape.js';
 import { gridDistance, groundAt, riseAt, soilHeight } from './soil-height.js';
 import { earthAt } from './soil.js';
 import { bent, poseNode, turned } from './sod-pose.js';
@@ -202,10 +202,11 @@ export function createWallCrumbs(half) {
   return finish(instanced(lump(0, 14),{ place, turn, tint }), { position, before: position, normal, color: varying(nodes.tint.xyz), roughness: 0.95, casts: false });
 }
 
-// Crumbs that hang on the cut walls of a sod and ride with it, so that a cut reads as earth and not as a black line.
+// Crumbs stuck in the walls and the underside of a sod and riding with it, so that a cut reads as earth and not as a black line.
 export function createSodCrumbs(poses) {
   const random = createRandom(6400);
-  const each = 110;
+  const each = 135;
+  const walls = 90;
   const count = SQUARES * each;
   const place = new Float32Array(count * 4);
   const turn = new Float32Array(count * 4);
@@ -214,16 +215,24 @@ export function createSodCrumbs(poses) {
   for (let square = 0; square < SQUARES; square++) {
     for (let k = 0; k < each; k++) {
       const i = square * each + k;
-      const side = Math.floor(random() * 4);
-      const along = (random() - 0.5) * 2 * (HALF_SOD - 0.02);
-      const edge = HALF_SOD - 0.002 + random() * 0.004;
-      const [x, z] = warp(square, [edge, -edge, along, along][side], [along, along, edge, -edge][side]);
       const size = 0.0022 + random() ** 3 * 0.0065;
-      place.set([x, THICK / 2 - 0.006 - random() ** 1.6 * 0.072, z, size], i * 4);
+      if (k < walls) {
+        const side = Math.floor(random() * 4);
+        const along = (random() - 0.5) * 2 * (HALF_SOD - 0.02);
+        const y = THICK / 2 - 0.008 - random() ** 1.4 * 0.08;
+        const edge = HALF_SOD + 0.0008;
+        const [x, z] = wallAt(square, [edge, -edge, along, along][side], [along, along, edge, -edge][side], y);
+        place.set([x, y, z, size], i * 4);
+      } else {
+        const u = (random() - 0.5) * 0.47;
+        const v = (random() - 0.5) * 0.47;
+        const [x, z] = warp(square, u, v);
+        place.set([x, -THICK / 2 + underDrop(square, u, v), z, size * 1.25], i * 4);
+      }
       q.set(random() - 0.5, random() - 0.5, random() - 0.5, random() - 0.5).normalize();
       turn.set([q.x, q.y, q.z, q.w], i * 4);
-      const tone = 0.55 + random() * 0.8;
-      tint.set([0.052 * tone, 0.038 * tone, 0.026 * tone, square], i * 4);
+      const tone = 0.55 + random() * 0.85;
+      tint.set([0.036 * tone, 0.029 * tone, 0.022 * tone, square], i * 4);
     }
   }
   const nodes = attributes();

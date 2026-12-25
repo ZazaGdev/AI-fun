@@ -1,7 +1,7 @@
 import { createRandom } from '../rules/random.js';
 import { PIT, SQUARES, centreOf } from './layout.js';
 import { clamp, mix, noise, smooth, wave } from './noise.js';
-import { HALF_SOD, rimDistance, topAt, warp } from './sod-shape.js';
+import { HALF_SOD, rimDistance, topAt, wallAt, warp } from './sod-shape.js';
 import { grassColour, scaled, turfAt, turfOfSquare } from './turf.js';
 
 const OVERHANG = 0.012;
@@ -50,8 +50,68 @@ export function fieldBlades() {
         }
       }
     }
+    rimTufts(square, random, out);
   }
   return new Float32Array(out);
+}
+
+const RIM_TUFTS = 24;
+
+// The even scatter of tufts thins out at the edge and leaves a flat painted rim, so the edge gets a row of its own.
+function rimTufts(square, random, out) {
+  for (let side = 0; side < 4; side++) {
+    for (let k = 0; k < RIM_TUFTS; k++) {
+      const along = ((k + random()) / RIM_TUFTS - 0.5) * 2 * HALF_SOD;
+      const turf = turfOfSquare(square, side < 2 ? (side ? -1 : 1) * HALF_SOD : along, side < 2 ? along : (side === 3 ? -1 : 1) * HALF_SOD);
+      if (turf.bare > 0.5) continue;
+      for (let b = 0; b < 4; b++) {
+        const inward = random() ** 1.5 * 0.014;
+        const off = along + (random() - 0.5) * 0.02;
+        const x = side < 2 ? (side ? -1 : 1) * (HALF_SOD - inward) : off;
+        const z = side < 2 ? off : (side === 3 ? -1 : 1) * (HALF_SOD - inward);
+        const rim = rimDistance(square, x, z);
+        if (rim < -0.001) continue;
+        const length = 0.014 + random() * 0.02;
+        const lean = 0.3 + random() * 0.7;
+        let lx = (side < 2 ? (side ? -1 : 1) : (random() - 0.5) * 1.4) * lean;
+        let lz = (side < 2 ? (random() - 0.5) * 1.4 : (side === 3 ? -1 : 1)) * lean;
+        const reach = length * Math.hypot(lx, lz) * 1.2;
+        const keep = Math.min(1, (Math.max(0, rim) + OVERHANG) / reach);
+        lx *= keep;
+        lz *= keep;
+        const colour = scaled(grassColour(turf, random, 1 / 4), turf.sod * 0.9);
+        const [wx, wz] = warp(square, x, z);
+        out.push(
+          wx, topAt(square, x, z) - 0.003, wz, length,
+          lx, lz, 0.4 + random() * 1.1, 0.0018 + random() * 0.0022,
+          colour[0], colour[1], colour[2], square,
+          random() * Math.PI * 2, random(), 0.35 + random() * 0.3, -1,
+        );
+      }
+    }
+  }
+}
+
+function rimStalks(square, random, out) {
+  for (let k = 0; k < 90; k++) {
+    const side = Math.floor(random() * 4);
+    const along = (random() - 0.5) * 2 * (HALF_SOD - 0.015);
+    const inward = 0.001 + random() * 0.012;
+    const x = side < 2 ? (side ? -1 : 1) * (HALF_SOD - inward) : along;
+    const z = side < 2 ? along : (side === 3 ? -1 : 1) * (HALF_SOD - inward);
+    if (rimDistance(square, x, z) < -0.001) continue;
+    const turf = turfOfSquare(square, x, z);
+    const lx = side < 2 ? (side ? -1 : 1) : (random() - 0.5) * 2;
+    const lz = side < 2 ? (random() - 0.5) * 2 : (side === 3 ? -1 : 1);
+    const pale = (0.3 + random() * 0.55) * turf.light * turf.sod;
+    const [wx, wz] = warp(square, x, z);
+    out.push(
+      wx, topAt(square, x, z), wz, 0.009 + random() * 0.014,
+      lx * 0.9, lz * 0.9, 1.4 + random() * 0.8, 0.0009 + random() * 0.0012,
+      0.19 * pale, 0.135 * pale, 0.06 * pale, square,
+      random() * Math.PI * 2, random(), 0.9, -1,
+    );
+  }
 }
 
 export function thatch() {
@@ -77,6 +137,7 @@ export function thatch() {
         random() * Math.PI * 2, random(), 0.9, -1,
       );
     }
+    rimStalks(square, random, out);
   }
   return new Float32Array(out);
 }
@@ -85,24 +146,26 @@ export function sodRoots() {
   const out = [];
   for (let square = 0; square < SQUARES; square++) {
     const random = createRandom(2100 + square);
-    for (let k = 0; k < 150; k++) {
-      const under = k < 90;
+    for (let k = 0; k < 250; k++) {
+      const under = k < 60;
       const side = Math.floor(random() * 4);
-      const along = (random() - 0.5) * 2 * (HALF_SOD - 0.035);
-      const out1 = HALF_SOD - 0.012;
-      const x = under ? (random() - 0.5) * 0.48 : [out1, -out1, along, along][side];
-      const z = under ? (random() - 0.5) * 0.48 : [along, along, out1, -out1][side];
-      const y = under ? -0.05 - random() * 0.012 : 0.03 - random() * 0.075;
+      const along = (random() - 0.5) * 2 * (HALF_SOD - 0.02);
+      const edge = HALF_SOD + 0.0005;
+      const x = under ? (random() - 0.5) * 0.48 : [edge, -edge, along, along][side];
+      const z = under ? (random() - 0.5) * 0.48 : [along, along, edge, -edge][side];
+      // A third from the rim itself, where the cut tore most of them.
+      const y = under ? -0.05 - random() * 0.012 : random() < 0.34 ? 0.048 - random() * 0.014 : 0.035 - random() * 0.075;
       const turn = random() * Math.PI * 2;
-      const nx = under ? Math.cos(turn) * 4.5 : [1, -1, 0, 0][side] * 0.7 + (random() - 0.5);
-      const nz = under ? Math.sin(turn) * 4.5 : [0, 0, 1, -1][side] * 0.7 + (random() - 0.5);
-      const pale = 0.5 + random() * 0.8;
-      const [wx, wz] = warp(square, x, z);
+      // Negative length turns a thread downwards, and then it has to lean inwards to come out of the wall.
+      const hangs = under || random() < 0.55 ? -1 : 1;
+      const nx = under ? Math.cos(turn) * 4.5 : hangs * ([1, -1, 0, 0][side] * 0.9 + (random() - 0.5) * 0.9);
+      const nz = under ? Math.sin(turn) * 4.5 : hangs * ([0, 0, 1, -1][side] * 0.9 + (random() - 0.5) * 0.9);
+      const pale = 0.55 + random() * 0.8;
+      const [wx, wz] = under ? warp(square, x, z) : wallAt(square, x, z, y);
       out.push(
-        // Short and leaning far, because that lays a thread along the underside; negative, so that what rise is left hangs.
-        wx, y, wz, (under ? -(0.004 + random() * 0.009) : 0.01 + random() * random() * 0.045),
-        nx, nz, under ? 0.7 + random() * 0.7 : 1.3 + random() * 0.9, (under ? 0.0008 : 0.0005) + random() * 0.0008,
-        0.19 * pale, 0.135 * pale, 0.074 * pale, square,
+        wx, y, wz, hangs * (under ? 0.004 + random() * 0.009 : 0.006 + random() ** 1.5 * 0.018),
+        nx, nz, under ? 0.7 + random() * 0.7 : 0.5 + random() * 1.4, (under ? 0.0009 : 0.0008) + random() * 0.0009,
+        0.29 * pale, 0.23 * pale, 0.145 * pale, square,
         random() * Math.PI * 2, random(), 1, -1,
       );
     }

@@ -89,8 +89,8 @@ export function earthAt(library, position, normal, ground) {
     ao = ao.add(mix(crumb.ao, mud.ao, 0.45).mul(share));
   }
   const bright = luminance(color);
-  let earth = mix(color, vec3(1.03, 0.98, 0.94).mul(bright), 0.82).mul(mix(float(0.36), float(0.125), damp));
-  earth = mix(earth, vec3(1.07, 0.98, 0.87).mul(bright.mul(0.6)), dry.mul(0.85));
+  let earth = mix(color, vec3(1.0, 0.985, 0.97).mul(bright), 0.84).mul(mix(float(0.335), float(0.117), damp));
+  earth = mix(earth, vec3(1.05, 0.985, 0.9).mul(bright.mul(0.58)), dry.mul(0.85));
   earth = earth.mul(mix(vec3(1), vec3(0.4, 0.39, 0.38), deep)).mul(ground.z);
 
   // The second, finer layer: the pictures again, small and turned, and grain below 2 mm, faded out where a point is larger.

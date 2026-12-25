@@ -43,6 +43,31 @@ export function warp(square, x, z) {
   ];
 }
 
+// How far the wall stands out (below zero: in) at a height y, in the plain square's own numbers. Waves flatter than tall,
+// because upright ones read as planks. The mesh, the crumbs and the threads all sit on this one wall.
+export function wallPush(square, x, z, y) {
+  const depth = (THICK / 2 - y) / THICK;
+  const along = x + z;
+  // Skewed, because value noise laid square to the wall shows its own cells as upright joints.
+  const crumble = wave(along * 9 + y * 31 + square * 9, y * 55 - along * 4, 61) * 0.0055 + wave((x - z) * 17 - y * 47, y * 90 + (x - z) * 7 + square, 62) * 0.004;
+  const under = smooth(0.4, 1, depth) * (0.014 + 0.012 * wave(along * 10 + y * 27 - square, y * 45 - along * 6, 63));
+  return crumble * smooth(0.05, 0.3, depth) - under;
+}
+
+export function outwards(x, z) {
+  const out = Math.hypot(x, z) || 1;
+  return [Math.abs(x) > Math.abs(z) ? Math.sign(x) : (x / out) * 0.4, Math.abs(z) >= Math.abs(x) ? Math.sign(z) : (z / out) * 0.4];
+}
+
+export function wallAt(square, x, z, y) {
+  const [wx, wz] = warp(square, x, z);
+  const [nx, nz] = outwards(x, z);
+  const push = wallPush(square, x, z, y);
+  return [wx + nx * push, wz + nz * push];
+}
+
+export const underDrop = (square, x, z) => fbm(x * 7 + square, z * 7, 64) * 0.022 + wave(x * 26 + square * 3, z * 26, 66) * 0.006;
+
 export function topAt(square, x, z) {
   const bumps = fbm(x * 14 + square * 5.7, z * 14 + square * 2.9, 21) * 0.008 + wave(x * 4 + square, z * 4 - square, 22) * 0.006;
   const shoulder = 1 - smooth(0, 0.012, rimDistance(square, x, z));
