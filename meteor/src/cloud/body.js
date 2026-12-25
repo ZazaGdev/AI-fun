@@ -18,8 +18,11 @@ export function createBody(noise) {
   const distance = (axis, y, since, stemWide) => {
     const rad = length(axis).toVar();
     const middle = top.sub(deep).toVar();
-    const dome = length(vec2(rad.div(half), y.sub(middle).div(mix(deep.mul(0.75), deep, smoothstep(deep.negate(), deep, y.sub(middle)))))).toVar();
-    const rim = length(vec2(rad.sub(half.mul(0.74)), y.sub(middle.sub(deep.mul(0.85))))).div(half.mul(0.34)).toVar();
+    // The body must hang the rim itself late on, because the flow no longer curls it down and the head turns into a ball on a cone.
+    const hung = smoothstep(18, 38, since).toVar();
+    const under = deep.mul(mix(float(0.75), float(0.35), hung));
+    const dome = length(vec2(rad.div(half), y.sub(middle).div(mix(under, deep, smoothstep(deep.negate(), deep, y.sub(middle)))))).toVar();
+    const rim = length(vec2(rad.sub(half.mul(0.74)), y.sub(middle.sub(deep.mul(mix(float(0.85), float(1.15), hung)))))).div(half.mul(0.34)).toVar();
     // The neck must narrow late on, otherwise the old head is a ball on a cone with no rim hanging over.
     const neck = smoothstep(55, 30, since).mul(0.6);
     const flare = smoothstep(60, 0, y).mul(0.6).add(smoothstep(middle.sub(deep.mul(2.2)), middle.sub(deep.mul(0.6)), y).mul(neck)).add(1);

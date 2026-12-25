@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FEEDS_FOR, createJets, createLumps, jetAt, piecesBetween } from '../src/blast/jets.js';
-import { CELLS, TARGETS, boxAt, cellAt, dtOf, sinceAt, skirtAt } from '../src/cloud/grid.js';
+import { CELLS, TARGETS, bodyAt, boxAt, cellAt, dtOf, sinceAt, skirtAt } from '../src/cloud/grid.js';
 import { HIT_POINT } from '../src/event/script.js';
 
 describe('the box of the cloud', () => {
@@ -25,6 +25,18 @@ describe('the box of the cloud', () => {
     expect(sinceAt(180)).toBeCloseTo(3, 9);
     expect(dtOf(0)).toBeCloseTo(1 / 60, 9);
     expect(dtOf(2999)).toBeCloseTo(1 / 8, 9);
+  });
+});
+
+describe('the body of the head', () => {
+  it('only ever grows, slower later, because the trim eats whatever reaches past it', () => {
+    for (let since = 10; since < 100; since += 0.5) {
+      expect(bodyAt(since + 0.5).half, `half at ${since} s: a smaller half in BODY (grid.js) shrinks the cap`).toBeGreaterThanOrEqual(bodyAt(since).half);
+      expect(bodyAt(since + 0.5).top, `top at ${since} s`).toBeGreaterThanOrEqual(bodyAt(since).top);
+    }
+    const rate = (from, to) => (bodyAt(to).half - bodyAt(from).half) / (to - from);
+    expect(rate(30, 60)).toBeLessThan(rate(10, 30));
+    expect(rate(60, 100)).toBeLessThan(rate(30, 60));
   });
 });
 

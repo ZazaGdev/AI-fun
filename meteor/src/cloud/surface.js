@@ -59,7 +59,8 @@ export function createSurface({ sim, billows, land }) {
   const driftAt = (uvw) => {
     const rel = origin.add(uvw.mul(size).mul(cell)).sub(vec3(...HIT_POINT)).toVar();
     const height = rel.y;
-    const inHead = smoothstep(headFrom.sub(60), headFrom.add(40), height);
+    // Full following must start above the underside, because the rim sinks beside a rising stem and that shear draws carried noise into hair.
+    const inHead = smoothstep(headFrom, headFrom.add(100), height);
     const own = mix(float(1), mix(float(STEM_FOLLOWS), float(HEAD_FOLLOWS), inHead), loosed).toVar();
 
     const axis = rel.xz.sub(carried).toVar();

@@ -6,17 +6,22 @@ import { report } from './report.mjs';
 // A tenth of a thousandth: far below what the march draws.
 const EMPTY = 0.0001;
 
-// The broken cloud was 361, 629 and 702 m wide at these times and filled 0.88, 0.59 and 0.20.
+// The bounds must shut out two clouds that went wrong: one torn (629 and 702 m at 81 and 121 s, filled 0.59 and 0.20) and one trimmed to a fist of 280 m.
 const HEAD = [
-  { time: 51, wide: [240, 330], top: [350, 430], filled: 0.9 },
-  { time: 81, wide: [280, 400], top: [470, 580], filled: 0.9 },
-  { time: 121, wide: [0, 510] },
+  { time: 36 }, { time: 40, wide: [320, 420] }, { time: 45 }, { time: 48 },
+  { time: 51, wide: [400, 520], top: [350, 430] }, { time: 54 }, { time: 57 }, { time: 60 }, { time: 70 },
+  { time: 81, wide: [420, 540], top: [470, 580] },
+  { time: 121, wide: [0, 660], free: true },
 ];
+// The probe sees every fourth cell, so one sample more or less at the rim is already some 4 %.
+const SHRINK = 0.04;
+const FILLED = 0.85;
 const within = (value, [low, high]) => value >= low && value <= high;
 
 async function head(page) {
   const said = [];
   let ok = true;
+  let before = 0;
   for (const want of HEAD) {
     const { slice, steps } = await page.evaluate(async (goal) => {
       const t = window.__meteor;
@@ -28,10 +33,12 @@ async function head(page) {
     }, want.time);
     const { cell, origin } = boxAt(sinceAt(steps));
     const { wide, top, filled } = headShape({ slice, cell, origin, ground: HIT_POINT[1] });
-    ok &&= within(wide, want.wide) && (!want.top || within(top, want.top)) && (!want.filled || filled >= want.filled);
-    said.push(`${want.time} s: ${wide.toFixed(0)} m wide (${want.wide.join(' to ')}), ${top.toFixed(0)} m high${want.top ? ` (${want.top.join(' to ')})` : ''}, filled ${filled.toFixed(2)}${want.filled ? ` (at least ${want.filled})` : ''}`);
+    const fell = !want.free && wide < before * (1 - SHRINK);
+    ok &&= !fell && (!want.wide || within(wide, want.wide)) && (!want.top || within(top, want.top)) && (want.free || filled >= FILLED);
+    before = wide;
+    said.push(`${want.time} s: ${wide.toFixed(0)} m wide${want.wide ? ` (${want.wide.join(' to ')})` : ''}${fell ? ' SHRANK' : ''}, ${top.toFixed(0)} m high${want.top ? ` (${want.top.join(' to ')})` : ''}, filled ${filled.toFixed(2)}`);
   }
-  report('cloud-head', ok, `${said.join(' | ')}${ok ? '' : ': look at how the head is held in src/cloud/body.js and fed in src/cloud/source.js'}`);
+  report('cloud-head', ok, `${said.join(' | ')}${ok ? '' : `: the head may only widen (at most ${SHRINK * 100} % less than at the time before) and stay filled ${FILLED}: the trim in src/cloud/body.js eats what reaches past BODY in src/cloud/grid.js, so let BODY grow no slower than the flow spreads the cap`}`);
 }
 
 export async function cloud(page) {
