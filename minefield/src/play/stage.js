@@ -1,0 +1,78 @@
+import { createBoard, createClock, BEGINNER } from '../rules/board.js';
+import { PER_SIDE } from '../field/heaps.js';
+import { SQUARES, columnOf } from '../field/layout.js';
+import { RING, WAVE_LONGEST, flightOf, landsAt, poseOf } from './motion.js';
+
+const HOVER = 0.015;
+const MINE_GAP = 0.11;
+
+export function createStage({ slots, seed }) {
+  const clock = createClock();
+  const moves = new Map();
+  const lift = new Float32Array(SQUARES);
+  let board = createBoard({ ...BEGINNER, seed });
+  let now = 0;
+  let hover = -1;
+  const used = [0, 0];
+
+  function fly(square, start) {
+    const column = columnOf(square);
+    let side = column < 4 ? 0 : column > 4 ? 1 : used[0] <= used[1] ? 0 : 1;
+    if (used[side] >= PER_SIDE) side = 1 - side;
+    if (used[side] >= PER_SIDE) return;
+    const index = side * PER_SIDE + used[side]++;
+    moves.set(square, flightOf(board.seed, square, start, slots[index], index));
+  }
+
+  function play(events) {
+    for (const event of events) {
+      if (event.type === 'begun') clock.start();
+      if (event.type === 'open') {
+        for (const { at, far } of [...event.squares].sort((a, b) => a.far - b.far || a.at - b.at)) fly(at, now + Math.min(WAVE_LONGEST, far * RING));
+      }
+      if (event.type === 'won' || event.type === 'lost') clock.stop();
+      // Stands in for the blasts, which are not built yet: the sods over the mines go, so that a lost game is seen.
+      if (event.type === 'lost') event.mines.forEach((square, k) => fly(square, now + k * MINE_GAP));
+    }
+    return events;
+  }
+
+  return {
+    moves,
+    get board() { return board; },
+    get now() { return now; },
+    get hover() { return hover; },
+    get seconds() { return clock.shown; },
+    open: (square) => play(board.open(square)),
+    flag: (square) => play(board.flag(square)),
+    point(square) {
+      hover = square;
+    },
+    restart(next) {
+      board = createBoard({ ...BEGINNER, seed: next });
+      clock.reset();
+      moves.clear();
+      lift.fill(0);
+      used.fill(0);
+    },
+    pass(seconds) {
+      now += seconds;
+      clock.pass(seconds);
+      const share = 1 - Math.exp(-seconds * 18);
+      const playing = board.state === 'fresh' || board.state === 'playing';
+      for (let square = 0; square < SQUARES; square++) {
+        const wanted = playing && square === hover && !board.isOpen(square) ? HOVER : 0;
+        lift[square] += (wanted - lift[square]) * share;
+      }
+    },
+    write(array) {
+      const one = new Float32Array(8);
+      for (let square = 0; square < SQUARES; square++) array.set(poseOf(square, now, moves.get(square), lift[square], one), square * 8);
+    },
+    taken(array) {
+      array.fill(0);
+      for (const move of moves.values()) array[move.index] = Math.min(1, Math.max(0, (now - move.start) * 4));
+    },
+    inAir: () => [...moves.values()].filter((move) => now < landsAt(move)).length,
+  };
+}

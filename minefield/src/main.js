@@ -1,0 +1,193 @@
+import { PCFShadowMap, Raycaster, Scene, Vector2, WebGPURenderer } from 'three/webgpu';
+import './ui/page.css';
+import { createBladeMaterial, createStrips, createTaken } from './field/blades.js';
+import { fieldBlades, meadowTiles, sodRoots, soilRootData, thatch } from './field/blade-data.js';
+import { createCrumbs } from './field/crumbs.js';
+import { createGround, intoTheDistance } from './field/ground.js';
+import { PER_SIDE, makeSlots } from './field/heaps.js';
+import { centreOf } from './field/layout.js';
+import { createPoses } from './field/sod-pose.js';
+import { createSods, hovered } from './field/sods.js';
+import { soilHeight } from './field/soil-height.js';
+import { createSoil } from './field/soil.js';
+import { loadLibrary } from './materials/library.js';
+import { createView } from './picture/camera.js';
+import { clockBefore, clockNow, setFrame } from './picture/frame.js';
+import { createPicture } from './picture/pipeline.js';
+import { createScale } from './picture/scale.js';
+import { AMBIENT, createSky } from './picture/sky.js';
+import { createSun } from './picture/sun.js';
+import { pick } from './play/pick.js';
+import { createStage } from './play/stage.js';
+import { createHooks } from './play/hooks.js';
+import { createStandIns } from './things/stand-ins.js';
+
+const EXPOSURE = 3.5;
+const message = document.getElementById('message');
+const say = async (text) => {
+  message.textContent = text;
+  await new Promise((done) => setTimeout(done, 0));
+};
+const freshSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+
+async function askCard() {
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) throw new Error('This game needs WebGPU: open it in a current Chrome or Edge with hardware acceleration switched on.');
+}
+
+function slotUnder(slots) {
+  const lower = slots.map((slot, index) => ({ slot, index })).filter(({ slot }) => slot.level === 0);
+  return (x, z) => lower.find(({ slot }) => Math.abs(slot.position.x - x) < 0.29 && Math.abs(slot.position.z - z) < 0.3)?.index ?? -1;
+}
+
+async function start() {
+  await askCard();
+  const renderer = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
+  await renderer.init();
+  const lost = renderer.onDeviceLost;
+  renderer.onDeviceLost = (info) => {
+    lost.call(renderer, info);
+    renderer.setAnimationLoop(null);
+    message.textContent = 'The graphics card stopped working for this page: reload it, and close other programs that use the card if it happens again.';
+  };
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  const canvas = renderer.domElement;
+
+  await say('Loading: sky and soil');
+  const [sky, library] = await Promise.all([createSky(), loadLibrary()]);
+  const scene = new Scene();
+  scene.environment = sky.environment;
+  scene.environmentIntensity = AMBIENT;
+  scene.backgroundNode = sky.background;
+  const sun = createSun(scene, sky);
+
+  await say('Loading: the turf');
+  const slots = makeSlots();
+  const poses = createPoses();
+  const taken = createTaken(2 * PER_SIDE);
+  scene.add(createSods(library, poses).mesh);
+  const soil = await createSoil(library, poses, (part) => say(`Loading: the soil, ${Math.round(part * 100)} %`));
+  scene.add(soil.mesh, ...createCrumbs(poses), ...createGround(library, sky));
+
+  await say('Loading: the grass');
+  const field = createBladeMaterial({ kind: 'sod', poses, least: 0.75 });
+  const roots = createBladeMaterial({ kind: 'sod', poses, least: 0.3, shading: 'root' });
+  const torn = createBladeMaterial({ kind: 'soil', poses, least: 0.4, shading: 'root' });
+  const meadow = createBladeMaterial({ kind: 'meadow', poses, taken });
+  meadow.outputNode = intoTheDistance(sky);
+  scene.add(createStrips(fieldBlades(), 4, field), createStrips(thatch(), 3, roots, { casts: false }), createStrips(sodRoots(), 4, roots), createStrips(soilRootData(soilHeight), 4, torn, { casts: false }));
+  for (const tile of meadowTiles(slotUnder(slots))) scene.add(createStrips(tile.data, tile.pieces, meadow, tile));
+
+  const view = createView(innerWidth, innerHeight);
+  const { camera } = view;
+  const standIns = createStandIns(scene);
+  const stage = createStage({ slots, seed: freshSeed() });
+  const picture = createPicture(renderer, scene, camera, EXPOSURE);
+  const scale = createScale(renderer, camera, picture);
+  scale.fit();
+  addEventListener('resize', scale.fit);
+  document.body.prepend(canvas);
+
+  let pictures = 0;
+  let before = 0;
+  const draw = () => {
+    poses.keep();
+    stage.write(poses.array);
+    poses.changed();
+    stage.taken(taken.attribute.array);
+    taken.attribute.needsUpdate = true;
+    clockBefore.value = before;
+    clockNow.value = stage.now;
+    before = stage.now;
+    hovered.value = stage.board.state === 'fresh' || stage.board.state === 'playing' ? stage.hover : -1;
+    standIns.update(stage, poses.array);
+    sun.follow(view.target, view.distance);
+    picture.focus.value = camera.position.distanceTo(view.target);
+    setFrame(camera, Math.round(canvas.height * scale.value));
+    picture.render(pictures++);
+  };
+
+  const ray = new Raycaster();
+  const mouse = new Vector2();
+  let pointer = null;
+  const rayAt = (x, y) => {
+    const box = canvas.getBoundingClientRect();
+    mouse.set(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2);
+    ray.setFromCamera(mouse, camera);
+    return ray.ray;
+  };
+  const squareUnder = (x, y) => {
+    const { origin, direction } = rayAt(x, y);
+    return pick(origin.toArray(), direction.toArray(), stage.board);
+  };
+  let pressed = -1;
+  let restartMs = null;
+  const restart = (seed = freshSeed()) => {
+    const from = performance.now();
+    stage.restart(seed);
+    pressed = -1;
+    restartMs = null;
+    draw();
+    renderer.backend.device.queue.onSubmittedWorkDone().then(() => (restartMs = performance.now() - from));
+  };
+
+  canvas.addEventListener('pointermove', (event) => (pointer = [event.clientX, event.clientY]));
+  canvas.addEventListener('pointerleave', () => (pointer = null));
+  canvas.addEventListener('pointerdown', (event) => {
+    pointer = [event.clientX, event.clientY];
+    const square = squareUnder(...pointer);
+    stage.point(square);
+    if (event.button === 2 && square >= 0) stage.flag(square);
+    if (event.button === 0) pressed = square;
+  });
+  addEventListener('pointerup', (event) => {
+    if (event.button !== 0) return;
+    const square = squareUnder(event.clientX, event.clientY);
+    if (square >= 0 && square === pressed) stage.open(square);
+    pressed = -1;
+  });
+  addEventListener('contextmenu', (event) => event.preventDefault());
+  canvas.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    const { origin, direction } = rayAt(event.clientX, event.clientY);
+    const anchor = direction.y < -0.02 ? origin.clone().addScaledVector(direction, -origin.y / direction.y) : null;
+    view.wheel(Math.sign(event.deltaY) * Math.min(1, Math.abs(event.deltaY) / 100), anchor);
+  }, { passive: false });
+  addEventListener('keydown', (event) => {
+    if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey) restart();
+  });
+
+  let last = null;
+  let byHand = false;
+  const loop = (time) => {
+    const seconds = last === null ? 0 : Math.min(0.1, (time - last) / 1000);
+    last = time;
+    if (byHand || document.hidden) return;
+    if (pointer) stage.point(squareUnder(...pointer));
+    else stage.point(-1);
+    stage.pass(seconds);
+    view.update(seconds);
+    draw();
+    scale.note(seconds * 1000);
+  };
+  addEventListener('visibilitychange', () => (last = null));
+
+  await say('Loading: the picture');
+  draw();
+  await renderer.backend.device.queue.onSubmittedWorkDone();
+  message.textContent = '';
+  if (location.hash.includes('check')) {
+    window.__minefield = createHooks({
+      renderer, scene, camera, view, stage, scale, draw, restart, centreOf, squareUnder,
+      hand: (on) => (byHand = on),
+      restarted: () => restartMs,
+    });
+  }
+  renderer.setAnimationLoop(loop);
+}
+
+start().catch((error) => {
+  console.error(error);
+  message.textContent = error.message;
+});
