@@ -297,3 +297,29 @@ card. Stills go to a folder outside the repo, never into it.
   4 (66, 4.4, 36) to (30, 3.5, 84); 5 (420, 110, -190) to (130, 0, 20).
 
 ## Outcome
+
+### Chunk 1a (partly built, 41ede71)
+
+The town runs with a clean console, 127 buildings, ready in 5.4 to 7.8 s, seen only through `scripts/look.mjs`. Reported by the builder, not yet
+checked by the lead.
+
+Open, in this order:
+
+1. Tests: no footprints overlap or cover a street or the square; house triangles face outward (`writeBuildings` with `createPieces` and stub signs);
+   parked cars beside the kerb on the right, heading along the street; the clock gives the same steps at each pace. None is written yet.
+2. Views 4 and 5 and the three close-ups were never looked at. Known faults: view 3 is blocked by the roof hut and the tank (skip them for `b.flat` in
+   `flatRoof`, `src/city/roofs.js`); view 1 has bare flat ground below the terrace and dark lumps at the left; view 2 is too dark (exposure about 1.0
+   and not 0.8 in `src/main.js`) and the square at its end does not read.
+3. Never tried in the page: `npm run dev`, the keys T, R, Space and 1 to 5, pause, slow motion, restart, sliding along houses.
+4. `docs/CREDITS.md` is missing. `scripts/check.mjs` and the pace, speed and start checks were deleted: chunk 1c writes them again after the tsunami's.
+
+Names for later parts:
+
+- `createLayout()`: buildings with `{id, family, floors, detailed, front, x0, x1, z0, z1, height, ground, foot, hall, weak, flat?}`.
+- `src/city/street.js`: `CHURCH_PLOT` (x 155 to 179, z -27 to -2) and `FOUNTAIN` (138, 14), both kept free for 1b, and `facing(x, z)`.
+- `createCity({scene, buildings, library, fields, sky, say})`, `fields = {chop, dust, lamps}`; the lamp map is empty until 1b bakes it.
+- `createClock({onStep, onRestart})`: `time` (as drawn), `stepped`, `part`, `pace`, `setPace`, `advance`.
+- `createFlight(camera, canvas, {groundAt, walls})`, `createWalls(boxes)`, `boxOf(b)`, `VIEWS` in `src/camera/views.js`, `createSea({tiles, chop, sky})`.
+- `window.__meteor` as named above, plus `loaded` and `marks`; `runTo` does not wait for anything.
+
+Learned: a builder reaches its limit at about one of these parts. Give it exact files and little to read.
