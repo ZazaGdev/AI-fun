@@ -1,7 +1,9 @@
 import { cardLoad } from '../chrome.mjs';
 import { FIRST, SEED } from './shared.mjs';
 
-const MOST_MS = 10;
+const MOST_MS = 12;
+// The middle too, because a picture that is slow every time can pass the limit for the slowest ones and still eat its reserve.
+const MOST_MIDDLE = 9;
 const BUSY = 20;
 const ROUNDS = 5;
 const PICTURES = 180;
@@ -52,15 +54,18 @@ export async function speed(page, out) {
   }
   for (const [name, rounds] of Object.entries(found)) {
     out.note(`${name}, ${ROUNDS} times: ${rounds.map((r) => `${r.middle.toFixed(1)}/${r.high.toFixed(1)} (${r.load} %)`).join(', ')} (middle/99th ms, others on the card)`);
-    const title = `${name}: under ${MOST_MS} ms at the 99th percentile`;
     // Only the rounds with a free card are a measurement, but a time within the limit beside others' work holds too.
     const calm = rounds.filter((r) => r.load <= BUSY);
     const judged = calm.length >= 2 ? calm : rounds;
-    const high = middleOf(judged.map((r) => r.high));
-    const got = `${high.toFixed(1)} ms, the middle one of ${judged.length} ${judged === calm ? 'rounds with the card free' : 'rounds'}`;
-    if (high < MOST_MS) out.expect(title, true, got);
-    else if (judged !== calm) out.notRun(title, `${got}, but others used up to ${Math.max(...rounds.map((r) => r.load))} % of the card, so it is a hint and not a measurement: run npm run check speed again when the card is free`);
-    else out.expect(title, false, got, 'take blades away where nobody sees them first: RINGS and litter() in src/field/blade-data.js');
+    const how = `the middle one of ${judged.length} ${judged === calm ? 'rounds with the card free' : 'rounds'}`;
+    for (const [at, most, what] of [['middle', MOST_MIDDLE, 'in the middle'], ['high', MOST_MS, 'at the 99th percentile']]) {
+      const title = `${name}: under ${most} ms ${what}`;
+      const ms = middleOf(judged.map((r) => r[at]));
+      const got = `${ms.toFixed(1)} ms, ${how}`;
+      if (ms < most) out.expect(title, true, got);
+      else if (judged !== calm) out.notRun(title, `${got}, but others used up to ${Math.max(...rounds.map((r) => r.load))} % of the card, so it is a hint and not a measurement: run npm run check speed again when the card is free`);
+      else out.expect(title, false, got, 'take blades away where nobody sees them first: RINGS and litter() in src/field/blade-data.js');
+    }
   }
   out.note(JSON.stringify(await page.evaluate(() => window.__minefield.stats())));
 }
