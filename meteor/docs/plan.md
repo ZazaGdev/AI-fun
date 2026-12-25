@@ -228,8 +228,8 @@ never push). State and lessons go under `## Outcome`, short.
      glitter, stills up close.
    - 1c **The fall.** Way, head, trail, light, turning shadows, the eye, the tilt of the views, `check.mjs` with pause, restart, pace, camera and start.
 2. **The strike.** Blast formulas, crater, simulated cloud, jets, their light and shadow on the town, ray march, fire light, street dust, front in the air, mist dome, ring on the sea.
-   Built in parts: 2a simulation, 2b look, 2c motion, shadow and camera (all built), 2d the late cloud (shape and motion built; left:
-   2d-1 light in the folds and the late camera of view 1, 2d-2 checks, cost and outcome), 2e crater, street dust, front, mist, sea ring.
+   Built in parts: 2a simulation, 2b look, 2c motion, shadow and camera, 2d the late cloud (all built), 2e crater, street dust, front, mist,
+   sea ring.
    **Then the owner's first look** (the brief wants it early: one strike from light to dust cloud), while chunk 3 goes on.
 3. **The damage.** First the houses that come apart (moved here from 1b, all other houses are whole boxes of panels without backs and insides), then
    plan, support graph, bodies on the card, heaps, cars, glass, tiles, small pieces, trees, settled dust.
@@ -398,6 +398,14 @@ A torn earth curtain and 104 jets with 3 to 5 clods feed until 8 s. A radial pul
 `camera/film.js`: untouched views 1 and 5 draw back and return, 2 to 4 tilt and shake. Flicker passes (roof at 22 s 1.89 % of 2 %).
 Short: view 3 is inside fire at 22 to 24 s; at 3 s earth covers nearly all the fire; head 540 to 570 m and wider than asked at 60 s;
 late veils are pale and still hide the middle at 100 s; the shadow is faint on flat ground; the skirt is weak after 40 s; not watched in motion.
+
+### Chunk 2d
+
+The body is held (`cloud/body.js`); the noise follows the fluid only 15 to 50 % and its phase rate is tied to the ring's turn; the stem thins from the ground up; late veils; lobe light in `march.js`; view 1 films from further inland.
+At 51 / 81 / 121 s the head is 301 / 359 / 488 m wide, tops 388 / 524 / 578 m, filled 1.00 (`cloud-head` in the page check). 1920 x 1080: 5.7 to 8.8 ms in views 1 to 5 at 31, 51, 81 and 101 s.
+View 3 at its new place made far tile roofs crawl (flicker 2.05 % at 22 s): the row steps are now lit as the tiles (`city/roofs.js`), 1.45 %.
+Short: the rim is barely seen to roll; pictures in motion are a little softer than still ones; the head is 488 m at 121 s; the town is small on view 1 at 150 to 190 s.
+Short: on view 4 at 51 and 81 s the dust ends below in a ruler-straight edge above the street; on view 2 and 3 at 81 s it is a flat brown wall with little shape; on view 3 at 51 s the stem shows upright streaks.
 
 ### Lead check up to 2c, and what comes next
 
