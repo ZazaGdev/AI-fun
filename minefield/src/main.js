@@ -7,6 +7,7 @@ import { createFlora } from './field/flora.js';
 import { createCrumbs, createHeapCrumbs, createSodCrumbs, createWallCrumbs } from './field/crumbs.js';
 import { createDust } from './field/dust.js';
 import { createEarth } from './blast/earth.js';
+import { createPlume } from './blast/plume.js';
 import { createFalling } from './field/falling.js';
 import { createGround, intoTheDistance } from './field/ground.js';
 import { PER_SIDE, createSlotUnder, makeSlots } from './field/heaps.js';
@@ -105,6 +106,7 @@ async function start() {
   scene.add(falling.mesh);
   const earth = createEarth(library, soil.heightAt);
   scene.add(...earth.meshes);
+  const plume = createPlume(picture);
   const dust = createDust(picture);
   const scale = createScale(renderer, camera, picture);
   scale.fit();
@@ -134,6 +136,7 @@ async function start() {
     falling.update(stage);
     setCraters(stage.blasts);
     earth.update(stage, camera.position);
+    plume.update(stage);
     dust.update(stage);
     words.update(stage);
     sound.update(stage);
@@ -233,6 +236,7 @@ async function start() {
   plates.warm();
   mines.warm();
   falling.warm(flightOf(1, 40, 0, slots[0], 0));
+  plume.warm();
   dust.warm();
   earth.warm();
   picture.render(pictures++);

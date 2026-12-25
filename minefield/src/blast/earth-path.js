@@ -222,15 +222,15 @@ export function createJob({ seed, blast, index, ground, into, eye }) {
   };
   const spin = () => (3 + random() * 14) * (random() < 0.5 ? -1 : 1);
 
-  const thrown = ({ size, heavy, bounce }) => {
+  const thrown = ({ size, heavy, bounce, core = false }) => {
     const f = fingerAt(random());
     const finger = blast.fingers[f];
     const clump = clumps[f][Math.floor(random() * CLUMPS)];
     const s = clump.s * (1 + gauss(random) * 0.05);
-    const direction = shaken(clump.direction, random, 0.016);
+    const direction = shaken(clump.direction, random, core ? 0.007 : 0.016);
     const speed = finger.speed * s * blast.strength ** 0.3;
     const drag = finger.drag * (0.75 + random() * 0.5) * (heavy ? 0.45 : 1.15 - Math.min(0.4, size * 80));
-    return { p: from(finger.width / 2), v: direction.map((value) => value * speed), drag, release: blast.at + clump.delay + random() * 0.02, size, spin: spin(), ground, bounce, tag: index };
+    return { p: from(finger.width / (core ? 5 : 2)), v: direction.map((value) => value * speed), drag, release: blast.at + clump.delay + random() * 0.02, size, spin: spin(), ground, bounce, tag: index };
   };
   // streak: the share that leaves along a finger's heading, which lies afterwards as a tongue of drifts.
   const low = ({ size, speeds, lifts, drags, bounce, streak = 0 }) => {
@@ -247,7 +247,8 @@ export function createJob({ seed, blast, index, ground, into, eye }) {
   const crumb = (k) => {
     const size = 0.0022 + random() ** 6 * 0.0128;
     // Lifted well over the flat, because from the bottom of a hole a flat throw only runs into the side of the next sod.
-    const one = k % 2 ? thrown({ size, heavy: false, bounce: BOUNCE }) : low({ size, speeds: [0.9, 7], lifts: [0.45, 1.15], drags: [0.8, 2.6], bounce: BOUNCE, streak: 0.8 });
+    const core = k % 6 === 1;
+    const one = k % 2 ? thrown({ size: core ? Math.min(0.015, size * 2.2) : size, heavy: false, bounce: BOUNCE, core }) : low({ size, speeds: [0.9, 7], lifts: [0.45, 1.15], drags: [0.8, 2.6], bounce: BOUNCE, streak: 0.8 });
     writeClear(made.crumbs, k * STRIDE, { ...one, drifts: true }, eye);
   };
   const clod = (k) => {
