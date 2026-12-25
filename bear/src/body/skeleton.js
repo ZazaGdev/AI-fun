@@ -1,19 +1,16 @@
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
-import { ELBOW, SHOULDER, SIZE, STUB, TOES, WRIST, segmentDistance } from './paw-shape.js';
+import { ELBOW, SIZE, TOES, WRIST, segmentDistance } from './paw-shape.js';
 
-export const UPPER = 0;
-export const FORE = 1;
-export const HAND = 2;
-export const toeBase = (i) => 3 + i * 2;
-export const toeEnd = (i) => 4 + i * 2;
-export const BONES = 13;
+export const FORE = 0;
+export const HAND = 1;
+export const toeBase = (i) => 2 + i * 2;
+export const toeEnd = (i) => 3 + i * 2;
+export const BONES = 12;
 
 const flip = (p, side) => [p[0] * side, p[1], p[2]];
 
 function segments() {
   const list = [
-    { bone: UPPER, a: ELBOW, b: SHOULDER, radius: 0.09 },
-    { bone: UPPER, a: SHOULDER, b: STUB, radius: 0.12 },
     { bone: FORE, a: ELBOW, b: WRIST, radius: 0.064 },
   ];
   TOES.forEach((toe, i) => {
@@ -66,7 +63,6 @@ function about(out, at, rx, ry) {
 
 export function poseBones(out, side, pose) {
   const bind = (p) => flip(p, side);
-  segmentMatrix(out[UPPER], bind(SHOULDER), bind(ELBOW), pose.shoulder, pose.elbow);
   segmentMatrix(out[FORE], bind(ELBOW), bind(WRIST), pose.elbow, pose.wrist);
   const hand = out[HAND].makeTranslation(pose.wrist.x, pose.wrist.y, pose.wrist.z);
   hand.multiply(work.makeRotationY(pose.yaw));

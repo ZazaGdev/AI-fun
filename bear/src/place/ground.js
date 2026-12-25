@@ -128,10 +128,10 @@ export async function createGround() {
   const join = (a, b, t) => ({ color: mix(a.color, b.color, t), bump: mix(a.bump, b.bump, t), ao: mix(a.ao, b.ao, t), rough: mix(a.rough, b.rough, t) });
   const fine = texture(colors, vec2(positionWorld.x, positionWorld.z).mul(5.3)).depth(int(2)).rgb;
   const clumps = mx_noise_float(positionWorld.mul(55)).mul(0.45).add(mx_noise_float(positionWorld.mul(17)).mul(0.35)).add(1);
-  const mossy = { ...layers[0], color: mix(vec3(0.05, 0.085, 0.008), vec3(0.12, 0.16, 0.015), mx_noise_float(positionWorld.mul(7)).add(0.5)).mul(clumps).mul(fine.g.mul(3).add(0.55)), rough: float(1) };
+  const mossy = { ...layers[0], color: mix(mix(vec3(0.03, 0.055, 0.008), vec3(0.085, 0.11, 0.016), mx_noise_float(positionWorld.mul(7)).add(0.5)), vec3(0.06, 0.042, 0.016), smoothstep(0.05, 0.6, mx_noise_float(positionWorld.mul(12.5).add(31)))).mul(clumps).mul(fine.g.mul(3).add(0.55)), rough: float(1) };
   const ragged = mx_noise_float(positionWorld.mul(38)).mul(0.35);
   let surface = join(layers[0], layers[1], has.x);
-  surface = join(surface, mossy, smoothstep(0.25, 0.75, has.y.add(ragged)));
+  surface = join(surface, mossy, smoothstep(0.02, 1.1, has.y.add(ragged.mul(1.3))));
   surface = join(surface, layers[3], smoothstep(0.3, 0.7, has.z.add(ragged)));
 
   const material = new MeshStandardNodeMaterial();

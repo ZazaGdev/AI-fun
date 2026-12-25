@@ -1,6 +1,6 @@
-import { CLAW, ELBOW, SHOULDER, TOES, WRIST, clawRoot } from '../body/paw-shape.js';
+import { CLAW, ELBOW, FORE_AXIS, TOES, WRIST, clawRoot } from '../body/paw-shape.js';
 import { clawCurve } from '../body/paw-mesh.js';
-import { HAND, UPPER, FORE } from '../body/skeleton.js';
+import { HAND, FORE } from '../body/skeleton.js';
 import { clamp, mix, noise2, randomFrom, smooth } from '../place/noise.js';
 
 export const STRIDE = 32;
@@ -26,18 +26,16 @@ export function bareOfFur(p, pad) {
 }
 
 function parts(bones, weights) {
-  let upper = 0;
   let fore = 0;
   let hand = 0;
   let toe = 0;
   for (let i = 0; i < 4; i++) {
     const b = bones[i];
-    if (b === UPPER) upper += weights[i];
-    else if (b === FORE) fore += weights[i];
+    if (b === FORE) fore += weights[i];
     else if (b === HAND) hand += weights[i];
     else toe += weights[i];
   }
-  return { upper, fore, hand, toe };
+  return { fore, hand, toe };
 }
 
 function tuftAt(p, n) {
@@ -52,17 +50,16 @@ function tuftAt(p, n) {
 }
 
 export function lengthAt(p, share, tuft) {
-  const fore = mix(0.027, 0.042, smooth(0.07, 0.21, p[1]));
-  let length = share.upper * 0.048 + share.fore * fore + share.hand * 0.023 + share.toe * 0.0145;
-  length = mix(mix(length, 0.022, tuft.between), 0.013, tuft.claw);
+  const up = (p[1] - WRIST[1]) * FORE_AXIS[1] + (p[2] - WRIST[2]) * FORE_AXIS[2];
+  const fore = mix(0.023, 0.032, smooth(0.02, 0.22, up));
+  let length = share.fore * fore + share.hand * 0.018 + share.toe * 0.012;
+  length = mix(mix(length, 0.019, tuft.between), 0.012, tuft.claw);
   return length * mix(0.55, 1, smooth(0.006, 0.03, p[1]));
 }
 
 function flowAt(p, n, share, tuft) {
-  const upper = unit([0, ELBOW[1] - SHOULDER[1], ELBOW[2] - SHOULDER[2]]);
   const fore = unit([0, WRIST[1] - ELBOW[1], WRIST[2] - ELBOW[2]]);
   let flow = [0, 0, 0];
-  flow = add(flow, upper, share.upper);
   flow = add(flow, fore, share.fore);
   flow = add(flow, [0, -0.25, -1], share.hand);
   flow = add(flow, [0, -0.5, -1], share.toe + tuft.claw);
@@ -71,7 +68,7 @@ function flowAt(p, n, share, tuft) {
   let flat = add(flow, n, -dot(flow, n));
   if (Math.hypot(...flat) < 0.25) flat = add(flat, add([0, -1, 0], n, n[1]), 0.5);
   flat = unit(flat);
-  const turn = (noise3(p, 0.04, 41) * 0.3 + noise3(p, 0.012, 42) * 0.22) * (1 - tuft.claw * 0.7);
+  const turn = (noise3(p, 0.04, 41) * 0.55 + noise3(p, 0.012, 42) * 0.4) * (1 - tuft.claw * 0.7);
   return unit(add(add([0, 0, 0], flat, Math.cos(turn)), cross(n, flat), Math.sin(turn)));
 }
 
@@ -86,9 +83,8 @@ function areaTable(mesh) {
     const area = Math.hypot(...cross(add(at(b), A, -1), add(at(c), A, -1))) / 2;
     const y = (at(a)[1] + at(b)[1] + at(c)[1]) / 3;
     const z = (at(a)[2] + at(b)[2] + at(c)[2]) / 3;
-    let weight = z < -0.1 ? 2.3 : z < -0.03 ? 1.8 : y < 0.16 ? 1.3 : 1;
-    if (z > 0.3) weight = 0.55;
-    if (z > 0.6) weight = 0.2;
+    let weight = z < -0.1 ? 2.2 : z < -0.03 ? 1.8 : z < 0.14 ? 1.3 : 1;
+    if (z > 0.3) weight = 0.7;
     if (y < 0.012) weight *= 0.25;
     if (pad[a] + pad[b] + pad[c] > 1.5) weight = 0;
     total += area * weight;
@@ -97,7 +93,47 @@ function areaTable(mesh) {
   return { sums, total };
 }
 
-export function growRoots(mesh, count, seed, clumps = 1500) {
+// Three sizes mixed and a third loose, because one size of clump reads as scales or feathers.
+const CLUMPS = [
+  { centres: 260, reach: 0.028, share: 0.14 },
+  { centres: 1100, reach: 0.015, share: 0.24 },
+  { centres: 4200, reach: 0.008, share: 0.27 },
+];
+const CELL = 0.028;
+
+const gridOf = (strands, from, count) => {
+  const grid = new Map();
+  for (let i = from; i < Math.min(from + count, strands.length); i++) {
+    const s = strands[i];
+    const tip = curveAt(s.root, s.T0, s.bend, s.length * (s.guard ? 1 : 1.7), 1);
+    const key = s.root.map((v) => Math.floor(v / CELL)).join();
+    if (!grid.has(key)) grid.set(key, []);
+    grid.get(key).push({ s, tip });
+  }
+  return grid;
+};
+
+const nearest = (grid, s, reach) => {
+  const at = s.root.map((v) => Math.floor(v / CELL));
+  let best = null;
+  let bestD = reach;
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        for (const c of grid.get(`${at[0] + dx},${at[1] + dy},${at[2] + dz}`) ?? []) {
+          const d = Math.hypot(c.s.root[0] - s.root[0], c.s.root[1] - s.root[1], c.s.root[2] - s.root[2]);
+          if (d < bestD && dot(c.s.n, s.n) > 0.3) {
+            best = c;
+            bestD = d;
+          }
+        }
+      }
+    }
+  }
+  return best;
+};
+
+export function growRoots(mesh, count, seed) {
   const random = randomFrom(seed);
   const { sums, total } = areaTable(mesh);
   const { positions: P, normals: N, indices: I, bones: B, weights: W, pad } = mesh;
@@ -128,59 +164,49 @@ export function growRoots(mesh, count, seed, clumps = 1500) {
     const tuft = tuftAt(root, n);
     const guard = random() < 0.55;
     const uneven = 1 + 0.2 * noise3(root, 0.021, 51) + 0.12 * noise3(root, 0.008, 52);
-    let length = lengthAt(root, region, tuft) * (0.75 + random() * 0.45) * uneven * 0.8;
+    let length = lengthAt(root, region, tuft) * (0.62 + random() * 0.72) * uneven * 0.82;
     if (!guard) length *= 0.5 + random() * 0.1;
-    else if (random() < 0.035) length *= 1.45;
+    else if (random() < 0.05) length *= 1.45;
     length = Math.min(LONGEST, length);
     const comb = flowAt(root, n, region, tuft);
-    const lift = ((25 + random() * 11) * Math.PI) / 180 * (guard ? 1 : 1.4);
-    const T0 = unit(add(add([0, 0, 0], comb, Math.cos(lift)), n, Math.sin(lift)));
+    const sleek = 1 - 0.3 * (region.hand + region.toe);
+    const lift = ((22 + random() * 16) * sleek * Math.PI) / 180 * (guard ? 1 : 1.5);
+    let T0 = unit(add(add([0, 0, 0], comb, Math.cos(lift)), n, Math.sin(lift)));
+    if (random() < 0.09) {
+      const cross0 = unit(cross(n, comb));
+      const turn = (random() - 0.5) * 2.2;
+      T0 = unit(add(add([0, 0, 0], T0, Math.cos(turn)), cross0, Math.sin(turn)));
+    }
     const jitter = [random() - 0.5, random() - 0.5, random() - 0.5];
-    const stray = unit(add(T0, jitter, guard ? 0.28 : 0.9));
+    const stray = unit(add(T0, jitter, guard ? (region.fore > 0.5 ? 0.62 : 0.34) : 0.9));
     const bend = add(add([0, 0, 0], comb, 0.55), n, -0.25);
     const patch = clamp(0.5 + noise3(root, 0.055, 61) * 0.8 + noise3(root, 0.022, 62) * 0.4, 0, 1);
-    const dark = region.upper * 1.15 + region.fore * 1 + (region.hand + region.toe) * 0.78;
-    strands.push({ root, n, comb, T0: stray, bend, length, guard, bones, weights, seed: random(), shade: 0.82 + random() * 0.36, patch, dark, phase: random() * 6.283 });
+    const grey = smooth(0.0, 0.5, noise3(root, 0.045, 77) + noise3(root, 0.016, 78) * 0.5);
+    const dark = region.fore * 1 + (region.hand + region.toe) * 0.84;
+    strands.push({ root, n, comb, T0: stray, bend, length, guard, bones, weights, seed: random(), shade: 0.8 + random() * 0.4, patch, grey, dark, phase: random() * 6.283 });
   }
 
-  const cell = 0.02;
-  const key = (p) => `${Math.floor(p[0] / cell)},${Math.floor(p[1] / cell)},${Math.floor(p[2] / cell)}`;
-  const grid = new Map();
-  for (let i = 0; i < Math.min(clumps, count); i++) {
-    const s = strands[i];
-    const centre = { s, tip: curveAt(s.root, s.T0, s.bend, s.length * (s.guard ? 1 : 1.7), 1), pull: 0.42 + random() * 0.5 };
-    const k = key(s.root);
-    if (!grid.has(k)) grid.set(k, []);
-    grid.get(k).push(centre);
-  }
+  let first = 0;
+  const layers = CLUMPS.map((layer) => {
+    const grid = gridOf(strands, first, layer.centres);
+    first += layer.centres;
+    return { ...layer, grid };
+  });
 
   const data = new Float32Array(count * STRIDE);
   strands.forEach((s, i) => {
-    const at = s.root.map((v) => Math.floor(v / cell));
-    let best = null;
-    let bestD = Infinity;
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dz = -1; dz <= 1; dz++) {
-          for (const c of grid.get(`${at[0] + dx},${at[1] + dy},${at[2] + dz}`) ?? []) {
-            const d = Math.hypot(c.s.root[0] - s.root[0], c.s.root[1] - s.root[1], c.s.root[2] - s.root[2]);
-            if (d < bestD && dot(c.s.n, s.n) > 0.3) {
-              best = c;
-              bestD = d;
-            }
-          }
-        }
-      }
-    }
+    let which = random();
+    const layer = layers.find((l) => (which -= l.share) < 0);
+    const best = layer && nearest(layer.grid, s, layer.reach);
     let delta = [0, 0, 0];
     let pull = 0;
-    if (best && bestD < 0.022) {
+    if (best) {
       const tip = curveAt(s.root, s.T0, s.bend, s.length, 1);
       delta = add(best.tip, tip, -1);
       const far = Math.hypot(...delta);
-      const most = s.length * 0.75;
+      const most = s.length * 0.8;
       if (far > most) delta = delta.map((v) => (v * most) / far);
-      pull = best.pull * (s.guard ? 1 : 0.6);
+      pull = mix(0.08, 0.35, smooth(-0.45, 0.45, noise3(s.root, 0.033, 91))) * (s.guard ? 1 : 0.6);
     }
     data.set([
       ...s.root, s.length,
@@ -190,7 +216,7 @@ export function growRoots(mesh, count, seed, clumps = 1500) {
       ...delta, pull,
       ...s.bones,
       ...s.weights,
-      s.patch, s.dark, s.phase, 0,
+      s.patch, s.dark, s.phase, s.grey,
     ], i * STRIDE);
   });
   return data;

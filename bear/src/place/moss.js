@@ -3,16 +3,16 @@ import { attribute, float, max, mix, normalize, positionGeometry, smoothstep, un
 import { inView, ribbonAt, ribbonGeometry } from '../fur/strands.js';
 import { StrandMaterial } from '../fur/light.js';
 import { ownSpeed, sunWorld } from '../picture/frame.js';
-import { PERIOD, groundHeight } from './ground-height.js';
+import { PERIOD, groundHeight, loopNoise, mossNoise } from './ground-height.js';
 import { pawPrints } from './ground.js';
-import { randomFrom } from './noise.js';
+import { hash2, randomFrom } from './noise.js';
 import { coverAt } from './ground.js';
 
 const STRIDE = 16;
 const HALF_WIDTH = 1.05;
 
 const GREENS = [
-  [0.11, 0.18, 0.014], [0.065, 0.125, 0.012], [0.18, 0.22, 0.022], [0.095, 0.135, 0.02],
+  [0.1, 0.13, 0.018], [0.05, 0.095, 0.014], [0.03, 0.062, 0.012], [0.085, 0.11, 0.022], [0.082, 0.062, 0.02],
 ];
 const LITTER = [[0.075, 0.038, 0.016], [0.045, 0.027, 0.015], [0.11, 0.07, 0.032]];
 
@@ -22,14 +22,16 @@ export function growMoss(seed = 7) {
   const push = (root, length, dir, width, color, lie) => {
     out.push(...root, length, ...dir, width, ...color, lie, random(), 0, 0, 0);
   };
-  const shoots = 150000;
+  const shoots = 170000;
   for (let i = 0; i < shoots; i++) {
     const x = (random() * 2 - 1) * HALF_WIDTH;
     const z = -random() * PERIOD;
     const c = coverAt(x, z);
-    if (random() > c.moss * (1 - c.stones)) continue;
-    const size = [0.007, 0.011, 0.017][Math.floor(random() ** 1.6 * 3)] * (0.7 + c.moss * 0.5);
-    const green = GREENS[Math.floor(random() * GREENS.length)];
+    const tuft = hash2(Math.floor(x / 0.025), Math.floor(z / 0.025), 57) < 0.045 && mossNoise(x, z) > -0.85;
+    if (!tuft && random() > c.moss ** 1.7 * (1 - c.stones)) continue;
+    const size = [0.007, 0.011, 0.017][Math.floor(random() ** 1.6 * 3)] * (tuft ? 1.1 : 0.3 + c.moss * 0.85);
+    const hue = loopNoise(x, z, 31, 58) * 1.6 + loopNoise(x, z, 87, 59) + (random() - 0.5) * 0.7;
+    const green = GREENS[Math.min(GREENS.length - 1, Math.max(0, Math.floor((hue + 1.1) * 2.3)))];
     const shade = 0.75 + random() * 0.6;
     const y = groundHeight(x, z) - 0.008;
     for (let k = 0; k < 5; k++) {
@@ -94,7 +96,7 @@ export function createMoss(data) {
     const color = look.xyz.mul(mix(float(0.3).add(lie.mul(0.6)), float(1.15), t));
     const hair = {
       color: varying(color),
-      tip: varying(look.xyz.mul(1.5)),
+      tip: varying(look.xyz.mul(1.3)),
       along: varying(t),
       tangent: varying(inView(tangent)),
       normal: varying(inView(vec3(0, 1, 0))),

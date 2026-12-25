@@ -3,7 +3,7 @@ import { growRoots, mirroredRoots } from '../fur/roots.js';
 import { createFur } from '../fur/strands.js';
 import { groundHeight } from '../place/ground-height.js';
 import { pawPrints } from '../place/ground.js';
-import { SIDES, WRIST, pawAt, reach, recentLandings } from './gait.js';
+import { SIDES, WRIST, pawAt, forearm, recentLandings } from './gait.js';
 import { createHorn, createSkin, geometryOf } from './materials.js';
 import { buildClaws, buildPaw, mirrored } from './paw-mesh.js';
 import { createPose } from './pose-uniforms.js';
@@ -30,7 +30,6 @@ export async function createPaws(say) {
 
   const wrist = new Vector3();
   const elbow = new Vector3();
-  const shoulder = new Vector3();
 
   return {
     list: paws,
@@ -39,13 +38,12 @@ export async function createPaws(say) {
       const landings = recentLandings(time);
       paws.forEach((paw, i) => {
         const state = pawAt(i, time);
-        const arm = reach(i, state.wrist, time);
+        const end = forearm(i, state, time);
         paw.pose.keep();
         wrist.fromArray(state.wrist);
-        elbow.fromArray(arm.elbow);
-        shoulder.fromArray(arm.shoulder);
-        for (const v of [wrist, elbow, shoulder]) v.z += offset;
-        poseBones(paw.pose.now, paw.side, { ...state, wrist, elbow, shoulder });
+        elbow.fromArray(end);
+        for (const v of [wrist, elbow]) v.z += offset;
+        poseBones(paw.pose.now, paw.side, { ...state, wrist, elbow });
 
         let swing = 0;
         for (const l of landings) if (l.paw === i) swing += Math.exp(-l.ago / 0.13) * Math.sin(l.ago * 31);

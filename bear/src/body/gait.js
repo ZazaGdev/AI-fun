@@ -1,20 +1,23 @@
-import { groundHeight } from '../place/ground-height.js';
+import { PERIOD, groundHeight } from '../place/ground-height.js';
 import { hash2, mix, smooth, clamp } from '../place/noise.js';
-import { SIZE, WRIST as SHAPE_WRIST } from './paw-shape.js';
+import { FORE_METRES, SIZE, WRIST as SHAPE_WRIST } from './paw-shape.js';
 
 export const WRIST = SHAPE_WRIST.map((v) => v * SIZE);
 
-export const CYCLE = 1.2;
-export const SPEED = 1.45;
-export const EYE_HEIGHT = 0.71;
-export const PITCH_DOWN = (23 * Math.PI) / 180;
-export const FOV = 64;
-export const LAND_AHEAD = 0.98;
-export const STANCE = 0.7;
+export const SPEED = 1.25;
+const STRIDES = 5;
+export const CYCLE = PERIOD / STRIDES / SPEED;
+export const EYE_HEIGHT = 0.58;
+export const PITCH_DOWN = (24 * Math.PI) / 180;
+export const FOV = 66;
+export const LAND_AHEAD = 0.73;
+export const STANCE = 0.62;
 export const SIDES = [-1, 1];
-const PAW_X = 0.195;
-const UPPER_LENGTH = 0.38 * SIZE;
-const FORE_LENGTH = 0.32 * SIZE;
+const PAW_X = 0.205;
+const ARC = 0.13;
+const END_AHEAD = 0.04;
+const LONGEST_ARM = 0.85;
+const HIDDEN = { x: 0.46, y: 0.12, behind: 0.05, lift: -0.08 };
 const HEEL = [0.004 * SIZE, 0.012 * SIZE];
 const TOE = [0.008 * SIZE, -0.17 * SIZE];
 
@@ -24,7 +27,7 @@ export const landing = (paw, k) => (k - paw * 0.5) * CYCLE;
 
 export function plant(paw, k) {
   const side = SIDES[paw];
-  const seed = ((k % 4) + 4) % 4;
+  const seed = ((k % STRIDES) + STRIDES) % STRIDES;
   const x = side * (PAW_X + (hash2(seed, paw, 31) - 0.5) * 0.04);
   const z = -(SPEED * landing(paw, k) + LAND_AHEAD + (hash2(seed, paw, 32) - 0.5) * 0.06);
   return { x, z, y: groundHeight(x, z - 0.09) - 0.004, yaw: -side * (0.04 + hash2(seed, paw, 33) * 0.09) };
@@ -52,7 +55,7 @@ function stand(at, since) {
     pivot = TOE;
   }
   const load = smooth(0, 0.11, since) * (1 - smooth(STANCE - 0.2, STANCE - 0.02, since));
-  return { wrist: turned(at, pivot, pitch), pitch, yaw: at.yaw, load, spread: load, curl: 0.05, planted: true, since };
+  return { wrist: turned(at, pivot, pitch), pitch, yaw: at.yaw, load, spread: mix(1, 0.2, smooth(STANCE - 0.25, STANCE, since)), curl: 0.05, lift: 0, planted: true, since };
 }
 
 export function pawAt(paw, time) {
@@ -67,12 +70,13 @@ export function pawAt(paw, time) {
   const to = stand(next, 0);
   const way = smooth(0, 1, u) * 0.65 + u * 0.35;
   const wrist = from.wrist.map((v, i) => mix(v, to.wrist[i], way));
-  wrist[1] += 0.17 * Math.sin(Math.PI * u ** 0.85) ** 0.9;
-  wrist[0] += SIDES[paw] * 0.035 * Math.sin(Math.PI * u);
-  const hang = mix(LEAVE_PITCH, -1.05, smooth(0, 0.3, u));
-  const pitch = mix(hang, LAND_PITCH, smooth(0.35, 0.93, u));
-  const curl = 0.75 * Math.sin(Math.PI * clamp(u * 1.15, 0, 1));
-  return { wrist, pitch, yaw: mix(at.yaw, next.yaw, way), load: 0, spread: 0.15, curl, planted: false, since, step: k };
+  wrist[1] += ARC * Math.sin(Math.PI * u ** 0.85) ** 0.9;
+  wrist[0] += SIDES[paw] * 0.015 * Math.sin(Math.PI * u);
+  const hang = mix(LEAVE_PITCH, 0.48, smooth(0.08, 0.6, u));
+  const pitch = mix(hang, LAND_PITCH, smooth(0.75, 0.96, u));
+  const curl = 0.5 * Math.sin(Math.PI * clamp(u * 2.2, 0, 1)) - 0.45 * Math.sin(Math.PI * clamp((u - 0.4) / 0.6, 0, 1));
+  const spread = mix(0.2, 1, smooth(0.3, 0.7, u));
+  return { wrist, pitch, yaw: mix(at.yaw, next.yaw, way), load: 0, spread, curl, lift: Math.sin(Math.PI * u), planted: false, since, step: k };
 }
 
 export function recentLandings(time, within = 0.8) {
@@ -101,25 +105,14 @@ export function headAt(time) {
   };
 }
 
-const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-
-export function reach(paw, wrist, time) {
-  const side = SIDES[paw];
-  let shoulder = [side * 0.31, EYE_HEIGHT - 0.43, -walked(time) + 0.27];
-  let away = minus(wrist, shoulder);
-  let far = Math.hypot(...away);
-  const most = (UPPER_LENGTH + FORE_LENGTH) * 0.975;
-  if (far > most) {
-    shoulder = wrist.map((v, i) => v - (away[i] / far) * most);
-    away = minus(wrist, shoulder);
-    far = most;
-  }
-  const u = away.map((v) => v / far);
-  const a = (UPPER_LENGTH ** 2 - FORE_LENGTH ** 2 + far * far) / (2 * far);
-  const h = Math.sqrt(Math.max(0, UPPER_LENGTH ** 2 - a * a));
-  const pole = [side, -0.1, -0.05];
-  const lean = pole[0] * u[0] + pole[1] * u[1] + pole[2] * u[2];
-  const out = pole.map((v, i) => v - u[i] * lean);
-  const long = Math.hypot(...out) || 1;
-  return { shoulder, elbow: shoulder.map((v, i) => v + u[i] * a + (out[i] / long) * h) };
+// The arm is a cheat for the eyes alone: it aims at a point beside and under them, so that its end stays out of the picture.
+export function forearm(paw, state, time) {
+  const { wrist, lift } = state;
+  const eye = -walked(time);
+  const under = groundHeight(wrist[0], wrist[2]);
+  const hidden = [SIDES[paw] * HIDDEN.x, under + HIDDEN.y + HIDDEN.lift * lift, Math.max(eye + HIDDEN.behind, wrist[2] + 0.45)];
+  const away = hidden.map((v, i) => v - wrist[i]);
+  const far = Math.hypot(...away);
+  const length = clamp((eye - wrist[2] - END_AHEAD) / (away[2] / far), FORE_METRES, LONGEST_ARM);
+  return wrist.map((v, i) => v + (away[i] / far) * length);
 }

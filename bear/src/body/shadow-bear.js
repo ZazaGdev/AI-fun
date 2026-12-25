@@ -22,7 +22,7 @@ export function createShadowBear() {
   return {
     group,
     update(head, time) {
-      group.position.set(head.x * 0.5, head.y - 0.78, head.z);
+      group.position.set(head.x * 0.5, head.y - 0.65, head.z);
       legs.forEach((mesh, i) => {
         mesh.position.z = 1.35 + Math.sin((time / 1.2 + i * 0.5) * Math.PI * 2) * 0.2;
       });

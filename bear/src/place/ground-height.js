@@ -21,10 +21,11 @@ export function loopNoise(x, z, cells, seed = 0) {
   return 2 * (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) - 1;
 }
 
-export function mossAt(x, z) {
-  const n = loopNoise(x, z, 9, 11) + loopNoise(x, z, 23, 12) * 0.55 + loopNoise(x, z, 61, 13) * 0.25;
-  return smooth(-0.12, 0.28, n);
+export function mossNoise(x, z) {
+  return loopNoise(x, z, 9, 11) + loopNoise(x, z, 23, 12) * 0.55 + loopNoise(x, z, 61, 13) * 0.25;
 }
+
+export const mossAt = (x, z) => smooth(-0.38, 0.55, mossNoise(x, z));
 
 export function groundHeight(x, z) {
   const rise = loopNoise(x, z, 5, 1) * 0.028 + loopNoise(x, z, 17, 2) * 0.01 + loopNoise(x, z, 49, 3) * 0.004;

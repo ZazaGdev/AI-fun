@@ -16,7 +16,7 @@ export function createPicture(renderer, scene, camera, near, exposure) {
   const smooth = traa(main.getTextureNode('output'), main.getTextureNode('depth'), main.getTextureNode('velocity'), camera);
 
   const close = pass(near, camera, { type: HalfFloatType });
-  const soft = gaussianBlur(close.getTextureNode(), null, 3, { resolutionScale: 0.5 });
+  const soft = gaussianBlur(close.getTextureNode(), null, 1.1, { resolutionScale: 1 });
 
   const time = uniform(0);
   const exposed = uniform(exposure);

@@ -3,7 +3,7 @@ import { surfaceNets } from './surface-nets.js';
 import { toeEnd, weightsAt } from './skeleton.js';
 
 export const CELL = 0.004;
-export const BOUNDS = { lo: [-0.19, -0.014, -0.235], hi: [0.19, 0.66, 1.14] };
+export const BOUNDS = { lo: [-0.19, -0.014, -0.235], hi: [0.19, 0.345, 0.48] };
 
 let built = null;
 

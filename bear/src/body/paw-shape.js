@@ -1,8 +1,8 @@
-export const SIZE = 1.24;
+export const SIZE = 1.55;
 export const WRIST = [0, 0.055, 0.01];
-export const ELBOW = [0, 0.34, 0.2];
-export const SHOULDER = [0, 0.5, 0.6];
-export const STUB = [0.02, 0.46, 0.98];
+export const FORE_METRES = 0.55;
+export const FORE_AXIS = [0, 0.47, 0.883];
+export const ELBOW = WRIST.map((v, i) => v + (FORE_AXIS[i] * FORE_METRES) / SIZE);
 
 const TOE_X = [-0.073, -0.039, 0, 0.039, 0.072];
 const TOE_AHEAD = [-0.004, 0.009, 0.012, 0.008, -0.004];
@@ -26,7 +26,7 @@ export const PADS = [
   { at: [0.028, 0.015, 0.004], half: [0.024, 0.014, 0.02] },
 ];
 
-export const CLAW = { length: 0.068, bend: 0.068, wide: 0.0062, high: 0.0086, blunt: 0.002, lift: 0.36 };
+export const CLAW = { length: 0.072, bend: 0.07, wide: 0.0062, high: 0.0086, blunt: 0.002, lift: 0.36 };
 
 export const clawRoot = (toe) => [toe.tip[0], toe.tip[1] + toe.radii[2] * 0.42, toe.tip[2] - toe.radii[2] * 0.48];
 
@@ -81,11 +81,8 @@ export function segmentDistance(p, a, b) {
 
 function limb(p) {
   const squeezed = [p[0] * 1.06, p[1], p[2]];
-  let d = roundCone(squeezed, ELBOW, WRIST, 0.074, 0.059);
-  d = smin(d, ellipsoid(squeezed, [0.006, 0.25, 0.145], [0.072, 0.1, 0.078]), 0.05);
-  d = smin(d, ellipsoid(p, [0.006, 0.33, 0.215], [0.076, 0.08, 0.08]), 0.045);
-  d = smin(d, roundCone(p, ELBOW, SHOULDER, 0.072, 0.094), 0.05);
-  return smin(d, roundCone(p, SHOULDER, STUB, 0.094, 0.11), 0.05);
+  const d = roundCone(squeezed, ELBOW, WRIST, 0.064, 0.051);
+  return smin(d, ellipsoid(squeezed, [0.006, 0.187, 0.257], [0.059, 0.058, 0.085]), 0.05);
 }
 
 export function toeDistance(p, toe) {

@@ -34,9 +34,11 @@ export function ribbonAt(centre, tangent, width) {
 
 export const inView = (direction) => cameraViewMatrix.mul(vec4(direction, 0)).xyz;
 
-const ROOT = vec3(0.018, 0.01, 0.0062);
-const MIDDLE = vec3(0.07, 0.039, 0.02);
-const TIP = vec3(0.34, 0.225, 0.12);
+const ROOT = vec3(0.022, 0.013, 0.0085);
+const MIDDLE = vec3(0.072, 0.043, 0.024);
+const TIP = vec3(0.235, 0.152, 0.08);
+const GREY_MIDDLE = vec3(0.062, 0.047, 0.035);
+const GREY_TIP = vec3(0.185, 0.148, 0.11);
 
 export function createFur(data, pose) {
   const geometry = ribbonGeometry(data, 5, ['fRoot', 'fNormal', 'fComb', 'fBend', 'fClump', 'fBones', 'fWeights', 'fLook']);
@@ -79,8 +81,10 @@ export function createFur(data, pose) {
   const patch = look.x;
   const shade = bend.w.mul(look.y);
   const pale = smoothstep(0.15, 1, patch.add(normal.w.mul(1.1).sub(0.55))).mul(guard.mul(0.86).add(0.14));
-  const tip = mix(MIDDLE.mul(1.5), TIP, pale).mul(shade);
-  const low = mix(ROOT, MIDDLE.mul(shade), smoothstep(0.08, 0.55, t));
+  const grey = look.w;
+  const middle = mix(MIDDLE, GREY_MIDDLE, grey);
+  const tip = mix(middle.mul(1.5), mix(TIP, GREY_TIP, grey), pale).mul(shade);
+  const low = mix(ROOT, middle.mul(shade), smoothstep(0.08, 0.55, t));
   const color = mix(low, tip, smoothstep(0.45, 0.95, t)).mul(mix(float(0.72), float(1), guard));
 
   const bent = normalize(outward.add(tangent.mul(0.45)));
@@ -92,7 +96,7 @@ export function createFur(data, pose) {
     normal: varying(inView(outward)),
     shift: varying(normal.w.sub(0.5).mul(0.22)),
     depth: varying(mix(float(1.25), float(0.75), guard)),
-    open: varying(float(1)),
+    open: varying(mix(float(1.05), float(1.75), smoothstep(-0.3, 0.9, outward.y))),
   };
   const material = new StrandMaterial(hair);
   material.positionNode = position;
