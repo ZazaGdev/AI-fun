@@ -40,7 +40,13 @@ try {
       writeFileSync(path, Buffer.from(data.split(',')[1], 'base64'));
       console.log(`  ${path}`);
     }
-    console.log(JSON.stringify(await page.evaluate(() => window.__meteor.stats())));
+    // Counted within one task, because the page's own frame loop sets the counters back to zero.
+    console.log(JSON.stringify(await page.evaluate(() => {
+      const t = window.__meteor;
+      t.renderer.info.reset();
+      t.picture.render(0);
+      return t.stats();
+    })));
   }, { size: { width, height: Math.round((width * 9) / 16) }, ready: () => window.__meteor?.ready });
   if (problems.length) {
     console.error(`The page's console was not clean:\n${[...new Set(problems)].slice(0, 6).join('\n')}`);

@@ -123,6 +123,11 @@ function flatRoof(kit, b, style, home, faces) {
     face.box(core, -0.05, face.long + 0.05, b.height - 0.02, b.height + 0.07, -0.25, 0.06, 'tdfb');
   }
   if (b.family !== 'block' && !b.detailed) return;
+  // The third view stands on this roof, so nothing may rise between it and the square.
+  if (b.flat) {
+    aerial(kit, home, deck, b.x1 - 0.7, b.z1 - 0.7);
+    return;
+  }
   const [w, d] = [b.x1 - b.x0, b.z1 - b.z0];
   const put = (sx, sz, dx, dz) => [b.x0 + 0.5 + (w - 1 - dx) * sx, b.z0 + 0.5 + (d - 1 - dz) * sz];
   const [hx, hz] = put(random(), random(), 2.6, 3.4);
@@ -143,11 +148,14 @@ function flatRoof(kit, b, style, home, faces) {
   }
   if (!b.detailed) return;
   for (let k = 0; k < 2 + random() * 3; k++) dish(core, [b.x0 + 0.6 + random() * (w - 1.2), deck, b.z0 + 0.6 + random() * (d - 1.2)], pieces, b);
+  aerial(kit, home, deck, b.x0 + 1 + random() * (w - 2), b.z0 + 0.5);
+  if (random() < 0.7) washing(kit, b, deck, random);
+}
+
+function aerial({ trim }, home, deck, ax, az) {
   trim.set({ ...home, color: [0.32, 0.32, 0.3], kind: KIND.metal });
-  const [ax, az] = [b.x0 + 1 + random() * (w - 2), b.z0 + 0.5];
   trim.tube([[ax, deck, az], [ax, deck + 3.2, az]], 0.018, 5);
   for (let k = 0; k < 5; k++) trim.tube([[ax - 0.35 + k * 0.03, deck + 2.2 + k * 0.22, az], [ax + 0.35 - k * 0.03, deck + 2.2 + k * 0.22, az]], 0.008, 4);
-  if (random() < 0.7) washing(kit, b, deck, random);
 }
 
 function dish(core, [x, y, z], pieces, b) {

@@ -94,7 +94,7 @@ async function start() {
   const city = await createCity({ scene, buildings, library, fields, sky, say });
   mark('town');
 
-  const picture = createPicture(renderer, scene, camera, 0.8);
+  const picture = createPicture(renderer, scene, camera, 1);
   const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) }))]);
   const world = { groundAt: groundHeight, walls };
   const flight = createFlight(camera, canvas, world);

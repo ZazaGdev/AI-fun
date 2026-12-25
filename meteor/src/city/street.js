@@ -3,6 +3,7 @@ import { randomFrom } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
 import { inside } from './layout.js';
 import { PROPS } from './props.js';
+import { slopePlan, writeSlope } from './slope.js';
 import { createWriter } from './writer.js';
 
 const CANVAS = [[0.5, 0.09, 0.05], [0.08, 0.2, 0.34], [0.5, 0.34, 0.08], [0.1, 0.3, 0.24]];
@@ -130,7 +131,8 @@ function kerbsAndCovers(still, kerbs) {
 
   const cover = (x, z, square) => {
     const y = groundHeight(x, z) + 0.012;
-    still.set({ ...kerbs, color: [0.1, 0.095, 0.09], kind: KIND.metal, shade: 0.9 });
+    // Not the metal surface, which mirrors the low sky and leaves pale ovals on the road.
+    still.set({ ...kerbs, color: [0.075, 0.07, 0.065], kind: KIND.concrete, shade: 0.9 });
     if (square) {
       still.box([x - 0.3, y - 0.05, z - 0.22], [x + 0.3, y, z + 0.22], 'Y');
       still.set({ color: [0.012, 0.012, 0.012], shade: 0.2 });
@@ -199,6 +201,7 @@ export function createStreet({ pieces, herd, show, materials, buildings, signs }
   const fixed = (kind, at, size) => ({ piece: pieces.add({ kind, at, size, mass: 0 }), middle: at });
   kerbsAndCovers(still, fixed('kerbs', [190, 6, 0], [220, 1, 400]));
   hillWalls(still, fixed('hill walls', [370, 30, 10], [110, 20, 50]));
+  writeSlope(still, fixed('garden walls', [363, 27, 12], [70, 24, 128]), slopePlan());
 
   const wire = (a, b, sag, r = 0.012) => {
     const middle = [0, 1, 2].map((c) => (a[c] + b[c]) / 2);

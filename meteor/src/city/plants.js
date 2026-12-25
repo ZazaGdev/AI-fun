@@ -4,6 +4,7 @@ import { SQUARE, groundHeight, isRoad, onTerrace } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
 import { dusted } from '../materials/dusted.js';
 import { inside } from './layout.js';
+import { slopePlan } from './slope.js';
 import { LEAF_TURN, LEAVES, createBending } from './bending.js';
 import { WOOD } from './wood.js';
 import { createWriter, unit } from './writer.js';
@@ -202,7 +203,7 @@ function cards(w, random, count, [cx, cy, cz], [rx, ry, rz], size, color, tall) 
   }
 }
 
-function tree(random, tall, count) {
+function tree(random, tall, count, hue = [1, 1, 1]) {
   const w = createWriter({ instanced: true, extra: 4 });
   const bark = { middle: [0, tall / 2, 0], color: [0.15, 0.125, 0.1], shade: 0.85 };
   w.set(bark);
@@ -236,7 +237,7 @@ function tree(random, tall, count) {
   for (const [x, y, z] of clumps) {
     const size = tall * (0.085 + random() * 0.055);
     const tone = 0.8 + random() * 0.4;
-    const color = [0.47 * tone + random() * 0.07, 0.52 * tone, 0.36 * tone];
+    const color = [0.47 * tone + random() * 0.07, 0.52 * tone, 0.36 * tone].map((v, k) => v * hue[k]);
     cards(w, random, Math.round(count / clumps.length), [x, y + size * 0.2, z], [size * 1.25, size * 0.95, size * 1.25], 0.165, color, tall);
   }
   return w.geometry();
@@ -249,13 +250,26 @@ function bush(random, size, count, leaf, color) {
   return w.geometry();
 }
 
-function grass(random) {
+function cypress(random, tall) {
+  const w = createWriter({ instanced: true, extra: 4 });
+  w.set({ middle: [0, tall / 2, 0], color: [0.14, 0.11, 0.085], shade: 0.8 });
+  w.sheet((s, t) => [Math.cos(-s * 6.283) * (0.13 - 0.05 * t), t * tall * 0.45 - 0.1, Math.sin(-s * 6.283) * (0.13 - 0.05 * t)], 6, 3, { values: (s, t) => [-1, 0, 0.1, t * tall * 0.45] });
+  const levels = 14;
+  for (let k = 0; k < levels; k++) {
+    const t = k / (levels - 1);
+    const wide = 0.95 * Math.sin((0.16 + t * 0.8) * Math.PI) ** 0.8 + 0.12;
+    cards(w, random, 34, [(random() - 0.5) * 0.14, 0.6 + t * (tall - 1), (random() - 0.5) * 0.14], [wide * 0.85, tall / levels, wide * 0.85], 0.19, [0.2, 0.28, 0.19], tall);
+  }
+  return w.geometry();
+}
+
+function grass(random, tint = [1, 1, 1]) {
   const w = createWriter({ instanced: true, extra: 4 });
   w.set({ middle: [0, 0.3, 0] });
   for (let k = 0; k < 90; k++) {
     const [a, r, h] = [random() * 6.283, Math.sqrt(random()) * 0.42, 0.3 + random() * 0.42];
     const [x, z, dx, dz] = [Math.cos(a) * r, Math.sin(a) * r, Math.cos(a + random() - 0.5) * h * 0.55, Math.sin(a + random() - 0.5) * h * 0.55];
-    w.set({ color: [0.2 + random() * 0.1, 0.21 + random() * 0.07, 0.085], shade: 0.8 });
+    w.set({ color: [0.2 + random() * 0.1, 0.21 + random() * 0.07, 0.085].map((v, k) => v * tint[k]), shade: 0.8 });
     const row = (t, half) => [-1, 1].map((s) => w.point([x + dx * t * t - dz * s * half / h, h * t * (1 - 0.18 * t), z + dz * t * t + dx * s * half / h], unit([-dx, 0.7, -dz]), 0.4 + 0.6 * t, [-1, 0, t * 1.2, h * t]));
     const [p, q, s] = [row(0, 0.006), row(0.55, 0.005), row(1, 0.001)];
     for (const [m, n] of [[p, q], [q, s]]) { w.triangle(m[0], m[1], n[1]); w.triangle(m[0], n[1], n[0]); }
@@ -302,5 +316,17 @@ export function createPlants({ pieces, fields, herd, buildings }, { sky, places 
     const [x, z] = [49 + random() ** 0.6 * 10.3, -195 + random() * 390];
     if (Math.sin(z * 0.21) + Math.sin(z * 0.083 + 2) > -0.1 && free(x, z, 0.4) && (z < 90 || z > 152)) tuft(x, z, -0.03, 'grass');
   }
+  // Planted last, so that the random numbers of everything above stay as they were.
+  const slope = slopePlan();
+  const olives = [[3.3, 620], [3.9, 760], [2.8, 500]].map(([tall, count]) => plant(tree(random, tall, count, [1.5, 1.45, 1.9]), [1, tall, 1], 190, { wood: WOOD.yard(tall), shape: treeShape(tall) }));
+  for (const [x, z, k] of slope.olives) olives[k](x, z);
+  const cypresses = [7.4, 5.6].map((tall) => plant(cypress(random, tall), [1.3, tall, 1.3], 300, { shape: { knee: tall * 0.6, base: tall * 0.5, limp: true } }));
+  for (const [x, z, k] of slope.cypresses) cypresses[k](x, z);
+  const shrub = plant(bush(random, [1.3, 1, 1.3], 110, 0.17, [0.5, 0.5, 0.33]), [1.2, 1, 1.2], 25, { reach: 190, shadow: false });
+  for (const [x, z] of slope.shrubs) shrub(x, z, -0.12, 'bush');
+  const crop = plant(bush(random, [0.75, 0.55, 0.75], 40, 0.14, [0.42, 0.56, 0.24]), [0.7, 0.5, 0.7], 3, { reach: 130, shadow: false });
+  for (const [x, z] of slope.crops) crop(x, z, -0.08, 'plant');
+  const dry = plant(grass(random, [2.1, 1.55, 1]), [0.9, 0.6, 0.9], 1, { reach: 100, shadow: false });
+  for (const [x, z] of slope.tufts) dry(x, z, -0.04, 'grass');
   return { update(time) { update(time); bending.show(); }, material, bending, grown };
 }

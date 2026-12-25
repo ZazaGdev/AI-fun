@@ -2,7 +2,7 @@ import { StorageBufferAttribute } from 'three/webgpu';
 import { attribute, cos, float, mix, normalize, positionGeometry, select, sin, smoothstep, storage, uint, uniform, vec2, vec3 } from 'three/tsl';
 import { STREAMING } from './wood.js';
 
-const MOST_PLANTS = 1536;
+const MOST_PLANTS = 4096;
 const WIDTH = 16;
 // A little over one turn, so that rounding never carries the heading of a leaf over into the number of the next one.
 export const LEAF_TURN = 6.3;

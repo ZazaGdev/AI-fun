@@ -1,9 +1,9 @@
 import { MAIN, ROAD_END, TERRACE, TOWN, groundHeight, onTerrace, scrubAt } from '../ground/height.js';
-import { hash2, noise2, randomFrom } from '../ground/noise.js';
+import { noise2, randomFrom } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
 import { createWriter } from './writer.js';
 
-const WALLS = [[0.6, 0.55, 0.46], [0.62, 0.6, 0.55], [0.55, 0.42, 0.3], [0.5, 0.5, 0.47], [0.6, 0.48, 0.38]];
+const WALLS = [[0.48, 0.43, 0.34], [0.46, 0.44, 0.39], [0.44, 0.31, 0.21], [0.37, 0.37, 0.34], [0.47, 0.34, 0.25]];
 const ROOFS = [[0.32, 0.14, 0.085], [0.27, 0.13, 0.09], [0.36, 0.18, 0.11], [0.3, 0.3, 0.29]];
 
 // Kept open, because the first view looks from the terrace down over this strip to the town.
@@ -22,7 +22,7 @@ export function farHouses(seed = 71) {
     const [w, d] = [7 + random() * 6, 7 + random() * 7];
     if (inSight(x, z) || !offTheRoad(x, z, Math.max(w, d) * 0.5 + 3)) continue;
     if (out.some((h) => Math.abs(h.x - x) < (h.w + w) / 2 + 3 && Math.abs(h.z - z) < (h.d + d) / 2 + 3)) continue;
-    out.push({ x, z, y, w, d, floors: 1 + Math.floor(random() * 2.6), tint: random(), flat: random() < 0.3 });
+    out.push({ x, z, y, w, d, floors: 1 + Math.floor(random() * 2.6), tint: random(), flat: random() < 0.12 });
   }
   return out;
 }
@@ -52,14 +52,37 @@ function writeHouse(w, h, pieces) {
   }
 }
 
-function blob(w, [x, y, z], [rx, ry, rz], seed, color, rough) {
+function blob(w, [x, y, z], [rx, ry, rz], seed, color, rough, { across = 7, along = 5, down = 0.62, shade = null } = {}) {
   w.set({ color, shade: 1 });
   w.sheet((s, t) => {
-    const [a, b] = [-(s % 1) * Math.PI * 2, t * Math.PI * 0.62];
+    const [a, b] = [-(s % 1) * Math.PI * 2, t * Math.PI * down];
     const d = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)];
     const r = 1 + rough * (noise2(d[0] * 2.1 + seed, d[2] * 2.1 + d[1] * 1.7) + 0.6 * noise2(d[0] * 5 + seed, d[2] * 5 - d[1] * 4));
     return [x + d[0] * rx * r, y + d[1] * ry * r, z + d[2] * rz * r];
-  }, 7, 5);
+  }, across, along, { shade });
+}
+
+const GREENS = [[0.135, 0.152, 0.08], [0.12, 0.148, 0.1], [0.155, 0.145, 0.062], [0.085, 0.115, 0.05]];
+const under = (s, t) => 1 - 0.5 * t * t;
+
+// Several lobes, because one ball reads as a black bead from the hill.
+function farPlant(w, random, [x, ground, z], size, tree) {
+  const base = GREENS[Math.floor(random() * GREENS.length)];
+  const tone = 0.8 + random() * 0.45;
+  if (tree) {
+    w.set({ color: [0.085, 0.065, 0.048], shade: 0.8 });
+    w.tube([[x, ground - 0.4, z], [x + (random() - 0.5) * 0.3, ground + size * 0.75, z]], size * 0.085, 4);
+  }
+  const lobes = tree ? 3 + Math.floor(random() * 3) : 1 + Math.floor(random() * 2);
+  for (let k = 0; k < lobes; k++) {
+    const a = random() * 6.283;
+    const off = k ? size * (tree ? 0.4 + random() * 0.35 : 0.6 + random() * 0.4) : 0;
+    const wide = size * (tree ? 0.45 + random() * 0.22 : 0.55 + random() * 0.4) * (k ? 0.85 : 1.1);
+    const high = tree ? wide * (0.75 + random() * 0.3) : wide * (0.45 + random() * 0.35);
+    const up = tree ? size * (k ? 0.75 + random() * 0.55 : 1.15) : high * 0.25;
+    const color = base.map((v) => v * tone * (0.88 + random() * 0.24));
+    blob(w, [x + Math.cos(a) * off, ground + up, z + Math.sin(a) * off], [wide, high, wide * (0.75 + random() * 0.45)], random() * 90, color, tree ? 0.42 : 0.55, { across: 5, along: 3, down: tree ? 0.82 : 0.6, shade: under });
+  }
 }
 
 export async function createFar({ pieces, show, materials }, say) {
@@ -71,6 +94,16 @@ export async function createFar({ pieces, show, materials }, say) {
 
   const random = randomFrom(5);
   const fixed = { piece: pieces.add({ kind: 'scrub', at: [0, 0, 0], size: [1, 1, 1] }), middle: [0, 0, 0] };
+  // Gardens, because bare white boxes on a bare hill read as dice.
+  const gardens = createWriter();
+  gardens.set({ ...fixed, kind: KIND.leafy });
+  const sown = randomFrom(8);
+  for (const h of homes) for (let k = 0; k < 4; k++) {
+    const angle = sown() * 6.283;
+    const [x, z] = [h.x + Math.cos(angle) * (h.w / 2 + 2 + sown() * 4), h.z + Math.sin(angle) * (h.d / 2 + 2 + sown() * 4)];
+    if (offTheRoad(x, z, 3) && !inSight(x, z)) farPlant(gardens, sown, [x, groundHeight(x, z), z], 2 + sown() * 2, k < 3);
+  }
+  show(gardens, materials.solid, { shadow: false });
   for (const part of [0, 1, 2]) {
     const scrub = createWriter();
     scrub.set({ ...fixed, kind: KIND.leafy });
@@ -79,12 +112,10 @@ export async function createFar({ pieces, show, materials }, say) {
       const y = groundHeight(x, z);
       const wild = scrubAt(x, z);
       if (y < 5 || random() > wild ** 1.5 + 0.02 || !offTheRoad(x, z, 4)) continue;
-      if (x < TERRACE.x1 + 30 && inSight(x, z) && random() < 0.75) continue;
+      if (inSight(x, z)) continue;
       if (part === 0 && homes.some((h) => Math.abs(h.x - x) < h.w * 0.5 + 1.5 && Math.abs(h.z - z) < h.d * 0.5 + 1.5)) continue;
       const tree = random() < (part === 0 ? 0.5 : 0.1) * wild;
-      const size = tree ? 1.8 + random() * 2.4 : 0.8 + random() ** 2 * 3.4;
-      const dark = 1 + hash2(k, part) * 0.5;
-      blob(scrub, [x, y + (tree ? size * 0.75 : 0), z], [size, size * (tree ? 1.15 : 0.5), size * (0.7 + random() * 0.7)], k * 1.7, [0.052 * dark, 0.066 * dark, 0.026 * dark], 0.3);
+      farPlant(scrub, random, [x, y, z], tree ? 1.8 + random() * 2.4 : 0.8 + random() ** 2 * 2.8, tree);
     }
     show(scrub, materials.solid, { shadow: false });
   }

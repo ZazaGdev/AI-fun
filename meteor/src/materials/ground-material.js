@@ -137,8 +137,9 @@ export function createGroundMaterial(library, fields) {
   asphalt.color = mix(asphalt.color, tar, worn.oil);
   asphalt.color = mix(asphalt.color, vec3(0.17, 0.145, 0.11), worn.gravel);
   asphalt.color = mix(asphalt.color, mix(vec3(0.16, 0.09, 0.03), vec3(0.09, 0.1, 0.03), wide), worn.leaves);
-  asphalt.rough = asphalt.rough.mul(float(1).sub(worn.seal.mul(0.45)).sub(worn.oil.mul(0.5)));
-  asphalt.slope = asphalt.slope.mul(float(1).sub(worn.seal.mul(0.8)));
+  // Under a sun this low, a seam glossier or flatter than the road around it shines as a bright yellow line.
+  asphalt.rough = asphalt.rough.mul(float(1).sub(worn.oil.mul(0.12))).add(worn.seal.mul(0.15)).min(1);
+  asphalt.slope = asphalt.slope.mul(float(1).sub(worn.seal.mul(0.25)));
   all = blend(all, asphalt, road.mask);
 
   const face = normalize(cross(dFdx(p), dFdy(p))).toVar();

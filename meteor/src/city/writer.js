@@ -81,6 +81,7 @@ export function createWriter({ extra = 0, instanced = false } = {}) {
     looks[look.used++] = pen.kind;
     if (!instanced) piece.room(1)[piece.used++] = pen.piece;
     if (extra) {
+      if (!values) throw new Error(`This writer keeps ${extra} extra values for each corner: draw with quad, sheet or point and pass them, because tube and lathe cannot.`);
       const rest = more.room(extra);
       for (let k = 0; k < extra; k++) rest[more.used++] = values[k];
     }

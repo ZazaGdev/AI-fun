@@ -5,8 +5,10 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 export const SUN_AZIMUTH = Math.PI - 0.3;
 export const SUN_LIGHT = 11;
 export const SUN_COLOR = [1, 0.62, 0.36];
-export const AMBIENT = 1.2;
+export const AMBIENT = 1.45;
 const SUN_CAP = 24;
+const DISC = 40;
+const DISC_COLOR = [1, 0.74, 0.4];
 const GROUND_BOUNCE = [0.3, 0.24, 0.18];
 
 function readSky({ data, width, height }) {
@@ -82,9 +84,22 @@ export async function createSky(url) {
   const away = positionWorld.sub(cameraPosition).length();
   const hazeAmount = float(1).sub(away.div(3600).pow(1.25).negate().exp()).mul(0.94);
 
+  // Only in what the eye sees directly: the light of the sun already comes from the lamp, and mirrored it would count twice.
+  const withDisc = (direction) => {
+    const off = direction.sub(vec3(sun.x, sun.y, sun.z));
+    const away = off.length();
+    // The picture is capped flat at the sun itself, so its clouds are read from a wider ring and drawn across the disc.
+    const clouds = texture(picture, equirectUV(normalize(vec3(sun.x, sun.y, sun.z).add(off.mul(4)))), 0).rgb.dot(vec3(0.3, 0.59, 0.11));
+    const veil = smoothstep(12, 22, clouds).mul(0.3).add(0.7);
+    const disc = smoothstep(0.0102, 0.0074, away).mul(DISC);
+    const aureole = away.div(-0.014).exp().mul(7).add(away.div(-0.06).exp().mul(1.2));
+    const glare = smoothstep(0.008, 0.09, away).mul(0.4).add(0.6);
+    return softer(skyAt(direction)).mul(glare).add(vec3(...DISC_COLOR).mul(disc.add(aureole)).mul(veil));
+  };
+
   return {
     environment, sun, elevation, sunLight: SUN_LIGHT, skyLight: bright, sunColor: new Color(...SUN_COLOR), haze, rim, up, skyAt, hazeAmount,
-    background: vec4(softer(skyAt(normalWorldGeometry.normalize())), 1),
+    background: vec4(withDisc(normalWorldGeometry.normalize()), 1),
     fog: fog(haze, hazeAmount),
   };
 }
