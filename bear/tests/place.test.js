@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { KINDS, clearOfTrail, inSight, scatter, trees } from '../src/place/layout.js';
 import { groundHeight } from '../src/place/ground-height.js';
+import { nearEye } from '../src/place/clear.js';
 import { LENGTH, eyeAt, offWay, pointAt } from '../src/place/path.js';
 
 const wood = trees();
 const things = scatter(wood);
-const all = [...wood.near, ...wood.far, ...wood.young];
+const all = [...wood.near, ...wood.far, ...wood.young, ...wood.poles];
 
 describe('the wood', () => {
   it('has its trees, near and far', () => {
@@ -51,6 +52,12 @@ describe('the wood', () => {
         if (near) expect(eye, `${thing.kind} at ${s.toFixed(1)} m reaches the eyes`).toBeGreaterThan(thing.y + k.tall * thing.size + 0.05);
       }
     }
+  });
+
+  it('takes away what would slide past the eyes', () => {
+    const at = pointAt(10);
+    expect(nearEye([at.x + 0.3, at.y + eyeAt(10), at.z]), 'nearEye() in clear.js must catch a point 0.3 m beside the eyes').toBe(true);
+    expect(nearEye([at.x + 1.5, at.y + eyeAt(10), at.z])).toBe(false);
   });
 
   it('is the same twice', () => {

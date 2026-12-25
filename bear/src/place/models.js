@@ -32,7 +32,14 @@ function plain(mesh) {
   return geometry;
 }
 
-export async function loadModel(name) {
+const loaded = new Map();
+
+export function loadModel(name) {
+  if (!loaded.has(name)) loaded.set(name, readModel(name));
+  return loaded.get(name);
+}
+
+async function readModel(name) {
   let file;
   try {
     file = await loader.loadAsync(`./models/${name}.glb`);

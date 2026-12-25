@@ -5,8 +5,9 @@ export const POOL = -2.3;
 export const LIP_U = END_U + 1.15;
 const X_END = xAt(END_U);
 
-export const riverMiddle = (u) => X_END + (4.5 * Math.sin((u - END_U) / 14) + 1.8 * Math.sin((u - END_U) / 5.3)) * smooth(END_U + 2, END_U + 14, u);
-export const riverHalf = (u) => 6.2 + noise2(u * 0.13, 4, 23) * 2.6 - 2.4 * smooth(END_U + 45, END_U + 110, u);
+export const riverMiddle = (u) => X_END + (8 * Math.sin((u - END_U) / 17) + 2.2 * Math.sin((u - END_U) / 5.3)) * smooth(END_U + 2, END_U + 14, u);
+export const riverHalf = (u) => 6.2 + noise2(u * 0.13, 4, 23) * 2.6 - 2.4 * smooth(END_U + 45, END_U + 110, u)
+  - 2.6 * smooth(0.05, 0.7, noise2(u * 0.17, 9, 31)) * smooth(END_U + 8, END_U + 14, u);
 
 export function mossNoise(x, z) {
   return noise2(x * 1.3, z * 1.3, 11) + noise2(x * 3.3, z * 3.3, 12) * 0.55 + noise2(x * 8.8, z * 8.8, 13) * 0.25;
@@ -33,7 +34,7 @@ export function groundHeight(x, z) {
     + noise2(x * 0.8, z * 0.8, 1) * (0.012 + 0.055 * beside)
     + noise2(x * 2.6, z * 2.6, 2) * (0.006 + 0.028 * beside)
     + noise2(x * 8, z * 8, 3) * 0.006
-    + mossAt(x, z) * (0.025 + noise2(x * 14, z * 14, 5) * 0.012)
+    + mossAt(x, z) * (0.022 + noise2(x * 14, z * 14, 5) * 0.012 + Math.abs(noise2(x * 6.5, z * 6.5, 14)) * 0.035 * smooth(0.45, 0.8, d))
     - 0.055 * trailAt(x, z);
   const far = Math.abs(x - mix(xAt(clamp(u, 0, END_U)), riverMiddle(u), smooth(END_U - 2, END_U + 3, u)));
   const half = riverHalf(u) + noise2(x * 0.4, z * 0.4, 24) * 1.5;

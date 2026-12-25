@@ -1,4 +1,4 @@
-import { DirectionalLight, Matrix4, PCFShadowMap, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
+import { DirectionalLight, HemisphereLight, Matrix4, PCFShadowMap, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
 import { FOV, PITCH_DOWN, SPEED, headAt, walked } from './body/gait.js';
 import { bare } from './body/materials.js';
 import { createMuzzle } from './body/muzzle.js';
@@ -63,6 +63,8 @@ async function start() {
   scene.backgroundNode = sky.background;
   scene.fogNode = sky.fog;
   const sun = createSun(scene, sky);
+  // The sky's cool light under the crowns, which the baked shade would otherwise leave black.
+  scene.add(new HemisphereLight(0x9dbcec, 0x5a4c38, 3.6));
 
   await say('Loading: the forest');
   const place = await createPlace(mark);
@@ -114,7 +116,7 @@ async function start() {
       camera.lookAt(...to);
     }
     camera.updateProjectionMatrix();
-    setFrame(camera, canvas.height);
+    setFrame(camera, canvas.height, pictures);
     muzzle.update(camera, (head.pitch + PITCH_DOWN) * 0.05);
     picture.nose.value = view === 'bear' ? 1 : 0;
     place.update(camera.position, head.s, view === 'bear' ? 1 : 0);

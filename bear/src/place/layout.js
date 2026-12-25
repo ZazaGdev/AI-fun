@@ -10,6 +10,8 @@ export const SUN_WAY = [-Math.sin(SUN_YAW), -Math.cos(SUN_YAW)];
 
 export const TRUNK_RADIUS = { a: 0.5, b: 0.24 };
 export const TREE_HEIGHT = { a: 18.5, b: 13.5 };
+const stemRadius = (random) => 0.14 + random() ** 1.3 * 0.16;
+const leaning = (random, most) => [(random() - 0.5) * most, (random() - 0.5) * most];
 
 const NEAR = [
   [6.6, -2.1, 'a', 0.95], [8.1, 1.55, 'a', 1], [11.3, -1.75, 'a', 0.85], [13.6, 2.1, 'b', 1.8],
@@ -49,7 +51,7 @@ export function trees(seed = 3) {
   });
   const far = [];
   const taken = [...near];
-  for (let tries = 0; tries < 60000 && far.length < 620; tries++) {
+  for (let tries = 0; tries < 60000 && far.length < 800; tries++) {
     const x = (random() * 2 - 1) * 52;
     const z = 22 - random() * 150;
     const d = offWay(x, z);
@@ -58,9 +60,9 @@ export function trees(seed = 3) {
     if (d < 5 || inCave(x, z) || inSight(x, z) || riverAt(x, z) > 0.02) continue;
     if (random() > 0.25 + 0.75 * (1 - smooth(14, 55, d))) continue;
     if (shadesWay(x, z, groundHeight(x, z) + TREE_HEIGHT[kind] * size) && random() < 0.93) continue;
-    const apart = d < 16 ? 3.3 : 2.7;
+    const apart = d < 16 ? 2.9 : 2.5;
     if (taken.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < apart * apart)) continue;
-    const tree = { kind, size, x, z, y: groundHeight(x, z) - 0.2, turn: random() * Math.PI * 2, radius: TRUNK_RADIUS[kind] * size, near: false };
+    const tree = { kind, size, x, z, y: groundHeight(x, z) - 0.2, turn: random() * Math.PI * 2, radius: stemRadius(random), lean: leaning(random, 0.07), near: false };
     far.push(tree);
     taken.push(tree);
   }
@@ -94,17 +96,38 @@ export function trees(seed = 3) {
     young.push(tree);
     taken.push(tree);
   }
-  return { near, far, young };
+  // Bare poles that lost the race for light stand between the others.
+  const poles = [];
+  for (let tries = 0; tries < 20000 && poles.length < 380; tries++) {
+    const x = (random() * 2 - 1) * 30;
+    const z = 14 - random() * 70;
+    if (offWay(x, z) < 4.5 || inCave(x, z) || inSight(x, z) || riverAt(x, z) > 0.02) continue;
+    if (shadesWay(x, z, groundHeight(x, z) + 6) && random() < 0.85) continue;
+    if (taken.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 1.6)) continue;
+    const tree = { kind: 'b', size: 0.35 + random() * 0.5, x, z, y: groundHeight(x, z) - 0.15, turn: random() * Math.PI * 2, radius: 0.045 + random() * 0.075, lean: leaning(random, 0.14) };
+    poles.push(tree);
+    taken.push(tree);
+  }
+  // Single firs that stand forward of the bank, so that the valley is no corridor.
+  for (let k = 0; k < 9; k++) {
+    const u = END_U + 13 + k * 6 + random() * 4;
+    const x = riverMiddle(u) + (k % 2 ? 1 : -1) * (riverHalf(u) + 0.8 + random());
+    const size = 0.45 + random() * 0.35;
+    const kind = random() < 0.5 ? 'b' : 'a';
+    if (shadesWay(x, -u, groundHeight(x, -u) + TREE_HEIGHT[kind] * size * 0.5)) continue;
+    young.push({ kind, size, x, z: -u, turn: random() * Math.PI * 2, young: true, radius: TRUNK_RADIUS[kind] * size * 0.7, y: groundHeight(x, -u) - (kind === 'a' ? 5 : 3.4) * size });
+  }
+  return { near, far, young, poles };
 }
 
 export const KINDS = {
-  rock: { models: ['rock_moss_set_01:0', 'rock_moss_set_01:1', 'rock_moss_set_01:3', 'rock_moss_set_01:5', 'rock_moss_set_02:0', 'rock_moss_set_02:2', 'rock_moss_set_02:4', 'rock_moss_set_02:5'], reach: 1.1, tall: 0.75, sink: 0.14, hard: true },
-  boulder: { models: ['boulder_01:0'], reach: 0.92, tall: 0.93, sink: 0.12, hard: true },
+  rock: { models: ['rock_moss_set_01:0', 'rock_moss_set_01:1', 'rock_moss_set_01:3', 'rock_moss_set_01:5', 'rock_moss_set_02:0', 'rock_moss_set_02:2', 'rock_moss_set_02:4', 'rock_moss_set_02:5'], reach: 1.1, tall: 0.75, sink: 0.34, hard: true },
+  boulder: { models: ['boulder_01:0'], reach: 0.92, tall: 0.93, sink: 0.26, hard: true },
   pebble: { models: ['stone_01:0', 'rock_07:0', 'rock_09:0'], reach: 0.11, tall: 0.07, sink: 0.45 },
   stump: { models: ['tree_stump_01:0', 'tree_stump_02:0'], reach: 0.75, tall: 0.35, sink: 0, hard: true },
   log: { models: ['dead_tree_trunk_02:0', 'dead_tree_trunk:0'], reach: 1.6, tall: 0.4, sink: 0.12, hard: true, long: true },
   rootplate: { models: ['root_cluster_01:0'], reach: 2, tall: 1.45, sink: 0.08, hard: true },
-  roots: { models: ['pine_roots:0', 'pine_roots:1'], reach: 0.85, tall: 0.12, sink: 0.3, long: true },
+  roots: { models: ['pine_roots:0'], reach: 0.85, tall: 0.12, sink: 0.3, long: true },
   bark: { models: ['bark_debris_01:0', 'bark_debris_01:1', 'bark_debris_01:2', 'bark_debris_01:3'], reach: 0.3, tall: 0.08, sink: 0.15 },
   branch: { models: ['dry_branches_medium_01:0', 'dry_branches_medium_01:1', 'dry_branches_medium_01:2'], reach: 0.55, tall: 0.14, sink: 0.2, long: true },
   fern: { models: ['fern_02:0', 'fern_02:1', 'fern_02:2', 'fern_02:3'], reach: 0.5, tall: 0.4, sink: 0.05, soft: true },

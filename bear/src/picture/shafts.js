@@ -61,6 +61,7 @@ export function createShafts(renderer, sun, sunColor) {
         const stand = mesh.clone();
         const own = mesh.material;
         stand.material = new MeshBasicNodeMaterial({ side: own.side });
+        if (own.maskShadowNode) Object.assign(stand.material, { positionNode: own.castShadowPositionNode ?? own.positionNode, maskNode: own.maskShadowNode });
         if (own.alphaTest) Object.assign(stand.material, { positionNode: own.castShadowPositionNode ?? own.positionNode, colorNode: own.colorNode, alphaTest: own.alphaTest });
         stand.visible = true;
         casters.add(stand);

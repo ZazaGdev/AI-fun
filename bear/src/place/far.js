@@ -3,7 +3,7 @@ import { attribute, cameraPosition, float, mix, mx_noise_float, normalize, posit
 import { ownSpeed } from '../picture/frame.js';
 import { inView } from '../fur/strands.js';
 import { LIP_U, POOL } from './ground-height.js';
-import { noise2 } from './noise.js';
+import { noise2, randomFrom } from './noise.js';
 import { END_U, xAt } from './path.js';
 
 // Plain dark wet water for now: the river itself comes with the falls.
@@ -26,21 +26,40 @@ function water(wide, long, x, y, z) {
   return mesh;
 }
 
-function ridge(far, low, high, color, seed) {
-  const steps = 1440;
+// Firs as triangles, because a crest of noise alone reads as blue blocks at the end of the valley.
+function ridge(far, low, high, color, seed, tree) {
+  const random = randomFrom(seed);
   const positions = [];
   const colors = [];
   const index = [];
-  for (let i = 0; i <= steps; i++) {
-    const turn = (i / steps) * Math.PI * 2;
-    const x = Math.cos(turn) * far;
-    const z = Math.sin(turn) * far - 20;
+  const put = (turn, y, tone) => {
+    positions.push(Math.cos(turn) * far, y, Math.sin(turn) * far - 20);
+    colors.push(color[0] * tone, color[1] * tone, color[2] * tone);
+    return positions.length / 3 - 1;
+  };
+  const crest = (turn) => {
     // Lower down the valley, so that the sky stays open at its end.
     const gap = 1 - 0.55 * Math.max(0, -Math.sin(turn)) ** 24;
-    const top = (low + (high - low) * (0.5 + 0.5 * noise2(turn * 7, seed, seed)) + noise2(turn * 41, 3, seed) * 3 + Math.abs(noise2(turn * 190, 5, seed)) * 2.2 + Math.abs(noise2(turn * 130, 7, seed)) * (far < 210 ? 3 : 0)) * gap;
-    positions.push(x, -30, z, x, top, z);
-    colors.push(...color.map((c) => c * 1.35), ...color);
+    return (low + (high - low) * (0.5 + 0.5 * noise2(turn * 7, seed, seed)) + noise2(turn * 23, 3, seed) * 2) * gap;
+  };
+  const steps = 480;
+  for (let i = 0; i <= steps; i++) {
+    const turn = (i / steps) * Math.PI * 2;
+    put(turn, -30, 1.5);
+    put(turn, crest(turn), 1.05);
     if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  }
+  const count = Math.round((Math.PI * 2 * far) / (tree * 0.22));
+  for (let i = 0; i < count; i++) {
+    const turn = ((i + random()) / count) * Math.PI * 2;
+    const tall = tree * (0.35 + random() ** 2 * 0.9);
+    const half = (tall * (0.16 + random() * 0.1)) / far;
+    const foot = crest(turn) - 1 - random() * tree * 0.7;
+    for (let k = 0; k < 4; k++) {
+      const from = foot + tall * k * 0.22;
+      const wide = half * (1 - k * 0.2);
+      index.push(put(turn - wide, from, 1), put(turn, from + tall * 0.36, 0.86), put(turn + wide, from, 1));
+    }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
@@ -60,8 +79,8 @@ export function createFar() {
   return [
     water(30, 2.2, x, -0.42, -(LIP_U - 1)),
     water(44, 130, x, POOL, -(LIP_U + 65)),
-    ridge(150, 3, 20, [0.022, 0.05, 0.062], 12),
-    ridge(200, 16, 34, [0.06, 0.11, 0.17], 4),
-    ridge(290, 34, 66, [0.16, 0.25, 0.39], 9),
+    ridge(150, 3, 18, [0.045, 0.085, 0.11], 12, 8),
+    ridge(200, 15, 32, [0.11, 0.19, 0.27], 4, 8),
+    ridge(290, 34, 62, [0.26, 0.37, 0.52], 9, 9),
   ];
 }

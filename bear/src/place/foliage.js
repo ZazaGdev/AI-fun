@@ -19,7 +19,7 @@ class LeafLighting extends LightingModel {
     const front = saturate(NL.add(0.35).div(1.35));
     const back = saturate(NL.negate().add(0.2)).mul(0.35);
     const through = pow(saturate(dot(L.negate(), V)), float(5)).mul(thin).mul(1.5).add(back.mul(thin));
-    const glow = color.mul(vec3(1.7, 1.8, 0.6));
+    const glow = color.mul(vec3(...(this.leaf.glow ?? [1.7, 1.8, 0.6])));
     reflectedLight.directDiffuse.addAssign(lightColor.mul(color.mul(front).add(glow.mul(through))).mul(1 / Math.PI));
   }
 

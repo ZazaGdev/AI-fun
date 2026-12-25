@@ -97,8 +97,9 @@ function shadeMap(wood, things) {
   };
   for (const tree of [...wood.near, ...wood.far, ...wood.young]) {
     add(tree.x, tree.z, tree.radius * 2.3, 0.75);
-    add(tree.x, tree.z, 1 + 2.6 * tree.size, 0.35);
+    add(tree.x, tree.z, 1 + 2.6 * tree.size, 0.3);
   }
+  for (const pole of wood.poles) add(pole.x, pole.z, pole.radius * 2.5, 0.6);
   for (const thing of things) {
     const k = KINDS[thing.kind];
     if (thing.kind === 'cone' || thing.kind === 'grass') continue;
@@ -170,15 +171,22 @@ export async function createGround(wood, things) {
   const join = (a, b, t) => ({ color: mix(a.color, b.color, t), bump: mix(a.bump, b.bump, t), ao: mix(a.ao, b.ao, t), rough: mix(a.rough, b.rough, t) });
   const fine = texture(colors, vec2(positionWorld.x, positionWorld.z).mul(5.3)).depth(int(2)).rgb;
   const clumps = mx_noise_float(positionWorld.mul(55)).mul(0.45).add(mx_noise_float(positionWorld.mul(17)).mul(0.35)).add(1);
-  const green = mix(vec3(0.02, 0.048, 0.012), vec3(0.085, 0.115, 0.016), mx_noise_float(positionWorld.mul(4)).add(0.5));
-  const mossy = { ...layers[2], color: mix(green, vec3(0.06, 0.042, 0.016), smoothstep(0.15, 0.65, mx_noise_float(positionWorld.mul(9).add(31)))).mul(clumps).mul(fine.g.mul(3).add(0.55)), rough: float(1) };
+  const pale = mix(vec3(0.028, 0.06, 0.012), vec3(0.078, 0.102, 0.016), smoothstep(-0.3, 0.4, mx_noise_float(positionWorld.mul(5.5))));
+  const green = mix(pale, vec3(0.012, 0.026, 0.009), smoothstep(-0.05, 0.4, mx_noise_float(positionWorld.mul(13).add(7))));
+  // Needles, earth and bare patches, so that no smooth green surface is left.
+  const strewnOn = smoothstep(0.02, 0.45, mx_noise_float(positionWorld.mul(9).add(31)).add(mx_noise_float(positionWorld.mul(37)).mul(0.5)));
+  const earth = smoothstep(0.2, 0.5, mx_noise_float(positionWorld.mul(2.6).add(53)).add(mx_noise_float(positionWorld.mul(11)).mul(0.4)));
+  const speckle = mx_noise_float(positionWorld.mul(170)).mul(0.9).add(1).max(0.2);
+  const carpet = mix(green.mul(clumps).mul(speckle).mul(fine.g.mul(3).add(0.55)), layers[1].color.mul(vec3(0.5, 0.38, 0.23)), strewnOn);
+  const cushion = vec2(mx_noise_float(positionWorld.mul(19)), mx_noise_float(positionWorld.mul(19).add(41))).add(vec2(mx_noise_float(positionWorld.mul(61)), mx_noise_float(positionWorld.mul(61).add(5))).mul(0.6));
+  const mossy = { ...layers[2], color: mix(carpet, layers[0].color.mul(0.75), earth), bump: cushion.mul(0.75), rough: float(1) };
   const needles = { ...layers[1], color: layers[1].color.mul(vec3(0.27, 0.215, 0.15)) };
-  const litter = { ...layers[0], color: layers[0].color.mul(1.2) };
-  const trodden = { ...layers[4], color: layers[4].color.mul(vec3(0.8, 0.74, 0.68)).add(layers[1].color.mul(vec3(0.07, 0.045, 0.028))), rough: layers[4].rough.mul(0.8) };
+  const litter = { ...layers[0], color: layers[0].color.mul(vec3(0.98, 0.98, 1.04)) };
+  const trodden = { ...layers[4], color: layers[4].color.mul(vec3(0.82, 0.76, 0.72)).add(layers[1].color.mul(vec3(0.075, 0.05, 0.032))), rough: layers[4].rough.mul(0.8) };
   const ragged = mx_noise_float(positionWorld.mul(38)).mul(0.35).add(mx_noise_float(positionWorld.mul(9)).mul(0.25));
   let surface = join(litter, needles, smoothstep(0.15, 0.85, has.x.add(ragged)));
   surface = join(surface, mossy, smoothstep(0.1, 0.9, has.y.add(ragged.mul(1.2))));
-  surface = join(surface, layers[3], smoothstep(0.3, 0.7, has.z.add(ragged)));
+  surface = join(surface, { ...layers[3], color: layers[3].color.mul(0.6) }, smoothstep(0.3, 0.7, has.z.add(ragged)));
   surface = join(surface, trodden, smoothstep(0.2, 0.9, has.w.add(ragged.mul(0.8))));
 
   const material = new MeshStandardNodeMaterial();
@@ -188,7 +196,7 @@ export async function createGround(wood, things) {
   const wet = riverShade();
   material.colorNode = surface.color.mul(patches).mul(contact.mul(0.45).add(0.55)).mul(open.mul(0.45).add(0.55)).mul(float(1).sub(wet.mul(0.5)));
   material.roughnessNode = surface.rough.mul(0.5).add(0.5).mul(float(1).sub(wet.mul(0.2)));
-  material.aoNode = surface.ao.mul(contact).mul(open.mul(0.7).add(0.3));
+  material.aoNode = surface.ao.mul(contact).mul(open.mul(0.45).add(0.55));
   material.normalNode = inView(normalize(normalWorldGeometry.add(vec3(surface.bump.x, 0, surface.bump.y.negate()).mul(0.9))));
   material.mrtNode = ownSpeed(positionWorld, positionWorld);
 
