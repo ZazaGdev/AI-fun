@@ -1,6 +1,6 @@
 import { Vector3 } from 'three/webgpu';
 import {
-  Break, Fn, If, Loop, clamp, dot, exp, float, floor, interleavedGradientNoise, inverseSqrt, int, ivec2, length, max, min, mix, normalize, outputStruct, pow, property, screenCoordinate, screenUV, smoothstep,
+  Break, Fn, If, Loop, atan, clamp, dot, exp, float, floor, interleavedGradientNoise, inverseSqrt, int, ivec2, length, max, min, mix, normalize, outputStruct, pow, property, screenCoordinate, screenUV, smoothstep,
   texture, texture3D, textureLoad, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { HIT } from '../ground/height.js';
@@ -13,6 +13,7 @@ const SPAN = GRID.cells * GRID.cell;
 const BLOCKS = 32;
 const BLOCK = SPAN / BLOCKS;
 const STEPS = 100;
+const HAZE = 0.14;
 const LEAP = 7;
 const CEILING = 46;
 const EXTINCTION = 0.42;
@@ -20,8 +21,12 @@ const TILE = 34;
 const RAGGED = 97;
 // Only part of the way, otherwise the noise is drawn out into spikes where the front's speed falls off within a few metres.
 const FOLLOWS = 0.55;
-const DUST = [0.4, 0.29, 0.2];
-const OLD_DUST = [0.31, 0.275, 0.235];
+// Larger noise for what is far off, because lobes of a few metres seen from 300 m read as a sponge.
+const FAR_TILE = TILE * 2.8;
+const FAR_FROM = 110;
+const FAR_FULL = 210;
+const DUST = [0.375, 0.29, 0.212];
+const OLD_DUST = [0.29, 0.255, 0.215];
 
 export function createStreetMarch({ street, billows, sky, seen, shade }) {
   const since = uniform(0);
@@ -41,23 +46,28 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
   // The dust stands as a wall where there is any depth of it, or its front would be a low tongue.
   const topOf = (h) => smoothstep(0.25, 2, h).mul(h.add(2.2)).mul(1.15);
   const covered = (top, y) => clamp(top.sub(y).div(top.mul(0.6).add(1)), 0, 1);
-  const lobesOf = (n) => dot(n.xyz, vec3(0.58, 0.29, 0.13));
+  const lobesOf = (n, far) => dot(n.xyz, mix(vec3(0.58, 0.29, 0.13), vec3(0.68, 0.25, 0.07), far));
   // Cut deep where the lobes are low, so that the skin is cauliflower and not a fog.
-  const bodyOf = (cover, lobes) => smoothstep(0, 0.16, cover.mul(1.2).sub(lobes.oneMinus().mul(1.65)));
+  const bodyOf = (cover, lobes, far) => smoothstep(0, far.mul(0.75).add(0.16), cover.mul(1.2).sub(lobes.oneMinus().mul(1.65)));
   // Thinned dust keeps its look longer this way, and it is gone by two and a half minutes.
-  const thickness = (load) => load.sub(0.004).max(0).sqrt().mul(smoothstep(150, 100, since)).mul(EXTINCTION);
+  const rootOf = (load) => load.sub(0.004).max(0).sqrt();
+  const thickness = (load) => rootOf(load).mul(smoothstep(150, 100, since)).mul(EXTINCTION);
 
-  function noiseAt(xz, y, drift) {
-    const read = (k, q) => {
-      const set = sets[k];
-      return texture3D(billows, vec3(q.x, y.sub(set.rise), q.y).div(TILE).add(set.offset), 0);
-    };
+  function noiseAt(xz, y, drift, far) {
     const other = xz.sub(drift.zw).toVar();
     // The second set must be turned against the first, or the tile shows as rows from above.
-    const [a, b] = [read(0, xz.sub(drift.xy)), read(1, vec2(other.x.mul(0.8).sub(other.y.mul(0.6)), other.x.mul(0.6).add(other.y.mul(0.8))))];
+    const turned = vec2(other.x.mul(0.8).sub(other.y.mul(0.6)), other.x.mul(0.6).add(other.y.mul(0.8))).toVar();
     const [wa, wb] = [sets[0].weight, sets[1].weight];
-    // Divided by the length of the weights, because otherwise the mix of two noises is flat half of the time.
-    return mean.add(a.sub(mean).mul(wa).add(b.sub(mean).mul(wb)).mul(inverseSqrt(wa.mul(wa).add(wb.mul(wb)))));
+    const sized = (tile) => {
+      const read = (k, q) => texture3D(billows, vec3(q.x, y.sub(sets[k].rise), q.y).div(tile).add(sets[k].offset), 0);
+      const [a, b] = [read(0, xz.sub(drift.xy)), read(1, turned)];
+      // Divided by the length of the weights, because otherwise the mix of two noises is flat half of the time.
+      return mean.add(a.sub(mean).mul(wa).add(b.sub(mean).mul(wb)).mul(inverseSqrt(wa.mul(wa).add(wb.mul(wb)))));
+    };
+    const n = mean.toVar();
+    If(far.lessThan(1), () => { n.assign(sized(TILE)); });
+    If(far.greaterThan(0), () => { n.assign(mix(n, sized(FAR_TILE), far)); });
+    return n;
   }
 
   const march = (depth) => {
@@ -86,12 +96,13 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
         // Little is thrown back, because dust lit from behind the eye would otherwise turn to cream.
         const phase = lobe(0.6, mu).mul(0.34).add(lobe(-0.2, mu).mul(0.36)).toVar();
         Loop(STEPS, () => {
-          If(t.greaterThanEqual(to).or(clear.lessThan(0.015)), () => { Break(); });
+          If(t.greaterThanEqual(to).or(clear.lessThan(0.025)), () => { Break(); });
           const p = seen.eye.add(ray.mul(t)).toVar();
-          const ds = stepAt(t).toVar();
+          // Longer where little can still be seen, because the reads of the haze and the layers must be paid for.
+          const ds = stepAt(t).mul(clear.oneMinus().add(1)).toVar();
           const block = ivec2(floor(p.xz.sub(corner).div(BLOCK))).toVar();
           const tops = textureLoad(street.coarse, clamp(block, ivec2(0), ivec2(BLOCKS - 1))).toVar();
-          const empty = tops.x.lessThan(0.08).or(p.y.greaterThan(tops.y.add(tops.x.mul(1.1)).add(7))).toVar();
+          const empty = tops.x.lessThan(0.08).and(tops.w.lessThan(0.04)).or(p.y.greaterThan(tops.y.add(tops.x.mul(1.1)).add(14))).toVar();
           If(empty.and(close.lessThanEqual(0)), () => {
             leaping.assign(1);
             t.addAssign(max(ds, LEAP));
@@ -106,7 +117,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
               const m = mapAt(p.xz).toVar();
               const land = landAt(p.xz).toVar();
               const y = p.y.sub(land.r).toVar();
-              If(y.greaterThan(-0.6).and(y.lessThan(m.x.mul(2.2).add(8))), () => {
+              If(y.greaterThan(-0.6).and(y.lessThan(m.x.mul(2.2).add(18))), () => {
                 const vel = m.zw.toVar();
                 const speed = length(vel).toVar();
                 const way = vel.div(max(speed, 0.5)).toVar();
@@ -115,56 +126,90 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                 const behind = mapAt(p.xz.sub(way.mul(reach))).toVar();
                 const drift = texture(street.carried, uvOf(p.xz), 0).add(vec4(vel, vel).mul(lead)).mul(FOLLOWS).toVar();
                 // A second, far larger size of noise lifts and lowers the top, or it would run level along the street.
-                const ragged = texture3D(billows, vec3(p.x.sub(drift.x.mul(0.5)), y.mul(0.5).sub(since.mul(1.4)), p.z.sub(drift.y.mul(0.5))).div(RAGGED), 0).x.toVar();
+                const large = texture3D(billows, vec3(p.x.sub(drift.x.mul(0.5)), y.mul(0.5).sub(since.mul(1.4)), p.z.sub(drift.y.mul(0.5))).div(RAGGED), 0).toVar();
+                // Because over the open shore the layer is thin and flat, where the billows would show their cells as a grid of balls.
+                const open = smoothstep(95, 55, p.x).mul(smoothstep(45, 130, t)).toVar();
+                const ragged = mix(large.x, large.w.add(0.18), open).toVar();
                 const top = topOf(behind.x).mul(ragged.mul(0.95).add(0.42)).toVar();
-                const n = noiseAt(p.xz, y, drift).toVar();
-                const lobes = lobesOf(n).toVar();
-                const body = bodyOf(covered(top, y), lobes).toVar();
+                const far = smoothstep(FAR_FROM, FAR_FULL, t).toVar();
+                const n = noiseAt(p.xz, y, drift, far).toVar();
+                const lobes = mix(lobesOf(n, far), float(0.74), open.mul(0.92)).toVar();
+                // Only one read for torn edges, bands and curtains, because the march has little time to spare.
+                const layers = texture3D(billows, vec3(p.x.sub(drift.x.mul(0.7)), y.mul(0.6).sub(since.mul(0.5)), p.z.sub(drift.y.mul(0.7))).div(53), 0).toVar();
+                const moving = smoothstep(2, 9, speed).toVar();
+                // A moving face is never wholly filled, or its foot would be one smooth wall without a lobe.
+                const body = bodyOf(covered(top, y).min(moving.mul(-0.36).add(1)), lobes, far).toVar();
                 const veil = smoothstep(0.6, 0.95, n.w).mul(smoothstep(0.05, 0.9, m.x)).mul(smoothstep(m.x.mul(2.2).add(4), m.x.mul(0.6), y)).mul(0.16);
                 const load = max(behind.y, m.y.mul(0.6)).toVar();
-                // A second, thin layer over the roofs, because otherwise the town looks clear from far off while its lanes are full.
-                const haze = smoothstep(m.x.mul(2).add(7), m.x.mul(0.6), y).mul(smoothstep(0.5, 5, m.x)).mul(smoothstep(8, 28, since)).mul(ragged.mul(0.14).sub(0.03).max(0.01));
-                const density = body.add(veil).add(haze).toVar();
+                const edge = smoothstep(0.02, 0.45, rootOf(load).add(layers.w.sub(0.5).mul(open.mul(-0.6).add(0.7))).add(ragged.sub(0.68).mul(0.5))).toVar();
+                const passed = smoothstep(14, 34, since).toVar();
+                const gust = mix(float(1), smoothstep(0.34, 0.66, layers.w).mul(1.9).add(0.15), passed.mul(moving.oneMinus()).mul(open.oneMinus())).toVar();
+                const off = length(p.xz.sub(vec2(HIT.x, HIT.z))).toVar();
+                const foot = smoothstep(130, 40, off).toVar();
+                // Because the houses hide the lanes from above, without a haze over them the town looks clear from far off.
+                const around = texture(street.coarse, uvOf(p.xz), 0).toVar();
+                // Its patches are large and soft, because small ones seen from far off read as a sponge.
+                const haze = smoothstep(min(around.w.mul(2), 6).add(foot.mul(8)).add(7.5), float(2.5), y).mul(smoothstep(0.03, 1.2, around.w)).mul(smoothstep(5, 18, since))
+                  .mul(smoothstep(145, 60, since).mul(0.75).add(0.25)).mul(mix(float(0.05), float(1), smoothstep(50, 170, t))).mul(moving.mul(-0.8).add(1)).mul(foot.mul(1.3).add(1))
+                  .mul(smoothstep(0.02, 0.3, rootOf(around.z).add(layers.w.sub(0.5).mul(0.3)))).mul(smoothstep(0.35, 0.95, ragged).mul(1.5).add(0.25)).mul(HAZE).toVar();
+                // Low rags that the wall throws out ahead of itself along the ground.
+                const rag = float(0).toVar();
+                If(y.lessThan(3.5).and(since.lessThan(40)), () => {
+                  const rel = p.xz.sub(vec2(HIT.x, HIT.z)).toVar();
+                  const outward = rel.div(max(off, 1)).toVar();
+                  const back = mapAt(p.xz.sub(outward.mul(8))).toVar();
+                  If(back.x.greaterThan(1), () => {
+                    const streak = texture3D(billows, vec3(atan(rel.y, rel.x).mul(16 / (Math.PI * 2)), y.div(9), off.sub(since.mul(9)).div(90)), 0).x;
+                    rag.assign(smoothstep(3.5, 0.3, y).mul(smoothstep(3, 9, dot(back.zw, outward))).mul(smoothstep(1, 5, back.x))
+                      .mul(smoothstep(0.62, 0.95, streak)).mul(thickness(back.y)).mul(0.45));
+                  });
+                });
+                const density = body.add(veil).mul(edge).mul(gust).mul(mix(float(1), smoothstep(0.3, 0.72, large.w).mul(1.7).add(0.1), open)).toVar();
                 const nearby = smoothstep(45, 6, t).toVar();
                 const swirls = float(1).toVar();
-                If(density.greaterThan(0.004).and(nearby.greaterThan(0)), () => {
+                If(density.add(haze).greaterThan(0.004).and(nearby.greaterThan(0)), () => {
                   const fine = texture3D(billows, vec3(p.x.sub(drift.x), p.y.sub(since.mul(0.9)), p.z.sub(drift.y)).div(27), 0).toVar();
                   swirls.assign(mix(float(1), smoothstep(0.42, 0.8, fine.x.mul(0.55).add(fine.y.mul(0.25)).add(fine.w.mul(0.2))).mul(2), nearby));
                 });
                 // Thinner near the eye, so that who stands in it sees some thirty metres.
-                const sigma = min(density.mul(thickness(load)), mix(float(0.06), float(1), smoothstep(8, 80, t))).mul(swirls.mul(0.85).add(0.15)).mul(smoothstep(0.3, 2.5, t)).toVar();
+                const sigma = min(density.mul(thickness(load)).add(haze).add(rag), mix(float(0.06), float(1), smoothstep(8, 80, t))).mul(swirls.mul(0.85).add(0.15)).mul(smoothstep(0.3, 2.5, t)).toVar();
                 If(sigma.greaterThan(0.0015), () => {
                   const tau = float(0).toVar();
-                  const along = p.add(sun.mul(2.5)).toVar();
-                  const alongY = y.add(sun.y.mul(2.5)).toVar();
-                  const toSun = lobesOf(noiseAt(along.xz, alongY, drift)).toVar();
+                  const reachOf = far.mul(2).add(1).mul(2.5).toVar();
+                  const along = p.add(sun.mul(reachOf)).toVar();
+                  const alongY = y.add(sun.y.mul(reachOf)).toVar();
+                  const toSun = mix(lobesOf(noiseAt(along.xz, alongY, drift, far), far), float(0.74), open.mul(0.92)).toVar();
                   const there = mapAt(along.xz).toVar();
-                  tau.addAssign(bodyOf(covered(topOf(there.x).mul(ragged.mul(0.95).add(0.42)), alongY), toSun).mul(thickness(there.y)).mul(4.5));
+                  tau.addAssign(bodyOf(covered(topOf(there.x).mul(ragged.mul(0.95).add(0.42)), alongY), toSun, far).mul(thickness(there.y)).mul(4.5));
                   for (const [away, long] of [[9, 9], [24, 20]]) {
                     const at = mapAt(p.xz.add(sun.xz.mul(away))).toVar();
                     tau.addAssign(covered(topOf(at.x), y.add(sun.y.mul(away))).mul(thickness(at.y)).mul(0.45 * long));
                   }
-                  const up = lobesOf(noiseAt(p.xz, y.add(2.5), drift)).toVar();
+                  // Up and toward the eye, where the open air is, so that folds show on an upright face too.
+                  const up = mix(lobesOf(noiseAt(p.xz.sub(ray.xz.mul(reachOf)), y.add(reachOf), drift, far), far), float(0.74), open.mul(0.92)).toVar();
                   const houses = smoothstep(-1.5, 1.5, p.y.sub(land.g));
                   // Only half of the big cloud's shade, or the whole town round the strike would be one dull tone.
                   const lit = houses.mul(shade.sunAt(p).mul(0.65).add(0.35)).toVar();
-                  const facing = clamp(lobes.sub(toSun).mul(2.6).add(0.75), 0.15, 2).toVar();
+                  // The haze and the thin sheet on the shore have no skin, so the lobes' light and shade must not dapple them.
+                  const hazy = max(haze.div(sigma.max(haze)), open.mul(0.85)).toVar();
+                  const facing = mix(clamp(lobes.sub(toSun).mul(2.6).add(0.75), 0.15, 2), float(0.7), hazy).toVar();
                   const direct = exp(tau.negate()).mul(phase).mul(facing).add(exp(tau.mul(-0.2)).mul(0.16)).mul(lit).toVar();
                   const above = max(top.sub(y), 0);
-                  const open = exp(above.mul(sigma).mul(-0.6)).mul(0.65).add(0.35).toVar();
+                  const clearAbove = exp(above.mul(sigma).mul(-0.6)).mul(0.65).add(0.35).toVar();
                   // The upper side of a lobe takes the sky and its under side does not.
-                  const crown = clamp(lobes.sub(up).mul(4.2).add(0.85), 0.12, 2.4).toVar();
-                  const low = smoothstep(-0.5, 7, y).mul(0.45).add(0.55);
+                  const crown = mix(clamp(lobes.sub(up).mul(4.2).add(0.85), 0.12, 2.4), float(1), hazy).toVar();
+                  const low = smoothstep(-0.5, 7, y).mul(0.35).add(0.65);
                   // From the finer sizes, because the skin that shows has the largest lobes' value nearly the same everywhere.
-                  const crease = smoothstep(0.4, 0.95, dot(n.xyz, vec3(0.3, 0.45, 0.25))).mul(1.3).add(0.3).toVar();
+                  const crease = mix(smoothstep(0.4, 0.95, dot(n.xyz, vec3(0.3, 0.45, 0.25))).mul(1.3).add(0.3), float(0.9), hazy).toVar();
                   // More as the cloud thins out above, otherwise the standing haze goes black in its shade.
-                  const skylit = vec3(0.4, 0.52, 0.8).mul(open).mul(crown).mul(0.9).add(vec3(0.36, 0.25, 0.16).mul(open.mul(0.5).add(0.3))).mul(crease).mul(low).mul(smoothstep(18, 55, since).mul(0.7).add(1));
-                  const albedo = mix(vec3(...DUST), vec3(...OLD_DUST), smoothstep(8, 70, since));
-                  const source = albedo.mul(sunLight.mul(direct).mul(0.42).mul(crease).mul(open.mul(0.6).add(0.4)).add(skylit)).mul(swirls.mul(0.9).add(0.1)).mul(ragged.mul(0.85).add(0.45)).toVar();
-                  const off = length(p.xz.sub(vec2(HIT.x, HIT.z))).toVar();
+                  const skylit = vec3(0.5, 0.56, 0.72).mul(clearAbove).mul(crown).add(vec3(0.4, 0.31, 0.22).mul(clearAbove.mul(0.5).add(0.35)).mul(crown.mul(0.7).add(0.35))).mul(crease).mul(low).mul(smoothstep(18, 55, since).mul(0.7).add(1)).mul(mix(float(1), smoothstep(0, 13, y).mul(0.6).add(0.95), passed));
+                  const tone = mix(mix(float(0.72), float(1.28), smoothstep(0.3, 0.7, layers.w)), float(1), open);
+                  const albedo = mix(vec3(...DUST), vec3(...OLD_DUST), smoothstep(5, 40, since)).mul(tone);
+                  const source = albedo.mul(sunLight.mul(direct).mul(0.42).mul(crease).mul(clearAbove.mul(0.6).add(0.4)).add(skylit)).mul(swirls.mul(0.9).add(0.1)).mul(ragged.mul(0.85).add(0.45)).toVar();
                   const fire = exp(max(off.sub(24), 0).div(-13)).mul(smoothstep(6.5, 2.5, since)).mul(smoothstep(10, 0, y)).toVar();
                   source.addAssign(vec3(5.5, 1.5, 0.16).mul(fire).mul(smoothstep(0.35, 0.85, n.w.add(lobes.oneMinus().mul(0.4)))));
                   source.addAssign(sunLight.mul(pow(mu.max(0), 6).mul(0.035)).mul(nearby).mul(lit));
+                  source.addAssign(sunLight.mul(pow(mu.max(0), 4).mul(0.035)).mul(hazy).mul(shade.sunAt(p).mul(0.6).add(0.4)));
                   const through = exp(sigma.mul(stretch).negate()).toVar();
                   const share = clear.mul(through.oneMinus()).toVar();
                   sum.addAssign(source.mul(share));

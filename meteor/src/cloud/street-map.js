@@ -82,7 +82,7 @@ export function landMap(boxes, sun, grid = GRID) {
         const roof = roofAt(fx, fz);
         if (roof) lit = Math.max(lit, floorAt(fx, fz) + roof - d * climb);
       }
-      data.set([floor, lit, roofAt(x, z), 0], (j * cells + i) * 4);
+      data.set([floor, lit, roofAt(x, z), roughAt(x, z)], (j * cells + i) * 4);
     }
   }
   return data;
@@ -94,11 +94,19 @@ export function feedAt(since) {
   return { burst, foot };
 }
 
-export const BURST = { thick: 15, speed: 24 };
+export const BURST = { thick: 15, speed: 28 };
 export const FOOT = { thick: 4.5, speed: 7, load: 0.75 };
 
 // Noise on a circle, because noise along the angle itself would leave a seam where the angle turns round.
 const around = (angle, many, seed) => noise2(Math.cos(angle) * many + seed, Math.sin(angle) * many + seed * 1.7, seed);
+
+// The beach and harbour have no houses to part the dust, so without patches of drag it spreads there as one round disc.
+export function roughAt(x, z) {
+  const open = smooth(88, 62, x);
+  if (!open) return 0;
+  const angle = Math.atan2(z - HIT.z, x - HIT.x);
+  return open * smooth(0.4, 0.64, around(angle, 3.2, 41) * 0.65 + noise2(x / 26, z / 26, 42) * 0.35);
+}
 
 export function feedShape(angle) {
   const uneven = 1 + 0.55 * around(angle, 1.7, 31) + 0.35 * around(angle, 5.5, 32);

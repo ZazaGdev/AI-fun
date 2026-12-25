@@ -14,6 +14,7 @@ const COUNT = N * N;
 const COARSE = 32;
 const BLOCK = N / COARSE;
 const MARGIN = BLOCK / 2;
+const WIDE = 12;
 
 const HEAVY = 4.5;
 const SPREADS = 0.6;
@@ -22,6 +23,7 @@ const ROUGH = 0.015;
 const SLOWS = 0.045;
 const DOWNHILL = 4;
 const SETTLES = 0.02;
+const DRAG = 0.5;
 const NARROWEST = 0.25;
 const DEEPEST = 20;
 const FASTEST = 40;
@@ -159,11 +161,12 @@ export function createStreet(renderer, boxes, sun) {
         const grow = speed.mul(TAKES_IN).mul(smoothstep(0.05, 1, height)).mul(smoothstep(17, 14, height)).add(still).mul(dt).toVar();
         dense.assign(dense.mul(height).div(height.add(grow)));
         height.addAssign(grow);
-        velocity.divAssign(dt.mul(speed.mul(ROUGH).div(height.max(1)).add(SLOWS)).add(1));
+        const rough = textureLoad(land, c).a.toVar();
+        velocity.divAssign(dt.mul(speed.mul(ROUGH).div(height.max(1)).add(SLOWS).add(rough.mul(DRAG))).add(1));
         velocity.addAssign(vec2(...WIND).sub(velocity).mul(dt.mul(0.05).mul(smoothstep(15, 40, since))));
         // Over water the fine dust is caught, or the flat sea would draw the whole cloud out to itself.
         const wet = select(floorOf(c).lessThan(0.05).and(rel.x.lessThan(-HIT.x)), float(0.18), float(0));
-        const settling = float(SETTLES).div(height.mul(0.3).max(1)).add(wet).add(smoothstep(85, 150, since).mul(0.045));
+        const settling = float(SETTLES).div(height.mul(0.3).max(1)).add(wet).add(rough.mul(0.07)).add(smoothstep(85, 150, since).mul(0.045));
         dense.mulAssign(exp(dt.mul(settling).negate()));
         height.mulAssign(exp(dt.mul(wet).mul(-0.7)));
       });
@@ -231,20 +234,31 @@ export function createStreet(renderer, boxes, sun) {
     textureStore(carried, c, driftA.element(indexOf(c))).toWriteOnly();
   }, GROUP);
 
-  // The deepest dust and the highest top of each block and a margin round it, so that the march can leap over empty air.
+  // Each block with a margin round it, so that the march can leap over empty air; and a much wider window, so that a haze lies over the
+  // houses, whose own cells are empty.
   const tops = overCells([COARSE, COARSE, 1], () => {
-    const base = ivec2(globalId.xy).mul(BLOCK).sub(MARGIN).toVar();
+    const corner = ivec2(globalId.xy).mul(BLOCK);
+    const base = corner.sub(MARGIN).toVar();
     const deepest = float(0).toVar();
-    const top = float(0).toVar();
     for (let y = 0; y < BLOCK + MARGIN * 2; y += 2) {
       for (let x = 0; x < BLOCK + MARGIN * 2; x += 2) {
         const at = base.add(ivec2(x, y));
-        const h = max(read(stateA, at).x, read(stateA, at.add(ivec2(1, 1))).x).toVar();
-        deepest.assign(max(deepest, h));
-        top.assign(max(top, select(h.greaterThan(DRY), floorOf(at).add(h), float(0))));
+        deepest.assign(max(deepest, max(read(stateA, at).x, read(stateA, at.add(ivec2(1, 1))).x)));
       }
     }
-    textureStore(coarse, ivec2(globalId.xy), vec4(deepest, top, 0, 0)).toWriteOnly();
+    const [top, loaded, sum] = [float(0).toVar(), float(0).toVar(), float(0).toVar()];
+    const across = (BLOCK + WIDE * 2) / 4;
+    for (let y = 0; y < across; y++) {
+      for (let x = 0; x < across; x++) {
+        const at = corner.add(ivec2(x * 4 - WIDE + 1, y * 4 - WIDE + 1));
+        const cell = read(stateA, at).toVar();
+        const wet = cell.x.greaterThan(0.3);
+        top.assign(max(top, select(cell.x.greaterThan(DRY), floorOf(at).add(cell.x), float(0))));
+        loaded.assign(max(loaded, select(wet, cell.w.div(cell.x.max(DRY)).min(1), float(0))));
+        sum.addAssign(cell.x.min(8));
+      }
+    }
+    textureStore(coarse, ivec2(globalId.xy), vec4(deepest, top, loaded, sum.div(across * across))).toWriteOnly();
   }, GROUP);
 
   const passes = [flow(stateA, stateB), flow(stateB, stateA), drift, driftBack, picture, tops];
