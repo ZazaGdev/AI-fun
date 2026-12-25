@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BEGINNER, createBoard } from '../src/rules/board.js';
 import { CELL, centreOf } from '../src/field/layout.js';
-import { GAP, HIT_AT, LAST_BY, OTHERS_FROM, RING_SPEED, THROWN, blastsOf } from '../src/blast/script.js';
+import { GAP, HIT_AT, LAST_BY, OTHERS_FROM, RING_SPEED, THROWN, apexOf, blastsOf, fingersOf } from '../src/blast/script.js';
 
 const START = 12.5;
 
@@ -76,6 +76,36 @@ describe('the order of the blasts', () => {
         expect(blast.at - blast.torn).toBeGreaterThan(0.8);
       }
     }
+  });
+
+  it('gives each blast 7 to 11 fingers, uneven round the circle, that end 1.5 to 4 m up', () => {
+    const deg = 180 / Math.PI;
+    let counts = 0;
+    for (const { seed, hit, mines } of games.slice(0, 60)) {
+      for (const { square, fingers } of blastsOf({ mines, hit, seed, start: 0 })) {
+        expect(fingers).toEqual(fingersOf(seed, square));
+        expect(fingers.length).toBeGreaterThanOrEqual(7);
+        expect(fingers.length).toBeLessThanOrEqual(11);
+        counts |= 1 << fingers.length;
+        for (const finger of fingers) {
+          expect(finger.lean * deg).toBeGreaterThanOrEqual(8);
+          expect(finger.lean * deg).toBeLessThanOrEqual(35);
+          expect(finger.width).toBeGreaterThanOrEqual(0.06);
+          expect(finger.width).toBeLessThanOrEqual(0.16);
+          expect(finger.speed).toBeGreaterThanOrEqual(7);
+          expect(finger.speed).toBeLessThanOrEqual(11);
+          expect(finger.reach).toBeGreaterThanOrEqual(1.5);
+          expect(finger.reach).toBeLessThanOrEqual(4);
+          expect(apexOf(finger.speed * Math.cos(finger.lean), finger.drag)).toBeCloseTo(finger.reach, 3);
+        }
+        const headings = fingers.map((finger) => ((finger.heading % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)).sort((a, b) => a - b);
+        const gaps = headings.map((heading, i) => ((headings[(i + 1) % headings.length] - heading + 2 * Math.PI) % (2 * Math.PI)));
+        const even = (2 * Math.PI) / fingers.length;
+        expect(Math.max(...gaps)).toBeLessThan(2.4 * even);
+        expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan(0.08);
+      }
+    }
+    expect(counts.toString(2).split('1').length - 1).toBeGreaterThanOrEqual(5);
   });
 
   it('is the same for the same seed and first place', () => {
