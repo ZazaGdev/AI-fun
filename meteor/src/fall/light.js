@@ -1,5 +1,5 @@
 import { HemisphereLight, SpotLight, Vector3 } from 'three/webgpu';
-import { HIT_AT, HIT_POINT, along, distanceLeft, fireAt, fireColorAt, lightAt, lightColorAt } from '../event/script.js';
+import { HIT_AT, HIT_POINT, along, distanceLeft, ease, fireAt, fireColorAt, lightAt, lightColorAt } from '../event/script.js';
 
 const NEAREST = 40;
 const FARTHEST = 3000;
@@ -14,6 +14,10 @@ const GAIN = 2.4;
 // The fire of the crater: high enough that its shadow map covers the square's houses.
 const FIRE_HIGH = 22;
 const FIRE_REACH = 60;
+// In the first moment the dome stands high and reaches far, or only the square is lit and the town goes black.
+const BLAST_HIGH = 85;
+const BLAST_REACH = 150;
+const BLAST_DECAY = 0.7;
 
 // The stock shadow of a spot light takes its view angle from the cone, which here is the whole sphere.
 function fit(light) {
@@ -59,12 +63,15 @@ export function createFallLight(scene) {
       fill.intensity = shine * FILL;
       const fire = fireAt(time);
       if (time >= HIT_AT) {
-        light.position.set(HIT_POINT[0], HIT_POINT[1] + FIRE_HIGH, HIT_POINT[2]);
+        const since = time - HIT_AT;
+        const wide = 1 - ease(0.3, 1.1, since);
+        light.position.set(HIT_POINT[0], HIT_POINT[1] + FIRE_HIGH + (BLAST_HIGH - FIRE_HIGH) * wide, HIT_POINT[2]);
+        light.decay = 2 - (2 - BLAST_DECAY) * wide;
         light.target.position.copy(light.position).y -= 1;
-        light.intensity = fire * FIRE_REACH * FIRE_REACH;
+        light.intensity = fire * (FIRE_REACH + (BLAST_REACH - FIRE_REACH) * wide) ** light.decay;
         light.color.setRGB(...fireColorAt(time));
-        fill.intensity = fire * 0.006;
-      }
+        fill.intensity = fire * (0.006 + 0.016 * wide);
+      } else light.decay = 2;
       if (shine > SHINES || fire > SHINES) light.shadow.needsUpdate = true;
     },
   };

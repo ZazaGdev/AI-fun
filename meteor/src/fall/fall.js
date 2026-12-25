@@ -1,6 +1,6 @@
 import { Vector2, Vector3 } from 'three/webgpu';
-import { Fn, float, perspectiveDepthToViewZ, screenUV, vec3 } from 'three/tsl';
-import { HIT_AT, HIT_POINT, along, distanceLeft, lightAt, lightColorAt } from '../event/script.js';
+import { Fn, If, float, perspectiveDepthToViewZ, screenUV, uniform, vec3 } from 'three/tsl';
+import { HIT_AT, HIT_POINT, along, blastAt, distanceLeft, lightAt, lightColorAt } from '../event/script.js';
 import { exposureAt, flashAt } from '../picture/eye.js';
 import { createHead } from './head.js';
 import { createFallLight } from './light.js';
@@ -21,6 +21,7 @@ export function createFall({ renderer, scene, camera, sky }) {
   const up = new Vector3();
   const eye = { exposure: 1, flash: 0 };
   let ticks = 0;
+  const glare = uniform(0);
 
   function update(time) {
     camera.updateMatrixWorld();
@@ -39,7 +40,7 @@ export function createFall({ renderer, scene, camera, sky }) {
 
     lamp.update(time);
     head.update(time, camera);
-    trail.update(time, drawing);
+    trail.update(time);
 
     const shine = time < HIT_AT ? lightAt(time) : 0;
     const source = sky.head;
@@ -48,6 +49,15 @@ export function createFall({ renderer, scene, camera, sky }) {
     source.toward.value.set(...at).sub(camera.position).normalize();
     source.color.value.setRGB(...lightColorAt(time));
     source.power.value = lightAt(time);
+    const blast = blastAt(time);
+    if (time >= HIT_AT) {
+      // The dome lights the haze round it as the head of the fall did.
+      source.at.value.set(HIT_POINT[0], HIT_POINT[1] + 18, HIT_POINT[2]);
+      source.toward.value.copy(source.at.value).sub(camera.position).normalize();
+      source.color.value.setRGB(1, 0.9, 0.68);
+      source.power.value = 110 * blast;
+    }
+    glare.value = time >= HIT_AT ? blast : 0;
 
     const away = source.at.value.distanceTo(SQUARE);
     const reach = Math.min(2, Math.max(0.5, (away / Math.max(1, source.at.value.distanceTo(camera.position))) ** 2));
@@ -67,7 +77,14 @@ export function createFall({ renderer, scene, camera, sky }) {
         const ray = seen.forward.add(seen.right.mul(screenUV.x.mul(2).sub(1))).add(seen.up.mul(float(1).sub(screenUV.y.mul(2)))).normalize().toVar();
         const z = perspectiveDepthToViewZ(depth.sample(screenUV).r, seen.near, seen.far).negate().toVar();
         const away = z.greaterThan(seen.far.mul(0.93)).select(float(1e7), z.div(ray.dot(seen.forward))).toVar();
-        return vec3(head.shine(seen.eye, ray, away));
+        const light = vec3(head.shine(seen.eye, ray, away)).toVar();
+        If(glare.greaterThan(0), () => {
+          // Scattered in the air and the eye, so it lies over whatever stands before the dome.
+          const off = ray.sub(sky.head.toward).length();
+          const wide = off.div(-0.035).exp().mul(9).add(off.div(-0.16).exp().mul(1.3)).add(off.div(-0.8).exp().mul(0.22));
+          light.addAssign(vec3(1, 0.86, 0.58).mul(wide.mul(glare)));
+        });
+        return light;
       })();
     },
     // Counted in pictures and not in time, so that the noise of the march still averages out while the time stands.

@@ -68,15 +68,19 @@ const FIRE_FOR = 10;
 export function fireAt(time) {
   const since = time - HIT_AT;
   if (since < 0 || since >= FIRE_FOR) return 0;
-  const first = since < 0.3 ? 25 + 65 * (1 - ease(0, 0.3, since)) : 25 * Math.exp((0.3 - since) / 3.5);
+  // A dome that blinds, then down to a fire: in the ratios of the table above, where the low sun is 11.
+  const first = since < 0.3 ? 120 - 40 * ease(0, 0.3, since) : since < 1 ? 80 * (25 / 80) ** ease(0.3, 1, since) : 25 * Math.exp((1 - since) / 3.2);
   const flicker = 1 + ease(0.3, 1, since) * (0.13 * Math.sin(since * 23) + 0.09 * Math.sin(since * 37 + 1.3));
   return first * flicker * (1 - ease(FIRE_FOR - 3, FIRE_FOR, since));
 }
 
 export function fireColorAt(time) {
-  const cooled = ease(0.05, 1.5, time - HIT_AT);
-  return [1, 0.95 - 0.45 * cooled, 0.85 - 0.66 * cooled];
+  const cooled = ease(0.15, 1.5, time - HIT_AT);
+  return [1, 0.86 - 0.36 * cooled, 0.62 - 0.43 * cooled];
 }
+
+// How much the dome of the hit blinds: all of it until about a third of a second, gone after one.
+export const blastAt = (time) => (time < HIT_AT ? 0 : (1 - ease(0.22, 0.75, time - HIT_AT)));
 
 const ORANGE = [1, 0.68, 0.4];
 const BLUE = [0.74, 0.85, 1];

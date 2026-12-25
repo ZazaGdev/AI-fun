@@ -20,7 +20,6 @@ import { loadLibrary } from './materials/library.js';
 import { createPicture } from './picture/pipeline.js';
 import { createScale } from './picture/scale.js';
 import { AMBIENT, SUN_AZIMUTH, createSky } from './picture/sky.js';
-import { Vector2 } from 'three/webgpu';
 import { bakeChop, createSeaTiles } from './sea/bake.js';
 import { createSea } from './sea/sea.js';
 import { createBar } from './ui/bar.js';
@@ -110,7 +109,7 @@ async function start() {
   mark('lamps');
 
   const fall = createFall({ renderer, scene, camera, sky });
-  const cloud = createCloud({ renderer, noise: fall.noise, sky, seen: fall.trail.seen });
+  const cloud = createCloud({ renderer, noise: fall.noise, sky, seen: fall.trail.seen, trail: fall.trail });
   cloud.warm();
   const picture = createPicture(renderer, scene, camera, 1, fall, cloud);
   const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) })), ...city.walls]);
@@ -122,7 +121,6 @@ async function start() {
   flight.view('terrace');
 
   const clock = createClock({ onStep: (time) => cloud.advanceTo(time), onRestart: () => cloud.restart() });
-  const drawing = new Vector2();
   let pictures = 0;
   let shown = null;
   const draw = () => {
@@ -134,8 +132,8 @@ async function start() {
     flight.follow(time);
     city.update(camera, time);
     fall.update(time);
-    cloud.update(time, renderer.getDrawingBufferSize(drawing));
-    picture.render(pictures++);
+    cloud.update(time);
+    picture.render(pictures++, time);
   };
   const restart = () => {
     clock.restart();

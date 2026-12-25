@@ -1,6 +1,6 @@
-import { HalfFloatType, Vector2, Vector3 } from 'three/webgpu';
+import { Vector2, Vector3 } from 'three/webgpu';
 import {
-  Break, Fn, If, Loop, cos, dot, exp, float, interleavedGradientNoise, length, log, max, min, mix, perspectiveDepthToViewZ, pow, rtt, screenCoordinate, screenUV, sin, smoothstep, sqrt, texture3D, uniform, vec2, vec3, vec4,
+  Break, Fn, If, Loop, cos, dot, exp, float, interleavedGradientNoise, length, log, max, min, mix, perspectiveDepthToViewZ, pow, screenCoordinate, screenUV, sin, smoothstep, sqrt, texture3D, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { HIT_AT, HIT_POINT, UP, distanceLeft, lightColorAt, lightAt } from '../event/script.js';
 import { passedNode } from './head.js';
@@ -83,6 +83,10 @@ export function createTrail({ noise, sky }) {
   const middle = uniform(new Vector3());
   const headAt = uniform(new Vector3());
   const headLight = uniform(new Vector3());
+  // The stretch inside the box of the dust cloud is marched there, together with the dust.
+  const boxed = uniform(0);
+  const boxLow = uniform(new Vector3());
+  const boxHigh = uniform(new Vector3());
 
   const rayOf = (uv) => seen.forward.add(seen.right.mul(uv.x.mul(2).sub(1))).add(seen.up.mul(float(1).sub(uv.y.mul(2)))).normalize();
   const awayAt = (depth, uv, ray) => {
@@ -125,12 +129,19 @@ export function createTrail({ noise, sky }) {
           const toSun = dot(ray, sun).toVar();
           const phase = float(0.62).add(pow(toSun.max(0), 6).mul(1.5)).toVar();
           const last = from.toVar();
+          const safeRay = ray.add(vec3(1e-6)).toVar();
+          const b0 = boxLow.sub(seen.eye).div(safeRay);
+          const b1 = boxHigh.sub(seen.eye).div(safeRay);
+          const [nearer, farther] = [min(b0, b1).toVar(), max(b0, b1).toVar()];
+          const enter = max(max(nearer.x, nearer.y), nearer.z).toVar();
+          const leave = min(min(farther.x, farther.y), farther.z).toVar();
           Loop(STEPS, ({ i }) => {
             const t = start.mul(pow(grow, float(i).add(jitter).div(STEPS))).toVar();
             const step = t.sub(last).max(0).min(to.sub(from)).toVar();
             last.assign(t);
             const p = seen.eye.add(ray.mul(t)).toVar();
-            const here = trailAt(p, time).toVar();
+            const here = vec2(0).toVar();
+            If(boxed.equal(0).or(t.lessThan(enter)).or(t.greaterThan(leave)), () => { here.assign(trailAt(p, time)); });
             If(here.x.greaterThan(0.0004).or(here.y.greaterThan(0.02)), () => {
               const passed = passedNode(dot(p.sub(vec3(...HIT_POINT)), U));
               const age = time.sub(passed).max(0);
@@ -166,28 +177,22 @@ export function createTrail({ noise, sky }) {
     return out;
   })();
 
-  let target = null;
-  let scale = 1;
-
   return {
     trailAt,
-    layer(depth) {
-      target = rtt(march(depth), null, null, { type: HalfFloatType });
-      target.setResolutionScale(0.5 * scale);
-      return target;
-    },
+    march,
     smoking,
-    size: seen.size,
-    setScale(value) {
-      scale = value;
-      target?.setResolutionScale(0.5 * scale);
-    },
+    time,
+    hull,
+    middle,
+    nose,
+    boxed,
+    boxLow,
+    boxHigh,
     seen,
-    update(now, drawing) {
+    update(now) {
       const on = now > 12.2 && now < HIT_AT + GONE_AFTER;
       smoking.value = on ? 1 : 0;
       time.value = now;
-      seen.size.value.set(Math.floor(drawing.x * scale * 0.5), Math.floor(drawing.y * scale * 0.5));
       if (!on) return;
       const oldest = Math.max(0, now - (HIT_AT - 6));
       hull.value = widthOf(oldest) * 0.95 + Math.min(oldest, 60) * 0.95 + 8;

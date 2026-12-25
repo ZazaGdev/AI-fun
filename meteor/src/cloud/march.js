@@ -1,118 +1,183 @@
-import { Vector3 } from 'three/webgpu';
 import {
-  Break, Fn, If, Loop, abs, clamp, dot, exp, float, interleavedGradientNoise, max, min, mix, pow, screenCoordinate, screenUV, smoothstep, texture3D, uniform, vec3, vec4,
+  Break, Fn, If, Loop, abs, clamp, dot, exp, float, interleavedGradientNoise, length, max, min, mix, outputStruct, pow, property, screenCoordinate, screenUV, smoothstep, texture3D, uniform, vec3, vec4,
 } from 'three/tsl';
+import { HIT_POINT, UP } from '../event/script.js';
 import { awayAt, rayOf } from '../picture/half.js';
-import { CELLS, WIND } from './grid.js';
-import { EXTINCTION, sigmaOf } from './light-volume.js';
+import { EXTINCTION, createSurface } from './surface.js';
 
-const STEPS = 72;
-const DUST = [0.5, 0.41, 0.31];
-const EARTH = [0.11, 0.09, 0.07];
+const STEPS = 96;
+const DUST = [0.52, 0.4, 0.28];
+const EARTH = [0.12, 0.095, 0.072];
+// The stretches add up to NEAR of the light volume: change both together.
+const SHADOW = [[0.45, 1], [1.6, 1.8], [4, 3.6]];
 
-export function createMarch({ sim, light, noise, sky, seen }) {
-  const origin = uniform(new Vector3());
-  const cell = uniform(1.4);
-  const since = uniform(0);
+export function createMarch({ sim, light, billows, sky, seen, trail }) {
+  const surface = createSurface({ sim, billows });
+  const { cell, since, uvwOf, driftAt, noiseAt, grainOf, density, size, origin } = surface;
   const lead = uniform(0);
-  const flare = since.div(-0.3).exp().mul(2.5).add(1);
-  const size = vec3(...CELLS);
+  const blast = uniform(0);
   const sun = vec3(sky.sun.x, sky.sun.y, sky.sun.z);
   const sunLight = vec3(sky.sunColor.r, sky.sunColor.g, sky.sunColor.b).mul(sky.sunLight);
+  const axis = vec3(...UP);
 
-  const uvwOf = (p) => p.sub(origin).div(size.mul(cell));
-
-  const carve = (p, matter) => {
-    // Small while the dome is small, or the whole fireball is one smooth blob of the noise.
-    const period = mix(float(17), cell.mul(26), smoothstep(0.2, 4, since));
-    const at = p.sub(vec3(...WIND).mul(since).mul(1.6)).div(period);
-    const big = texture3D(noise, at, 0);
-    const small = texture3D(noise, at.mul(2.7).add(big.g.mul(0.4)), 0);
-    const tear = big.r.mul(0.74).add(small.r.mul(0.26)).toVar();
-    const held = matter.x.add(matter.y).toVar();
-    const body = smoothstep(0.02, 0.3, held.mul(tear.mul(1.9).add(0.05)));
-    const share = body.mul(clamp(held, 0.55, 3)).div(held.max(1e-3));
-    const crack = smoothstep(0.3, 0.62, small.r);
-    const clods = float(1).sub(crack).mul(smoothstep(6, 0.5, since)).mul(1.6).add(1);
-    return vec3(matter.x.mul(share), matter.y.mul(share).mul(clods), matter.w.mul(crack.mul(crack).mul(2.4).add(0.08)));
-  };
-
-  const glowColor = (heat) => {
-    const low = mix(vec3(0.5, 0.025, 0.004), vec3(5, 1.25, 0.14), smoothstep(0.12, 0.7, heat));
-    return mix(low, vec3(20, 13, 6), smoothstep(0.75, 1.6, heat));
+  const flame = (heat) => {
+    const red = mix(vec3(0.05, 0.004, 0.001), vec3(1.5, 0.14, 0.012), smoothstep(0.15, 0.55, heat));
+    const orange = mix(red, vec3(5.5, 1.35, 0.11), smoothstep(0.55, 1, heat));
+    const yellow = mix(orange, vec3(13, 6.5, 1.1), smoothstep(1, 1.6, heat));
+    return mix(yellow, vec3(24, 18, 9), smoothstep(1.6, 2.5, heat));
   };
 
   const lobe = (g, mu) => float(1 - g * g).div(pow(float(1 + g * g).sub(mu.mul(2 * g)), 1.5));
 
-  const march = (depth) => Fn(() => {
-    const out = vec4(0).toVar();
-    const ray = rayOf(seen, screenUV).toVar();
-    const safe = ray.add(vec3(1e-6)).toVar();
-    const t0 = origin.sub(seen.eye).div(safe);
-    const t1 = origin.add(size.mul(cell)).sub(seen.eye).div(safe);
-    const [nearer, farther] = [min(t0, t1).toVar(), max(t0, t1).toVar()];
-    const from = max(max(max(nearer.x, nearer.y), nearer.z), 0.5).toVar();
-    const to = min(min(min(farther.x, farther.y), farther.z), awayAt(seen, depth, screenUV, ray)).toVar();
-    If(to.greaterThan(from), () => {
-      const fine = max(cell.mul(1.05), to.sub(from).div(95)).toVar();
-      const jitter = interleavedGradientNoise(screenCoordinate.xy.add(seen.tick.mul(5.588238))).toVar();
-      const t = from.add(fine.mul(jitter)).toVar();
-      const clear = float(1).toVar();
-      const sum = vec3(0).toVar();
-      const firstAt = float(0).toVar();
-      const leaping = float(0).toVar();
-      const mu = dot(ray, sun).toVar();
-      // Forward for the bright rim against the sun, a little back for the lit side.
-      const phase = lobe(0.6, mu).mul(0.28).add(lobe(-0.22, mu).mul(0.72)).toVar();
-      const wide = lobe(0.25, mu).toVar();
-      Loop(STEPS, () => {
-        If(t.greaterThanEqual(to).or(clear.lessThan(0.012)), () => { Break(); });
-        const p = seen.eye.add(ray.mul(t)).toVar();
-        const lit = texture3D(light.map, uvwOf(p), 0).toVar();
-        If(lit.w.lessThan(0.03), () => {
-          leaping.assign(1);
-          t.addAssign(fine.mul(3));
-        }).Else(() => {
-          If(leaping.greaterThan(0), () => {
-            leaping.assign(0);
-            t.subAssign(fine.mul(2));
+  const march = (depth) => {
+    const deepOut = property('vec4');
+    const color = Fn(() => {
+      const out = vec4(0).toVar();
+      deepOut.assign(vec4(0));
+      const ray = rayOf(seen, screenUV).toVar();
+      const safe = ray.add(vec3(1e-6)).toVar();
+      const t0 = origin.sub(seen.eye).div(safe);
+      const t1 = origin.add(size.mul(cell)).sub(seen.eye).div(safe);
+      const [nearer, farther] = [min(t0, t1).toVar(), max(t0, t1).toVar()];
+      const from = max(max(max(nearer.x, nearer.y), nearer.z), 0.5).toVar();
+      const to = min(min(min(farther.x, farther.y), farther.z), awayAt(seen, depth, screenUV, ray)).toVar();
+      If(to.greaterThan(from), () => {
+        const fine = max(cell.mul(1.05), to.sub(from).div(100)).toVar();
+        const jitter = interleavedGradientNoise(screenCoordinate.xy.add(seen.tick.mul(5.588238))).toVar();
+        const t = from.add(fine.mul(jitter)).toVar();
+        const clear = float(1).toVar();
+        const sum = vec3(0).toVar();
+        const firstAt = float(0).toVar();
+        const deep = float(0).toVar();
+        const leaping = float(0).toVar();
+        const empty = float(1).toVar();
+        const close = float(0).toVar();
+        const mu = dot(ray, sun).toVar();
+        // Forward for the bright rim against the sun, a little back for the lit side.
+        const phase = lobe(0.6, mu).mul(0.3).add(lobe(-0.22, mu).mul(0.72)).toVar();
+        const rim = lobe(0.78, mu).toVar();
+        const wide = lobe(0.3, mu).toVar();
+        Loop(STEPS, () => {
+          If(t.greaterThanEqual(to).or(clear.lessThan(0.012)), () => { Break(); });
+          const p = seen.eye.add(ray.mul(t)).toVar();
+          const uvw = uvwOf(p).toVar();
+          const lit = texture3D(light.map, uvw, 0).toVar();
+          const inHull = float(0).toVar();
+          If(trail.smoking.greaterThan(0), () => {
+            const rel = p.sub(trail.middle).toVar();
+            const off = length(rel.sub(axis.mul(dot(rel, axis))));
+            If(off.lessThan(trail.hull).and(dot(p.sub(vec3(...HIT_POINT)), axis).greaterThan(trail.nose.sub(trail.hull))), () => { inHull.assign(1); });
+          });
+          If(lit.w.lessThan(0.03).and(inHull.equal(0)), () => {
+            leaping.assign(1);
+            empty.assign(1);
+            t.addAssign(fine.mul(3));
           }).Else(() => {
-            const v = texture3D(sim.velocity, uvwOf(p), 0).xyz;
-            const m = texture3D(sim.matter, uvwOf(p.add(v.mul(lead))), 0).toVar();
-            If(m.x.add(m.y).add(m.w).greaterThan(0.015), () => {
-              const here = carve(p, m).toVar();
-              const solid = here.x.add(here.y.mul(1.7)).mul(EXTINCTION).toVar();
-              const fire = here.z.mul(here.z).mul(0.2).toVar();
-              const sigma = solid.add(fire).toVar();
-              If(sigma.greaterThan(0.002), () => {
-                const reach = cell.mul(2.2).toVar();
-                const toward = p.add(sun.mul(reach)).toVar();
-                const nearby = carve(toward, texture3D(sim.matter, uvwOf(toward), 0));
-                const thick = lit.x.mul(0.75).add(nearby.x.add(nearby.y.mul(1.7)).mul(EXTINCTION).mul(reach).mul(1.3)).toVar();
-                const albedo = mix(vec3(...EARTH), vec3(...DUST), here.x.div(here.x.add(here.y).max(1e-3))).toVar();
-                const direct = exp(thick.negate()).mul(phase).add(exp(thick.mul(-0.28)).mul(wide).mul(0.3)).add(exp(thick.mul(-0.09)).mul(0.05));
-                const sunlit = mix(sunLight, vec3(sky.sunLight * 0.7), 0.2).mul(direct).mul(0.27);
-                // Deep in dust the light has been scattered many times and is warm and dim, never black.
-                const skylit = vec3(0.42, 0.52, 0.74).mul(lit.y.mul(lit.y).mul(1.25).add(0.1)).add(vec3(0.42, 0.3, 0.2));
-                const soaked = glowColor(lit.z.mul(1.6)).mul(lit.z).mul(1.6);
-                const scattered = albedo.mul(sunlit.add(skylit).add(soaked)).mul(solid);
-                const burning = glowColor(here.z).mul(fire).mul(flare);
-                const through = exp(sigma.mul(fine).negate()).toVar();
-                sum.addAssign(scattered.add(burning).div(sigma).mul(clear).mul(through.oneMinus()));
-                If(firstAt.equal(0).and(through.lessThan(0.97)), () => { firstAt.assign(t); });
-                clear.mulAssign(through);
+            If(leaping.greaterThan(0), () => {
+              leaping.assign(0);
+              t.subAssign(fine.mul(2));
+            }).Else(() => {
+              const step = close.greaterThan(0).select(fine.mul(0.34), fine).toVar();
+              const carried = texture3D(sim.velocity, uvw, 0).xyz.mul(lead).toVar();
+              const at = p.add(carried).toVar();
+              const atUvw = uvwOf(at).toVar();
+              const m = texture3D(sim.matter, atUvw, 0).toVar();
+              const smoke = float(0).toVar();
+              If(inHull.greaterThan(0), () => { smoke.assign(trail.trailAt(p, trail.time).x); });
+              const back = float(0).toVar();
+              If(m.x.add(m.y).add(m.w).greaterThan(0.012).or(smoke.greaterThan(0.0004)), () => {
+                const drift = driftAt(atUvw);
+                const n = noiseAt(at, drift).toVar();
+                const d = density(m, n, grainOf(at, drift)).toVar();
+                const solid = d.x.toVar();
+                const fire = float(0).toVar();
+                const burning = vec3(0).toVar();
+                If(m.w.greaterThan(0.015), () => {
+                  const g = m.w;
+                  const swirl = smoothstep(0.28, 0.72, n.w).toVar();
+                  const depthIn = smoothstep(-0.25, 0.6, d.z).toVar();
+                  const heat = g.sqrt().mul(depthIn.mul(1.45).add(0.3)).mul(swirl.mul(1.35).add(0.28)).toVar();
+                  const veil = smoothstep(0.5, 0.3, n.w.add(depthIn.mul(0.22)).add(d.w.sub(0.7).mul(0.25)));
+                  heat.mulAssign(veil.mul(smoothstep(0.08, 0.45, since).mul(0.85)).oneMinus());
+                  const cracks = smoothstep(0.82, 0.3, d.w).mul(swirl).mul(1.7).add(0.05);
+                  heat.mulAssign(mix(float(1), cracks, smoothstep(2.2, 8, since)));
+                  heat.assign(max(heat, blast.mul(depthIn.mul(1.4).add(1.4))));
+                  fire.assign(clamp(heat.sub(0.12).mul(0.5), 0, 0.3).mul(clamp(g.mul(5), 0, 1)));
+                  solid.mulAssign(smoothstep(0.45, 1.5, heat).mul(d.y.oneMinus()).mul(0.75).oneMinus());
+                  burning.assign(flame(heat).mul(fire).mul(blast.mul(9).add(1)));
+                });
+                const nearby = smoothstep(170, 35, t).toVar();
+                solid.mulAssign(mix(float(1), smoothstep(0.25, 0.8, n.w).mul(1.7).add(0.12), nearby));
+                solid.mulAssign(mix(float(0.1), float(1), smoothstep(3, 75, t)));
+                const sigma = solid.add(fire).add(smoke).toVar();
+                If(sigma.greaterThan(0.002), () => {
+                  If(empty.greaterThan(0).and(close.equal(0)).and(solid.greaterThan(0.04)), () => {
+                    back.assign(1);
+                  }).Else(() => {
+                    const source = burning.toVar();
+                    If(solid.greaterThan(0.001), () => {
+                      const thick = float(0).toVar();
+                      for (const [away, long] of SHADOW) {
+                        const toward = at.add(sun.mul(cell.mul(away))).toVar();
+                        const there = texture3D(sim.matter, uvwOf(toward), 0).toVar();
+                        If(there.x.add(there.y).greaterThan(0.012), () => {
+                          thick.addAssign(density(there, noiseAt(toward, drift)).x.mul(cell.mul(long)));
+                        });
+                      }
+                      thick.assign(thick.mul(0.85).add(lit.x.mul(0.8)));
+                      // What stands above takes the sky away, which shapes the lobes on the side the sun does not reach.
+                      const over = at.add(vec3(0, 1, 0).mul(cell.mul(1.7))).toVar();
+                      const roofed = density(texture3D(sim.matter, uvwOf(over), 0).toVar(), noiseAt(over, drift)).x.mul(cell.mul(2));
+                      const above = exp(roofed.mul(-0.7)).mul(0.75).add(0.25).toVar();
+                      const direct = exp(thick.negate()).mul(phase).add(exp(thick.mul(-0.45)).mul(rim).mul(0.16)).add(exp(thick.mul(-0.22)).mul(wide).mul(0.24)).add(exp(thick.mul(-0.05)).mul(wide).mul(0.045));
+                      const sunlit = mix(sunLight, vec3(sky.sunLight * 0.75), 0.12).mul(direct).mul(d.w.smoothstep(0.35, 0.9).mul(0.55).add(0.55)).mul(0.47);
+                      const crease = smoothstep(0.38, 0.92, d.w).toVar();
+                      const open = lit.y.mul(lit.y).toVar();
+                      // Deep in dust the light has been scattered many times and is warm and dim, never black.
+                      const skylit = vec3(0.4, 0.56, 0.9).mul(open.mul(1.9).mul(crease.mul(0.82).add(0.18)).mul(above).add(0.14))
+                        .add(vec3(0.34, 0.26, 0.19).mul(crease.mul(0.55).add(0.2)).mul(above.mul(0.6).add(0.4)));
+                      const soaked = flame(lit.z.mul(1.5)).mul(lit.z).mul(1.6);
+                      const albedo = mix(vec3(...DUST), vec3(...EARTH), d.y);
+                      source.addAssign(albedo.mul(sunlit.add(skylit).add(soaked)).mul(solid));
+                    });
+                    If(smoke.greaterThan(0.0004), () => {
+                      const shade = exp(trail.trailAt(p.add(sun.mul(22)), trail.time).x.mul(-30).sub(lit.x.mul(0.5))).toVar();
+                      const white = sunLight.mul(shade.mul(0.34).add(0.07)).mul(phase.mul(0.35).add(0.4)).add(vec3(0.34, 0.43, 0.62).mul(shade.mul(0.4).add(0.6)));
+                      source.addAssign(white.mul(smoke));
+                    });
+                    // Seen from inside: the drifts differ in brightness too, and the air glows towards the sun.
+                    source.mulAssign(mix(float(1), n.w.mul(1.5).add(0.25), nearby));
+                    source.addAssign(sunLight.mul(pow(mu.max(0), 6).mul(0.07).add(0.004)).mul(nearby).mul(exp(lit.x.mul(-0.04))).mul(sigma));
+                    const through = exp(sigma.mul(step).negate()).toVar();
+                    const share = clear.mul(through.oneMinus()).toVar();
+                    sum.addAssign(source.div(sigma).mul(share));
+                    deep.addAssign(t.mul(share));
+                    If(firstAt.equal(0).and(through.lessThan(0.97)), () => { firstAt.assign(t); });
+                    clear.mulAssign(through);
+                  });
+                  empty.assign(0);
+                }).Else(() => { empty.assign(1); });
+              }).Else(() => { empty.assign(1); });
+              If(back.greaterThan(0), () => {
+                t.subAssign(fine.mul(0.67));
+                close.assign(4);
+                empty.assign(0);
+              }).Else(() => {
+                t.addAssign(step);
+                close.assign(max(close.sub(1), 0));
               });
             });
-            t.addAssign(fine);
           });
         });
+        const covers = clear.oneMinus().toVar();
+        const hazed = float(1).sub(exp(firstAt.div(9000).negate())).mul(0.85);
+        out.assign(vec4(mix(sum, sky.haze.mul(covers), hazed), covers));
+        deepOut.assign(vec4(deep.div(covers.max(1e-4)), 0, 0, 1));
       });
-      const covers = clear.oneMinus().toVar();
-      const hazed = float(1).sub(exp(firstAt.div(9000).negate())).mul(0.85);
-      out.assign(vec4(mix(sum, sky.haze.mul(covers), hazed), covers));
-    });
-    return out;
-  })();
+      return out;
+    })();
+    return outputStruct(color, deepOut);
+  };
 
-  return { march, origin, cell, since, lead, carve };
+  return { march, surface, lead, blast };
 }

@@ -4,12 +4,13 @@ import {
 } from 'three/tsl';
 import { CELLS } from './grid.js';
 import { createStorage, overCells } from './sim.js';
+import { bulkSigma } from './surface.js';
 
 export const LIGHT_CELLS = CELLS.map((n) => n / 2);
-export const EXTINCTION = 0.45;
-export const sigmaOf = (m) => m.x.add(m.y.mul(1.7)).mul(EXTINCTION);
+// In cells: nearer than this the march lights a point by itself, so this volume starts there or counts twice.
+export const NEAR = 6.4;
 
-const SUN_STEPS = 14;
+const SUN_STEPS = 13;
 const SKY_WAYS = [[0, 1, 0], [0.7, 0.71, 0], [-0.7, 0.71, 0], [0, 0.71, 0.7], [0, 0.71, -0.7]];
 const SKY_REACH = [2, 6, 14, 30];
 
@@ -25,11 +26,11 @@ export function createLightVolume(renderer, matter, sun) {
   const gather = overCells(LIGHT_CELLS, (id) => {
     const uvw = vec3(id).add(0.5).div(coarse).toVar();
     const reach = size.mul(cell).toVar();
-    const tauAt = (at) => sigmaOf(texture3D(matter, at, 0)).mul(inside(at));
+    const tauAt = (at) => bulkSigma(texture3D(matter, at, 0)).mul(inside(at));
 
     const tau = float(0).toVar();
-    const far = float(0).toVar();
-    const stride = cell.mul(1.2).toVar();
+    const far = cell.mul(NEAR).toVar();
+    const stride = cell.mul(1.6).toVar();
     Loop(SUN_STEPS, () => {
       const at = uvw.add(sunWay.mul(far.add(stride.mul(0.6))).div(reach));
       tau.addAssign(tauAt(at).mul(stride));

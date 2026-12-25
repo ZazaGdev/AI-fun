@@ -5,6 +5,7 @@ import {
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { createAir } from './air.js';
 
 export function createPicture(renderer, scene, camera, exposure, fall, cloud) {
   renderer.toneMapping = NoToneMapping;
@@ -33,13 +34,14 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud) {
   Object.assign(mainSpeed, { type: HalfFloatType, format: RGFormat });
   main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r);
 
-  const beauty = rtt(cloud.over(main.getTextureNode('output'), before, fall.trail), null, null, { type: HalfFloatType });
-  const smooth = traa(beauty, main.getTextureNode('depth'), main.getTextureNode('velocity'), camera);
+  const smooth = traa(main.getTextureNode('output'), main.getTextureNode('depth'), main.getTextureNode('velocity'), camera);
+  const air = createAir({ seen: fall.trail.seen, cloud: cloud.air, trail: fall.trail });
+  const hazy = rtt(air.over(smooth, before), null, null, { type: HalfFloatType });
   const time = uniform(0);
   const exposed = uniform(exposure);
   const flash = uniform(0);
 
-  const light = smooth.rgb.max(0).add(fall.shine(before));
+  const light = hazy.rgb.max(0).add(fall.shine(before));
   const glow = bloom(vec4(light, 1), 0.14, 0.7, 2.2 / exposure);
   const graded = Fn(() => {
     const lit = light.add(glow.rgb).toVar();
@@ -55,8 +57,12 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud) {
   pipeline.outputNode = graded();
 
   return {
-    render(tick) {
-      time.value = tick % 97;
+    render(tick, clock) {
+      // By the clock, so that the grain stands still while the time does.
+      if (clock !== undefined) {
+        time.value = Math.round(clock * 60) % 97;
+        air.setTime(clock);
+      }
       fall.tick();
       exposed.value = exposure * fall.eye.exposure;
       // Against what is shown, or the closing eye would leave sunlit walls glowing.
@@ -65,9 +71,8 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud) {
       pipeline.render();
     },
     setScale(scale) {
-      for (const one of [before, main, beauty]) one.setResolutionScale(scale);
-      fall.trail.setScale(scale);
-      cloud.setScale(scale);
+      for (const one of [before, main, hazy]) one.setResolutionScale(scale);
+      air.setScale(scale);
     },
     dispose: () => pipeline.dispose(),
   };

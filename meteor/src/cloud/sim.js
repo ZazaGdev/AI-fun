@@ -4,6 +4,7 @@ import {
 } from 'three/tsl';
 import { HIT_POINT } from '../event/script.js';
 import { CELLS, WIND, WIND_TOP, boxAt, sinceAt } from './grid.js';
+import { cycleOf } from './flow.js';
 import { createSource } from './source.js';
 
 const [NX, NY, NZ] = CELLS;
@@ -71,6 +72,10 @@ export function createSim(renderer, noise) {
   const pressure = instancedArray(COUNT, 'float');
   const wanted = instancedArray(COUNT, 'float');
   const swirls = curlNoise();
+  const HALF = CELLS.map((n) => n / 2);
+  const drift = [createStorage(HALF), createStorage(HALF)];
+  const carried = createStorage(HALF);
+  const keep = [uniform(1), uniform(1)];
 
   const oldOrigin = uniform(new Vector3());
   const newOrigin = uniform(new Vector3());
@@ -232,13 +237,23 @@ export function createSim(renderer, noise) {
     put(matA, id, m.mul(smoothstep(2.5, 6, float(faceGap(c)).add(0.5))));
   });
 
+  const carry = drift.flatMap((map, set) => [
+    overCells(HALF, (id) => {
+      const p = newOrigin.add(vec3(id).mul(2).add(1).mul(newCell)).toVar();
+      const gone = sample(velA, newUvw(p)).xyz.sub(sinking).mul(dt).toVar();
+      put(carried, id, vec4(sample(map, oldUvw(p.sub(gone))).xyz.add(gone).mul(keep[set]), 0));
+    }),
+    overCells(HALF, (id) => { put(map, id, texture3DLoad(carried, ivec3(id))); }),
+  ]);
+
   const empty = [
     overCells(CELLS, (id) => { put(velA, id, vec4(0)); }),
     overCells(CELLS, (id) => { put(matA, id, vec4(0)); }),
     overCells(CELLS, (id) => { pressure.element(index(id)).assign(0); }),
+    ...drift.map((map) => overCells(HALF, (id) => { put(map, id, vec4(0)); })),
   ];
 
-  const passes = [curl, move, diverge, ...Array.from({ length: ROUNDS }, () => relax).flat(), project, forward, correct, feed];
+  const passes = [curl, move, diverge, ...Array.from({ length: ROUNDS }, () => relax).flat(), project, forward, correct, feed, ...carry];
   let steps = 0;
 
   function aim(step) {
@@ -249,11 +264,13 @@ export function createSim(renderer, noise) {
     newOrigin.value.set(...to.origin);
     newCell.value = to.cell;
     source.update(step);
+    keep.forEach((one, set) => { one.value = cycleOf(sinceAt(step + 1), set) === cycleOf(sinceAt(step), set) ? 1 : 0; });
   }
 
   return {
     matter: matA,
     velocity: velA,
+    drift,
     passes: { curl, move, diverge, relax, project, forward, correct, feed },
     get steps() { return steps; },
     step() {

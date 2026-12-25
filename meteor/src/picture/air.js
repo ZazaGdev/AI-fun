@@ -1,0 +1,215 @@
+// Laid over the scene after its own smoothing over time, which knows nothing of how dust moves and smears it.
+import { HalfFloatType, LinearFilter, Node, NodeMaterial, NodeUpdateType, QuadMesh, RenderTarget, RendererUtils, Vector2, Vector3 } from 'three/webgpu';
+import {
+  Fn, If, Loop, dot, float, int, max, min, mix, outputStruct, passTexture, screenUV, sqrt, texture, uniform, vec2, vec3, vec4,
+} from 'three/tsl';
+import { HIT_POINT, UP } from '../event/script.js';
+import { awayAt, rayOf, upsampled } from './half.js';
+
+const SHARE = 0.1;
+// The march is jittered anew every picture, so a paused picture only rests once its history is held.
+const HELD_AFTER = 56;
+
+class AirNode extends Node {
+  constructor(render) {
+    super('vec4');
+    this.updateBeforeType = NodeUpdateType.FRAME;
+    this.render = render;
+  }
+
+  updateBefore(frame) {
+    this.render(frame.renderer);
+  }
+}
+
+const target = (count = 1) => {
+  const made = new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, count });
+  for (const one of made.textures) Object.assign(one, { minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });
+  return made;
+};
+
+export function createAir({ seen, cloud, trail }) {
+  const size = seen.size;
+  const [dust, smoke, joined, now, kept] = [target(2), target(), target(2), target(), target()];
+  const share = uniform(1);
+  const rest = uniform(0);
+  const passed = uniform(0);
+  const before = { eye: uniform(new Vector3()), forward: uniform(new Vector3()), right: uniform(new Vector3()), up: uniform(new Vector3()) };
+  const drawing = new Vector2();
+  let scale = 1;
+  let time = 0;
+  let was = null;
+  let still = 0;
+  let count = 0;
+  let state;
+
+  const hit = vec3(...HIT_POINT);
+  const U = vec3(...UP);
+
+  const compose = () => {
+    const [dustAt, depthAt, smokeAt] = [texture(dust.textures[0]), texture(dust.textures[1]), texture(smoke.texture)];
+    const color = Fn(() => {
+      const ray = rayOf(seen, screenUV).toVar();
+      const d = vec4(0).toVar();
+      const s = vec4(0).toVar();
+      If(cloud.shown.greaterThan(0), () => { d.assign(dustAt.sample(screenUV)); });
+      If(trail.smoking.greaterThan(0), () => { s.assign(smokeAt.sample(screenUV)); });
+      const smokeFirst = trailAway(ray).lessThan(cloud.entry(ray)).or(cloud.shown.equal(0));
+      const back = smokeFirst.select(d, s).toVar();
+      const front = smokeFirst.select(s, d).toVar();
+      return vec4(back.rgb.mul(front.a.oneMinus()).add(front.rgb), back.a.mul(front.a.oneMinus()).add(front.a));
+    })();
+    const away = Fn(() => {
+      const ray = rayOf(seen, screenUV).toVar();
+      const d = cloud.shown.greaterThan(0).select(dustAt.sample(screenUV).a, float(0));
+      const s = trail.smoking.greaterThan(0).select(smokeAt.sample(screenUV).a, float(0));
+      const smoky = trailAway(ray).max(1);
+      const far = d.greaterThan(0.01).and(d.greaterThan(s.mul(0.5))).select(depthAt.sample(screenUV).r, s.greaterThan(0.01).select(smoky, float(5000)));
+      return vec4(far, d, 0, 1);
+    })();
+    return [color, away];
+  };
+
+  function trailAway(ray) {
+    const w = seen.eye.sub(hit);
+    const b = dot(ray, U);
+    const e = dot(U, w);
+    const d = dot(ray, w);
+    const along = e.sub(b.mul(d)).div(float(1).sub(b.mul(b)).max(1e-4)).max(0);
+    return along.mul(b).sub(d);
+  }
+
+  const resolve = () => {
+    const [present, facts, history] = [texture(joined.textures[0]), texture(joined.textures[1]), texture(kept.texture)];
+    return Fn(() => {
+      const own = present.sample(screenUV).toVar();
+      const out = own.toVar();
+      If(share.lessThan(1), () => {
+        const uv = screenUV.toVar();
+        const old = vec4(0).toVar();
+        If(rest.greaterThan(0), () => { old.assign(history.sample(uv)); }).Else(() => {
+          const fact = facts.sample(uv).toVar();
+          const p = seen.eye.add(rayOf(seen, uv).mul(fact.r)).toVar();
+          If(fact.g.greaterThan(0.01), () => { p.subAssign(cloud.speedAt(p).mul(passed)); });
+          const rel = p.sub(before.eye).toVar();
+          const z = dot(rel, before.forward).max(0.1).toVar();
+          const was = vec2(
+            dot(rel, before.right).div(dot(before.right, before.right)).div(z).mul(0.5).add(0.5),
+            dot(rel, before.up).div(dot(before.up, before.up)).div(z).mul(-0.5).add(0.5),
+          ).toVar();
+          const sum = vec4(0).toVar();
+          const squares = vec4(0).toVar();
+          Loop(9, ({ i }) => {
+            const o = vec2(float(i.mod(int(3))), float(i.div(int(3)))).sub(1);
+            const near = present.sample(uv.add(o.div(size))).toVar();
+            sum.addAssign(near);
+            squares.addAssign(near.mul(near));
+          });
+          const mean = sum.div(9).toVar();
+          const spread = sqrt(max(squares.div(9).sub(mean.mul(mean)), vec4(0))).mul(1.6).toVar();
+          const inside = was.x.greaterThan(0).and(was.x.lessThan(1)).and(was.y.greaterThan(0)).and(was.y.lessThan(1));
+          old.assign(inside.select(max(min(history.sample(was), mean.add(spread)), mean.sub(spread)), own));
+        });
+        out.assign(mix(old, own, share));
+      });
+      return out;
+    })();
+  };
+
+  let quads = null;
+  function build(depth) {
+    const quad = (node) => {
+      const material = new NodeMaterial();
+      material.fragmentNode = node;
+      return new QuadMesh(material);
+    };
+    quads = { dust: quad(cloud.march(depth)), smoke: quad(trail.march(depth)), join: quad(outputStruct(...compose())), resolve: quad(resolve()) };
+  }
+
+  function fit(renderer) {
+    renderer.getDrawingBufferSize(drawing);
+    const wide = Math.max(1, Math.floor(drawing.x * scale * 0.5));
+    const high = Math.max(1, Math.floor(drawing.y * scale * 0.5));
+    size.value.set(wide, high);
+    if (now.width === wide && now.height === high) return false;
+    for (const one of [dust, smoke, joined, now, kept]) one.setSize(wide, high);
+    return true;
+  }
+
+  function judge(resized) {
+    const at = seen.eye.value;
+    const way = seen.forward.value;
+    const jumped = !was || resized || Math.abs(time - was.time) > 0.25 || at.distanceTo(was.eye) > 8 || way.dot(was.forward) < 0.97;
+    const same = !jumped && time === was.time && at.equals(was.eye) && way.equals(was.forward) && seen.right.value.equals(was.right);
+    still = same ? still + 1 : 0;
+    // A plain mean until there are enough pictures, or the first noisy one after a jump stays visible for long.
+    count = jumped ? 1 : still > 1 ? count + 1 : Math.min(count + 1, 1 / SHARE);
+    share.value = still > 1 && count > HELD_AFTER ? 0 : 1 / count;
+    rest.value = still > 1 ? 1 : 0;
+    passed.value = was ? time - was.time : 0;
+    const past = was ?? { eye: at, forward: way, right: seen.right.value, up: seen.up.value };
+    for (const name of Object.keys(before)) before[name].value.copy(past[name]);
+    was = { time, eye: at.clone(), forward: way.clone(), right: seen.right.value.clone(), up: seen.up.value.clone() };
+  }
+
+  function render(renderer) {
+    const dusty = cloud.shown.value > 0;
+    const smoky = trail.smoking.value > 0;
+    const resized = fit(renderer);
+    if (!dusty && !smoky) {
+      was = null;
+      return;
+    }
+    judge(resized);
+    state = RendererUtils.resetRendererState(renderer, state);
+    const draw = (into, mesh) => {
+      renderer.setRenderTarget(into);
+      mesh.render(renderer);
+    };
+    if (share.value > 0) {
+      if (dusty) draw(dust, quads.dust);
+      if (smoky) draw(smoke, quads.smoke);
+      draw(joined, quads.join);
+      draw(now, quads.resolve);
+      renderer.copyTextureToTexture(now.texture, kept.texture);
+    }
+    RendererUtils.restoreRendererState(renderer, state);
+  }
+
+  const node = new AirNode(render);
+
+  return {
+    over(color, scene) {
+      const depth = scene.getTextureNode('depth');
+      build(depth);
+      const layer = passTexture(node, now.texture);
+      return Fn(() => {
+        const base = color.sample(screenUV).toVar();
+        const out = base.rgb.toVar();
+        If(cloud.shown.greaterThan(0).or(trail.smoking.greaterThan(0)), () => {
+          const awayBy = (x, y) => {
+            const uv = screenUV.add(vec2(x, y).div(size.mul(2)));
+            return awayAt(seen, depth, uv, rayOf(seen, uv)).toVar();
+          };
+          const mine = awayBy(0, 0);
+          const air = upsampled(layer, size, seen, depth, mine).toVar();
+          // The depth is jittered from picture to picture and the smoothed scene is not: at an edge the dust would blink.
+          const round = [awayBy(-1, 0), awayBy(1, 0), awayBy(0, -1), awayBy(0, 1)];
+          const step = round.reduce((most, one) => max(most, one.sub(mine).abs()), float(0));
+          If(step.greaterThan(mine.mul(0.06)), () => {
+            for (const one of round) air.addAssign(upsampled(layer, size, seen, depth, one));
+            air.divAssign(5);
+          });
+          out.assign(out.mul(air.a.oneMinus()).add(air.rgb));
+        });
+        return vec4(out, base.a);
+      })();
+    },
+    setTime(value) {
+      time = value;
+    },
+    setScale(value) {
+      scale = value;
+    },
+  };
+}

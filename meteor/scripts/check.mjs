@@ -2,6 +2,7 @@ import { VIEWS } from '../src/camera/views.js';
 import { PACES } from '../src/event/clock.js';
 import { withPage } from './chrome.mjs';
 import { cloud } from './checks/cloud.mjs';
+import { flicker } from './checks/flicker.mjs';
 import { clean, failed, report } from './checks/report.mjs';
 
 const only = process.argv.slice(2).find((word) => word.startsWith('--only='))?.slice(7).split(',');
@@ -91,8 +92,14 @@ const helpers = () => {
     for (let i = 0; i < 24; i++) await window.__meteor.byHand();
     const small = Object.assign(document.createElement('canvas'), { width: 160, height: 90 });
     const context = small.getContext('2d', { willReadFrequently: true });
-    context.drawImage(document.querySelector('canvas'), 0, 0, 160, 90);
-    return Array.from(context.getImageData(0, 0, 160, 90).data);
+    // Through a data address: drawn straight from the canvas of the card, the picture comes out black.
+    const picture = new Image();
+    picture.src = document.querySelector('canvas').toDataURL('image/png');
+    await picture.decode();
+    context.drawImage(picture, 0, 0, 160, 90);
+    const { data } = context.getImageData(0, 0, 160, 90);
+    if (!data.some((v, k) => k % 4 < 3 && v > 0)) throw new Error('The picture read back is black all over: read it from canvas.toDataURL in the same task as the last byHand.');
+    return Array.from(data);
   };
   window.__to = async (time) => {
     const t = window.__meteor;
@@ -155,7 +162,7 @@ async function slow(page) {
   report('pace-same', round(full.state) === round(sixteenth.state), `to ${sixteenth.time.toFixed(4)} s at pace 1/16 gives what pace 1 gives at ${full.time.toFixed(4)} s`);
 }
 
-const CHECKS = { start, views, pause, pace, restart, move, bar, still, again, slow, cloud };
+const CHECKS = { start, views, pause, pace, restart, move, bar, still, again, slow, cloud, flicker };
 const chosen = Object.keys(CHECKS).filter((name) => !only || only.includes(name));
 if (only && chosen.length !== only.length) {
   console.error(`There is no check called ${only.filter((name) => !CHECKS[name])}: use ${Object.keys(CHECKS).join(', ')}.`);
