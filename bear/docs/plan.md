@@ -183,3 +183,24 @@ Headless only (`channel: 'chrome'`, the flags of `../meteor/scripts/chrome.mjs`,
 ## Outcome
 
 Started 2026-12-25, 19:13. Hours, tokens, cost and lines are counted from the session's own log at the end.
+
+### Chunk 1 (handed back part way, not finished)
+
+**Built.** The page on port 5250 (`npm run dev` in `bear/`): both forelimbs from a distance-function solid (`src/body/`), 150,000 strands a paw with their own lighting model, clumps, sway and speed
+vectors (`src/fur/`), claws, pads, gait with two-bone reach, head movement, muzzle, shadow-only bear body, periodic ground of 6.96 m with moss and needle strands pressed by the paws, two scans (rocks,
+bark), morning sky, one sun with three shadow cascades, TRAA, bloom, AgX. `npm run look -- <folder outside the project> [--only=name] [--speed]` writes all the views and the six-picture strip.
+
+**Numbers.** 3.3 ms a picture at 1920x1080 on the RTX 5070 Ti, without a limit (`--speed`), 11.1 million triangles with the shadow passes. Ready after about 15 s (paw mesh and roots 5.5 s, first
+picture with shader building 6.8 s), over the plan's 12 s.
+
+**Differs from the plan, because the picture asked for it.** Eye 0.71 m (plan 0.78), looking down 23 degrees (13), field of view 64 (68), paw lands 0.98 m ahead, stance 0.7 s: at the plan's numbers the
+paws were tiny and at the lower edge. Paw drawn at 1.24 times the plan's size, forearm and upper arm thinner than the first pass, claws 6.8 cm and less curved so that they show past the toe fur, toe
+tufts short over the claws. 150,000 strands (70,000 showed skin). No ambient-occlusion pass (contact shade under the paws and the sets' own AO instead), so no noise on the strands. The ground rises
+from 7 m ahead of the eyes to close the view. The moss scan is moss on boards, so only its colour grain is used. The fern was left out: its cards without an alpha map looked like cut plastic.
+
+**Not done.** The vitest tests (gait, paw shape, roots) are not written, so `npm test` has nothing to run. The strip was rendered and not yet looked at. `bare` was looked at only in the first round,
+before the shape changes. No look at a moving picture for flicker or smearing.
+
+**Still gives the picture away.** In the bear's own view the paw is small, dim and seen end-on: claws are only small points, the upper arm is the bigger shape, and the wrist has a near-black band (the
+paw's own shadow plus the coat's). The muzzle reads as a glossy black ball, not as a nose. Moss patches have hard outlines and read as lawn; the far ground is a bare, smooth plain under an empty sky.
+Close up the mud is soft and blurred, and the bark scan looks grey and artificial.

@@ -1,0 +1,22 @@
+{
+  "name": "bear",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "look": "node scripts/look.mjs"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

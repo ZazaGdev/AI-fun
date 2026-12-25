@@ -1,0 +1,89 @@
+import { Color, DataTexture, EquirectangularReflectionMapping, FloatType, LinearFilter, RGBAFormat, RepeatWrapping, Vector3 } from 'three/webgpu';
+import { cameraPosition, equirectUV, float, fog, mix, normalWorldGeometry, normalize, positionWorld, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+
+// Ahead and to the left of the walk, so that the light rims the fur.
+export const SUN_AZIMUTH = -2.5;
+export const SUN_LIGHT = 10;
+export const SUN_COLOR = [1, 0.76, 0.52];
+export const AMBIENT = 1.25;
+const SUN_CAP = 24;
+const GROUND_BOUNCE = [0.16, 0.15, 0.09];
+
+function readSky({ data, width, height }) {
+  const light = (k) => data[k] + data[k + 1] + data[k + 2];
+  let brightest = 0;
+  for (let k = 0; k < data.length; k += 4) if (light(k) > light(brightest)) brightest = k;
+  const row = Math.floor(brightest / 4 / width);
+  const column = (brightest / 4) % width;
+  const elevation = Math.PI / 2 - ((row + 0.5) / height) * Math.PI;
+  const shift = Math.round(((SUN_AZIMUTH / (2 * Math.PI) + 1.5) % 1) * width) - column;
+  const turned = new Float32Array(data.length);
+  const up = [0, 0, 0];
+  for (let j = 0; j < height; j++) {
+    const angle = Math.PI / 2 - ((j + 0.5) / height) * Math.PI;
+    const share = Math.cos(angle) * (Math.PI / height) * ((2 * Math.PI) / width);
+    for (let i = 0; i < width; i++) {
+      const from = (j * width + i) * 4;
+      const to = (j * width + ((i + shift + width * 2) % width)) * 4;
+      for (let c = 0; c < 3; c++) {
+        const value = Math.min(SUN_CAP, data[from + c]);
+        turned[to + c] = value;
+        if (angle > 0) up[c] += value * Math.sin(angle) * share;
+      }
+      turned[to + 3] = 1;
+    }
+  }
+  return { turned, elevation, up };
+}
+
+export async function createSky(url) {
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`The sky ${url} is missing (${answer.status}): it belongs in public/textures, docs/CREDITS.md names its source.`);
+  const loaded = await new HDRLoader().setDataType(FloatType).loadAsync(url);
+  const { width, height } = loaded.image;
+  const { turned, elevation, up } = readSky(loaded.image);
+  const lit = turned.slice();
+  const forest = [0.14, 0.16, 0.1];
+  for (let j = Math.floor(height * 0.42); j < height; j++) {
+    const low = j >= height / 2;
+    const blend = low ? Math.min(1, (j - height / 2) / (height * 0.04)) : 0;
+    for (let i = 0; i < width; i++) {
+      const azimuth = ((i + 0.5) / width - 0.5) * 2 * Math.PI;
+      const trees = low ? 0 : Math.max(0, (j / height - 0.42) / 0.08) * (0.6 + 0.4 * Math.sin(azimuth * 7) * Math.sin(azimuth * 13 + 1)) * (Math.cos(azimuth - SUN_AZIMUTH) > 0.85 ? 0 : 1);
+      for (let c = 0; c < 3; c++) {
+        const k = (j * width + i) * 4 + c;
+        const bounce = GROUND_BOUNCE[c] * (up[c] + SUN_COLOR[c] * SUN_LIGHT * Math.sin(elevation) * 0.4) / Math.PI;
+        lit[k] = lit[k] * (1 - blend) + blend * bounce;
+        lit[k] = lit[k] * (1 - trees) + trees * forest[c];
+      }
+    }
+  }
+  const make = (data) => {
+    const made = new DataTexture(data, width, height, RGBAFormat, FloatType);
+    Object.assign(made, { mapping: EquirectangularReflectionMapping, magFilter: LinearFilter, minFilter: LinearFilter, wrapS: RepeatWrapping, flipY: true, needsUpdate: true });
+    return made;
+  };
+  const picture = make(turned);
+  const environment = make(lit);
+  const sun = new Vector3(Math.cos(SUN_AZIMUTH) * Math.cos(elevation), Math.sin(elevation), Math.sin(SUN_AZIMUTH) * Math.cos(elevation));
+  const haze = uniform(new Color(0.42, 0.42, 0.36));
+
+  const away = positionWorld.sub(cameraPosition).length();
+  const hazeAmount = float(1).sub(away.sub(2).max(0).div(11).pow(1.3).negate().exp()).mul(0.97);
+
+  const direction = normalWorldGeometry.normalize();
+  const raised = normalize(vec3(direction.x, direction.y.max(0.004), direction.z));
+  const seen = texture(picture, equirectUV(raised), 0).rgb;
+  const off = direction.sub(vec3(sun.x, sun.y, sun.z)).length();
+  const glow = off.div(-0.05).exp().mul(5).add(off.div(-0.3).exp().mul(0.7));
+  const background = mix(haze, seen, smoothstep(-0.02, 0.16, direction.y)).add(vec3(...SUN_COLOR).mul(glow));
+  const toSun = normalize(positionWorld.sub(cameraPosition)).dot(vec3(sun.x, sun.y, sun.z)).max(0).pow(4);
+  const hazeColor = vec3(haze).add(vec3(...SUN_COLOR).mul(toSun.mul(0.9)));
+
+  return {
+    environment, sun, elevation, sunColor: new Color(...SUN_COLOR),
+    background: vec4(background, 1),
+    fog: fog(hazeColor, hazeAmount),
+  };
+}
