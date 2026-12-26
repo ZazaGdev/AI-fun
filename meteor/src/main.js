@@ -129,7 +129,7 @@ async function start() {
 
   const picture = createPicture(renderer, scene, camera, 1, fall, cloud, strike);
   const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) })), ...city.walls]);
-  const world = { groundAt: (x, z) => surfaceAt(x, z, clock.time - HIT_AT), walls };
+  const world = { groundAt: (x, z) => Math.max(surfaceAt(x, z, clock.time - HIT_AT), city.rubble.liftAt(x, z, clock.time - HIT_AT)), walls };
   const flight = createFlight(camera, canvas, world);
   const scale = createScale(renderer, camera, picture);
   scale.fit();

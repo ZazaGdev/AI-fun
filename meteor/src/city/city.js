@@ -1,6 +1,7 @@
 import { Mesh, Vector3 } from 'three/webgpu';
 import { createFalls, struckPieces } from '../blast/strike.js';
 import { fateOf } from '../damage/fate.js';
+import { createRubbleMeshes } from '../damage/rubble-mesh.js';
 import { HIT_AT } from '../event/script.js';
 import { HARBOUR, WALL_TOP, WALL_X } from '../ground/height.js';
 import { createGlassMaterial } from '../materials/glass.js';
@@ -84,6 +85,9 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
     ].filter(Boolean);
     if (detailed) for (let id = from; id < to; id++) pieces.list[id].group = meshes;
   }
+  await say('Loading: heaping the rubble');
+  const rubble = createRubbleMeshes(buildings, fields, library);
+  for (const mesh of rubble.meshes) scene.add(mesh);
   show(seaWall(pieces), materials.solid);
   const [lights, blocks, walls] = [[], [], []];
   // Their camera walls are marked, because a landmark that is gone must not stop the camera.
@@ -128,10 +132,11 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
   for (const id of struckPieces(pieces.list)) pieces.list[id].falls = 0;
   const falls = createFalls(pieces);
   return {
-    pieces, herds, signs, materials, cars, places, plants, lights, blocks, walls,
+    pieces, herds, signs, materials, cars, places, plants, lights, blocks, walls, rubble,
     update(camera, time) {
       fields.strike.update(time);
       falls.update(time - HIT_AT);
+      rubble.update(time - HIT_AT);
       camera.updateMatrixWorld();
       camera.getWorldDirection(forward);
       for (const [mesh, reach] of nearOnly) {

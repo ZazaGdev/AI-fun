@@ -1,0 +1,244 @@
+import { clamp, hash2, noise2, randomFrom, smooth } from '../ground/noise.js';
+
+export const RUINED = ['heap', 'torn'];
+export const PITCH = 0.5;
+export const RISE = 1.5;
+export const WALL_OVER = 0.45;
+export const SPILL = 5.5;
+const HEAP_SHARE = [0.22, 0.29];
+const TORN_SHARE = 0.3;
+const FLOOR_UP = 0.12;
+const WALL_STEP = 0.4;
+// A lower wall is a stump that the heap runs over; only a wall that stands holds the rubble back.
+const HOLDS = [0.25, 0.9];
+const CELL = 1.25;
+
+export const mostFor = (b, ring) => (ring === 'heap' ? Math.min(5, 0.42 * b.height) : Math.min(3.8, 0.38 * b.height));
+export const isRuin = (b) => b.detailed && RUINED.includes(b.fate?.ring);
+
+const softly = (h, most) => (h <= most * 0.65 ? h : most * (0.65 + 0.35 * (1 - Math.exp(-(h / most - 0.65) / 0.35))));
+
+// A grid of values over the house and its spill, because the shape under the fine unevenness is slow to work out.
+function gridOf(b, step, value) {
+  const [x0, z0] = [b.x0 - SPILL - step, b.z0 - SPILL - step];
+  const nx = Math.ceil((b.x1 - b.x0 + 2 * SPILL) / step) + 3;
+  const nz = Math.ceil((b.z1 - b.z0 + 2 * SPILL) / step) + 3;
+  const data = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) data[j * nx + i] = value(x0 + i * step, z0 + j * step);
+  const at = (x, z) => {
+    const [u, v] = [(x - x0) / step, (z - z0) / step];
+    if (!(u >= 0 && v >= 0 && u < nx - 1 && v < nz - 1)) return 0;
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const [s, t] = [u - i, v - j];
+    const k = j * nx + i;
+    return (data[k] * (1 - s) + data[k + 1] * s) * (1 - t) + (data[k + nx] * (1 - s) + data[k + nx + 1] * s) * t;
+  };
+  return { at, data, step };
+}
+
+// Tilted plates with steps between them, because smooth noise alone reads as a heap of sand and not of broken house.
+function platesOf(b, seed) {
+  const [i0, j0] = [Math.floor((b.x0 - SPILL) / CELL) - 2, Math.floor((b.z0 - SPILL) / CELL) - 2];
+  const wide = Math.ceil((b.x1 - b.x0 + 2 * SPILL) / CELL) + 5;
+  const deep = Math.ceil((b.z1 - b.z0 + 2 * SPILL) / CELL) + 5;
+  const cells = new Float32Array(wide * deep * 5);
+  for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) {
+    const [a, c] = [i0 + i, j0 + j];
+    cells.set([(a + hash2(a, c, seed)) * CELL, (c + hash2(a, c, seed + 1)) * CELL, (hash2(a, c, seed + 2) - 0.5) * 0.6, (hash2(a, c, seed + 3) - 0.5) * 0.55, (hash2(a, c, seed + 4) - 0.5) * 0.55], (j * wide + i) * 5);
+  }
+  return (x, z) => {
+    const [ix, iz] = [Math.floor(x / CELL) - i0, Math.floor(z / CELL) - j0];
+    if (ix < 1 || iz < 1 || ix >= wide - 1 || iz >= deep - 1) return 0;
+    let [best, near] = [Infinity, 0];
+    for (let j = iz - 1; j <= iz + 1; j++) for (let i = ix - 1; i <= ix + 1; i++) {
+      const k = (j * wide + i) * 5;
+      const d = (x - cells[k]) ** 2 + (z - cells[k + 1]) ** 2;
+      if (d < best) [best, near] = [d, k];
+    }
+    return cells[near + 2] + cells[near + 3] * (x - cells[near]) + cells[near + 4] * (z - cells[near + 1]);
+  };
+}
+
+function sidesAlong(b, standsTo) {
+  return [[0, b.x0], [0, b.x1], [1, b.z0], [1, b.z1]].map(([axis, at]) => {
+    const [low, high] = axis ? [b.x0, b.x1] : [b.z0, b.z1];
+    const count = Math.max(1, Math.round((high - low) / WALL_STEP));
+    const inward = at === (axis ? b.z0 : b.x0) ? 0.1 : -0.1;
+    const stands = Array.from({ length: count + 1 }, (_, i) => {
+      const along = low + ((high - low) * i) / count;
+      return axis ? standsTo(along, at + inward) : standsTo(at + inward, along);
+    });
+    const read = (along) => stands[Math.round(clamp((along - low) / (high - low), 0, 1) * count)];
+    return { axis, at, low, high, stands, read };
+  });
+}
+
+function held(sides, x, z, h) {
+  let out = h;
+  for (const { axis, at, low, high, read } of sides) {
+    const off = (axis ? z : x) - at;
+    if (off > 2.4 || off < -2.4) continue;
+    const along = axis ? x : z;
+    const past = along < low ? low - along : along > high ? along - high : 0;
+    const d = Math.sqrt(off * off + past * past);
+    if (d > 2.4) continue;
+    const s = read(along);
+    const limit = s + WALL_OVER + Math.max(0, d - 0.35) * 1.2 + (1 - smooth(HOLDS[0], HOLDS[1], s)) * 5;
+    if (out > limit) out = limit;
+  }
+  return out;
+}
+
+// Free of three.js, because the falling parts have to land on this height.
+export function rubbleOf(b, { ring, away, standsTo }) {
+  if (!RUINED.includes(ring)) return () => 0;
+  const random = randomFrom(b.id * 389 + 17);
+  const seed = b.id * 17 + 300;
+  const [w, d] = [b.x1 - b.x0, b.z1 - b.z0];
+  const [mx, mz] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+  const along = Math.abs(away[0]) * w + Math.abs(away[1]) * d;
+  const heap = ring === 'heap';
+  const most = mostFor(b, ring);
+  const sides = sidesAlong(b, standsTo);
+  const plates = platesOf(b, seed + 11);
+  // Some of them hollows, where a floor held for a moment and took what was over it down into the middle.
+  const humps = Array.from({ length: 2 + Math.floor((w * d) / 90) }, () => ({
+    x: b.x0 + 1 + random() * (w - 2), z: b.z0 + 1 + random() * (d - 2), wide: 1.4 + random() * 2.2, high: random() < 0.35 ? -0.45 : 0.15 + random() * 0.3,
+  }));
+  const [west, east, north, south] = sides;
+  const nearestWall = (x, z) => {
+    const [dw, de, dn, ds] = [Math.abs(x - b.x0), Math.abs(x - b.x1), Math.abs(z - b.z0), Math.abs(z - b.z1)];
+    const least = Math.min(dw, de, dn, ds);
+    return least === dw ? west.read(z) : least === de ? east.read(z) : least === dn ? north.read(x) : south.read(x);
+  };
+
+  function coarse(x, z) {
+    const qx = x + 1.05 * noise2(x / 3.3, z / 3.3, seed) + 0.45 * noise2(x / 1.15, z / 1.15, seed + 1);
+    const qz = z + 1.05 * noise2(x / 3.3, z / 3.3, seed + 2) + 0.45 * noise2(x / 1.15, z / 1.15, seed + 3);
+    const dx = Math.max(b.x0 - qx, qx - b.x1);
+    const dz = Math.max(b.z0 - qz, qz - b.z1);
+    const depth = dx < 0 && dz < 0 ? -Math.max(dx, dz) : -Math.hypot(Math.max(dx, 0), Math.max(dz, 0));
+    const leeward = clamp(((x - mx) / (w / 2)) * away[0] + ((z - mz) / (d / 2)) * away[1], 0, 1);
+    const reach = 1 + 2 * (0.5 + 0.5 * noise2(x / 4.3, z / 4.3, seed + 4)) + (heap ? 0.8 * leeward : 0);
+    if (depth <= -reach) return 0;
+    const foot = smooth(-reach, 1.3, depth);
+    let core = 1 + 0.42 * noise2(x / 4.1, z / 4.1, seed + 5) + 0.24 * noise2(x / 1.8, z / 1.8, seed + 6);
+    for (const hump of humps) {
+      const far = ((x - hump.x) ** 2 + (z - hump.z) ** 2) / (hump.wide * hump.wide);
+      if (far < 4) core += hump.high * Math.exp(-far * 1.4);
+    }
+    core += 0.3 * Math.exp(-(((depth - 1.5) / 1.4) ** 2));
+    if (heap) return foot * Math.max(0.15, core);
+    const far = clamp(((x - mx) * away[0] + (z - mz) * away[1]) / along + 0.5, 0, 1);
+    const near = 1 - smooth(0.05, 0.9, far + 0.2 * noise2(x / 3, z / 3, seed + 7));
+    const leaning = Math.exp(-Math.abs(depth) / 1.5) * clamp(nearestWall(x, z) / 3, 0, 1) * 0.7;
+    return foot * near * Math.max(0.1, core + leaning);
+  }
+
+  // Nothing is thrown out through a wall that stands. On its line counts as out, or a skin from high inside to nothing
+  // outside would come through the wall's face.
+  const barred = (x, z) => (x > b.x0 + 0.05 && x < b.x1 - 0.05 && z > b.z0 + 0.05 && z < b.z1 - 0.05
+    ? 1 : 1 - smooth(heap ? 1.3 : 0.8, heap ? 2.6 : 2.2, nearestWall(x, z)));
+  const thin = (x, z) => (heap ? 0 : (0.1 + 0.08 * noise2(x / 0.9, z / 0.9, seed + 8)) * smooth(-0.6, 0.4, Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z)));
+
+  const shape = gridOf(b, 0.8, coarse);
+  const rough = (x, z, base, scale) => held(sides, x, z, softly(base * scale + thin(x, z), most)) * barred(x, z);
+
+  const stoodShare = sides.reduce((sum, side) => sum + side.stands.reduce((a, c) => a + c, 0) / side.stands.length, 0) / 4 / b.height;
+  const share = heap ? HEAP_SHARE[0] + (HEAP_SHARE[1] - HEAP_SHARE[0]) * random() : TORN_SHARE * clamp(1 - stoodShare, 0, 1);
+  const target = share * b.height * w * d;
+  const samples = [];
+  for (let x = b.x0 - SPILL + 0.7; x < b.x1 + SPILL; x += 1.4) {
+    for (let z = b.z0 - SPILL + 0.7; z < b.z1 + SPILL; z += 1.4) {
+      const base = shape.at(x, z);
+      if (base > 0) samples.push([x, z, base]);
+    }
+  }
+  let scale = 1;
+  for (let turn = 0; turn < 3; turn++) {
+    const got = samples.reduce((sum, [x, z, base]) => sum + rough(x, z, base, scale), 0) * 1.4 * 1.4;
+    // Held in bounds, because a target the walls and the highest height cannot take would run the scale away.
+    scale = clamp((scale * target) / Math.max(1, got), 0.05, 2 * most);
+  }
+
+  return (x, z) => {
+    let h = softly(shape.at(x, z) * scale + thin(x, z), most);
+    if (h <= 0.01) return 0;
+    h += (plates(x, z) + 0.09 * noise2(x / 0.8, z / 0.8, seed + 9) + 0.07 * noise2(x / 0.37, z / 0.37, seed + 10)) * Math.min(1, h * 1.1);
+    h = held(sides, x, z, h) * barred(x, z);
+    return h > most ? most : h > 0 ? h : 0;
+  };
+}
+
+// All ruins of the town on one lattice, so that rubble of neighbouring houses is one heap and not two skins in each other.
+export function createRubble(buildings) {
+  const houses = buildings.filter(isRuin);
+  if (!houses.length) throw new Error('No house is a ruin: call createRubble after writeBuildings or fateOf has set b.fate.');
+  const x0 = Math.floor((Math.min(...houses.map((b) => b.x0)) - SPILL - 1) / PITCH) * PITCH;
+  const z0 = Math.floor((Math.min(...houses.map((b) => b.z0)) - SPILL - 1) / PITCH) * PITCH;
+  const nx = Math.ceil((Math.max(...houses.map((b) => b.x1)) + SPILL + 1 - x0) / PITCH) + 1;
+  const nz = Math.ceil((Math.max(...houses.map((b) => b.z1)) + SPILL + 1 - z0) / PITCH) + 1;
+  const high = new Float32Array(nx * nz);
+  const owner = new Int16Array(nx * nz).fill(-1);
+  const floor = new Float32Array(nx * nz).fill(-1e4);
+  const nodes = (b, out, visit) => {
+    const [i0, i1] = [Math.max(0, Math.ceil((b.x0 - out - x0) / PITCH)), Math.min(nx - 1, Math.floor((b.x1 + out - x0) / PITCH))];
+    const [j0, j1] = [Math.max(0, Math.ceil((b.z0 - out - z0) / PITCH)), Math.min(nz - 1, Math.floor((b.z1 + out - z0) / PITCH))];
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) visit(j * nx + i, x0 + i * PITCH, z0 + j * PITCH);
+  };
+  houses.forEach((b, index) => {
+    const of = rubbleOf(b, b.fate);
+    nodes(b, SPILL, (k, x, z) => {
+      const h = of(x, z);
+      if (h > high[k]) {
+        high[k] = h;
+        owner[k] = index;
+      }
+    });
+    // Rooms have a floor of their own over the terrain, and rubble under it would not be seen.
+    if (b.hall) nodes(b, 0, (k) => { floor[k] = b.ground + FLOOR_UP; });
+  });
+
+  // Read the way the skin is drawn, two triangles to a cell, so that whatever lies on it lies on what is seen.
+  function across(x, z, read) {
+    const [u, v] = [(x - x0) / PITCH, (z - z0) / PITCH];
+    if (!(u >= 0 && v >= 0 && u < nx - 1 && v < nz - 1)) return null;
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const [s, t] = [u - i, v - j];
+    const k = j * nx + i;
+    if (s + t <= 1) {
+      const a = read(k, i, j);
+      return a + (read(k + 1, i + 1, j) - a) * s + (read(k + nx, i, j + 1) - a) * t;
+    }
+    const d = read(k + nx + 1, i + 1, j + 1);
+    return d + (read(k + nx, i, j + 1) - d) * (1 - s) + (read(k + 1, i + 1, j) - d) * (1 - t);
+  }
+
+  function on(terrain) {
+    const known = new Float32Array(nx * nz).fill(NaN);
+    const groundAt = (k, i, j) => {
+      const got = known[k];
+      if (got === got) return got;
+      return (known[k] = Math.max(terrain(x0 + i * PITCH, z0 + j * PITCH), floor[k]));
+    };
+    const topAt = (k, i, j) => groundAt(k, i, j) + high[k];
+    return {
+      node: (i, j) => topAt(j * nx + i, i, j),
+      ground: (x, z) => across(x, z, groundAt) ?? terrain(x, z),
+      top: (x, z) => across(x, z, topAt) ?? terrain(x, z),
+    };
+  }
+
+  const readHigh = (k) => high[k];
+  const heightAt = (x, z) => across(x, z, readHigh) ?? 0;
+  const ownerAt = (x, z) => {
+    const [i, j] = [Math.round((x - x0) / PITCH), Math.round((z - z0) / PITCH)];
+    return i >= 0 && j >= 0 && i < nx && j < nz ? owner[j * nx + i] : -1;
+  };
+  const risen = (index, since) => (index < 0 ? 0 : smooth(houses[index].fate.arrival, houses[index].fate.arrival + RISE, since));
+  return {
+    houses, x0, z0, nx, nz, high, owner, heightAt, ownerAt, risen, on,
+    // Not the full height, or the eye would be held up by rubble that has not risen yet.
+    liftAt: (x, z, since) => (since < 0 ? 0 : heightAt(x, z) * risen(ownerAt(x, z), since)),
+  };
+}
