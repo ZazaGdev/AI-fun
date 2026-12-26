@@ -228,8 +228,9 @@ Out of scope in this round: boot, driftwood, crab, title, end card. Reference ph
     `asleep` and day 2. New stills in `look.mjs`: `sunset`, `home-1` (start), `home-2` (before the mouth), `home-3` (inside), `home-step` (biggest step), `asleep-1`, `asleep-pat`, `asleep-2`.
   - *Judged by.* Is it evening at first sight, warm and dim, and still readable? Does the cave look like the place one came from? Do paws and forelegs hold up on the way back as they do on the way out?
 - **8 (chunk C2). Sounds.** After C1, by a fresh builder.
-  - *Where from.* freesound.org, **CC0 only**, licence read on the page of every sound; the previews (`-hq.ogg`) need no sign-in. `../tsunami/docs/CREDITS.md` has two rivers that are already checked: 394097 (small rapids) and 379905
-    (Niagara). Each one goes into `docs/CREDITS.md` with name, author, link and day of reading. `../tsunami/` is read only: `src/sound/{sound,mixer,levels}.js`, `scripts/sound/loops.py` and `tests/sound*.test.js` there are the pattern
+  - *Where from.* Only the 38 CC0 recordings that are already on this PC, with a table of names, authors, pages, licences and usable seconds beside them. **Nothing more is fetched from freesound.org by a helper or script** (the site shuts out ClaudeBot; the owner allowed what was there on 2026-12-26). Not used, as
+    their origin is unclear: 675436 and 488348. What is missing (yawn, jaws snapping shut, swallowing) is made from these recordings (lowered, layered, cut) or by code. Each one used goes into `docs/CREDITS.md` with name, author, link, licence and day of reading.
+    `../tsunami/` is read only: `src/sound/{sound,mixer,levels}.js`, `scripts/sound/loops.py` and `tests/sound*.test.js` there are the pattern
     (start on the first key or click, no console warning, quiet when hidden or paused, limiter, loops with spare ends). Copy what is needed, make it smaller, nothing about flood or town.
   - *Loops.* River and falls (loudness and dullness by distance to the ledge along the way: a far murmur in the cave, full at the ledge), birds of a fir wood (morning and day, gone in `sunset`), crickets (from `home`, full in `asleep`),
     air of the wood very low, the bear's own slow breath (always low, close, faster after a bite).
