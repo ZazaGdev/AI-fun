@@ -30,6 +30,7 @@ import { createScale } from './picture/scale.js';
 import { AMBIENT, createSky } from './picture/sky.js';
 import { createSun } from './picture/sun.js';
 import { RINGS, pick } from './play/pick.js';
+import { landingsOf, rowsOf } from './sound/rain.js';
 import { createSound } from './sound/sound.js';
 import { createStage } from './play/stage.js';
 import { flightOf } from './play/motion.js';
@@ -122,7 +123,7 @@ async function start() {
   addEventListener('resize', scale.fit);
   document.body.prepend(canvas);
   const words = createWords();
-  const sound = createSound({ camera });
+  const sound = createSound({ camera, landings: (index) => landingsOf(rowsOf(earth), index) });
 
   let pictures = 0;
   let before = 0;

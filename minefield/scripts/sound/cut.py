@@ -1,9 +1,9 @@
 """Makes every file in src/assets/sound/ from the recordings listed in docs/CREDITS.md.
 
-python scripts/sound/cut.py <folder with the recordings>
+python -I scripts/sound/cut.py <folder with the recordings> [names of the sounds wanted, none for all]
 
 Only for making the files anew: it needs ffmpeg and `pip install numpy scipy`, the game and its checks do not.
-The recordings are the "-hq.ogg" previews of freesound.org, named <number>.ogg.
+The recordings are the "-hq.ogg" previews of freesound.org, named <number>.ogg, in the folder or in one of their own inside it.
 """
 import json
 import subprocess
@@ -28,6 +28,8 @@ TEAR, RIP, DROPS, SLIDE, STICK, SCRAPE, CLOTH, LATCH, BELL, FLAP = 364697, 40064
 
 def read(folder, number):
     path = Path(folder) / f'{number}.ogg'
+    if not path.exists():
+        path = Path(folder) / str(number) / f'{number}.ogg'
     if not path.exists():
         raise SystemExit(f'Recording {number} is not in {folder}: download its preview from the page in docs/CREDITS.md and name it {number}.ogg.')
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-ac', '1', '-ar', str(RATE), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
@@ -148,6 +150,77 @@ SINGLES = {
 }
 
 
+def noise(random, t, low, high):
+    return peaked(band(random.standard_normal(len(t)), low, high))
+
+
+def decay(t, tau, attack):
+    return np.exp(-t / tau) * np.minimum(1, t / attack)
+
+
+# Made here because no recording of a blast is both dry and free of war: filtered noise for the crack and the air, a falling
+# sine for the push under it, and recorded earth for what the charge lifts.
+def blast(take, seed, crack, body, push, onset, spray):
+    t = np.arange(round(0.9 * RATE)) / RATE
+    random = np.random.default_rng(seed)
+    low, high, tau, loud, again = crack
+    sharp = noise(random, t, low, high) * decay(t, tau, 0.0004)
+    second = round(again * RATE)
+    sharp[second:] += 0.6 * noise(random, t, low, high)[second:] * decay(t[:-second], tau * 0.7, 0.0004)
+    low, high, tau_body, loud_body = body
+    # Earth is lumps and not a hiss, so the noise of the body rises and falls a few hundred times a second.
+    lumps = np.abs(noise(random, t, 20, 220))
+    mass = noise(random, t, low, high) * (0.45 + lumps) * decay(t, tau_body, 0.003)
+    start, end, loud_push = push
+    freq = end + (start - end) * np.exp(-t / 0.07)
+    # Gone by 0.35 s, because a push that stands on is the long rolling tail of a film.
+    gone = np.where(t < 0.2, 1, np.cos(np.clip((t - 0.2) / 0.15, 0, 1) * np.pi / 2) ** 2)
+    under = np.sin(2 * np.pi * np.cumsum(freq) / RATE) * decay(t, 0.11, 0.004) * gone
+    out = loud * peaked(sharp) + loud_body * peaked(mass) + loud_push * under
+    thump = peaked(trimmed(band(part(take(DROPS), onset - 0.08, 0.7), 60, 2600), 0.35))
+    out[:len(thump)] += 0.55 * thump
+    grit = faded(band(part(take(SLIDE), spray, 0.45), 500, 7000), 0.03, 0.25)
+    first = round(0.025 * RATE)
+    out[first:first + len(grit)] += 0.2 * peaked(grit)
+    # Rounded off, because one sample far over the rest would decide how loud the whole blast can be.
+    out = np.tanh(1.7 * peaked(out))
+    return faded(out, 0.0003, 0.25)
+
+
+def grain(take, at, seconds=0.045):
+    return faded(trimmed(band(part(take(SLIDE), at - 0.02, 0.2), 500, 9000), seconds, 0.35), 0.001, 0.02)
+
+
+def tick(seed):
+    t = np.arange(round(0.06 * RATE)) / RATE
+    random = np.random.default_rng(seed)
+    out = sum(gain * np.sin(2 * np.pi * freq * random.uniform(0.9, 1.1) * t) for freq, gain in [(3100, 1), (4650, 0.6), (6900, 0.3)]) * decay(t, 0.009, 0.0005)
+    out += 0.7 * noise(random, t, 2000, 9000) * decay(t, 0.0015, 0.0002)
+    return faded(out, 0.0002, 0.02)
+
+
+def bird(take, begin, seconds):
+    return faded(band(part(take(BIRDS), begin - 0.1, seconds + 0.25), 1600, 7500, 3), 0.12, 0.25)
+
+
+SINGLES.update({
+    'blast1': (lambda take: blast(take, 31, (1100, 8000, 0.015, 1.1, 0.009), (90, 800, 0.085, 0.9), (68, 46, 0.55), 1.24, 4.75), 96),
+    'blast2': (lambda take: blast(take, 32, (500, 3800, 0.012, 0.8, 0.014), (60, 420, 0.15, 1.1), (55, 40, 0.65), 12.84, 8.05), 96),
+    'blast3': (lambda take: blast(take, 33, (1800, 9000, 0.024, 1.1, 0.006), (200, 1700, 0.065, 0.9), (70, 52, 0.45), 17.72, 9.65), 96),
+    'grain1': (lambda take: grain(take, 1.215), 64),
+    'grain2': (lambda take: grain(take, 8.625), 64),
+    'grain3': (lambda take: grain(take, 6.47), 64),
+    'grain4': (lambda take: grain(take, 9.79), 64),
+    'tick1': (lambda take: tick(41), 64),
+    'tick2': (lambda take: tick(42), 64),
+    'tick3': (lambda take: tick(43), 64),
+    'bird1': (lambda take: bird(take, 83.6, 1.1), 56),
+    'bird2': (lambda take: bird(take, 74.4, 1.5), 56),
+    'bird3': (lambda take: bird(take, 99.3, 1.2), 56),
+    'bird4': (lambda take: bird(take, 47.1, 1.35), 56),
+})
+
+
 def keep_loop(name, loop, rate):
     path, spare, count = OUT / f'{name}.mp3', round(SPARE * RATE), len(loop)
     loop = loop * 10 ** ((LOOP_LEVEL - db(np.sqrt((loop ** 2).mean()))) / 20)
@@ -168,8 +241,11 @@ def keep_single(name, sound, rate):
           f'first {db(np.abs(x[:48]).max()):5.0f} last {db(np.abs(x[-480:]).max()):5.0f}')
 
 
-def main(folder):
+def main(folder, wanted):
     OUT.mkdir(parents=True, exist_ok=True)
+    unknown = [name for name in wanted if name not in LOOPS and name not in SINGLES]
+    if unknown:
+        raise SystemExit(f'There is no sound named {", ".join(unknown)}: name some of {", ".join([*LOOPS, *SINGLES])}, or none for all.')
     known = {}
 
     def take(number):
@@ -179,16 +255,20 @@ def main(folder):
 
     lengths = {}
     for name, (make, rate) in LOOPS.items():
+        if wanted and name not in wanted:
+            continue
         loop = make(take)
         lengths[name] = len(loop) / RATE
         keep_loop(name, loop, rate)
     for name, (make, rate) in SINGLES.items():
-        keep_single(name, make(take), rate)
-    (ROOT / 'src' / 'sound' / 'loops.json').write_text(json.dumps({'spare': SPARE, 'seconds': lengths}) + '\n')
+        if not wanted or name in wanted:
+            keep_single(name, make(take), rate)
+    if not wanted:
+        (ROOT / 'src' / 'sound' / 'loops.json').write_text(json.dumps({'spare': SPARE, 'seconds': lengths}) + '\n')
     print(f'All files: {sum(f.stat().st_size for f in OUT.glob("*.mp3")) / 1e6:.3f} MB')
 
 
 if __name__ == '__main__':
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:])
