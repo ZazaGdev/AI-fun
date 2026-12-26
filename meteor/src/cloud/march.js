@@ -39,7 +39,7 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
   );
   const blast = uniform(0);
   // Not by cooling the fluid, because its heat has to go on lifting the cloud.
-  const dies = smoothstep(3.3, 1.6, since);
+  const dies = smoothstep(3.3, 2.1, since);
   const sun = vec3(sky.sun.x, sky.sun.y, sky.sun.z);
   const sunLight = vec3(sky.sunColor.r, sky.sunColor.g, sky.sunColor.b).mul(sky.sunLight);
   const axis = vec3(...UP);
@@ -158,7 +158,8 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                   const torn = mix(float(1), cracks.mul(veil.mul(0.85).oneMinus()), smoothstep(0.27, 0.5, since));
                   heat.assign(max(heat, blast.mul(depthIn.mul(1.4).add(1.4)).mul(torn)));
                   const gap = smoothstep(0.35, 0.8, since).mul(smoothstep(3, 1.8, since)).toVar();
-                  heat.mulAssign(gap.mul(0.25).add(1).mul(dies));
+                  // The fluid has lost most of its heat after two seconds, which is sooner than the owner wants the fire gone.
+                  heat.mulAssign(gap.mul(0.25).add(1).mul(smoothstep(1.2, 2.3, since).add(1)).mul(dies));
                   fire.assign(clamp(heat.sub(0.12).mul(0.5), 0, 0.3).mul(clamp(g.mul(5), 0, 1)));
                   // Where there is much earth it lies over the fire and the glow stays behind it.
                   fire.mulAssign(smoothstep(0.55, 0.9, d.y).mul(smoothstep(0.35, 1.1, since)).mul(float(0.6).sub(gap.mul(0.25))).oneMinus());
