@@ -12,7 +12,10 @@ export async function lockedFrame(page, out) {
   visitor.on('pageerror', (error) => said.push(error.message));
   visitor.on('console', (message) => (message.type() === 'error' || (message.type() === 'warning' && !/powerPreference/.test(message.text()))) && said.push(message.text().slice(0, 300)));
   const size = (to) => visitor.evaluate(({ width, height }) => Object.assign(document.querySelector('iframe').style, { width: `${width}px`, height: `${height}px` }), to);
-  await visitor.setContent(`<body style="margin:0"><iframe sandbox="allow-scripts" style="border:0;width:0;height:0" src="${new URL('/#check', page.url()).href}"></iframe></body>`);
+  // Held by a page of the game's own address, because a frame inside about:blank is given no WebGPU.
+  const holder = '<body style="margin:0"><iframe sandbox="allow-scripts" style="border:0;width:0;height:0" src="/#check"></iframe></body>';
+  await visitor.route('**/holder', (route) => route.fulfill({ contentType: 'text/html', body: holder }));
+  await visitor.goto(new URL('/holder', page.url()).href);
   const frame = await (await visitor.$('iframe')).contentFrame();
   await frame.waitForFunction(() => window.__minefield?.ready, null, { timeout: PATIENCE, polling: 500 });
   await visitor.waitForTimeout(1000);
@@ -44,6 +47,6 @@ export async function lockedFrame(page, out) {
   await visitor.waitForTimeout(1500);
   const shown = (await drawn()) - folded - still;
   out.expect('folded away it draws nothing, and draws again when it is shown', still === 0 && shown > 10, `${still} pictures in a second folded, ${shown} after`, 'see fit() in src/picture/scale.js and loop() in src/main.js');
-  out.expect('loading folded, playing in the frame and folding it say nothing in the console', !said.length, `${said.length} messages, such as ${[...new Set(said)].slice(0, 2).join(' | ')}`, FIX);
+  out.expect('loading folded, playing in the frame and folding it say nothing in the console', !said.length, `${said.length} messages ${[...new Set(said)].slice(0, 2).join(' | ')}`, FIX);
   await visitor.close();
 }
