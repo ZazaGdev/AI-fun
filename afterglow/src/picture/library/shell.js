@@ -1,5 +1,6 @@
 import { PALETTE } from '../colours.js';
 import { ROOM } from './colours.js';
+import { prism } from './shapes.js';
 
 const WINDOW = { first: -7.875, apart: 2.25, count: 8, wide: 0.82, low: 0.55, high: 4.55 };
 const PANEL = 1.5;
@@ -46,10 +47,8 @@ function doorway(kit, level, name) {
   kit.box('metal', ...span(face - 0.04, face + 0.08), 2.38, 2.47, z - 0.99, z + 0.99, PALETTE.dark, 0.012);
   // A plain sign over the door, a shape and no word.
   kit.box('satin', ...span(face - 0.025, face), 2.62, 3.02, z - 0.45, z + 0.45, ROOM.tintDeep, 0.01);
-  for (let i = 0; i < 6; i++) {
-    const wide = 0.3 * ((i + 0.5) / 6);
-    kit.box('paint', ...span(face - 0.032, face - 0.025), 2.72 + i * 0.033, 2.753 + i * 0.033, z - wide / 2, z + wide / 2, ROOM.lacquer, 0);
-  }
+  const plate = side * (face - 0.025);
+  kit.put('paint', prism([[plate, 2.72, z], [plate, 2.92, z - 0.16], [plate, 2.92, z + 0.16]], [-side * 0.008, 0, 0]), ROOM.lacquer);
 }
 
 export function buildShell(kit, level) {

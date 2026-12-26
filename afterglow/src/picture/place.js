@@ -7,11 +7,11 @@ import { createMarks } from './marks.js';
 import { createFog, createSky } from './sky.js';
 
 // What each place has to itself. The guns and trails are one for all, and move to the scene of the place one is in.
-export function createPlace(level, { hour, furnish }, materials, env) {
+export function createPlace(level, { hour, furnish, city: keeps }, materials, env) {
   const scene = new Scene();
   scene.fog = createFog();
   const sky = createSky(hour.sun, hour.warm);
-  const city = createCity();
+  const city = createCity(keeps?.(level));
   const set = furnish(level, materials, env);
   const figures = createFigures(level);
   const marks = createMarks(level, set.layout);

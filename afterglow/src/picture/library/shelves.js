@@ -1,4 +1,5 @@
 import { ROOM } from './colours.js';
+import { labelHolder, shapeSign } from './labels.js';
 
 // As in the fight: the tiers below 1.12 are one solid box, and there the books stand on these boards.
 const LOW = [0.1, 0.45, 0.8];
@@ -17,7 +18,7 @@ export function buildShelves(kit, shelving, level) {
       }
     }
   }
-  for (const { at, from, chest, depth, bay } of level.shelves) {
+  level.shelves.forEach(({ at, from, chest, depth, bay }, row) => {
     const to = from + chest.length * bay;
     const [north, south] = [at - depth / 2, at + depth / 2];
     kit.box('paint', from + 0.02, to - 0.02, 0, 0.1, north + 0.03, south - 0.03, ROOM.shade, 0.006);
@@ -26,5 +27,11 @@ export function buildShelves(kit, shelving, level) {
     kit.box('paint', from, to, 0.1, 1.12, at - 0.008, at + 0.008, ROOM.cool, 0);
     for (let i = 1; i < chest.length; i++) kit.box('satin', from + i * bay - 0.025, from + i * bay + 0.025, 0.1, 1.12, north, south, ROOM.lacquer, 0.006);
     for (const [a, b] of [[from, from + 0.05], [to - 0.05, to]]) kit.box('satin', a - 0.004, b + 0.004, 0, 2.3, north - 0.012, south + 0.012, ROOM.tint, 0.012);
-  }
+    // Not on an end that stands against a wall.
+    for (const [face, out] of [[from - 0.004, -1], [to + 0.004, 1]]) {
+      if (face < level.floor.minX + 0.05 || face > level.floor.maxX - 0.05) continue;
+      labelHolder(kit, 'x', face, out, at, 1.56, 0.24, 0.13);
+      shapeSign(kit, row, face, out, at, 1.3, 0.13);
+    }
+  });
 }

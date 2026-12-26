@@ -38,18 +38,18 @@ function windows(panes, random, box, towards) {
   }
 }
 
-function building(kit, panes, random, x, z, wide, deep, top, detail) {
+function building(kit, panes, random, x, z, wide, deep, top, detail, bare) {
   const [x0, x1, z0, z1] = [x - wide / 2, x + wide / 2, z - deep / 2, z + deep / 2];
   const wall = WALLS[Math.floor(random() * WALLS.length)];
   const roof = ROOFS[Math.floor(random() * ROOFS.length)];
   kit.box('city', x0, x1, STREET, top, z0, z1, wall, detail ? 0.08 : 0);
   kit.box('city', x0 + 0.35, x1 - 0.35, top, top + 0.06, z0 + 0.35, z1 - 0.35, roof, 0);
-  if (detail) {
+  if (detail && !bare) {
     for (const [a, b, c, d] of [[x0, x1, z0, z0 + 0.3], [x0, x1, z1 - 0.3, z1], [x0, x0 + 0.3, z0, z1], [x1 - 0.3, x1, z0, z1]]) kit.box('city', a, b, top, top + 0.55, c, d, wall, 0.05);
   }
   const spot = (margin) => [x0 + margin + random() * Math.max(0.1, wide - margin * 2), z0 + margin + random() * Math.max(0.1, deep - margin * 2)];
   const extras = detail ? 2 + Math.floor(random() * 3) : Math.floor(random() * 2);
-  for (let i = 0; i < extras; i++) {
+  for (let i = 0; i < (bare ? 0 : extras); i++) {
     const kind = random();
     const [u, v] = spot(1.4);
     if (kind < 0.3) {
@@ -65,7 +65,8 @@ function building(kit, panes, random, x, z, wide, deep, top, detail) {
   if (detail || random() < 0.7) windows(panes, random, { x0, x1, z0, z1, top }, { x: -Math.sign(x) || 1, z: -Math.sign(z) || 1 });
 }
 
-export function createCity() {
+// `keep` gives a building's height in a place that may not show all of it, or null where none is to stand.
+export function createCity(keep = null) {
   const random = createRandom(4117);
   const kit = createKit();
   const panes = { positions: [], colours: [] };
@@ -88,7 +89,9 @@ export function createCity() {
         // The track goes on into the city, and the street round the station stays open.
         if (pz + deep / 2 > -10.5 && pz - deep / 2 < -1) continue;
         if (Math.abs(px) - wide / 2 < 19 && pz + deep / 2 > -13 && pz - deep / 2 < 13) continue;
-        building(kit, panes, random, px, pz, wide, deep, far < 14 ? Math.min(top, 0.2) : top, ring.detail);
+        const high = far < 14 ? Math.min(top, 0.2) : top;
+        const kept = keep ? keep(px, pz, wide, deep, high) : high;
+        if (kept !== null) building(kit, panes, random, px, pz, wide, deep, kept, ring.detail, keep !== null);
       }
     }
   }

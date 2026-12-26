@@ -181,7 +181,8 @@ export function createMarks(level, layout) {
           position.addScaledVector(way, -0.002);
           cracks.setMatrixAt(count.stars++, matrix.compose(position.setY(position.y - 0.004), quaternion, size));
         } else dents.setMatrixAt(count.dents++, matrix);
-        if (!glass) {
+        // Books give loose pages instead, in pages.js.
+        if (!glass && hit.kind !== 'books') {
           chipsOf(hit).forEach((path, i) => {
             path.advance(age);
             alongPath(path, age, position, quaternion);

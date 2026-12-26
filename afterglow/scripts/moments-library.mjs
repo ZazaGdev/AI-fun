@@ -67,7 +67,7 @@ export function findLibraryMoments() {
   stills.shut = still(fromDesk);
   stills.rolling = at(rowAt(run, turn.time + 1.2), { camera: fromDesk, armed: false });
   stills.open = at(rowAt(run, open.time + 0.7), { camera: fromDesk, armed: false });
-  stills.through = at(rowAt(run, turn.time + 1.4), { camera: lookingAt([0, EYE, 1.3], [0.1, 1.25, -3.6]), armed: false });
+  stills.through = at(rowAt(run, turn.time + 1.4), { camera: lookingAt([-3.6, EYE, 2.1], [-2.7, 1.25, -3.6]), armed: false });
   stills.corridor = at(rowAt(run, open.time + 0.9), { camera: lookingAt([-1.7, EYE, -3.75], [-2.6, 1.1, -8]), armed: false });
 
   const boxes = solids(ROOM.moving(0));
@@ -96,6 +96,8 @@ export function findLibraryMoments() {
     const place = standAt(gun.at, 1.5, EYE, boxes);
     if (place) stills.lying = at(lying, { camera: lookingAt(place, gun.at), armed: false });
   }
+  stills.desk = still(lookingAt([-5.1, 1.75, 0.1], [-7.1, 0.9, -1.3]));
+  stills.globe = still(lookingAt([4.5, EYE, 0.05], [6.2, 0.95, -1.15]));
   stills.tables = still(lookingAt([-1.4, EYE, 5.9], [-4, 0.6, 4.4]));
 
   stills.won = { replay: true, inputs, clock: inputs.length * STEP, mode: 'after' };

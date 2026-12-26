@@ -83,14 +83,17 @@ export function createKit() {
     const { positions, normals, colours } = bucket(key);
     const position = source.attributes.position;
     const normal = source.attributes.normal;
-    const colour = colourOf(hex);
+    // No colour given: the geometry brings one for each corner.
+    const own = hex === null ? source.attributes.color : null;
+    const colour = own ? null : colourOf(hex);
     normalMatrix.getNormalMatrix(transform);
     for (let i = 0; i < position.count; i++) {
       at.fromBufferAttribute(position, i).applyMatrix4(transform);
       positions.push(at.x, at.y, at.z);
       at.fromBufferAttribute(normal, i).applyMatrix3(normalMatrix).normalize();
       normals.push(at.x, at.y, at.z);
-      colours.push(colour.r, colour.g, colour.b);
+      if (own) colours.push(own.getX(i), own.getY(i), own.getZ(i));
+      else colours.push(colour.r, colour.g, colour.b);
     }
   }
 
