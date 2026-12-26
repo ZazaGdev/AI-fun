@@ -68,3 +68,28 @@ Lead check after chunk 3
 1 to 3 above. Stage 1 is chunk 1, stage 2 is chunks 2 and 3.
 
 ## Outcome
+
+### Chunk 1 (2026-12-27)
+
+Built: `src/fall/sparks.js` (180 pieces) with `tests/sparks.test.js`, `src/fall/shards.js` (ribbons, on from 3.2 s before to 2 s after the hit), the 8 big pieces of `head.js` on the same flight, `fireAt` 120 to 12 at 0.8 s and 0 at 3.5 s, the fire in the cracks, no glow on the crater's floor.
+
+Numbers on the last build: 154 tests pass; all the checks named for this chunk pass; ready after 13.3 s, longest first picture at the hit 28 ms. Picture time against the build before, views 1, 2 and 5 at -2, -0.2, 0.5 and 1.5 s: from 1.0 ms less to 1.8 ms more, on a card that others used too (measured before the last change to the fire's fading).
+
+Differences from the plan:
+
+- Pieces are turned aside by 1.5 to 14.5 %, those let go in the last 1.2 s by up to 25 %, not 1 to 6 %. The stone comes almost straight at view 1, and at 6 % the pieces stayed inside its glare.
+- 15 of the 180 are flat bits (drag 10 to 14, glow 1.75 to 2 s): with 1.6 s at most nothing was left in the sky after the hit. Streaks reach back 0.06 to 0.12 s.
+- The dome of the flash tears into dark earth and cracks between 0.27 and 0.5 s, and its glare is gone at 0.55 s. Without this a pale orange ball stood at 0.5 s.
+- The orange glow of the street dust round the crater (`cloud/street-march.js`) also goes by 3.3 s (it went on to 6.5 s).
+- The heat in the cracks is raised up to 2 times from 1.2 to 2.3 s, or the fire was all but gone at 2 s.
+- The glow of the light volume is faded where the march reads it, so `light-volume.js` is unchanged.
+
+Still wrong or weak:
+
+- Before the hit the pieces are small and few to see: view 1 shows them well at 2.5 and 2 s, faintly at 1.5 s, not at 3 s (inside the glare) and not at 1 and 0.5 s (the head is over the frame). Views 2 and 5 show none before 0.2 s.
+- At 2.5 s in view 1 they stand in a rough ring round the head, near to a small firework.
+- Seen from view 5 just after the hit they are straight streaks, nearly parallel.
+- 1 s after the hit only a few small red points are left.
+- At 0.5 s the fire is still a wide bright orange mass, broken by dark earth.
+- The cracks have only a few spots at 2.5 s and nothing at 3 s.
+- At 3000 m/s braked over 4.5 s only about 6 pieces glow 0.5 s after the hit and none to speak of at 1 s: the rest are in the ground by then.
