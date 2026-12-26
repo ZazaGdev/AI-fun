@@ -7,6 +7,10 @@ const MOST_MIDDLE = 9;
 const BUSY = 20;
 const ROUNDS = 5;
 const PICTURES = 180;
+// Not from the click, because the hit mine goes off only 0.6 s after it.
+const FIRST_SECOND = [36, 96];
+const MOST_SINGLE = 20;
+const CALM_SHARE = 0.8;
 const VIEWS = {
   'usual view': { view: { zoom: 0 } },
   'the opening': { view: { zoom: 0 }, first: FIRST },
@@ -31,7 +35,7 @@ async function othersLoad(page) {
 }
 
 async function measure(page, spot) {
-  return page.evaluate(async ({ view, first, flags, mine, seed, count }) => {
+  return page.evaluate(async ({ view, first, flags, mine, seed, count, from, to }) => {
     const t = window.__minefield;
     t.hand(true);
     t.seed(seed);
@@ -47,10 +51,12 @@ async function measure(page, spot) {
       await t.run(1.5);
       t.click(mine);
     }
-    const times = (await t.frameTimes(count)).sort((a, b) => a - b);
+    const inOrder = await t.frameTimes(count);
+    const single = Math.max(...inOrder.slice(from, to));
+    const times = inOrder.sort((a, b) => a - b);
     const at = (part) => times[Math.min(count - 1, Math.floor(part * count))];
-    return { middle: at(0.5), high: at(0.99), worst: at(1), triangles: t.stats().triangles };
-  }, { count: PICTURES, ...spot, seed: SEED });
+    return { middle: at(0.5), high: at(0.99), worst: at(1), single, triangles: t.stats().triangles };
+  }, { count: PICTURES, ...spot, seed: SEED, from: FIRST_SECOND[0], to: FIRST_SECOND[1] });
 }
 
 const middleOf = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -79,6 +85,14 @@ export async function speed(page, out) {
       else if (judged !== calm) out.notRun(title, `${got}, but others used up to ${Math.max(...rounds.map((r) => r.load))} % of the card, so it is a hint and not a measurement: run npm run check speed again when the card is free`);
       else out.expect(title, false, got, 'take blades away where nobody sees them first: RINGS and litter() in src/field/blade-data.js');
     }
+    if (VIEWS[name].mine === undefined && !VIEWS[name].limits) continue;
+    // Its own limit, because a single picture that stands still is lost in the 99th of 360.
+    const title = `${name}: no picture over ${MOST_SINGLE} ms in the first second of the blast, in four of five rounds`;
+    const smooth = judged.filter((r) => r.single <= MOST_SINGLE).length;
+    const got = `${judged.map((r) => r.single.toFixed(1)).join(', ')} ms the slowest, ${how}`;
+    if (smooth >= Math.ceil(judged.length * CALM_SHARE)) out.expect(title, true, got);
+    else if (judged !== calm) out.notRun(title, `${got}, but the card was not free: run npm run check speed again when it is`);
+    else out.expect(title, false, got, 'see which picture it is and whether it comes with the air off too (t.airOnly(0)) before changing anything in src/blast/');
   }
   out.note(JSON.stringify(await page.evaluate(() => window.__minefield.stats())));
 }
