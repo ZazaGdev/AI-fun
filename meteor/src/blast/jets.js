@@ -3,7 +3,7 @@ import { HIT_POINT } from '../event/script.js';
 export const JETS = 104;
 export const LUMPS = 48;
 export const FEEDS_FOR = 8;
-const GRAVITY = 9.81;
+export const GRAVITY = 9.81;
 const RISES = [6, 14];
 
 function seeded(seed) {
@@ -16,11 +16,17 @@ function seeded(seed) {
   };
 }
 
+const BUNDLES = 13;
+
+// Bundles and gaps: an even fan looks like a firework and not like torn earth.
+const drawBundles = (random) => Array.from({ length: BUNDLES }, () => random() * Math.PI * 2);
+
+export const jetBundles = (seed = 5474) => drawBundles(seeded(seed));
+
 export function createJets(seed = 5474) {
   const random = seeded(seed);
   const between = (from, to) => from + (to - from) * random();
-  // Bundles and gaps: an even fan looks like a firework and not like torn earth.
-  const bundles = Array.from({ length: 13 }, () => between(0, Math.PI * 2));
+  const bundles = drawBundles(random);
   return Array.from({ length: JETS }, (_, k) => {
     const large = k % 13 === 0;
     const angle = random() < 0.62 ? bundles[Math.floor(random() * bundles.length)] + between(-0.16, 0.16) : between(0, Math.PI * 2);

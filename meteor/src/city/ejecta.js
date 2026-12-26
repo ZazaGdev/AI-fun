@@ -1,10 +1,15 @@
 import { BufferAttribute, BufferGeometry, Mesh, Quaternion, Vector3 } from 'three/webgpu';
 import { rimAt, surfaceAt } from '../blast/crater.js';
-import { CROSS, HIT, LANES, MAIN, SQUARE, STREET_HALF } from '../ground/height.js';
+import { jetBundles } from '../blast/jets.js';
+import { throwPieces, wallsOf } from '../blast/thrown.js';
+import { CROSS, HIT, LANES, MAIN, SQUARE, STREET_HALF, groundHeight, onTerrace } from '../ground/height.js';
 import { noise2, randomFrom } from '../ground/noise.js';
 import { ASPHALT, CONCRETE, MUD, PAVING, ROCKS } from '../materials/library.js';
+import { farHouses } from './far.js';
 
-export const EJECTA = { slabs: 160, stones: 900, blocks: 26, from: 24, to: 90, most: 60000 };
+export const EJECTA = { slabs: 160, stones: 900, blocks: 26, from: 24, to: 90, rays: 300, most: 60000, clods: 3200, clodsFrom: 45 };
+// Way from the hit and how many, after physics.md: two or three rays, the fewest toward the sea.
+const RAYS = [[0.45, 18], [-1.3, 16], [2.1, 8]];
 const SETTLED = 60;
 const UP = new Vector3(0, 1, 0);
 
@@ -72,6 +77,12 @@ function settle(points, sunk) {
   }
   const by = -(low + sunk * (high - low));
   for (const p of points) p.y += by;
+}
+
+function middleOf(position, from, to) {
+  const sum = [0, 0, 0];
+  for (let k = from * 3; k < to * 3; k++) sum[k % 3] += position[k];
+  return sum.map((v) => v / (to - from));
 }
 
 const shaded = (color, by) => color.map((v) => v * by);
@@ -187,7 +198,13 @@ export function ejectaGeometry(buildings, seed = 57) {
   const record = (kind, x, z, size, make) => {
     const from = out.corners;
     make();
-    pieces.push({ kind, x, z, size, from, to: out.corners });
+    const piece = { kind, x, z, size, from, to: out.corners, skirt: out.corners, centre: middleOf(out.position, from, out.corners) };
+    pieces.push(piece);
+    return piece;
+  };
+  const earthUp = (piece, make) => {
+    make();
+    piece.skirt = out.corners;
   };
 
   for (let laid = 0; laid < EJECTA.slabs;) {
@@ -207,11 +224,12 @@ export function ejectaGeometry(buildings, seed = 57) {
       const surface = onOldStreet(x, z) || random() < 0.2 ? 'asphalt' : 'paving';
       const lift = stuck ? (0.3 + random() * 0.95) * (random() < 0.82 ? 1 : -0.6) : (random() - 0.5) * 0.7;
       const yaw = Math.atan2(HIT.z - z, x - HIT.x) + (random() - 0.5) * 1.8;
-      record('slab', x, z, long, () => slab(out, random, {
+      const piece = record('slab', x, z, long, () => slab(out, random, {
         x, z, long, wide, thick: 0.12 + random() * 0.18, surface, lift, yaw,
         marked: surface === 'asphalt' && random() < 0.55, sunk: stuck ? 0.25 + random() * 0.22 : 0.12 + random() * 0.2,
       }));
-      if (stuck) skirt(out, random, x, z, wide * 0.55, 0.14);
+      Object.assign(piece, { stuck, lift: stuck ? lift : 0 });
+      if (stuck) earthUp(piece, () => skirt(out, random, x, z, wide * 0.55, 0.14));
       laid++;
     }
   }
@@ -225,12 +243,12 @@ export function ejectaGeometry(buildings, seed = 57) {
     const size = Math.max(0.15, Math.min(1.6, 0.16 * (1 - random()) ** -0.65) * (1 - 0.4 * Math.min(1, Math.max(0, (r - 40) / 50))));
     if (!free(x, z, size * 0.8)) continue;
     const clod = random() < 0.6;
-    record('stone', x, z, size, () => lump(out, random, {
+    const piece = record('stone', x, z, size, () => lump(out, random, {
       x, z, size, fine: size > 0.42, sunk: 0.22 + random() * 0.2,
       color: clod ? shaded(EARTH, 1 + random() * 0.7) : [[0.16, 0.128, 0.094], [0.22, 0.185, 0.14], [0.12, 0.096, 0.072]][Math.floor(random() * 3)],
       layer: clod ? MUD : ROCKS,
     }));
-    if (size > 0.28) skirt(out, random, x, z, size * 0.72, size * 0.09);
+    if (size > 0.28) earthUp(piece, () => skirt(out, random, x, z, size * 0.72, size * 0.09));
     laid++;
   }
 
@@ -241,23 +259,114 @@ export function ejectaGeometry(buildings, seed = 57) {
     if (tiltOfGround(x, z).y < 0.82) continue;
     const size = 0.7 + random() ** 2 * 1.9;
     const stone = random() < 0.6;
-    record('block', x, z, size, () => lump(out, random, {
+    const piece = record('block', x, z, size, () => lump(out, random, {
       x, z, size, fine: true, sunk: 0.25 + random() * 0.2, color: stone ? [0.13, 0.11, 0.088] : [0.2, 0.175, 0.14], layer: stone ? ROCKS : CONCRETE,
     }));
-    skirt(out, random, x, z, size * 0.7, size * 0.08);
+    earthUp(piece, () => skirt(out, random, x, z, size * 0.7, size * 0.08));
     laid++;
   }
 
+  const far = farHouses();
+  const dry = (x, z, room) => free(x, z, room) && !onTerrace(x, z, room) && groundHeight(x, z) > 0.25
+    && !far.some((h) => Math.abs(x - h.x) < h.w / 2 + room && Math.abs(z - h.z) < h.d / 2 + room);
+  for (const [way, many] of RAYS) {
+    for (let laid = 0, tries = 0; laid < many && tries < 4000; tries++) {
+      const r = EJECTA.to + random() ** 1.2 * (EJECTA.rays - EJECTA.to);
+      const [cx, cz] = at(way + (random() - 0.5) * 0.06, r);
+      const [x, z] = [cx + (random() - 0.5) * 9, cz + (random() - 0.5) * 9];
+      const size = (0.8 + random() ** 1.5 * 1.4) * (1 - 0.35 * (r - EJECTA.to) / (EJECTA.rays - EJECTA.to));
+      if (Math.hypot(x - HIT.x, z - HIT.z) > EJECTA.rays || !dry(x, z, size * 0.8)) continue;
+      const clod = random() < 0.4;
+      const piece = record('ray', x, z, size, () => lump(out, random, {
+        x, z, size, fine: true, sunk: 0.25 + random() * 0.2,
+        color: clod ? shaded(EARTH, 1 + random() * 0.6) : [0.15, 0.122, 0.092], layer: clod ? MUD : ROCKS,
+      }));
+      earthUp(piece, () => skirt(out, random, x, z, size * 0.75, size * 0.1));
+      laid++;
+    }
+  }
+
+  return flyingGeometry(out, pieces, throwPieces(pieces, wallsOf(buildings, far)));
+}
+
+const OCTAHEDRON = {
+  corners: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]],
+  faces: [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [4, 3, 0], [1, 3, 4], [5, 3, 1], [0, 3, 5]],
+};
+
+// Ends under the ground it falls on, because thousands more to lie about would cost and hardly show. A mesh of its own,
+// because the triangle limit of the pieces at rest is for what stays.
+export function clodGeometry(buildings, seed = 19) {
+  const random = randomFrom(seed);
+  const out = createBuffer();
+  const places = [];
+  const far = farHouses();
+  const bundles = jetBundles();
+  for (let tries = 0; places.length < EJECTA.clods && tries < EJECTA.clods * 8; tries++) {
+    const bundled = random() < 0.6;
+    const angle = bundled ? bundles[Math.floor(random() * bundles.length)] + (random() - 0.5) * 0.4 : random() * Math.PI * 2;
+    const r = EJECTA.clodsFrom - Math.log(1 - random() * 0.95) * 75;
+    const [x, z] = [HIT.x + Math.cos(angle) * r, HIT.z + Math.sin(angle) * r];
+    if (x < HIT.x && r > EJECTA.to && random() < 0.6) continue;
+    const size = 0.25 + random() ** 2 * 0.3;
+    if (buildings.some((b) => x > b.x0 - size && x < b.x1 + size && z > b.z0 - size && z < b.z1 + size)
+      || far.some((h) => Math.abs(x - h.x) < h.w / 2 + size && Math.abs(z - h.z) < h.d / 2 + size)) continue;
+    places.push({ kind: 'clod', x, z, size, centre: [x, ejectaGround(x, z) - size * 0.6, z] });
+  }
+  const thrown = throwPieces(places, wallsOf(buildings, far), seed + 1);
+  const pieces = [];
+  const flights = [];
+  places.forEach((place, i) => {
+    // Left out, because it would have to pass through a house that stands behind it.
+    if (thrown[i].blocked) return;
+    const { centre, size } = place;
+    const middle = new Vector3(...centre);
+    const from = out.corners;
+    const color = shaded(EARTH, 0.9 + random() * 0.8);
+    const points = OCTAHEDRON.corners.map((c) => new Vector3(...c).multiplyScalar(size * (0.3 + random() * 0.45)).add(middle));
+    for (const [a, b, c] of OCTAHEDRON.faces) out.face(points[a], points[b], points[c], color, MUD, middle);
+    pieces.push({ ...place, from, to: out.corners, skirt: out.corners });
+    flights.push(thrown[i]);
+  });
+  return flyingGeometry(out, pieces, flights);
+}
+
+function flyingGeometry(out, pieces, flights) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(out.position), 3));
   geometry.setAttribute('normal', new BufferAttribute(new Float32Array(out.normal), 3));
   geometry.setAttribute('tone', new BufferAttribute(new Float32Array(out.tone), 4));
-  geometry.userData.pieces = pieces;
+  for (const [name, data] of Object.entries(flightData(pieces, flights, out.corners))) geometry.setAttribute(name, new BufferAttribute(data, 4));
+  Object.assign(geometry.userData, { pieces, flights });
   return geometry;
+}
+
+function flightData(pieces, flights, corners) {
+  const [flyFrom, flySpeed, flySpin] = [0, 1, 2].map(() => new Float32Array(corners * 4));
+  const put = (from, to, a, b, c) => {
+    for (let k = from; k < to; k++) {
+      flyFrom.set(a, k * 4);
+      flySpeed.set(b, k * 4);
+      flySpin.set(c, k * 4);
+    }
+  };
+  pieces.forEach(({ from, to, skirt: end }, i) => {
+    const flight = flights[i];
+    if (flight.mode === 'rim') {
+      put(from, to, [...flight.centre, flight.high], [0, 0, 0, 0], [...flight.spin, -1]);
+      put(to, end, [...flight.centre, flight.high], [0, 0, 0, 0], [0, 0, 0, -1]);
+      return;
+    }
+    put(from, to, [...flight.from, flight.start], [...flight.speed, flight.drag], [...flight.spin, flight.lands]);
+    put(to, end, [0, 0, 0, flight.lands], [0, 0, 0, 0], [0, 0, 0, 0]);
+  });
+  return { flyFrom, flySpeed, flySpin };
 }
 
 export function createEjecta(buildings, material) {
   const mesh = new Mesh(ejectaGeometry(buildings), material);
   Object.assign(mesh, { castShadow: true, receiveShadow: true, frustumCulled: false });
+  // Without shadows of their own, which nobody would see under anything this small.
+  mesh.add(Object.assign(new Mesh(clodGeometry(buildings), material), { receiveShadow: true, frustumCulled: false }));
   return mesh;
 }

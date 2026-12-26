@@ -1,7 +1,8 @@
 import { DoubleSide, MeshStandardNodeMaterial } from 'three/webgpu';
-import { abs, attribute, cameraPosition, dot, float, floor, fract, int, max, mix, normalize, positionGeometry, positionWorld, select, sin, smoothstep, step, texture, transformNormalToView, uniformArray, varying, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, cameraPosition, dot, float, floor, fract, int, max, mix, normalize, positionGeometry, positionWorld, sin, smoothstep, step, texture, transformNormalToView, uniformArray, varying, vec2, vec3 } from 'three/tsl';
 import { HIT, SHORE_ROAD, WALL_TOP } from '../ground/height.js';
 import { dusted } from './dusted.js';
+import { createFlying } from './flying.js';
 import { lampLight } from './lamplight.js';
 import { MUD, ROCKS } from './library.js';
 
@@ -108,18 +109,22 @@ export function createEjectaMaterial(library, fields) {
   const { strike, chop } = fields;
   const tone = varying(attribute('tone', 'vec4'));
   const p = positionWorld;
-  // Moved out of sight and not switched off, so that its shader is built at the start and the hit does not stop the picture.
-  material.positionNode = select(strike.since.lessThan(1), vec3(positionGeometry.x, -900, positionGeometry.z), positionGeometry);
+  const flying = createFlying(strike);
+  material.positionNode = flying.position;
+  // Of the piece as it lies, or its picture would swim over it as it tumbles.
+  const lain = varying(positionGeometry);
   // The library's own layer number, so that each stone and slab takes the picture of what it is made of.
   const layer = int(tone.w.add(0.5)).toVar();
   const means = uniformArray(library.means.map(vec3Of), 'vec3').element(layer);
-  const n = normalize(varying(attribute('normal', 'vec3'))).toVar();
-  const seen = triplanar(library, layer, p, weights(n), 1.9);
-  const fine = texture(chop, p.xz.add(p.y).div(1.7)).r.toVar();
+  const still = normalize(varying(attribute('normal', 'vec3'))).toVar();
+  const seen = triplanar(library, layer, lain, weights(still), 1.9);
+  const fine = texture(chop, lain.xz.add(lain.y).div(1.7)).r.toVar();
   const detail = seen.color.div(means).clamp(0.4, 2);
   const color = tone.rgb.mul(mix(vec3(1), detail, 0.8)).mul(fine.mul(0.3).add(1));
-  const got = dusted(fields, { p, n, color, rough: float(0.92), hold: 0.55 });
-  const bumped = normalize(n.add(seen.slope.mul(1.1)));
+  const n = normalize(flying.turned(still)).toVar();
+  // Or a stone in the air would wear the dust of the street far below it.
+  const got = dusted(fields, { p, n, color, rough: float(0.92), hold: flying.down.mul(0.55) });
+  const bumped = normalize(flying.turned(normalize(still.add(seen.slope.mul(1.1)))));
   material.colorNode = got.color;
   material.roughnessNode = got.rough;
   material.metalnessNode = float(0);
