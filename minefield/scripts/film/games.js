@@ -18,7 +18,8 @@ export const GAMES = {
       // A guess: the 1 beside it has its mine here or on one other square.
       [9.4, 'open', 39],
     ],
-    zooms: [[1.8, 3.6, 0.06], [7.6, 8.8, 0]],
+    // None in either game, because the smallest zoom already cuts the top off the counters.
+    zooms: [],
     rest: [1500, 930],
     leave: [1560, 880],
   },
@@ -44,8 +45,7 @@ export const GAMES = {
       [20.6, 'open', 36],
       [22.2, 'open', 45],
     ],
-    // No further, because at one notch of the wheel and more the outer rows and the counters leave the picture.
-    zooms: [[3.0, 4.6, 0.06], [18.6, 20.4, 0]],
+    zooms: [],
     rest: [1500, 930],
     leave: [1520, 910],
   },

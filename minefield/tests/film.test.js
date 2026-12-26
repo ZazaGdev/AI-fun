@@ -75,7 +75,7 @@ describe('the lost game of the film', () => {
   });
 
   it('has the whole field in view when the mine is clicked', () => {
-    const [, to, level] = GAMES.lost.zooms.at(-1);
+    const [, to, level] = GAMES.lost.zooms.at(-1) ?? [0, 0, 0];
     expect(level).toBe(0);
     expect(to).toBeLessThan(mine.at);
   });
