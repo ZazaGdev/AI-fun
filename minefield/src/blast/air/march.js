@@ -17,6 +17,7 @@ const YOUNG_MOST = 6;
 const BROAD = 0.4;
 const THINNED = 0.55;
 const LATE_MOST = 0.55;
+const PALER = 0.6;
 
 export function createMarch(picture, { matter, drift }, light) {
   const low = uniform(new Vector3(...ORIGIN));
@@ -101,7 +102,9 @@ export function createMarch(picture, { matter, drift }, light) {
             const sunned = exp(lit.x.mul(-0.9)).mul(mix(float(0.12), float(1.6), facing)).toVar();
             const open = lit.y.mul(0.75).add(0.25).toVar();
             const rim = against.mul(sunned).mul(bite.mul(held).clamp(0, 1).oneMinus()).toVar();
-            const dustLight = vec3(0.056, 0.049, 0.047).mul(open).add(vec3(0.29, 0.2, 0.122).mul(sunned)).add(vec3(0.3, 0.22, 0.13).mul(rim));
+            const dustLight = vec3(0.056, 0.049, 0.047).mul(open).add(vec3(0.29, 0.2, 0.122).mul(sunned)).add(vec3(0.3, 0.22, 0.13).mul(rim)).toVar();
+            // Because old dust is paler than the soil it hangs over, and dark smudges read as holes in the picture.
+            dustLight.mulAssign(late.mul(youth.oneMinus()).mul(PALER).add(1));
             const soilLight = vec3(0.007, 0.006, 0.0055).mul(open).add(vec3(0.062, 0.038, 0.021).mul(sunned));
             const smokeLight = vec3(0.04, 0.052, 0.075).mul(open).add(vec3(0.08, 0.085, 0.095).mul(sunned));
             const soiled = earthy.div(earthy.add(dusty).max(1e-4)).toVar();

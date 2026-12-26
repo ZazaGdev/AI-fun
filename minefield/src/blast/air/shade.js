@@ -1,9 +1,9 @@
 import { Fn, If, exp, float, max, positionWorld, texture3D, uniform, vec3 } from 'three/tsl';
 import { ORIGIN, SIZE } from './grid.js';
 
-const DEPTH = 1.6;
+const DEPTH = 1.5;
 // Because light scattered in the dust still reaches the ground under the thickest of it.
-const LEAST = 0.18;
+const LEAST = 0.28;
 
 // Only for the struck materials, because on the sun's own colour every material paid 1 ms while nothing had gone off.
 export function dustOnTheSun(map) {
