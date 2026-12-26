@@ -5,16 +5,19 @@ import { entrances } from './checks/entrances.mjs';
 import { fight } from './checks/fight.mjs';
 import { frame } from './checks/frame.mjs';
 import { marks } from './checks/marks.mjs';
+import { onward } from './checks/onward.mjs';
 import { page } from './checks/page.mjs';
 import { report } from './checks/shared.mjs';
+import { room } from './checks/room.mjs';
 import { sound } from './checks/sound.mjs';
 import { speed } from './checks/speed.mjs';
 import { throwing } from './checks/throwing.mjs';
+import { READING_ROOM } from '../src/sim/levels/reading-room.js';
 import { shortestWin } from './fights.mjs';
 import { DIST } from './serve-frame.mjs';
 
 const MOST_BYTES = 2 * 1024 * 1024;
-const RULES = { page, frame, fight, throwing, marks, entrances, sound };
+const RULES = { page, frame, fight, throwing, marks, entrances, sound, room, onward };
 // The card and the processor are shared with other work on this PC.
 const AT_ONCE = 3;
 const PARTS = [...Object.keys(RULES), 'speed'];
@@ -67,7 +70,8 @@ const stop = await buildAndServe();
 try {
   await oneFile();
   // Before any browser runs, because the seconds it takes would stall the parts that share this process.
-  if (['fight', 'sound', 'speed'].some(wanted)) shortestWin();
+  if (['fight', 'sound', 'onward', 'speed'].some(wanted)) shortestWin();
+  if (['sound', 'room', 'onward', 'speed'].some(wanted)) shortestWin(24, READING_ROOM);
   const waiting = Object.entries(RULES).filter(([name]) => wanted(name));
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     for (let next = waiting.shift(); next; next = waiting.shift()) await run(...next, SMALL);

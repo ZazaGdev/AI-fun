@@ -75,6 +75,8 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
         time: fight.time,
         player: { x: first.player.x, z: first.player.z, yaw: first.player.yaw },
         held: fight.player.held?.rounds ?? null,
+        kind: fight.player.held?.kind ?? null,
+        at: { x: fight.player.x, z: fight.player.z },
         shots: fight.events.filter((event) => event.type === 'shot' && event.by === 'player').length,
         locked: input.locked,
         audio: sound.context?.state ?? 'none',
@@ -93,11 +95,18 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
     },
     events: (which) => JSON.stringify(which === 'first' ? game.first.events : game.replay?.fight.events),
     // So that a check that walks about by real keys is not shot on its way, which would depend on its timing.
-    calm() {
+    calm(away = false) {
       const fight = game.first;
-      for (const bot of fight.bots) Object.assign(bot, { state: 'wait', timer: 1e9 });
+      // Behind the panels of the reading room, or one who walks past him is shoved.
+      for (const [i, bot] of fight.bots.entries()) Object.assign(bot, { state: 'wait', timer: 1e9 }, away ? { x: i % 2 ? -7.8 : 7.8, z: -7.9 } : {});
       Object.assign(fight, { arrived: game.level.arrivals.length, waiting: [], bullets: [] });
     },
+    stand(x, z) { Object.assign(game.first.player, { x, z }); },
+    handsEmpty() { game.first.player.held = null; },
+    // How many of a place's instanced things are drawn, for what a screenshot cannot count.
+    drawn: (name) => picture.drawn(game.level, name),
+    // Little enough to be asked in every picture without costing one.
+    frameState: () => ({ mode: game.mode, steps: game.fight.steps, opacity: Number(document.querySelector('.screen.page').style.opacity || 0) }),
     emptyHanded() { game.first.player.held = { kind: 'gun', rounds: 0 }; },
     shootFrom(from) {
       const { x, z } = game.first.player;

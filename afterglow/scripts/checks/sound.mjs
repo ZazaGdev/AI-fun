@@ -1,12 +1,13 @@
 import { shortestWin } from '../fights.mjs';
 import { GAME } from '../serve-frame.mjs';
+import { noon } from './sound-noon.mjs';
 
 export const RATE = 48000;
 const MOST_TRUE_PEAK = 10 ** (-1 / 20);
 const MORNING_UNDER = 30;
 const SIDE = 2;
-const SYNTH = 'see SOUNDS in src/sound/synth.js';
-const LEVELS = 'change LOUD in src/sound/mixer.js';
+export const SYNTH = 'see SOUNDS in src/sound/synth.js';
+export const LEVELS = 'change LOUD in src/sound/mixer.js';
 
 const SECONDS_TO_40_DB_DOWN = {
   shot: [0.1, 0.4], theirShot: [0.1, 0.45], shatter: [0.08, 0.31], wood: [0.03, 0.15], china: [0.03, 0.17], glass: [0.02, 0.13],
@@ -30,10 +31,10 @@ export const soundsOf = async (page) => {
   return made;
 };
 
-const peakOf = ({ left, right }) => [left, right].reduce((most, side) => side.reduce((m, value) => Math.max(m, Math.abs(value)), most), 0);
+export const peakOf = ({ left, right }) => [left, right].reduce((most, side) => side.reduce((m, value) => Math.max(m, Math.abs(value)), most), 0);
 
 // The loudest twentieth of a second, which orders short sounds better than their highest single point.
-function loudOf({ left, right }, from = 0, to = left.length) {
+export function loudOf({ left, right }, from = 0, to = left.length) {
   const window = RATE / 20;
   let most = 0;
   for (let start = from; start < to; start += window / 5) {
@@ -66,7 +67,7 @@ export function truePeakOf({ left, right }) {
   return most;
 }
 
-const lengthOf = (made) => {
+export const lengthOf = (made) => {
   const least = peakOf(made) * 0.01;
   let last = 0;
   made.left.forEach((value, i) => { if (Math.abs(value) > least || Math.abs(made.right[i]) > least) last = i; });
@@ -83,12 +84,12 @@ const brightness = ({ left }) => {
   return Math.sqrt(steps / all);
 };
 
-const db = (value) => `${(20 * Math.log10(value || 1e-9)).toFixed(1)} dB`;
+export const db = (value) => `${(20 * Math.log10(value || 1e-9)).toFixed(1)} dB`;
 
-function eachSound(made, out) {
+export function eachSound(made, out, lengths = SECONDS_TO_40_DB_DOWN) {
   const wrongLength = [];
   const clicking = [];
-  for (const [name, [least, most]] of Object.entries(SECONDS_TO_40_DB_DOWN)) {
+  for (const [name, [least, most]] of Object.entries(lengths)) {
     const one = made[name];
     const long = lengthOf(one);
     if (peakOf(one) < 0.01 || long < least || long > most) wrongLength.push(`${name} ${long.toFixed(2)} s, peak ${peakOf(one).toFixed(3)}`);
@@ -159,4 +160,5 @@ export async function sound({ open }, out) {
   await placing(page, out);
   await together(page, out);
   await wholeFight(page, out);
+  await noon(open, out);
 }

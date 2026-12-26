@@ -31,7 +31,7 @@ function arriving() {
   throw new Error(`No made-up player of ${PILOTS} won a fight in which a bot steps into ${DOOR} as the doors open. Run npm test, then choose another DOOR in scripts/checks/entrances.mjs.`);
 }
 
-async function middleOf(page, size, inputs, step, camera) {
+export async function middleOf(page, size, inputs, step, camera) {
   await page.evaluate(([i, s, v]) => window.__afterglow.moment(i, s, v), [inputs.slice(0, step), step, { camera, mode: 'none', armed: false }]);
   await page.waitForTimeout(150);
   const clip = { x: (size.width - PATCH.width) / 2, y: (size.height - PATCH.height) / 2, ...PATCH };

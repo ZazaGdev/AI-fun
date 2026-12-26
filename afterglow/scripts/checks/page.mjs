@@ -17,7 +17,7 @@ async function fromDisk({ open, size }, out) {
   await page.context().close();
 }
 
-async function changedPoints(page, before, after) {
+export async function changedPoints(page, before, after) {
   return page.evaluate(async (both) => {
     const [one, two] = await Promise.all(both.map(async (data) => {
       const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());

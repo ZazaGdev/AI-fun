@@ -171,6 +171,7 @@ export function createPicture(canvas, first = FIRST_TRAIN) {
     builds,
     build,
     built: (level) => places.has(level),
+    drawn: (level, name) => places.get(level)?.scene.getObjectByName(name)?.count ?? 0,
     render: (shown, view) => draw(build(shown.fight.level), shown, view),
     resize,
     knocks: () => place.figures.knocks.splice(0),
