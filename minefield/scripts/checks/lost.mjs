@@ -31,7 +31,7 @@ async function order(page, out) {
 async function restarts(page, out) {
   const { mines } = truthOf(SEED);
   await newBoard(page);
-  const rest = await page.evaluate(() => window.__minefield.eye());
+  const rest = await page.evaluate(() => window.__minefield.eyePlace());
   for (const seconds of RESTARTS) {
     await newBoard(page);
     const clicked = await lose(page, mines[0]);
@@ -41,7 +41,7 @@ async function restarts(page, out) {
     await page.waitForFunction(() => window.__minefield.state().restartMs !== null, null, { timeout: 5000 }).catch(() => {});
     await frames(page, 3);
     const now = await state(page);
-    const eye = await page.evaluate(() => window.__minefield.eye());
+    const eye = await page.evaluate(() => window.__minefield.eyePlace());
     const moved = Math.hypot(...eye.map((value, i) => value - rest[i]));
     const { craters, pieces, clouds } = now.thrown;
     out.expect(`R ${seconds} s after the first blast gives a whole field within ${MOST_RESTART_MS} ms: no crater, no smoke, nothing flying, the camera at rest`, before.craters > 0 && now.restartMs !== null && now.restartMs < MOST_RESTART_MS && !craters && !pieces && !clouds && !now.blasts.length && !now.inAir && !now.open.length && moved < 1e-6, `${now.restartMs?.toFixed(1) ?? 'no picture'} ms, ${craters} craters, ${pieces} pieces, ${clouds} clouds, ${now.inAir} in the air, eye ${moved.toFixed(4)} m off`, FIX);

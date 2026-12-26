@@ -109,7 +109,7 @@ async function aLostGame(page, out) {
   const { blasts } = await report(page);
   const squares = blasts.map((blast) => blast.square).sort((a, b) => a - b);
   out.expect('a lost game asks for one blast for each mine that goes off', squares.join() === mines.join(), `${blasts.length} asked, ${mines.length} mines`, 'see blasts() in src/sound/cues.js');
-  const eye = await page.evaluate(() => window.__minefield.eye());
+  const eye = await page.evaluate(() => window.__minefield.eyePlace());
   let late = 0;
   let off = 0;
   for (const blast of blasts) {

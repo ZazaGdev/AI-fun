@@ -124,7 +124,7 @@ export function createHooks({ renderer, scene, sun, camera, view, stage, plates,
     },
     squareUnder,
     sound: () => sound.report(),
-    eye: () => camera.position.toArray(),
+    eyePlace: () => camera.position.toArray(),
     // As the page decodes it, because a decoder that kept the silence mp3 puts in front would make every blast late.
     onset(name) {
       const samples = sound.buffers.get(name).getChannelData(0);
