@@ -8,6 +8,8 @@ their machine or deletes something they did not choose.
 
 - A claim about behaviour needs a file and a line as evidence.
 - If a bug is one case of a pattern, say so and list the other cases, so every one gets fixed.
+- A 3D game needs a check that measures the longest single picture the first time each big thing is seen
+  (hit, blast, catch, new object). No such check is a HIGH finding. Copy `first-hit` in `meteor/scripts/check.mjs`; the usual cure is to draw the thing once, unseen, while loading.
 - Each tool comes two ways, a skill and a paste-in `prompt.md`. When a skill's scripts change,
   check the prompt carries the same code and steps (disk-cleanup's `tests/test_docs.py` checks
   parts of this for disk-cleanup; the others have no check).
