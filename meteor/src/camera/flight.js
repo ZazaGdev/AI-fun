@@ -8,8 +8,8 @@ const KEYS = { KeyW: [0, 0, -1], KeyS: [0, 0, 1], KeyA: [-1, 0, 0], KeyD: [1, 0,
 const LOWEST_OVER_GROUND = 0.35;
 const LOWEST_OVER_SEA = 0.5;
 
-// Back on the square half a second before the hit.
-export const followAt = (time) => ease(0, 1.6, time) * (1 - ease(HIT_AT - 2, HIT_AT - 0.5, time));
+// Held up until late, because at its true speed the stone is still above the roofs a tenth of a second before the hit.
+export const followAt = (time) => ease(0, 1.6, time) * (1 - ease(HIT_AT - 0.6, HIT_AT, time));
 
 export function createFlight(camera, element, { groundAt, walls }) {
   const held = new Set();

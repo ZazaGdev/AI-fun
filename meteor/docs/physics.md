@@ -24,7 +24,7 @@ So the crater, the shock wave and the damage stay as they are. What changes is t
 | Step | What sources say | The scene | Change |
 |---|---|---|---|
 | Light on the way | Brighter than the sun by day; a forester noticed it by "a strange second shadow rotating rapidly about the tree that cast it" [4] | light and turning shadows like that | none |
-| Speed on the way | 15 km/s at 20 km up, half of that at 5 km, 3 km/s at the ground; 4 km away one second before the hit (worked out) | 0.9 km away one second before the hit, 565 m/s | `FINAL_SPEED` 3000, `BRAKING` 4.5: it streaks in |
+| Speed on the way | 15 km/s at 20 km up, half of that at 5 km, 3 km/s at the ground; 4 km away one second before the hit (worked out) | 3.4 km away one second before the hit, 3 km/s at the ground; the last second plays at a quarter of the chosen pace | built (2026-12-27): `FINAL_SPEED` 3000, `BRAKING` 4.5, `paceAt` in `src/event/script.js`: it streaks in, slowed only for the eye |
 | Breaking up | Sikhote-Alin (iron, 1947) burst about 5.6 km up [5]; the fireball "threw off multicolored sparks as it passed" [4] | one flare 3 s before the hit, about 6 km up with the new speed, nothing comes off | glowing pieces from the flare on, see below |
 | Pieces | Drag stops small ones fast: 5 cm glows for 0.3 s more, 20 cm for 1 s, 40 cm for 1.6 s, then they fall dark (worked out). They stay behind, never fly ahead | none | short sparks that fall back along the trail and go out from white over orange to red |
 | Late pieces | 40 cm lands about 7 s after the main body and 400 m short of it, at 450 m/s (worked out): here in the sea | none | one or two splashes off the beach, if it costs little |

@@ -13,9 +13,9 @@ export const HIT_POINT = [HIT.x, groundHeight(HIT.x, HIT.z), HIT.z];
 const raw = [0.883 * -0.86, 0.469, 0.883 * -0.51];
 export const UP = raw.map((v) => v / Math.hypot(...raw));
 
-export const FINAL_SPEED = 565;
+export const FINAL_SPEED = 3000;
 export const TOP_SPEED = 14000;
-export const BRAKING = 1.1;
+export const BRAKING = 4.5;
 export const REACH = FINAL_SPEED * BRAKING;
 export const FAST_FOR = BRAKING * Math.log(TOP_SPEED / FINAL_SPEED);
 export const FAST_FROM = REACH * (TOP_SPEED / FINAL_SPEED - 1);
@@ -37,6 +37,12 @@ export const ease = (from, to, value) => {
   const k = Math.min(1, Math.max(0, (value - from) / (to - from)));
   return k * k * k * (k * (k * 6 - 15) + 10);
 };
+
+export const SLOWED = 1 / 4;
+
+// How fast the clock runs at a time, on top of the pace the viewer chose: the last second of the way is slowed, or nobody
+// sees a stone at this speed. It runs on into the hit, so that the flash and the first houses are still seen slowly.
+export const paceAt = (time) => SLOWED ** (ease(HIT_AT - 1.25, HIT_AT - 0.9, time) * (1 - ease(HIT_AT + 0.1, HIT_AT + 0.7, time)));
 
 // Seconds to go against the light on the town, with the low sun as 11.
 export const LIGHT_TABLE = [[0, 90], [0.2, 70], [0.7, 40], [1.5, 24], [2.6, 22], [3, 60], [3.6, 8], [5, 3.2], [7, 0.6], [9, 0.01]];

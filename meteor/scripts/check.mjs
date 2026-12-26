@@ -187,7 +187,8 @@ async function slow(page) {
     t.pace(1);
     await t.byHand();
     return { time: t.clock.time, state: await window.__state() };
-  }, [pace, HIT_AT - 1]);
+    // Before the slowing of the last second, inside which the pictures of two paces do not land on the same time.
+  }, [pace, HIT_AT - 1.5]);
   const [full, sixteenth] = [await run(1), await run(1 / 16)];
   // To a millionth, because a time counted in sixteenths ends a rounding error apart.
   const round = (state) => state.replace(/-?\d+\.\d+(e-?\d+)?/g, (v) => Number(v).toPrecision(6));

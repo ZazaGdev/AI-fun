@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PACES, createClock } from '../src/event/clock.js';
-import { STEP } from '../src/event/script.js';
+import { HIT_AT, STEP, paceAt } from '../src/event/script.js';
 import { randomFrom } from '../src/ground/noise.js';
 
 const STEPS = Math.round(10 / STEP);
@@ -35,6 +35,26 @@ describe('the clock', () => {
     const slow = play(PACES[2]).times;
     const stood = slow.findIndex((t, i) => i && !(t > slow[i - 1]));
     expect(stood, `time stood still at picture ${stood}`).toBe(-1);
+  });
+
+  it('slows the last second before the hit by itself, on top of the chosen pace, without a jump', () => {
+    const lasted = (pace) => {
+      const clock = createClock({ onStep() {}, onRestart() {} });
+      clock.setPace(pace);
+      const at = {};
+      for (let picture = 0; clock.time < HIT_AT + 2; picture++) {
+        clock.tick(1 / 120);
+        for (const mark of [HIT_AT - 3, HIT_AT - 2, HIT_AT - 1, HIT_AT, HIT_AT + 1, HIT_AT + 2]) if (clock.time >= mark) at[mark - HIT_AT] ??= picture / 120;
+      }
+      return { before: at[-2] - at[-3], last: at[0] - at[-1], after: at[2] - at[1] };
+    };
+    const full = lasted(1);
+    expect(full.before).toBeCloseTo(1, 1);
+    expect(full.last, 'the last second must play slowly: see paceAt in src/event/script.js').toBeGreaterThan(3.5);
+    expect(full.after).toBeCloseTo(1, 1);
+    const slow = lasted(PACES[1]);
+    expect(slow.last / full.last, 'the slow last second comes on top of the pace the viewer chose').toBeCloseTo(4, 0);
+    for (let time = 0; time < HIT_AT + 3; time += STEP) expect(Math.abs(paceAt(time + STEP) / paceAt(time) - 1), `at ${time.toFixed(2)} s`).toBeLessThan(0.15);
   });
 
   it('stands while paused and starts from zero again after a restart', () => {

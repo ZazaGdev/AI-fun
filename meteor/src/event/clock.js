@@ -1,4 +1,4 @@
-import { STEP } from './script.js';
+import { STEP, paceAt } from './script.js';
 
 const MOST_STEPS = 4;
 export const PACES = [1, 1 / 4, 1 / 16];
@@ -35,7 +35,7 @@ export function createClock({ onStep, onRestart }) {
     restart() { steps = 0; left = STEP; onRestart(); },
     tick(seconds) {
       if (paused) return 0;
-      left += Math.min(seconds, 0.25) * pace;
+      left += Math.min(seconds, 0.25) * pace * paceAt(Math.max(0, (steps - 1 + part()) * STEP));
       const count = Math.max(0, Math.min(MOST_STEPS, Math.floor(left / STEP + 1e-6)));
       for (let i = 0; i < count; i++) {
         onStep((steps + 1) * STEP, steps);

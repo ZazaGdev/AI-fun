@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { PerspectiveCamera, Vector3 } from 'three/webgpu';
 import { followAt } from '../src/camera/flight.js';
+import { VIEWS } from '../src/camera/views.js';
 import { FAST_FOR, FAST_FROM, HIT_AT, HIT_POINT, LIGHT_TABLE, STEP, TOP_SPEED, distanceLeft, fireAt, headAt, lightAt, passedAt } from '../src/event/script.js';
 import { headPower, piecesAt } from '../src/fall/head.js';
 import { aheadOfHit } from '../src/fall/sparks.js';
@@ -90,9 +92,25 @@ describe('the fire at the hit', () => {
 });
 
 describe('the following camera', () => {
-  it('is back on the square half a second before the hit', () => {
+  it('is back on the square when the stone lands, without a jump', () => {
     expect(followAt(0)).toBe(0);
     expect(followAt(HIT_AT - 4)).toBe(1);
-    expect(followAt(HIT_AT - 0.5)).toBe(0);
+    expect(followAt(HIT_AT)).toBe(0);
+    for (let time = 0; time < HIT_AT + 1; time += STEP) expect(Math.abs(followAt(time + STEP) - followAt(time)), `at ${time.toFixed(2)} s`).toBeLessThan(0.07);
+  });
+
+  it('has the stone in the picture of view 1 all through the last second', () => {
+    const spot = VIEWS.terrace;
+    for (let left = 5; left > 0.02; left -= STEP) {
+      const much = followAt(HIT_AT - left);
+      const camera = new PerspectiveCamera(spot.fov + spot.follow.widen * much, 16 / 9, 0.1, 90000);
+      camera.position.set(...spot.from);
+      camera.lookAt(...spot.to);
+      camera.rotation.reorder('YXZ');
+      camera.rotation.x += (spot.follow.tilt * much * Math.PI) / 180;
+      camera.updateMatrixWorld();
+      const seen = new Vector3(...headAt(HIT_AT - left)).project(camera);
+      expect(Math.max(Math.abs(seen.x), Math.abs(seen.y)), `the stone leaves view 1 at ${left.toFixed(2)} s to go: tilt more in camera/views.js or go back later in followAt`).toBeLessThan(1);
+    }
   });
 });
