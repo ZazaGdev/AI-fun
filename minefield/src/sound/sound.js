@@ -1,3 +1,4 @@
+import { askedOf, meadowShares } from './blasts.js';
 import { createCues } from './cues.js';
 import { FILES } from './files.js';
 import { createMixer, listenerOf } from './mixer.js';
@@ -21,8 +22,9 @@ export function soundWanted(store = () => localStorage) {
 }
 const keep = (on) => guarded(() => localStorage.setItem(KEY, on ? 'on' : 'off'));
 
-export function createSound({ camera }) {
-  const cues = createCues();
+export function createSound({ camera, landings }) {
+  const cues = createCues({ landings });
+  let asked = [];
   let on = soundWanted();
   let buffers = null;
   let context = null;
@@ -122,11 +124,14 @@ export function createSound({ camera }) {
       const listener = listenerOf(camera);
       const when = context.currentTime;
       if (hush) mixer.hush(when);
-      for (const cue of due.sort((a, b) => b.gain - a.gain)) mixer.play(cue, when + Math.max(0, cue.at - stage.now), listener);
-      mixer.meadow(stage.now, stage.board.state === 'lost' ? [] : [...stage.flags.keys()].filter((square) => stage.board.isFlagged(square)), listener, when);
+      for (const cue of due.sort((a, b) => b.gain - a.gain)) {
+        const made = mixer.play(cue, when + Math.max(0, cue.at - stage.now), listener);
+        if (cue.kind === 'blast') asked = [...asked.slice(-19), askedOf(cue, made, stage.now, when)];
+      }
+      mixer.meadow(stage.now, stage.board.state === 'lost' ? [] : [...stage.flags.keys()].filter((square) => stage.board.isFlagged(square)), listener, when, meadowShares(stage.blasts, stage.now));
     },
     get buffers() { return buffers; },
-    report: () => ({ on, failed, ready: buffers !== null, context: context?.state ?? null, playing, voices: mixer?.voices() ?? 0 }),
+    report: () => ({ on, failed, ready: buffers !== null, context: context?.state ?? null, playing, voices: mixer?.voices() ?? 0, sounding: mixer?.sounding() ?? 0, blasts: asked }),
     tap() {
       if (!mixer) return null;
       const analyser = context.createAnalyser();

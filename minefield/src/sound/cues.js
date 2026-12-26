@@ -3,6 +3,8 @@ import { hash } from '../field/noise.js';
 import { JERK, landsAt } from '../play/motion.js';
 import { BELL, CASE, onBoard } from '../things/board-place.js';
 import { BACK, TURN, digitsOf } from '../things/counter.js';
+import { birdCalls, blastCues } from './blasts.js';
+import { binsOf } from './rain.js';
 import { SET, TIP_OVER } from '../things/flag-pose.js';
 import { signLands } from '../things/sign-pose.js';
 
@@ -17,7 +19,9 @@ const squareAt = (square) => {
   return [x, 0, z];
 };
 
-export function createCues() {
+export function createCues({ landings = () => [] } = {}) {
+  let seen = null;
+  let rained = 0;
   const moves = new WeakSet();
   const flags = new WeakMap();
   let pending = [];
@@ -39,7 +43,26 @@ export function createCues() {
     add('thud', landsAt(move), move.slot.position.toArray(), square, 6, { variants: 3 });
     const number = stage.board.numberAt(square);
     if (number > 0) add('plate', signLands(move.start), here, square, 8, { variants: 3, spread: 0.1 });
-    if (stage.board.state === 'lost' && stage.board.isMine(square)) add('clack', move.clack ?? move.start + JERK, here, square, 10, { spread: 0.08 });
+    if (stage.board.state === 'lost' && stage.board.isMine(square)) add('clack', move.clack ?? move.start + JERK, here, square, 10, { spread: 0.08, gain: move.clack === undefined ? 0.45 : 1 });
+  }
+
+  function blasts(stage) {
+    if (stage.blasts !== seen) {
+      seen = stage.blasts;
+      rained = 0;
+      pending.push(...blastCues(seen, stage.board.seed), ...birdCalls(seen, stage.board.seed));
+      for (const [square, jolt] of stage.jolts) {
+        const { thrown } = jolt;
+        if (thrown) add('thud', thrown.at + thrown.duration, thrown.position.toArray(), square, 24, { gain: 0.7, variants: 3 });
+      }
+    }
+    // Once a blast is due its paths are all worked out (blast/earth.js), not before.
+    for (; rained < seen.length && seen[rained].at <= stage.now; rained++) {
+      const plates = [...stage.moves.keys()].filter((square) => stage.board.isOpen(square) && stage.board.numberAt(square) > 0);
+      for (const bin of binsOf(landings(rained, seen[rained]), plates)) {
+        pending.push({ name: 'rain', kind: 'rain', at: bin.at, place: [bin.x, 0, bin.z], bin, seed: stage.board.seed + rained });
+      }
+    }
   }
 
   function flag(stage, square, entry) {
@@ -100,6 +123,7 @@ export function createCues() {
         sod(stage, square, move);
       }
       for (const [square, entry] of stage.flags) flag(stage, square, entry);
+      blasts(stage);
       if (stage.rung !== rung) {
         rung = stage.rung;
         if (rung !== null) pending.push({ name: 'bell', kind: 'bell', at: rung, place: BELL.pivot, gain: 1, pace: 1 });
