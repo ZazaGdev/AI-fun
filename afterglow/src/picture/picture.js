@@ -19,6 +19,7 @@ import { createBirds, createEnvironment, createFog, createSky } from './sky.js';
 import { createStation } from './station/index.js';
 import { createTrain } from './station/train.js';
 import { createTrails } from './trails.js';
+import { warningsOf } from './warnings.js';
 
 const FOV = 68;
 
@@ -75,7 +76,7 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
     }
   }
 
-  function render(shown, { cold = 0, armed = true } = {}) {
+  function render(shown, { cold = 0, armed = true, warn = false } = {}) {
     const { fight, time } = shown;
     history.read(fight);
     const eye = [shown.x, shown.eye ?? PLAYER.eye, shown.z];
@@ -115,6 +116,7 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
       // The bullet flies along `dir`, so it came from the other side.
       finish.uniforms.uSide.value = -(dead.dir[0] * right[0] + dead.dir[2] * right[2]) >= 0 ? 1 : -1;
     }
+    finish.warn(warn && cold === 0 ? warningsOf(fight, { x: shown.x, z: shown.z, eye: eye[1], yaw: shown.yaw, pitch: shown.pitch, fov, aspect: camera.aspect }) : []);
     finish.uniforms.uCold.value = cold;
     finish.uniforms.uRounds.value = armed && cold === 0 ? (fight.player.held?.rounds ?? -1) : -1;
     finish.render(renderer, target.texture);

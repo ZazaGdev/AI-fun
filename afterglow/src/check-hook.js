@@ -1,9 +1,9 @@
 import { createReplay } from './play/replay.js';
-import { SEED } from './sim/feel.js';
+import { SEED, STEP } from './sim/feel.js';
 import { createFight } from './sim/fight.js';
 import { FIRST_TRAIN } from './sim/levels/first-train.js';
 
-export function createCheckHook({ game, picture, sound, input, restarted }) {
+export function createCheckHook({ game, picture, sound, input, ui, restarted }) {
   let fed = null;
   let held = false;
   let ear = null;
@@ -26,10 +26,14 @@ export function createCheckHook({ game, picture, sound, input, restarted }) {
     script: () => (fed ? (step) => fed[Math.min(step, fed.length - 1)] : null),
   };
 
+  // A view from somewhere else than the player's own eyes gets no marks at the edge, which would mean nothing there.
   const draw = (shown, view = {}) => {
     held = true;
-    document.body.dataset.mode = view.mode ?? 'playing';
-    picture.render({ ...shown, ...view.camera, time: view.time ?? shown.time }, { cold: view.cold ?? 0, armed: view.armed ?? true });
+    const mode = view.mode ?? 'playing';
+    ui.show(mode, view.score, sound.on);
+    ui.hand(mode === 'playing', shown.fight.player.held);
+    document.body.dataset.mode = mode;
+    picture.render({ ...shown, ...view.camera, time: view.time ?? shown.time }, { cold: view.cold ?? 0, armed: view.armed ?? true, warn: view.warn ?? !view.camera });
   };
 
   const fightAt = (inputs, step) => {
@@ -76,10 +80,10 @@ export function createCheckHook({ game, picture, sound, input, restarted }) {
       draw(shown, view);
       return { time: shown.time, over: shown.fight.over };
     },
-    replayed(inputs, clock) {
+    replayed(inputs, clock, mode = 'replay') {
       const replay = createReplay(inputs, SEED, FIRST_TRAIN);
       replay.advance(clock);
-      draw(replay.shown(), { mode: 'replay' });
+      draw(replay.shown(), { mode, score: { real: inputs.length * STEP, light: replay.fight.wonAt ?? replay.fight.time } });
     },
     // Each time ends by reading one point back, because only that waits for the card to finish.
     bench(inputs, step, view, frames) {

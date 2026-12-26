@@ -1,7 +1,8 @@
-import { ShaderMaterial, Vector2 } from 'three';
+import { ShaderMaterial, Vector2, Vector3 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { colourOf } from './build.js';
 import { PALETTE } from './colours.js';
+import { WARN } from './warnings.js';
 
 const fragment = `
 precision highp float;
@@ -13,6 +14,9 @@ uniform vec2 uSize;
 uniform float uPixel;
 uniform int uRounds;
 uniform vec3 uOrange;
+uniform vec3 uMarkInk;
+uniform vec3 uMarks[${WARN.most}];
+uniform int uMarkCount;
 varying vec2 vUv;
 
 vec3 neutral(vec3 color) {
@@ -41,6 +45,24 @@ float ticks(vec2 p, out float rim) {
   return 1.0 - smoothstep(-0.35, 0.35, d);
 }
 
+vec3 wedges(vec3 c, vec2 p) {
+  vec2 inner = uSize * 0.5 / uPixel - 12.0;
+  for (int i = 0; i < ${WARN.most}; i++) {
+    if (i >= uMarkCount) break;
+    vec2 way = uMarks[i].xy;
+    float strength = uMarks[i].z;
+    vec2 q = p - way * min(inner.x / max(abs(way.x), 1e-4), inner.y / max(abs(way.y), 1e-4));
+    float u = dot(q, way);
+    float v = abs(dot(q, vec2(-way.y, way.x)));
+    float deep = 18.0 + 24.0 * strength;
+    float wide = 18.0 + 30.0 * strength;
+    float d = max(-u - deep, (v * deep + u * wide) / length(vec2(deep, wide)));
+    c = mix(c, vec3(1.0), (1.0 - smoothstep(1.5, 3.0, d)) * (0.45 + 0.45 * strength));
+    c = mix(c, uMarkInk, (1.0 - smoothstep(-0.6, 0.6, d)) * (0.55 + 0.45 * strength));
+  }
+  return c;
+}
+
 void main() {
   vec3 c = neutral(max(texture2D(tScene, vUv).rgb, 0.0) * uExposure);
   vec2 off = vUv - 0.5;
@@ -58,6 +80,7 @@ void main() {
   c = mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   float a = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
   c += (a - 0.5) / 255.0;
+  c = wedges(c, (gl_FragCoord.xy - uSize * 0.5) / uPixel);
 
   if (uRounds >= 0) {
     float rim;
@@ -76,6 +99,9 @@ export function createFinish() {
     uniforms: {
       tScene: { value: null }, uExposure: { value: 1 }, uCold: { value: 0 }, uSide: { value: 1 }, uSize: { value: new Vector2(1, 1) },
       uPixel: { value: 1 }, uRounds: { value: -1 }, uOrange: { value: colourOf(PALETTE.orange) },
+      // Mixed in after the picture is turned into the screen's colour space, so it must be given in that one.
+      uMarkInk: { value: colourOf(PALETTE.orange).clone().convertLinearToSRGB() },
+      uMarks: { value: Array.from({ length: WARN.most }, () => new Vector3()) }, uMarkCount: { value: 0 },
     },
     depthTest: false,
     depthWrite: false,
@@ -83,6 +109,10 @@ export function createFinish() {
   const quad = new FullScreenQuad(material);
   return {
     uniforms: material.uniforms,
+    warn(marks) {
+      marks.forEach((mark, i) => material.uniforms.uMarks.value[i].set(mark.x, mark.y, mark.strength));
+      material.uniforms.uMarkCount.value = marks.length;
+    },
     render(renderer, texture) {
       material.uniforms.tScene.value = texture;
       renderer.setRenderTarget(null);

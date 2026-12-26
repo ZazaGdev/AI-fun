@@ -59,7 +59,7 @@ function start() {
     onPause: () => game.pause(),
   });
 
-  const hook = location.hash.includes('check') ? createCheckHook({ game, picture, sound, input, restarted: () => restarted }) : null;
+  const hook = location.hash.includes('check') ? createCheckHook({ game, picture, sound, input, ui, restarted: () => restarted }) : null;
 
   window.addEventListener('resize', () => picture.resize());
   canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
@@ -75,12 +75,14 @@ function start() {
     const shown = game.shown();
     if (game.mode === 'start') Object.assign(shown, titleView(now / 1000));
     cold = game.mode === 'dead' ? Math.min(1, cold + dt * 1.6) : 0;
-    picture.render(shown, { cold, armed: game.mode === 'playing' || game.mode === 'paused' || game.mode === 'replay' });
+    const aiming = game.mode === 'playing' || game.mode === 'paused';
+    picture.render(shown, { cold, armed: aiming || game.mode === 'replay', warn: aiming });
     if (restarted && restarted.pictured === null) restarted.pictured = performance.now() - restarted.at;
 
     sound.frame(shown.fight.rate, game.mode !== 'paused' && game.mode !== 'start');
     for (const cue of cues(shown)) sound.play(cue);
     ui.show(game.mode, game.score, sound.on);
+    ui.hand(game.mode === 'playing', shown.fight.player.held);
     if (!hook) picture.took(dt);
   }
   requestAnimationFrame(frame);
