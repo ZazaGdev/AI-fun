@@ -1,6 +1,7 @@
 import { Mesh, Vector3 } from 'three/webgpu';
 import { createFalls, struckPieces } from '../blast/strike.js';
 import { fateOf } from '../damage/fate.js';
+import { cutParts } from '../damage/panels.js';
 import { createRubbleMeshes } from '../damage/rubble-mesh.js';
 import { HIT_AT } from '../event/script.js';
 import { HARBOUR, WALL_TOP, WALL_X } from '../ground/height.js';
@@ -36,6 +37,7 @@ export function writeBuildings(pieces, buildings, signs) {
     const kit = { pieces, signs, core: createWriter(), trim: createWriter(), glass: createWriter({ extra: 4 }), clear: createWriter({ extra: 4 }), printed: createWriter({ extra: 4 }) };
     const from = pieces.list.length;
     for (const b of members) addBuilding(kit, b);
+    cutParts([kit.core, kit.trim, kit.glass, kit.clear, kit.printed], pieces, from, members);
     made.push({ kit, detailed: members[0].detailed, from, to: pieces.list.length });
   });
   return { made, work };

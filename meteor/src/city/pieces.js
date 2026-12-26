@@ -48,6 +48,11 @@ export function createPieces() {
       drawn.set([...at, state, ...quaternion], id * 8);
       return id;
     },
+    // Only while loading, before anything has been drawn or moved.
+    reshape(id, at, size, mass) {
+      Object.assign(known(id), { at, size, mass });
+      for (const array of [now.array, before.array, rest.array, drawn]) array.set(at, id * 8);
+    },
     tint(id, color) {
       known(id).tint = color;
       rest.array.set(color, id * 8 + 4);

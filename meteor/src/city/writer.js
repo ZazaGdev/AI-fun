@@ -97,6 +97,7 @@ export function createWriter({ extra = 0, instanced = false } = {}) {
 
   const writer = {
     pen, point, triangle,
+    raw: { position, normal, look, piece, index },
     get corners() { return position.used / 3; },
     set(values) { Object.assign(pen, values); return writer; },
     quad(ring, out, shades = null, values = null) {
