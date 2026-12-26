@@ -207,11 +207,42 @@ Out of scope in this round: boot, driftwood, crab, title, end card. Reference ph
   with the pointer (about 22 degrees to a side), so that a fish does not run away from the pointer. The fish is chosen at the press (nearest to the ray, now or at the end of the lunge, within the cone), the lunge takes
   about 0.2 s. The head goes to that place, the muzzle opens, the fish is taken across the jaws and beats there, the head shakes, one paw (the side of the click) may come up under it, the other stays on its stone. No fish
   there: the jaws snap shut at that place, with a splash there if it is water. Tests: clicks left, right, high and low move head and jaws to within a few degrees of the click, hit and miss alike; `players.test.js` still holds.
-- **7 (chunk C). Sounds and the way home.** CC0 only, in `docs/CREDITS.md`: river and falls (louder towards the ledge), birds, heavy steps, breath and yawn, splash, snap, chewing, shake, crickets, snoring; started by the first key or click.
-  The fishing ends after 5 fish (a number in `numbers.js`) or when the time is up. Then the walk back along the same way in the evening light, the cave seen from outside and inside, lying down, lids shut, next day.
-  Test: the 5th fish starts the way home, and `npm run play` sees `home`, `asleep` and day 2.
+- **7 (chunk C1). The way home.** Built first, by its own builder.
+  - *Five fish.* `salmon.belly` and `golden.belly` both become 0.2 in `src/day/numbers.js`, so the belly is full at the fifth fish and the rule that is there (`bellyFull`, then `sunset`) ends the fishing.
+    `CHOMP.full` 1.1, so that the fifth fish is swallowed first. Time up ends it as before, with fewer fish. The bar at the lower left then shows fifths.
+  - *Light.* One number `evening` from 0 (morning, fishing) to 1 (dusk), from the pose, handed to a small module `src/picture/evening.js` that moves uniforms and light colours only: sun colour to deep orange and about half as strong,
+    sky light to a dim violet-blue, haze to dusky rose, shafts and the glow round the sun redder, background darker and graded from orange at the horizon to blue above, the patch of sun on the bed and the warm light in the mouth of the
+    cave fading, exposure a little up. In `asleep` it goes on to a blue near-night. **The sun stays where it is in the sky**, because shadows, shafts and the hole in the cave are made for it; no second sky picture. The muzzle's own
+    lights follow. Nothing may be compiled or built while playing.
+  - *Cuts by the lids.* The bear is never seen turning round: the lids shut, and it is somewhere else when they open. `sunset` (3.5 s): the bear lifts its head to the falls, the light turns gold, lids heavy, shut at the end.
+    `home` (10 s): lids open at once on the way back, about 11 m from the bed and facing the cave, which stands there in the last light with its dark mouth ahead; heavy walk, head a little higher than in the morning (about -13 degrees),
+    so that the cave is seen from outside for at least 4 s; through the mouth, inside, slower, lids shut at the end at about s 1.6. `asleep` (8 s): lids open on the bed as in the morning, lying on the side, dusk in the mouth of the cave;
+    the near paw lifts and pats the moss twice; two long blinks, each lower; focus goes soft; lids shut for the last 1.2 s. Then the next day, whose first picture is shut lids too, so the join is not seen.
+  - *Gait.* `gait.js` gets a way to walk: `OUT` as now, and `HOME`, which runs along the same path backwards (s falls, yaw turned by half a turn, left and right swapped, `eyeAt` as it is), with its own length and slowing at the end. The
+    default is `OUT`, and everything it gives stays the same to the last digit. `pose.js` uses `HOME` in `home`. Look at all users of `head.s` and of a fixed looking direction: moss pieces near the way (`place.update`: ahead is now the
+    other side), `headNear` (`z - 0.2`), `shadow-bear.js`, `insideShare` for the muzzle in `main.js`, `falls.update`, footprints.
+  - *Clock.* `endless` goes to the next day when the phase `card` comes (no card in this round), not in `sunset`. `runTo` keeps working for every phase.
+  - *Tests.* The fifth fish starts `sunset` and no sixth can be caught; order of phases to day 2; on the way home a planted paw moves less than 1 mm, no paw under the ground, the arm's far end out of the picture (as `tests/pose.test.js`
+    does for the way out), the head in the way's middle and never in the rock (`rockAt` in `src/place/cave.js`); lids are shut (1) at every cut, on both sides of it; no jump of the head over 3 cm in one step of 1/120 s while the lids are
+    open. `players.test.js`: a day takes 45 to 95 s, one who tries gets 5 fish in at least 95 of 100 days, the lazy one in fewer, one who only hammers the button is slower than one who aims. `npm run play` must see `sunset`, `home`,
+    `asleep` and day 2. New stills in `look.mjs`: `sunset`, `home-1` (start), `home-2` (before the mouth), `home-3` (inside), `home-step` (biggest step), `asleep-1`, `asleep-pat`, `asleep-2`.
+  - *Judged by.* Is it evening at first sight, warm and dim, and still readable? Does the cave look like the place one came from? Do paws and forelegs hold up on the way back as they do on the way out?
+- **8 (chunk C2). Sounds.** After C1, by a fresh builder.
+  - *Where from.* freesound.org, **CC0 only**, licence read on the page of every sound; the previews (`-hq.ogg`) need no sign-in. `../tsunami/docs/CREDITS.md` has two rivers that are already checked: 394097 (small rapids) and 379905
+    (Niagara). Each one goes into `docs/CREDITS.md` with name, author, link and day of reading. `../tsunami/` is read only: `src/sound/{sound,mixer,levels}.js`, `scripts/sound/loops.py` and `tests/sound*.test.js` there are the pattern
+    (start on the first key or click, no console warning, quiet when hidden or paused, limiter, loops with spare ends). Copy what is needed, make it smaller, nothing about flood or town.
+  - *Loops.* River and falls (loudness and dullness by distance to the ledge along the way: a far murmur in the cave, full at the ledge), birds of a fir wood (morning and day, gone in `sunset`), crickets (from `home`, full in `asleep`),
+    air of the wood very low, the bear's own slow breath (always low, close, faster after a bite).
+  - *Single sounds.* Heavy soft steps at each landing of a paw (`recentLandings` in `gait.js` gives them; on earth, on stone and in water at the ledge), at least 4 different ones and never the same twice in a row; yawn and stretch growl;
+    claws through moss; a fish leaving the water and falling back (event `splash`); jaws snapping shut (hit: wet and dull; miss: teeth and splash); chewing and swallowing; water shaken off with the head; a content low grumble at the fifth
+    fish; patting the moss; snoring in `asleep`, going on softly under the shut lids into the next morning. A real bear is best; a dog's or a pig's sound lowered is fine if it does not sound like that.
+  - *Whole.* All from the events of `src/day/day.js` and the pose, in one module that can be tested without a browser. Sounds sit where they happen (left, right, near, far). M switches them off and on and is remembered; P holds them.
+    Files mp3, together under 3 MB, loaded after the first picture.
+  - *Tests.* Every phase and event gives the sound it should; the falls are louder at every metre nearer the ledge; loops as long as the mixer says; every file is in the credits and nothing is there unused; no single sound plays twice in
+    one step. `npm run play` also reads the loudness of each phase through an analyser: each phase above -45 dBFS and below -12 dBFS on average, peaks below -1 dBFS, and no warning in the console. `scripts/sound/render.mjs <out.wav>`
+    writes the sound of one played day to a file, so that it can be listened to and measured.
 
-After A and B the owner looks again (the page and stills); C needs no answer and goes on meanwhile.
+After A and B the owner looks again (the page and stills); C1 and C2 need no answer and go on meanwhile. Then one fresh review of the whole round.
 
 ## Outcome
 
