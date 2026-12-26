@@ -468,6 +468,24 @@ Stills of all views from 11 to 200 s and strips looked at, all checks run again.
 half a second of the strike is now drawn once while loading, and `first-hit` checks it (16 ms). Live 99 to 129 pictures a second from 17 to 39 s, ready in 9.3 s, no request to the outside.
 While the owner's build is served on port 5210, checks run with `METEOR_PORT=5211`.
 
+### Chunk 3a-1, half done, and the earlier hit
+
+Walls of heap and torn houses are cut at a line by distance and what is above it goes with the front (`src/damage/`, 992faca, 8c07beb). 33,594 pieces of houses, 3.50 million corners, about 1.1 s more writing time.
+103 tests pass. Not run: the page check, and the pictures before the hit against those of the version before were not taken again after the last two edits.
+
+Wrong in the pictures at 200 s: heaps are neat rectangles with brown floors, like pits (rubble or dust has to lie there); break lines are too regular (saw teeth on timber, neat steps on masonry) and corners hardly
+stand higher; in the lane view a tall frame like a shelf stands at the right edge. Short: falling boards have no underside, shards share the corners of their sides, shards of heaps are up to 3 m.
+
+**The owner's second look**: sky and smoke are fine, but the meteor has to be clearly coming within 3 s of the page being ready. Decided: **`HIT_AT` goes from 21 to 8**, the fall itself stays as it is, because the head is seen
+from 7.5 s and grows from about 4 s before the hit. To do, not begun:
+
+- Times that are plain numbers become relative to the hit or follow the start: `FIRST_LIGHT`, `PHASES` and `EVENT_END` in `event/script.js`; `FIRST_SEEN` in `fall/head.js` (about 0.3 s after the start, so that the star lights up in view);
+  `now > 12.2` in `fall/trail.js`; `FROM` and `TO` in `picture/eye.js` (hit - 10 and + 9); `followAt` in `camera/flight.js` (rising in the first 1.6 s, back 2 to 0.5 s before the hit).
+- The light at 3 s after the start (5 s to go) may need to be a little stronger, so that it is clearly coming.
+- The same shift by 13 s in `scripts/check.mjs`, `scripts/checks/*.mjs`, `scripts/spots.mjs` and `tests/fall.test.js`, written as seconds from `HIT_AT`, with their limits unchanged. Views, slow motion and restart are covered by those checks.
+
+He asked for the button "90 minutes later" too: an early look at it (3d) comes as soon as 3a stands, even with part of the damage.
+
 ### After the owner's first look
 
 He saw a scale pattern in the sky round the meteor, smoke that trembles, and asked for a fast forward to 1 to 2 hours after the strike: smoke gone, some fires,
