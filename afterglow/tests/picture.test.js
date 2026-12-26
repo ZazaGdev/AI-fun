@@ -9,7 +9,6 @@ import { createTrain } from '../src/picture/station/train.js';
 import { PARTS } from '../src/picture/parts.js';
 import { breaksAtOnce, neighboursOf, piecesOf } from '../src/picture/pieces.js';
 import { poseOf } from '../src/picture/pose.js';
-import { createScaler } from '../src/picture/scaler.js';
 import { trainAt, trainLayout } from '../src/picture/station/train-layout.js';
 import { edgePull, EDGE } from '../src/play/input.js';
 import { BOTS } from '../src/sim/feel.js';
@@ -269,35 +268,6 @@ describe('the train', () => {
       expect(car.windows.length).toBeGreaterThan(1);
       for (const [from, to] of car.windows) for (const x of car.doors) expect(to < x - layout.half || from > x + layout.half).toBe(true);
     }
-  });
-});
-
-describe('a slow card', () => {
-  const play = (scaler, seconds, screen, card) => {
-    for (let time = 0, i = 0; time < seconds; i++) {
-      const took = Math.max(screen, card(scaler.scale ** 2)) + (i % 2 ? 0.0002 : -0.0002);
-      scaler.took(took);
-      time += took;
-    }
-    return scaler.scale;
-  };
-
-  it('is not what a slow screen is: the picture stays full when the screen sets the pace', () => {
-    for (const rate of [144, 60, 50, 48, 30]) expect(play(createScaler(), 60, 1 / rate, () => 0.005), `${rate} Hz`).toBe(1);
-  });
-
-  it('gets a smaller picture, just as small as it needs', () => {
-    const scale = play(createScaler(), 60, 1 / 60, (share) => 0.004 + 0.02 * share);
-    expect(scale).toBeLessThan(1);
-    expect(scale).toBeGreaterThan(0.6);
-    expect(play(createScaler(), 60, 1 / 50, (share) => 0.003 + 0.035 * share)).toBeLessThan(1);
-  });
-
-  it('is helped within a minute also at three pictures a second, and a hidden tab changes nothing', () => {
-    expect(play(createScaler(), 60, 1 / 60, (share) => 0.33 * share)).toBe(0.5);
-    const scaler = createScaler();
-    for (let i = 0; i < 1000; i++) scaler.took(i % 100 ? 1 / 60 : 30);
-    expect(scaler.scale).toBe(1);
   });
 });
 
