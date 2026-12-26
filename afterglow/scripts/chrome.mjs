@@ -38,11 +38,13 @@ export async function openBrowser(size = SIZE) {
     page.on('console', (message) => {
       if (message.type() === 'error' || message.type() === 'warning') problems.push(message.text().slice(0, 600));
     });
+    const target = path.startsWith('file:') ? path : `${ORIGIN}${path}`;
     context.on('request', (request) => {
       const url = request.url();
-      if (!url.startsWith(`${ORIGIN}/`) && !url.startsWith('data:')) strangers.push(url);
+      // A request names no fragment, so the page itself would else be a stranger when it is opened from the disk.
+      if (url !== target.split('#')[0] && !url.startsWith(`${ORIGIN}/`) && !url.startsWith('data:')) strangers.push(url);
     });
-    await page.goto(`${ORIGIN}${path}`);
+    await page.goto(target);
     return page;
   }
   return { open, problems, strangers, size, close: () => browser.close() };

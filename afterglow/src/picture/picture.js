@@ -36,7 +36,7 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
   const camera = new PerspectiveCamera(FOV, 16 / 9, 0.1, 500);
   camera.rotation.order = 'YXZ';
 
-  const env = createEnvironment(renderer);
+  let env = createEnvironment(renderer);
   const materials = createMaterials(env);
   const lights = createLights();
   const station = createStation(level, materials, env);
@@ -124,6 +124,15 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
     finish.uniforms.uRounds.value = armed && cold === 0 ? (fight.player.held?.rounds ?? -1) : -1;
     finish.render(renderer, target.texture);
   }
+
+  // What was drawn into a texture is lost with the card, and three makes only its own textures again.
+  canvas.addEventListener('webglcontextrestored', () => {
+    const fresh = createEnvironment(renderer);
+    for (const root of [scene, hand.scene]) {
+      root.traverse(({ material }) => { if (material?.envMap === env) material.envMap = fresh; });
+    }
+    env = fresh;
+  });
 
   resize();
   // The train and the hand are first drawn in the middle of a game, where building their shaders held a picture for 70 ms.

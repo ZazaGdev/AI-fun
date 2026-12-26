@@ -30,7 +30,8 @@ function start() {
   let restarted = null;
 
   // A sandboxed frame without `allow-pointer-lock` answers a request for the lock with an error in the console, and no page can ask beforehand.
-  const sandboxed = window.origin === 'null';
+  // A file opened from the disk has no origin either.
+  const sandboxed = window.origin === 'null' && location.protocol !== 'file:';
   const allowed = /(^|[#&])lock($|&)/.test(location.hash);
 
   function again() {

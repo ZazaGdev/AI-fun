@@ -113,6 +113,18 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
     },
     stopFeeding() { fed = null; },
     hold(value) { held = value; },
+    async loseCard() {
+      const lose = picture.renderer.getContext().getExtension('WEBGL_lose_context');
+      const told = (name) => new Promise((done) => picture.renderer.domElement.addEventListener(name, done, { once: true }));
+      const lost = told('webglcontextlost');
+      lose.loseContext();
+      await lost;
+      // Restoring is refused until the loss has been dealt with.
+      await new Promise((done) => setTimeout(done, 100));
+      const back = told('webglcontextrestored');
+      lose.restoreContext();
+      await back;
+    },
     moment(inputs, step, view) {
       const shown = fightAt(inputs, step);
       draw(shown, view);
