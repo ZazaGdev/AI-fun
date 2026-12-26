@@ -54,7 +54,7 @@ Lead check after chunk 1
 
 ### Chunk 2: what falls has weight
 
-The owner on 2026-12-26, on the live page, with the picture `D:\SideProjects\AgentDeck\briefs\AI-fun\5474-owner-feedback\4-round-puffs-falling.png`: "This smoke particles kind of falling down is a bit unrealistic." Single round soft puffs over the houses and the bay.
+The owner on 2026-12-26, on the live page, with a picture (4-round-puffs-falling.png in the folder of the brief): "This smoke particles kind of falling down is a bit unrealistic." Single round soft puffs over the houses and the bay.
 
 **The cause, proven by the lead** in a copy of 3f64e79, 4, 7 and 11 s after the hit, from [300, 52, 70] to [40, 0, 150]. The 104 jets of `src/blast/jets.js` have no stones in them. Each is 3 to 5 soft balls (`eachHead` in `src/cloud/source.js`), never smaller than 0.9 of a cell of the fluid (1.3 to 1.6 m in the first seconds),
 which put dust and speed into it along a flight path for up to 8 s, on the way down as well. So what falls is smoke, in balls of the size of a cell. With the jets off the puffs are gone. With all clumps (jets and hot lumps) feeding only while they rise faster than 6 m/s they are gone too, and the cloud keeps its size and shape.
@@ -82,3 +82,11 @@ Find it first, by turning one off at a time.
 - All checks and the picture time as above. Fast small stones may flicker with the smoothing over time: they need their motion, and under about 1.5 pixels they are left out.
 
 ## Outcome
+
+**2026-12-26, first run (sonnet high).**
+
+- Nothing that goes down feeds the smoke any more, and the round puffs are gone (0647389). The bright dots were the thin top of the street dust, where only the highest peaks of the noise were left; it fades out there now.
+- **Cause 1 at the top of this plan is wrong.** With a history for each layer the torn edge stays: 3.6 against 2.8 to 4.1 before (blocks of 2 x 2 pixels in 10000 that are sharper moving than at rest), and it is there with the street dust off. With the history off it is 0.6, with the clamp off 0.4, and the rim is gone in both;
+  without the clamp the moving picture differs more from the one at rest (2.85 against 1.75). So the rim comes from the clamp (mean +- 1.6 spread of nine) at work on the moving history of the cloud alone. Files item 2 keeps a clamp of +- 1.5: it has to be rethought before it is built.
+- three 0.188: in a pass with several outputs, statements that feed only the second output are dropped without an error.
+- Not done: the check with a moving camera, the page checks and the picture time after 0647389, Files items 2 to 4, all of chunk 2 but its first file.
