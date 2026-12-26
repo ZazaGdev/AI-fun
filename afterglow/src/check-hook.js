@@ -83,7 +83,8 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
     replayed(inputs, clock, mode = 'replay') {
       const replay = createReplay(inputs, SEED, FIRST_TRAIN);
       replay.advance(clock);
-      draw(replay.shown(), { mode, score: { real: inputs.length * STEP, light: replay.fight.wonAt ?? replay.fight.time } });
+      // Or a still would show marks in a replay, or a hand after it, which the page never does.
+      draw(replay.shown(), { mode, warn: false, armed: mode === 'replay', score: { real: inputs.length * STEP, light: replay.fight.wonAt ?? replay.fight.time } });
     },
     // Each time ends by reading one point back, because only that waits for the card to finish.
     bench(inputs, step, view, frames) {

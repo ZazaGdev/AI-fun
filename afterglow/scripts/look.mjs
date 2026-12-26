@@ -24,7 +24,7 @@ await withBrowser(async ({ open, problems }) => {
   const sheets = await page.context().newPage();
 
   const take = async (moment) => {
-    if (moment.replay) await page.evaluate(([inputs, clock]) => window.__afterglow.replayed(inputs, clock), [moment.inputs, moment.clock]);
+    if (moment.replay) await page.evaluate(([inputs, clock, mode]) => window.__afterglow.replayed(inputs, clock, mode), [moment.inputs, moment.clock, moment.mode ?? 'replay']);
     else await page.evaluate(([inputs, step, view]) => window.__afterglow.moment(inputs, step, view), [moment.inputs.slice(0, moment.step), moment.step, moment.view]);
     await page.waitForTimeout(80);
     return page.screenshot();

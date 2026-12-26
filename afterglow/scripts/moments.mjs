@@ -1,4 +1,5 @@
 import { titleView } from '../src/picture/title.js';
+import { missOf } from '../src/picture/warnings.js';
 import { SEED, STEP } from '../src/sim/feel.js';
 import { clear } from '../src/sim/geometry.js';
 import { createFight } from '../src/sim/fight.js';
@@ -18,7 +19,7 @@ function traced(run) {
       time: fight.time,
       player: { x: fight.player.x, z: fight.player.z },
       bots: fight.bots.map((bot) => ({ x: bot.x, z: bot.z, state: bot.state, facing: bot.facing, alive: bot.alive })),
-      bullets: fight.bullets.length,
+      bullets: fight.bullets.map((bullet) => ({ by: bullet.by, at: [...bullet.at], dir: [...bullet.dir] })),
       guns: fight.guns.map((gun) => ({ id: gun.id, state: gun.state, at: [...gun.at] })),
     });
   });
@@ -84,6 +85,22 @@ function openHit(runs) {
   return best;
 }
 
+function markFrom(runs) {
+  for (const run of runs) {
+    for (const row of run.rows) {
+      const { x, z } = row.player;
+      const farOf = (bullet) => Math.hypot(bullet.at[0] - x, bullet.at[2] - z);
+      const bullet = row.bullets.find((each) => each.by !== 'player' && farOf(each) > 2.5 && farOf(each) < 6 && missOf(each, x, z, FIRST_TRAIN.boxes) !== null);
+      if (!bullet) continue;
+      const toBullet = Math.atan2(-(bullet.at[0] - x), -(bullet.at[2] - z));
+      const yaw = [1.9, -1.9].map((turn) => toBullet + turn).find((each) => clear([x, 1.62, z], [x - Math.sin(each) * 6, 1.3, z - Math.cos(each) * 6], solids));
+      if (yaw === undefined) continue;
+      return { inputs: run.inputs, step: row.step, view: { camera: { x, z, eye: 1.62, yaw, pitch: -0.03 }, warn: true } };
+    }
+  }
+  return null;
+}
+
 function momentsOf(run, others) {
   const { inputs, events, rows } = run;
   const rowAt = (time) => rows.find((row) => row.time >= time) ?? rows[rows.length - 1];
@@ -91,7 +108,7 @@ function momentsOf(run, others) {
   const bare = { mode: 'none', armed: false };
   const stills = {};
 
-  stills.start = { inputs, step: 0, view: { camera: titleView(0), ...bare } };
+  stills.start = { inputs, step: 0, view: { camera: titleView(0), mode: 'start', armed: false } };
   stills.first = { inputs, step: 0, view: {} };
   stills.west = { inputs, step: 0, view: { camera: lookingAt([8.4, 1.62, -3], [-12, 1.2, -3.1]) } };
   stills.east = { inputs, step: 0, view: { camera: { x: -11.8, z: 3, eye: 1.62, yaw: -Math.PI / 2, pitch: -0.04 } } };
@@ -166,9 +183,14 @@ function momentsOf(run, others) {
 
   stills.replay = { replay: true, inputs, clock: seen.time + 0.2 };
 
+  const marked = markFrom([run, ...others]);
+  if (marked) stills.mark = marked;
+  stills.won = { replay: true, inputs, clock: inputs.length * STEP, mode: 'after' };
+
   const loss = quickLoss();
-  stills.washed = { inputs: loss.inputs, step: loss.inputs.length, view: { cold: 0.3, mode: 'dead' } };
-  stills.dead = { inputs: loss.inputs, step: loss.inputs.length, view: { cold: 1, mode: 'dead' } };
+  const hitDown = (cold) => ({ inputs: loss.inputs, step: loss.inputs.length, view: { cold, mode: 'dead', armed: false } });
+  stills.washed = hitDown(0.3);
+  stills.dead = hitDown(1);
 
   const strips = {};
   strips.striphit = [0, 0.03, 0.08, 0.15, 0.28, 0.5, 0.9, 2.5].map(hitAt);
