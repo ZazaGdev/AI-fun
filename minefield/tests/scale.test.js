@@ -83,15 +83,27 @@ describe('sharpness of the picture', () => {
     }
   });
 
-  it('does not swing more than three times in ten minutes on a card between two steps', () => {
-    let changes = 0;
-    const scale = fresh(() => changes++);
-    play(scale, 600, FAST, (share) => 21 * share);
-    expect(scale.value).toBeLessThan(1);
-    expect(changes).toBeLessThanOrEqual(3);
+  it('gets sharp again on a 60 Hz screen, after every lost game anew', () => {
+    const scale = fresh();
+    for (let game = 0; game < 4; game++) {
+      play(scale, 8, 1000 / 60, (share) => 40 * share);
+      expect(scale.value, `blasts of game ${game}`).toBeLessThan(1);
+      play(scale, 160, 1000 / 60, () => 8);
+      expect(scale.value, `after game ${game}`).toBe(1);
+    }
   });
 
-  it('waits twice as long each time it had to come down again', () => {
+  it('tries a sharper picture at most twice in ten minutes on a card between two steps', () => {
+    for (const screen of [FAST, 1000 / 60]) {
+      let changes = 0;
+      const scale = fresh(() => changes++);
+      play(scale, 600, screen, (share) => 21 * share);
+      expect(scale.value).toBeLessThan(1);
+      expect(changes).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('waits far longer each time it had to come down again', () => {
     const ups = [];
     let time = 0;
     let shown = 1;
