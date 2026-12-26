@@ -1,7 +1,6 @@
 import { createReplay } from './play/replay.js';
 import { BOTS, SEED, STEP } from './sim/feel.js';
 import { createFight } from './sim/fight.js';
-import { FIRST_TRAIN } from './sim/levels/first-train.js';
 import { renderBed, renderCues, renderFight } from './sound/render.js';
 
 export function createCheckHook({ game, picture, sound, input, ui, restarted }) {
@@ -38,7 +37,7 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
   };
 
   const fightAt = (inputs, step) => {
-    const fight = createFight(FIRST_TRAIN, SEED);
+    const fight = createFight(game.level, SEED);
     for (let i = 0; i < step && i < inputs.length; i++) fight.step(inputs[i]);
     const last = inputs[Math.min(step, inputs.length) - 1] ?? { yaw: 0, pitch: 0 };
     return {
@@ -93,9 +92,9 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
     calm() {
       const fight = game.first;
       for (const bot of fight.bots) Object.assign(bot, { state: 'wait', timer: 1e9 });
-      Object.assign(fight, { arrived: FIRST_TRAIN.arrivals.length, waiting: [], bullets: [] });
+      Object.assign(fight, { arrived: game.level.arrivals.length, waiting: [], bullets: [] });
     },
-    emptyHanded() { game.first.player.held = { rounds: 0 }; },
+    emptyHanded() { game.first.player.held = { kind: 'gun', rounds: 0 }; },
     shootFrom(from) {
       const { x, z } = game.first.player;
       const far = Math.hypot(x - from[0], z - from[2]);
@@ -103,7 +102,7 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
     },
     unlikeNew() {
       const of = (fight) => ['time', 'steps', 'player', 'bots', 'bullets', 'guns', 'boxes', 'events', 'over'].map((key) => [key, JSON.stringify(fight[key])]);
-      const fresh = new Map(of(createFight(FIRST_TRAIN, SEED)));
+      const fresh = new Map(of(createFight(game.level, SEED)));
       return of(game.first).filter(([key, value]) => fresh.get(key) !== value).map(([key]) => key);
     },
     play(inputs) {
@@ -131,7 +130,7 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
       return { time: shown.time, over: shown.fight.over };
     },
     replayed(inputs, clock, mode = 'replay') {
-      const replay = createReplay(inputs, SEED, FIRST_TRAIN);
+      const replay = createReplay(inputs, SEED, game.level);
       replay.advance(clock);
       // Or a still would show marks in a replay, or a hand after it, which the page never does.
       draw(replay.shown(), { mode, warn: false, armed: mode === 'replay', score: { real: inputs.length * STEP, light: replay.fight.wonAt ?? replay.fight.time } });

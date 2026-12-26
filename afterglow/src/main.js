@@ -1,5 +1,7 @@
 import { createInput } from './play/input.js';
 import { createGame } from './play/loop.js';
+import { SEED } from './sim/feel.js';
+import { FIRST_TRAIN } from './sim/levels/first-train.js';
 import { createPicture } from './picture/picture.js';
 import { titleView } from './picture/title.js';
 import { createCues, paceOf, trainVoices } from './sound/cues.js';
@@ -21,7 +23,8 @@ function start() {
     return showOnly(root, NO_GRAPHICS);
   }
 
-  const game = createGame();
+  // The picture can draw only the first train so far; the second place goes in with its look.
+  const game = createGame(SEED, [FIRST_TRAIN]);
   const sound = createSound();
   const ui = createUi(root);
   const cues = createCues();

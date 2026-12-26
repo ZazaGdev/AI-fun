@@ -8,8 +8,8 @@ import { quickLoss, record } from './fights.mjs';
 
 const PILOTS = 30;
 
-function traced(run) {
-  const fight = createFight(FIRST_TRAIN, SEED);
+function traced(run, level) {
+  const fight = createFight(level, SEED);
   const events = [...fight.events];
   const rows = [];
   run.inputs.forEach((input, i) => {
@@ -43,13 +43,13 @@ function standAt(target, far, way, eye, turns = [0, 0.4, -0.4, 0.8, -0.8, 1.3, -
   return null;
 }
 
-export function findMoments() {
+export function findMoments(level = FIRST_TRAIN) {
   const runs = [];
   let chosen = null;
   for (let pilot = 1; pilot <= PILOTS; pilot++) {
-    const run = record(pilot);
+    const run = record(pilot, undefined, level);
     if (run.over !== 'won') continue;
-    const full = traced(run);
+    const full = traced(run, level);
     const doors = full.events.find((event) => event.type === 'open');
     if (!doors) continue;
     const row = full.rows.find((each) => each.time >= doors.time + 0.9);

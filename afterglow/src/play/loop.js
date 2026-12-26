@@ -1,6 +1,6 @@
 import { SEED, STEP } from '../sim/feel.js';
 import { createFight } from '../sim/fight.js';
-import { FIRST_TRAIN } from '../sim/levels/first-train.js';
+import { LEVELS } from '../sim/levels/index.js';
 import { createReplay } from './replay.js';
 import { keep, shownOf } from './shown.js';
 
@@ -10,8 +10,9 @@ const MOST_FRAME = 0.25;
 const DEAF_AFTER_HIT = 0.35;
 const DEAF_IN_REPLAY = 0.6;
 
-export function createGame(seed = SEED, level = FIRST_TRAIN) {
-  const fight = createFight(level, seed);
+export function createGame(seed = SEED, levels = LEVELS) {
+  let place = 0;
+  let fight = createFight(levels[place], seed);
   let mode = 'start';
   let record = [];
   let before = keep(fight);
@@ -35,6 +36,12 @@ export function createGame(seed = SEED, level = FIRST_TRAIN) {
     score = null;
     wonSteps = 0;
     deadFor = 0;
+  }
+
+  function onward() {
+    place = (place + 1) % levels.length;
+    if (fight.level !== levels[place]) fight = createFight(levels[place], seed);
+    again();
   }
 
   function step(input) {
@@ -82,12 +89,13 @@ export function createGame(seed = SEED, level = FIRST_TRAIN) {
 
   function startReplay() {
     score = { real: wonSteps * STEP, light: fight.wonAt };
-    replay = createReplay(record, seed, level);
+    replay = createReplay(record, seed, fight.level);
     mode = 'replay';
   }
 
   return {
     get mode() { return mode; },
+    get level() { return fight.level; },
     get fight() { return replay?.fight ?? fight; },
     get first() { return fight; },
     get record() { return record; },
@@ -110,9 +118,9 @@ export function createGame(seed = SEED, level = FIRST_TRAIN) {
     click() {
       if (mode === 'start') this.begin();
       else if (mode === 'paused') this.resume();
-      else if (mode === 'after') again();
+      else if (mode === 'after') onward();
       else if (mode === 'replay') {
-        if (replay.clock > DEAF_IN_REPLAY) again();
+        if (replay.clock > DEAF_IN_REPLAY) onward();
       } else if (mode === 'dead') {
         if (deadFor > DEAF_AFTER_HIT) again();
       } else return false;
