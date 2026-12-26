@@ -1,32 +1,26 @@
 import { Vector3, Vector4 } from 'three/webgpu';
 import { Break, If, Loop, cross, dot, exp, float, length, log, max, mix, normalize, smoothstep, texture3D, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
 import { BRAKING, FAST_FOR, FAST_FROM, FIRST_SEEN, HIT_AT, REACH, TOP_SPEED, UP, along, distanceLeft, ease, lightAt } from '../event/script.js';
-
-const BREAKS_AT = 3.05;
+import { flightOf, placeAt } from './sparks.js';
 
 // Written out and not drawn by chance, so that every run breaks the same way.
-// lag m/s^1.7, aside and drop m/s, gone with this many seconds to go, brightness against the head.
 const PIECES = [
-  [95, 34, -6, 1.5, 0.34], [210, -26, 9, 0.9, 0.2], [60, -44, -14, 1.9, 0.16], [330, 18, 22, 0.55, 0.26],
-  [150, 52, 4, 1.15, 0.12], [430, -15, -20, 0.3, 0.18], [260, 40, 30, 1.35, 0.1], [520, -48, 12, 0.8, 0.09],
-];
+  [3.1, 2.6, 1.6, 0.055, 0.5, 0.34], [3.02, 3.4, 1.35, 0.075, 3.7, 0.2], [2.93, 2.8, 1.55, 0.03, 4.4, 0.16], [2.82, 4.2, 1.2, 0.095, 0.9, 0.26],
+  [2.45, 3, 1.5, 0.05, 2.6, 0.12], [2.05, 3.8, 1.25, 0.085, 5.2, 0.18], [1.7, 2.5, 1.45, 0.04, 1.4, 0.1], [1.35, 4.6, 1.1, 0.065, 3.1, 0.09],
+].map(([letGo, drag, life, aside, turn, bright]) => ({ letGo, life, bright, ...flightOf({ letGo, drag, aside, turn }) }));
 export const BODIES = PIECES.length + 1;
-
-const side = new Vector3(...UP).cross(new Vector3(0, 1, 0)).normalize();
-const lift = side.clone().cross(new Vector3(...UP));
 
 export function piecesAt(time) {
   const left = HIT_AT - time;
-  const since = BREAKS_AT - left;
-  return PIECES.map(([lag, aside, drop, gone, bright], k) => {
-    if (since <= 0 || left <= gone) return { at: along(distanceLeft(left)), power: 0 };
-    const at = along(distanceLeft(left) + lag * since ** 1.7);
-    const spread = since ** 1.15;
-    const fall = drop * spread + 3 * since * since;
+  return PIECES.map((piece, k) => {
+    const since = piece.letGo - left;
+    if (since <= 0 || since >= piece.life) return { at: along(distanceLeft(left)), power: 0 };
     const flicker = 0.75 + 0.25 * Math.sin(time * (23 + k * 5.3) + k * 2.1) * Math.sin(time * (11 + k * 1.7));
+    const u = since / piece.life;
     return {
-      at: [at[0] + (side.x * aside + lift.x * drop) * spread, at[1] + lift.y * drop * spread - fall * 0.5, at[2] + (side.z * aside + lift.z * drop) * spread],
-      power: bright * ease(0, 0.25, since - k * 0.03) * ease(gone, gone + 0.5, left) * (flicker + 0.6 * ease(0.35, 0.05, left - gone - 0.15)),
+      at: placeAt(piece, since),
+      // A last flare as it breaks up, then dark.
+      power: piece.bright * ease(0, 0.25, since) * ease(1, 0.7, u) * (flicker + 0.6 * ease(0.62, 0.78, u)),
     };
   });
 }

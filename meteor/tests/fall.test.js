@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { followAt } from '../src/camera/flight.js';
 import { FAST_FOR, FAST_FROM, HIT_AT, HIT_POINT, LIGHT_TABLE, STEP, TOP_SPEED, distanceLeft, fireAt, headAt, lightAt, passedAt } from '../src/event/script.js';
 import { headPower, piecesAt } from '../src/fall/head.js';
+import { aheadOfHit } from '../src/fall/sparks.js';
 import { exposureAt, flashAt } from '../src/picture/eye.js';
 
 describe('the way', () => {
@@ -61,6 +62,20 @@ describe('the pieces', () => {
     expect(piecesAt(HIT_AT - 4).every((p) => p.power === 0)).toBe(true);
     expect(piecesAt(HIT_AT - 2).some((p) => p.power > 0)).toBe(true);
     expect(piecesAt(HIT_AT - 0.2).every((p) => p.power === 0)).toBe(true);
+  });
+  it('fall far back along the way and do not hang beside the head', () => {
+    let lit = 0;
+    for (let time = HIT_AT - 3.2; time < HIT_AT; time += STEP) {
+      for (const [k, { at, power }] of piecesAt(time).entries()) {
+        if (!power) continue;
+        lit++;
+        const behind = aheadOfHit(at) - distanceLeft(HIT_AT - time);
+        expect(behind, `piece ${k} at ${(HIT_AT - time).toFixed(2)} s to go`).toBeGreaterThan(-12);
+      }
+    }
+    expect(lit).toBeGreaterThan(200);
+    const first = piecesAt(HIT_AT - 2.1).slice(0, 4).map((p) => aheadOfHit(p.at) - distanceLeft(2.1));
+    expect(Math.min(...first), 'raise the drag of the pieces in src/fall/head.js').toBeGreaterThan(500);
   });
 });
 
