@@ -7,7 +7,7 @@ import { noise2, randomFrom } from '../ground/noise.js';
 import { ASPHALT, CONCRETE, MUD, PAVING, ROCKS } from '../materials/library.js';
 import { farHouses } from './far.js';
 
-export const EJECTA = { slabs: 160, stones: 900, blocks: 26, from: 24, to: 90, rays: 300, most: 60000, clods: 3200, clodsFrom: 45 };
+export const EJECTA = { slabs: 160, stones: 900, blocks: 26, from: 24, to: 90, rays: 300, most: 60000, clods: 3200, clodsFrom: 45, heavy: 310, heavyFrom: 60, heavyTo: 220 };
 // Way from the hit and how many, after physics.md: two or three rays, the fewest toward the sea.
 const RAYS = [[0.45, 18], [-1.3, 16], [2.1, 8]];
 const SETTLED = 60;
@@ -189,11 +189,19 @@ function slab(out, random, { x, z, long, wide, thick, surface, marked, lift, yaw
   }
 }
 
+function groundRules(buildings, far) {
+  const free = (x, z, room) => !buildings.some((b) => x > b.x0 - room && x < b.x1 + room && z > b.z0 - room && z < b.z1 + room);
+  const dry = (x, z, room) => free(x, z, room) && !onTerrace(x, z, room) && groundHeight(x, z) > 0.25
+    && !far.some((h) => Math.abs(x - h.x) < h.w / 2 + room && Math.abs(z - h.z) < h.d / 2 + room);
+  return { free, dry };
+}
+
 export function ejectaGeometry(buildings, seed = 57) {
   const random = randomFrom(seed);
   const out = createBuffer();
   const pieces = [];
-  const free = (x, z, room) => !buildings.some((b) => x > b.x0 - room && x < b.x1 + room && z > b.z0 - room && z < b.z1 + room);
+  const far = farHouses();
+  const { free, dry } = groundRules(buildings, far);
   const at = (angle, r) => [HIT.x + Math.cos(angle) * r, HIT.z + Math.sin(angle) * r];
   const record = (kind, x, z, size, make) => {
     const from = out.corners;
@@ -266,9 +274,6 @@ export function ejectaGeometry(buildings, seed = 57) {
     laid++;
   }
 
-  const far = farHouses();
-  const dry = (x, z, room) => free(x, z, room) && !onTerrace(x, z, room) && groundHeight(x, z) > 0.25
-    && !far.some((h) => Math.abs(x - h.x) < h.w / 2 + room && Math.abs(z - h.z) < h.d / 2 + room);
   for (const [way, many] of RAYS) {
     for (let laid = 0, tries = 0; laid < many && tries < 4000; tries++) {
       const r = EJECTA.to + random() ** 1.2 * (EJECTA.rays - EJECTA.to);
@@ -294,6 +299,31 @@ const OCTAHEDRON = {
   faces: [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [4, 3, 0], [1, 3, 4], [5, 3, 1], [0, 3, 5]],
 };
 
+// Farther out than the cloud reaches, which hides what comes down near the hit, or hardly any earth is seen to rain.
+function heavyLumps(dry, walls, seed) {
+  const random = randomFrom(seed);
+  const bundles = jetBundles();
+  const made = [];
+  for (let tries = 0; made.length < EJECTA.heavy && tries < EJECTA.heavy * 30; tries++) {
+    const angle = bundles[Math.floor(random() * bundles.length)] + (random() - 0.5) * 0.3;
+    const r = EJECTA.heavyFrom + random() ** 1.3 * (EJECTA.heavyTo - EJECTA.heavyFrom);
+    const [x, z] = [HIT.x + Math.cos(angle) * r, HIT.z + Math.sin(angle) * r];
+    if (x < HIT.x && random() < 0.75) continue;
+    const size = 0.45 + random() ** 1.6 * 0.65;
+    if (!dry(x, z, size * 0.8)) continue;
+    const shape = createBuffer();
+    const clod = random() < 0.5;
+    lump(shape, random, {
+      x, z, size, fine: false, sunk: 0.3 + random() * 0.2,
+      color: clod ? shaded(EARTH, 1 + random() * 0.6) : [0.15, 0.122, 0.092], layer: clod ? MUD : ROCKS,
+    });
+    made.push({ kind: 'heavy', x, z, size, shape, centre: middleOf(shape.position, 0, shape.corners) });
+  }
+  const flights = throwPieces(made, walls, seed + 1);
+  // Left out, because it would have to pass through a house that stands behind it.
+  return made.map((piece, i) => ({ piece, flight: flights[i] })).filter(({ flight }) => !flight.blocked);
+}
+
 // Ends under the ground it falls on, because thousands more to lie about would cost and hardly show. A mesh of its own,
 // because the triangle limit of the pieces at rest is for what stays.
 export function clodGeometry(buildings, seed = 19) {
@@ -313,7 +343,8 @@ export function clodGeometry(buildings, seed = 19) {
       || far.some((h) => Math.abs(x - h.x) < h.w / 2 + size && Math.abs(z - h.z) < h.d / 2 + size)) continue;
     places.push({ kind: 'clod', x, z, size, centre: [x, ejectaGround(x, z) - size * 0.6, z] });
   }
-  const thrown = throwPieces(places, wallsOf(buildings, far), seed + 1);
+  const walls = wallsOf(buildings, far);
+  const thrown = throwPieces(places, walls, seed + 1);
   const pieces = [];
   const flights = [];
   places.forEach((place, i) => {
@@ -328,7 +359,17 @@ export function clodGeometry(buildings, seed = 19) {
     pieces.push({ ...place, from, to: out.corners, skirt: out.corners });
     flights.push(thrown[i]);
   });
-  return flyingGeometry(out, pieces, flights);
+  const heavy = { pieces: [], flights: [] };
+  for (const { piece: { shape, ...piece }, flight } of heavyLumps(groundRules(buildings, far).dry, walls, seed + 2)) {
+    const from = out.corners;
+    for (const name of ['position', 'normal', 'tone']) for (const v of shape[name]) out[name].push(v);
+    heavy.pieces.push({ ...piece, from, to: out.corners, skirt: out.corners });
+    heavy.flights.push(flight);
+  }
+  const geometry = flyingGeometry(out, [...pieces, ...heavy.pieces], [...flights, ...heavy.flights]);
+  // Apart, because they stay where they land and the clods do not.
+  Object.assign(geometry.userData, { pieces, flights, heavy });
+  return geometry;
 }
 
 function flyingGeometry(out, pieces, flights) {

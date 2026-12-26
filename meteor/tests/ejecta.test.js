@@ -147,3 +147,65 @@ describe('what flies to where it lies', () => {
     expect(again.getAttribute('flySpeed').array).toEqual(geometry.getAttribute('flySpeed').array);
   });
 });
+
+describe('the heavier lumps that come down outside the cloud', () => {
+  const rain = clodGeometry(buildings);
+  const { heavy } = rain.userData;
+  const at = rain.getAttribute('position');
+  const cornersOf = ({ from, to }) => Array.from({ length: to - from }, (_, k) => [at.getX(from + k), at.getY(from + k), at.getZ(from + k)]);
+  const named = ({ x, z }) => `a lump at ${x.toFixed(1)} ${z.toFixed(1)}`;
+
+  it('are about as many as planned, of the planned sizes, far out, few toward the sea', () => {
+    expect(heavy.pieces.length, 'EJECTA.heavy in ejecta.js').toBeGreaterThanOrEqual(270);
+    for (const piece of heavy.pieces) {
+      const off = Math.hypot(piece.x - HIT.x, piece.z - HIT.z);
+      expect(off, named(piece)).toBeGreaterThanOrEqual(EJECTA.heavyFrom - 1e-6);
+      expect(off, named(piece)).toBeLessThanOrEqual(EJECTA.heavyTo + 1e-6);
+      expect(piece.size).toBeGreaterThanOrEqual(0.45);
+      expect(piece.size).toBeLessThanOrEqual(1.1);
+    }
+    expect(heavy.pieces.filter((one) => one.x < HIT.x).length, 'heavyLumps() in ejecta.js skips most toward the sea (-x)').toBeLessThan(heavy.pieces.length / 4);
+  });
+
+  it('lie in no house, on free ground', () => {
+    const far = farHouses();
+    const within = heavy.pieces.filter((one) => cornersOf(one).some(([x, , z]) => buildings.some((b) => inside(b, x, z))
+      || far.some((h) => Math.abs(x - h.x) < h.w / 2 && Math.abs(z - h.z) < h.d / 2)));
+    expect(within.map(named), 'keep them on dry ground in heavyLumps()').toEqual([]);
+  });
+
+  it('neither float nor lie wholly under the ground', () => {
+    for (const one of heavy.pieces) {
+      const over = cornersOf(one).map(([x, y, z]) => y - ejectaGround(x, z));
+      expect(Math.min(...over), `${named(one)} floats: settle() it`).toBeLessThan(0);
+      expect(Math.max(...over), `${named(one)} is buried: settle() it`).toBeGreaterThan(0.03);
+    }
+  });
+
+  it('fly to where they lie and stay there, through no wall and never under the ground', () => {
+    const walls = wallsOf(buildings, farHouses());
+    const wrong = new Set();
+    for (const [i, flight] of heavy.flights.entries()) {
+      const one = heavy.pieces[i];
+      const room = one.size / 2;
+      expect(flight.mode).toBe('fly');
+      expect(Math.hypot(...flightAt(flight, flight.lands).at.map((v, k) => v - one.centre[k])), `${named(one)} comes down beside its place`).toBeLessThan(1e-6);
+      for (const corner of cornersOf(one).filter((_, k) => k % 11 === 0)) {
+        expect(Math.hypot(...cornerAt(flight, corner, flight.lands + 30).map((v, k) => v - corner[k]))).toBeLessThan(1e-9);
+      }
+      for (let since = flight.start; since < flight.lands; since += 0.06) {
+        const [x, y, z] = flightAt(flight, since).at;
+        if (y < surfaceAt(x, z, since) - 0.05) wrong.add(named(one));
+        for (const w of walls) {
+          if (x <= w.x0 - room || x >= w.x1 + room || z <= w.z0 - room || z >= w.z1 + room) continue;
+          if (y - room < (since < w.falls ? w.full : w.after(Math.min(w.x1, Math.max(w.x0, x)), Math.min(w.z1, Math.max(w.z0, z))))) wrong.add(named(one));
+        }
+      }
+    }
+    expect([...wrong], 'give these a higher flight in fly() of thrown.js').toEqual([]);
+  });
+
+  it('are the same in two runs', () => {
+    expect(clodGeometry(createLayout()).userData.heavy.flights).toEqual(heavy.flights);
+  });
+});
