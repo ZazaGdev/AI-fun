@@ -2,6 +2,12 @@ import { Fn, attribute, cos, cross, dot, exp, float, max, normalLocal, positionG
 import { CRATER } from '../blast/crater.js';
 import { GRAVITY } from '../blast/jets.js';
 
+export function pathAt(from, speed, drag, tau) {
+  const way = float(1).sub(exp(drag.mul(tau).negate())).div(drag);
+  const fall = float(GRAVITY).div(drag);
+  return from.add(speed.mul(way)).add(vec3(0, fall.mul(way).sub(fall.mul(tau)), 0));
+}
+
 // From the exact time since the hit and not by steps, so that pause, pace, restart and jumps need nothing of their own.
 // blast/thrown.js holds a copy because the tests cannot run a shader: change both together.
 export function createFlying(strike) {
@@ -12,12 +18,7 @@ export function createFlying(strike) {
   const lands = spin.w;
   const appears = select(rim, float(0), from.w);
 
-  const wayOf = (tau) => float(1).sub(exp(drag.mul(tau).negate())).div(drag);
-  const flightAt = (tau) => {
-    const way = wayOf(tau);
-    const fall = float(GRAVITY).div(drag);
-    return from.xyz.add(speed.xyz.mul(way)).add(vec3(0, fall.mul(way).sub(fall.mul(tau)), 0));
-  };
+  const flightAt = (tau) => pathAt(from.xyz, speed.xyz, drag, tau);
   const grown = (since) => since.div(CRATER.grown).clamp(0, 1);
   const turnOf = (since) => select(flies, spin.xyz.mul(max(lands.sub(since), 0).negate()),
     select(rim, spin.xyz.mul(float(1).sub(grown(since)).pow(3)), vec3(0)));

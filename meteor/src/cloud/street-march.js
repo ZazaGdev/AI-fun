@@ -41,7 +41,7 @@ const FOLLOWS = 0.55;
 const FAR_TILE = TILE * 2.8;
 const FAR_FROM = 110;
 const FAR_FULL = 210;
-const DUST = [0.375, 0.29, 0.212];
+export const DUST = [0.375, 0.29, 0.212];
 const OLD_DUST = [0.29, 0.255, 0.215];
 
 export function createStreetMarch({ street, billows, sky, seen, shade }) {

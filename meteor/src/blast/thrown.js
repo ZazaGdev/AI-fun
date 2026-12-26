@@ -70,7 +70,7 @@ export function cornerAt(flight, corner, since) {
   return rotate(corner.map((v, k) => v - flight.centre[k]), turnAt(flight, since)).map((v, k) => v + at[k]);
 }
 
-function speedFor(from, to, drag, tau) {
+export function speedFor(from, to, drag, tau) {
   const way = wayOf(drag, tau);
   const fall = GRAVITY / drag;
   return [(to[0] - from[0]) / way, (to[1] - from[1] + fall * tau) / way - fall, (to[2] - from[2]) / way];

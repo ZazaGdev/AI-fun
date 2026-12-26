@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh, Quaternion, Vector3 } from 'three/webgpu';
 import { rimAt, surfaceAt } from '../blast/crater.js';
+import { paired } from '../blast/drawn-trails.js';
 import { jetBundles } from '../blast/jets.js';
 import { throwPieces, wallsOf } from '../blast/thrown.js';
 import { CROSS, HIT, LANES, MAIN, SQUARE, STREET_HALF, groundHeight, onTerrace } from '../ground/height.js';
@@ -403,6 +404,8 @@ function flightData(pieces, flights, corners) {
   });
   return { flyFrom, flySpeed, flySpin };
 }
+
+export const thrownOf = (mesh) => paired(mesh.geometry.userData, mesh.children[0].geometry.userData.heavy);
 
 export function createEjecta(buildings, material) {
   const mesh = new Mesh(ejectaGeometry(buildings), material);

@@ -7,8 +7,9 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { createAir } from './air.js';
 import { createShock } from './shock.js';
+import { createTrails } from '../city/trails.js';
 
-export function createPicture(renderer, scene, camera, exposure, fall, cloud, strike) {
+export function createPicture(renderer, scene, camera, exposure, fall, cloud, strike, thrown) {
   renderer.toneMapping = NoToneMapping;
   const pipeline = new RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
@@ -37,7 +38,8 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud, st
 
   const smooth = traa(main.getTextureNode('output'), main.getTextureNode('depth'), main.getTextureNode('velocity'), camera);
   const air = createAir({ seen: fall.trail.seen, cloud: cloud.air, trail: fall.trail });
-  const hazy = rtt(air.over(smooth, before), null, null, { type: HalfFloatType });
+  const trails = createTrails({ thrown, seen: fall.trail.seen, strike, sky: cloud.sky, shade: cloud.shade, billows: cloud.billows });
+  const hazy = rtt(trails.over(air.over(smooth, before), before, air.dust), null, null, { type: HalfFloatType });
   const time = uniform(0);
   const exposed = uniform(exposure);
   const flash = uniform(0);
@@ -78,6 +80,7 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud, st
     setScale(scale) {
       for (const one of [before, main, hazy]) one.setResolutionScale(scale);
       air.setScale(scale);
+      trails.setScale(scale);
     },
     // Because a first render builds one pipeline after another, and these are built side by side.
     async compile() {

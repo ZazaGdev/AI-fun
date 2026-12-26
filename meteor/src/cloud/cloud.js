@@ -71,6 +71,8 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade, building
     sim,
     light,
     shade,
+    billows: billows.map,
+    sky,
     air,
     probe: probe.read,
     street,
