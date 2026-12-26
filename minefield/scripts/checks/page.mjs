@@ -70,7 +70,13 @@ async function otherLayout(page, out) {
   out.expect('M on a Georgian keyboard switches the sound off and on again', after !== before && (await on()) === before, `${before}, ${after}, ${await on()}`, KEYS_FIX);
 }
 
+async function licence(page, out) {
+  const top = await page.evaluate(async () => (await (await fetch(location.pathname)).text()).slice(0, 3000));
+  out.expect('the built page carries the licence of three.js', top.includes('three.js authors') && top.includes('Permission is hereby granted'), '', 'see onePage in vite.config.js, which puts node_modules/three/LICENSE behind the charset');
+}
+
 export async function pageRules(page, out) {
+  await licence(page, out);
   await otherLayout(page, out);
   await newBoard(page);
   await click(page, FIRST);

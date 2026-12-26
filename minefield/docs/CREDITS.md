@@ -16,6 +16,9 @@ Every picture in `src/assets/` is from [Poly Haven](https://polyhaven.com) and i
 
 All geometry and movement is our own code, the shapes of the numerals too: no font is used.
 
+The picture is drawn with [three.js](https://threejs.org) (MIT licence, Copyright 2010-2026 three.js authors). The build
+puts the text of its licence at the top of the built page.
+
 ## Sounds
 
 The files in `src/assets/sound/` are cut by `scripts/sound/cut.py` from recordings on [Freesound](https://freesound.org), all

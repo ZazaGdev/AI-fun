@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
 const address = { host: 'localhost', port: Number(process.env.MINEFIELD_PORT ?? 5240), strictPort: true };
+
+const threeLicence = () => readFileSync(new URL('./node_modules/three/LICENSE', import.meta.url), 'utf8').trim();
 
 // A page opened by a double click may not load a script file beside it, so everything goes into the one page.
 const onePage = {
@@ -24,6 +27,9 @@ const onePage = {
       page.source = page.source.replace('</body>', () => `${inline}\n</body>`);
       delete bundle[name];
     }
+    // The build drops every notice and three's licence asks for it in each copy. Behind the charset, which a browser
+    // looks for only in the first 1024 bytes.
+    page.source = page.source.replace(/<meta charset="utf-8">/i, (meta) => `${meta}\n<!--\nThis page holds three.js, https://threejs.org\n\n${threeLicence()}\n-->`);
   },
 };
 
