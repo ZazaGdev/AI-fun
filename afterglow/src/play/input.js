@@ -20,15 +20,23 @@ export function createInput(surface, { onClick, onAgain, onSound, onPause, turns
   let pressed = null;
   let mouse = null;
   let locked = false;
+  let hadLock = false;
 
   const clampPitch = () => { pitch = Math.max(-PITCH_MOST, Math.min(PITCH_MOST, pitch)); };
+
+  // Chrome refuses the lock for a good second after Esc, and playing on with a loose pointer spins the view. A page that
+  // never had the lock (a locked frame) plays by its edges.
+  function refused() {
+    if (hadLock) onPause();
+  }
 
   function lock() {
     if (locked || !mayLock() || !surface.requestPointerLock) return;
     try {
-      surface.requestPointerLock()?.catch(() => {});
+      surface.requestPointerLock()?.catch(refused);
     } catch {
-      // Swallowed, because without a lock the view still turns by the edges.
+      // Later, or the click that asked would end the pause again at once.
+      queueMicrotask(refused);
     }
   }
 
@@ -79,6 +87,7 @@ export function createInput(surface, { onClick, onAgain, onSound, onPause, turns
     const now = document.pointerLockElement === surface;
     if (locked && !now) release();
     locked = now;
+    hadLock ||= now;
   });
 
   return {
