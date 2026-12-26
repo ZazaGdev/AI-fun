@@ -1,93 +1,73 @@
-import { CapsuleGeometry, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
+import { Color, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
 import { PLAYER, STEP } from '../sim/feel.js';
 import { clear } from '../sim/geometry.js';
 import { createKit } from './build.js';
-import { PALETTE } from './colours.js';
+import { bookGlove, gunGlove } from './glove.js';
 import { createGunMaterial } from './guns.js';
-import { SUN_COLOUR, SUN_POWER } from './light.js';
+import { SUN, SUN_COLOUR, SUN_POWER } from './light.js';
 import { createMaterials } from './materials.js';
 
 const REST = [0.17, -0.155, -0.43];
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const soft = (x) => x * x * (3 - 2 * x);
-const UP = new Vector3(0, 1, 0);
 
-// Must follow the rake of the grip in gun-model.js, or the fingers float off it or sink in.
-const gripFront = (y) => 0.012 - 0.266 * (y + 0.042);
+const HOLDS = {
+  gun: { glove: gunGlove, at: [0, 0, 0], turn: [0, 0, 0] },
+  book: { glove: bookGlove, at: [-0.005, -0.012, -0.02], turn: [0.22, 0.12, -0.16] },
+};
 
-// Greyer than the place, or in full sun the fingers run together into one white lump.
-function glove(kit) {
-  const cloth = '#9fa7b3';
-  const shade = '#8b93a1';
-  const limb = (from, to, radius, hex = cloth) => {
-    const a = new Vector3(...from);
-    const b = new Vector3(...to);
-    const way = b.clone().sub(a);
-    const geometry = new CapsuleGeometry(radius, way.length(), 5, 14);
-    const turn = new Quaternion().setFromUnitVectors(UP, way.clone().normalize());
-    geometry.applyQuaternion(turn);
-    geometry.translate(...a.add(b).multiplyScalar(0.5).toArray());
-    kit.put('paint', geometry, hex);
-  };
-  const finger = (points, radius, hex) => points.slice(1).forEach((to, i) => limb(points[i], to, radius * (1 - i * 0.06), hex));
-
-  [0.0086, 0.0083, 0.0074].forEach((radius, i) => {
-    const y = -0.029 - i * 0.0176;
-    const front = gripFront(y) - radius * 0.7;
-    // Far back along the other side of the grip, or only the tips show from the eye and read as three beads.
-    finger([[0.022, y + 0.004, front + 0.04], [0.0225, y + 0.001, front + 0.007], [0.012, y, front - 0.001], [-0.012, y - 0.001, front], [-0.0205, y - 0.001, front + 0.015], [-0.0212, y - 0.003, front + 0.034]], radius, i % 2 ? shade : cloth);
-  });
-  finger([[0.024, -0.006, 0.052], [0.0235, 0.008, 0.022], [0.0222, 0.013, -0.008], [0.0214, 0.0145, -0.036]], 0.0084, shade);
-  finger([[0.002, -0.012, 0.07], [-0.015, 0.003, 0.054], [-0.0215, 0.01, 0.028], [-0.0208, 0.012, 0.004]], 0.0095, cloth);
-
-  kit.slab('paint', [0.02, -0.04, 0.054], [0.019, 0.072, 0.042], cloth, [-0.27, 0.06, 0], 0.009);
-  limb([0.015, -0.01, 0.056], [0.001, -0.014, 0.064], 0.0095);
-  limb([0.01, -0.052, 0.068], [0.022, -0.068, 0.09], 0.016);
-  limb([0.02, -0.064, 0.088], [0.05, -0.108, 0.172], 0.0215);
-  kit.put('paint', new CylinderGeometry(0.0305, 0.0315, 0.036, 24), PALETTE.dark, { position: [0.053, -0.11, 0.177], rotation: [2.2, 0, -0.36] });
-  kit.put('paint', new CylinderGeometry(0.0335, 0.0335, 0.007, 24), PALETTE.tintDeep, { position: [0.058, -0.117, 0.188], rotation: [2.2, 0, -0.36] });
-  limb([0.064, -0.124, 0.2], [0.2, -0.29, 0.54], 0.033, '#c3cbd4');
-}
-
-export function createHand(gunGeometry, env) {
+export function createHand(shapes, env) {
   const scene = new Scene();
   const camera = new PerspectiveCamera(68, 16 / 9, 0.02, 4);
   const rig = new Group();
-  const gun = new Mesh(gunGeometry, createGunMaterial(env));
-  const kit = createKit();
-  glove(kit);
-  const hand = new Group();
-  hand.add(...kit.meshes(createMaterials(env, { walls: false }), { casts: false, receives: false }));
-  for (const mesh of hand.children) mesh.matrixAutoUpdate = false;
-  rig.add(gun, hand);
+  const material = createGunMaterial(env);
+  const materials = createMaterials(env, { walls: false });
+  const holds = Object.fromEntries(Object.entries(HOLDS).map(([kind, { glove, at, turn }]) => {
+    const kit = createKit();
+    glove(kit);
+    const fingers = new Group();
+    fingers.add(...kit.meshes(materials, { casts: false, receives: false }));
+    for (const mesh of fingers.children) mesh.matrixAutoUpdate = false;
+    const thing = new Mesh(shapes[kind], material);
+    const hold = new Group();
+    hold.position.set(...at);
+    hold.rotation.set(...turn);
+    hold.add(thing, fingers);
+    rig.add(hold);
+    return [kind, { hold, thing }];
+  }));
   rig.scale.setScalar(1.05);
   const sun = new DirectionalLight(SUN_COLOUR, SUN_POWER);
   const sky = new HemisphereLight('#c4d8fa', '#cfc6b8', 2.1);
   scene.add(rig, sun, sun.target, sky);
   const back = new Quaternion();
   const way = new Vector3();
-  let lit = 1;
   const tint = new Color();
+  let lit = 1;
+  // The hand that has just thrown is shaped as for what it threw.
+  let kind = 'gun';
 
   return {
     scene,
     camera,
-    rounds: (player) => player.held?.rounds ?? -1,
-    update(shown, history, view, level, hour) {
+    rounds: (player) => (player.held?.kind === 'book' ? -1 : player.held?.rounds ?? -1),
+    update(shown, history, view, level, hour = { sun: SUN, colour: SUN_COLOUR, power: SUN_POWER }) {
       const { fight } = shown;
       const { player } = fight;
       const thrown = clamp(player.sinceThrow / 0.28);
       const held = !!player.held;
       rig.visible = held || thrown < 1;
       if (!rig.visible) return false;
+      if (held) kind = player.held.kind;
 
       back.copy(view.quaternion).invert();
       const eye = [shown.x, shown.eye ?? PLAYER.eye, shown.z];
       const sunward = [eye[0] + hour.sun.x * 30, eye[1] + hour.sun.y * 30, eye[2] + hour.sun.z * 30];
-      const open = clear(eye, sunward, level.boxes.filter((box) => box.kind !== 'glass' && box.kind !== 'floor')) ? 1 : 0.18;
+      const roofed = level.turn.there ? fight.boxes : level.boxes;
+      const open = clear(eye, sunward, roofed.filter((box) => box.kind !== 'glass' && box.kind !== 'floor')) ? 1 : 0.18;
       lit = open;
       sun.position.copy(hour.sun).applyQuaternion(back);
-      sun.color.copy(hour.colour.isColor ? hour.colour : tint.set(hour.colour));
+      sun.color.copy(tint.set(hour.colour));
       sun.intensity = hour.power * 0.72 * lit;
       sky.position.set(0, 1, 0).applyQuaternion(back);
 
@@ -105,7 +85,10 @@ export function createHand(gunGeometry, env) {
         pitch = -push * 0.22 - gone * 0.2;
         roll = push * 0.25;
       }
-      gun.visible = held;
+      for (const [name, { hold, thing }] of Object.entries(holds)) {
+        hold.visible = name === kind;
+        thing.visible = held;
+      }
       rig.position.copy(way);
       rig.rotation.set(0.015 + pitch, 0.085, roll);
       return true;

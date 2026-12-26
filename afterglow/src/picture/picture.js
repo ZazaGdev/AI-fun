@@ -33,7 +33,7 @@ export function createPicture(canvas, first = FIRST_TRAIN) {
   const materials = createMaterials(env);
   const guns = createGuns(env);
   const trails = createTrails();
-  const hand = createHand(guns.geometry, env);
+  const hand = createHand(guns.shapes, env);
 
   const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, depthTexture: new DepthTexture(1, 1) });
   const occlusion = createOcclusion();
