@@ -26,6 +26,7 @@ export async function createPaws(say, growing = growPaws(STRANDS)) {
 
   const wrist = new Vector3();
   const elbow = new Vector3();
+  const shoulder = new Vector3();
 
   return {
     list: paws,
@@ -36,7 +37,7 @@ export async function createPaws(say, growing = growPaws(STRANDS)) {
         paw.fur.beads.visible = amount > 0.05;
       }
     },
-    // `states` as pawAt gives them, with the elbow; walkTime is null while the bear is not walking.
+    // `states` as pawAt gives them, with elbow and shoulder; walkTime is null while the bear is not walking.
     update(states, walkTime, clock) {
       const landings = walkTime === null ? [] : recentLandings(walkTime);
       paws.forEach((paw, i) => {
@@ -44,7 +45,8 @@ export async function createPaws(say, growing = growPaws(STRANDS)) {
         paw.pose.keep();
         wrist.fromArray(state.wrist);
         elbow.fromArray(state.elbow);
-        poseBones(paw.pose.now, paw.side, { ...state, wrist, elbow });
+        shoulder.fromArray(state.shoulder);
+        poseBones(paw.pose.now, paw.side, { ...state, wrist, elbow, shoulder });
 
         let swing = 0;
         for (const l of landings) if (l.paw === i) swing += Math.exp(-l.ago / 0.13) * Math.sin(l.ago * 31);

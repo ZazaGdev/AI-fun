@@ -1,4 +1,5 @@
-import { forearm, headAt, pawAt } from '../body/gait.js';
+import { armed } from '../body/arm.js';
+import { headAt, pawAt } from '../body/gait.js';
 import { LENGTHS } from '../day/numbers.js';
 import { groundHeight } from '../place/ground-height.js';
 import { clamp, mix, smooth } from '../place/noise.js';
@@ -21,34 +22,33 @@ const breath = (time) => Math.sin((time / 3.7) * Math.PI * 2);
 // A positive roll, because the other way lifts the arm on the right out of the lower corner.
 const BED_HEAD = { x: 0.02, up: 0.31, z: 0.08, yaw: -0.16, pitch: -0.18, roll: 0.56 };
 
-// Wrists and elbows as heights above the ground, so that the moss may change under them.
+// Wrists as heights above the ground, so that the moss may change under them.
 const BED_PAWS = [
-  { wrist: [-0.82, 0.09, -0.08], elbow: [-0.82, 0.09, 0.46], yaw: -0.3, pitch: -0.04, roll: 0, spread: 0.9, curl: 0.05, load: 0.3 },
-  { wrist: [0.21, 0.095, -0.4], elbow: [0.6, 0.09, -0.11], yaw: 0.72, pitch: 0.03, roll: 0.2, spread: 1.5, curl: -0.15, load: 0.25 },
+  { wrist: [-0.82, 0.09, -0.08],yaw: -0.3, pitch: -0.04, roll: 0, spread: 0.9, curl: 0.05, load: 0.3 },
+  { wrist: [0.21, 0.095, -0.4], yaw: 0.72, pitch: 0.03, roll: 0.2, spread: 1.5, curl: -0.15, load: 0.25 },
 ];
 
-// The relation of eye, wrist and elbow of a planted paw in the walk, because two arms reaching any longer fill the picture as tubes.
-const REACH = [-1, 1].map((side) => ({ wrist: [side * 0.2, 0.125, -0.73], elbow: [side * 0.47, 0.11, 0.09], yaw: -side * 0.02, pitch: 0.34, roll: 0, spread: 2.4, curl: -0.4, load: 0.35 }));
+const REACH = [-1, 1].map((side) => ({ wrist: [side * 0.2, 0.125, -0.73], yaw: -side * 0.1, pitch: 0.12, roll: 0, spread: 2.4, curl: -0.1, load: 0.35 }));
 const DRAWN = -0.4;
 
 const lifted = (p) => [p[0], p[1] + groundHeight(p[0], p[2]), p[2]];
 
 function lying(paw, rise) {
-  return { ...paw, wrist: lifted(paw.wrist), elbow: lifted(paw.elbow), lift: 0, planted: true, since: 1, rise };
+  return { ...paw, wrist: lifted(paw.wrist), lift: 0, planted: true, since: 1, rise };
 }
 
 function walkPaw(i, time) {
-  const state = pawAt(i, time);
-  return { ...state, roll: 0, elbow: forearm(i, state, time) };
+  return { ...pawAt(i, time), roll: 0 };
 }
 
 const blend = (a, b, t) => {
   const out = { ...b };
   for (const key of ['pitch', 'yaw', 'roll', 'spread', 'curl', 'load']) out[key] = mix(a[key], b[key], t);
   out.wrist = a.wrist.map((v, i) => mix(v, b.wrist[i], t));
-  out.elbow = a.elbow.map((v, i) => mix(v, b.elbow[i], t));
   return out;
 };
+
+const withArms = (head, paws) => paws.map((paw, i) => armed(i, head, paw));
 
 function keyed(keys, t) {
   let i = 0;
@@ -69,7 +69,6 @@ function bedPaws(time) {
     const made = lying(paw, 0);
     const air = breath(time - 0.25) * (i ? 0.0025 : 0.001);
     made.wrist[1] += air;
-    made.elbow[1] += air * 2;
     return made;
   });
 }
@@ -111,9 +110,8 @@ function stretchPaws(t, time) {
     }
     // Dragged before it is set down, because the furrows must be seen being cut.
     const back = smooth(DRAG, DRAGGED, t);
-    const near = { ...far, wrist: [far.wrist[0], 0, DRAWN], pitch: -0.08, curl: 0.2, spread: 2, elbow: [far.elbow[0] * 1.15, 0.12, 0.34] };
-    near.wrist[1] = groundHeight(near.wrist[0], near.wrist[2]) + 0.095;
-    near.elbow[1] += groundHeight(near.elbow[0], near.elbow[2]);
+    const near = { ...far, wrist: [far.wrist[0], 0, DRAWN], pitch: -0.02, curl: 0, spread: 2 };
+    near.wrist[1] = groundHeight(near.wrist[0], near.wrist[2]) + 0.102;
     const dragged = blend(far, near, back);
     const home = smooth(DRAGGED, STRETCH, t);
     if (home <= 0) return dragged;
@@ -159,7 +157,7 @@ export function poseAt({ phase, phaseTime, time }) {
     const paws = stretching ? stretchPaws(phaseTime, time) : bedPaws(time);
     const free = stretching ? mix(IN_BED, 1, smooth(1.6, STRETCH, phaseTime)) : phase === 'bed' ? IN_BED : IN_BED * smooth(4.4, LENGTHS.waking, phaseTime);
     return {
-      head, paws, walkTime: null, lids, focus, hint,
+      head, paws: withArms(head, paws), walkTime: null, lids, focus, hint,
       exposure: exposureAt(0),
       breath: stretching ? smooth(0.7, 0.95, phaseTime) * (1 - smooth(1.3, 2, phaseTime)) : 0,
       breathAge: stretching ? clamp((phaseTime - 0.7) / 1.3, 0, 1) : 0,
@@ -179,7 +177,7 @@ export function poseAt({ phase, phaseTime, time }) {
   }
   return {
     head,
-    paws: [walkPaw(0, walkTime), walkPaw(1, walkTime)],
+    paws: withArms(head, [walkPaw(0, walkTime), walkPaw(1, walkTime)]),
     walkTime, lids, focus, hint,
     exposure: exposureAt(head.s),
     breath: 0,

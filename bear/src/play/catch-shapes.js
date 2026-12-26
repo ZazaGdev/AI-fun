@@ -1,13 +1,10 @@
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
-import { FORE_METRES } from '../body/paw-shape.js';
 import { clamp, mix, smooth } from '../place/noise.js';
 
 // In the eye's own space (x right, y up, -z forward), so that paws and fish follow the head together.
 export const HELD = [0, -0.02, -0.58];
 export const MOUTH = [0, -0.2, -0.46];
 export const GONE = [0, -0.55, -0.34];
-const HIDDEN = [0.8, -0.56, -0.08];
-const LONGEST = 0.9;
 
 export const SIDE = [-1, 1];
 
@@ -25,18 +22,10 @@ export function cameraOf(view) {
 export const toWorld = (camera, place) => new Vector3(...place).applyQuaternion(camera.q).add(new Vector3(...camera.at)).toArray();
 export const wayToWorld = (camera, way) => new Vector3(...way).applyQuaternion(camera.q).toArray();
 
-function elbowOf(camera, side, wrist) {
-  const hidden = toWorld(camera, [side * HIDDEN[0], HIDDEN[1], HIDDEN[2]]);
-  const away = hidden.map((v, i) => v - wrist[i]);
-  const far = Math.hypot(...away);
-  const long = clamp(far, FORE_METRES, LONGEST);
-  return wrist.map((v, i) => v + (away[i] / far) * long);
-}
-
 function paw(camera, side, place, [pitch, yaw, roll, lean = 0], { spread = 2.4, curl = 0.4 } = {}) {
   const wrist = toWorld(camera, place);
   return {
-    wrist, elbow: elbowOf(camera, side, wrist), q: camera.q.clone().multiply(turnOf(0, 0, side * lean)).multiply(turnOf(pitch, side * yaw, -side * roll)),
+    wrist, q: camera.q.clone().multiply(turnOf(0, 0, side * lean)).multiply(turnOf(pitch, side * yaw, -side * roll)),
     spread, curl, load: 0, yaw: 0, pitch: 0, roll: 0, planted: false, since: 1, lift: 1,
   };
 }
@@ -61,8 +50,7 @@ export function grip(camera, fish, beat = 0, head = 1, bite = 0) {
 export const clap = (camera, apart = 0) => SIDE.map((side) => paw(camera, side, [side * (0.11 + apart), -0.17, -0.62], [0.45, 0.2, 1.15], { curl: 0.25 }));
 
 export function standing(state) {
-  const elbow = state.elbow;
-  return { ...state, elbow, q: turnOf(state.pitch, state.yaw, state.roll ?? 0), roll: 0, yaw: 0, pitch: 0 };
+  return { ...state, q: turnOf(state.pitch, state.yaw, state.roll ?? 0), roll: 0, yaw: 0, pitch: 0 };
 }
 
 export function between(a, b, t, lift = [0, 0, 0]) {
@@ -70,10 +58,9 @@ export function between(a, b, t, lift = [0, 0, 0]) {
   if (t >= 1) return b;
   const arc = Math.sin(Math.PI * t);
   const wrist = lerp(a.wrist, b.wrist, t).map((v, i) => v + lift[i] * arc);
-  const elbow = lerp(a.elbow, b.elbow, t).map((v, i) => v + lift[i] * arc * 0.5);
   const made = t < 0.5 ? a : b;
   return {
-    ...made, wrist, elbow, q: a.q.clone().slerp(b.q, t),
+    ...made, wrist, q: a.q.clone().slerp(b.q, t),
     spread: mix(a.spread, b.spread, t), curl: mix(a.curl, b.curl, t), load: mix(a.load, b.load, t), lift: mix(a.lift ?? 0, b.lift ?? 0, t),
     planted: false, since: 1,
   };

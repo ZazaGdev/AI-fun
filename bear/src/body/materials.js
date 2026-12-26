@@ -73,9 +73,9 @@ export function createHorn(geometry, pose) {
   const groove = mx_fractal_noise_float(ring, 3);
   const scratch = smoothstep(0.55, 0.75, mx_noise_float(vec3(at.x.mul(900), at.y.mul(160), at.z.mul(420))));
   const dirt = smoothstep(0.05, 0.6, mx_fractal_noise_float(at.div(0.004), 3).add(float(0.45).sub(along)));
-  const horn = mix(vec3(0.028, 0.019, 0.012), vec3(0.34, 0.25, 0.14), smoothstep(0.2, 0.95, along.add(groove.mul(0.18))));
+  const horn = mix(vec3(0.035, 0.024, 0.015), vec3(0.36, 0.26, 0.145), smoothstep(0.22, 0.88, along.add(groove.mul(0.18))));
   const worn = mix(horn, vec3(0.42, 0.35, 0.24), scratch.mul(0.45).add(smoothstep(0.93, 1, along).mul(0.4)));
-  const color = mix(worn.mul(groove.mul(0.4).add(1)), vec3(0.03, 0.02, 0.012), dirt.mul(0.75));
+  const color = mix(worn.mul(groove.mul(0.22).add(1)), vec3(0.05, 0.035, 0.02), dirt.mul(0.45));
   material.colorNode = mix(color, vec3(0.11), bare);
   // Horn lets light through, so that claws seen against the bright water are not black spikes.
   material.emissiveNode = horn.mul(along).mul(riverZone(varying(position))).mul(0.16);

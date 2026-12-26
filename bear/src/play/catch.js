@@ -1,6 +1,7 @@
 // Everything here is a function of the day's time, so that the same inputs give the same poses and a still can be taken
 // at any moment of a chomp.
 import { Vector3 } from 'three/webgpu';
+import { armed } from '../body/arm.js';
 import { inSight } from '../day/aim.js';
 import { coneOf } from '../day/day.js';
 import { CHOMP, STEPS_PER_SECOND } from '../day/numbers.js';
@@ -118,7 +119,7 @@ export function createChomp({ onEffect = () => {} } = {}) {
     const flat = cameraOf(view);
     const slapped = stones.map((stone, i) => {
       const way = wayToWorld(flat, [SIDE[i] * 0.13, 0, -0.1]);
-      return { ...stone, wrist: [stone.wrist[0] + way[0], stone.wrist[1] - 0.045, stone.wrist[2] + way[2]], elbow: [stone.elbow[0] + way[0] * 0.5, stone.elbow[1], stone.elbow[2] + way[2] * 0.5], spread: 2.4, load: 0.8 };
+      return { ...stone, wrist: [stone.wrist[0] + way[0], stone.wrist[1] - 0.045, stone.wrist[2] + way[2]], spread: 2.4, load: 0.8 };
     });
     const down = ease((a - 0.05) / (TIMES.slap - 0.05));
     const home = ease((a - TIMES.slap - 0.02) / (TIMES.missHome - TIMES.slap - 0.02));
@@ -227,7 +228,8 @@ export function createChomp({ onEffect = () => {} } = {}) {
       const view = viewOf(pose, look);
       const made = frameAt(state.time, view, pose.paws.map(standing));
       // Untouched outside a chomp, because the moss is pressed by the angles a chomp's paws do not have.
-      return { ...made, paws: record ? made.paws : pose.paws, wet: wetAt(state.time) };
+      const paws = record ? made.paws : pose.paws;
+      return { ...made, paws: paws.map((paw, i) => armed(i, made.view, paw)), wet: wetAt(state.time) };
     },
   };
 }

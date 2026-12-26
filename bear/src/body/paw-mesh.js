@@ -2,8 +2,8 @@ import { CLAW, TOES, clawRoot, padDistance, pawDistance } from './paw-shape.js';
 import { surfaceNets } from './surface-nets.js';
 import { toeEnd, weightsAt } from './skeleton.js';
 
-export const CELL = 0.004;
-export const BOUNDS = { lo: [-0.19, -0.014, -0.235], hi: [0.19, 0.345, 0.48] };
+export const CELL = 0.0047;
+export const BOUNDS = { lo: [-0.14, -0.014, -0.2], hi: [0.14, 0.45, 0.7] };
 
 let built = null;
 
@@ -41,15 +41,21 @@ export function mirrored(mesh) {
 const RINGS = 40;
 const SIDES = 18;
 
+const angleAt = (s) => CLAW.lift - CLAW.turn * (s / CLAW.length) ** CLAW.late;
+const STEPS = 24;
+
 export function clawCurve(toe, s) {
   const root = clawRoot(toe);
-  const angle = CLAW.lift - s / CLAW.bend;
+  let y = root[1];
+  let z = root[2];
+  for (let i = 0; i < STEPS; i++) {
+    const here = angleAt((s * (i + 0.5)) / STEPS);
+    y += (Math.sin(here) * s) / STEPS;
+    z -= (Math.cos(here) * s) / STEPS;
+  }
+  const angle = angleAt(s);
   return {
-    at: [
-      root[0],
-      root[1] + CLAW.bend * (Math.cos(angle) - Math.cos(CLAW.lift)),
-      root[2] - CLAW.bend * (Math.sin(CLAW.lift) - Math.sin(angle)),
-    ],
+    at: [root[0], y, z],
     forward: [0, Math.sin(angle), -Math.cos(angle)],
     up: [0, Math.cos(angle), Math.sin(angle)],
   };

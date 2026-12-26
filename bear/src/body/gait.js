@@ -2,7 +2,7 @@ import { groundHeight } from '../place/ground-height.js';
 import { footing } from '../place/river-stones.js';
 import { LENGTH, eyeAt, placeBeside, pointAt } from '../place/path.js';
 import { hash2, mix, smooth, clamp } from '../place/noise.js';
-import { FORE_METRES, SIZE, WRIST as SHAPE_WRIST } from './paw-shape.js';
+import { SIZE, WRIST as SHAPE_WRIST } from './paw-shape.js';
 
 export const WRIST = SHAPE_WRIST.map((v) => v * SIZE);
 
@@ -18,11 +18,9 @@ const PAW_X = 0.205;
 // Further out at the end, so that both hands show beside the muzzle. The stones of river-stones.js lie under these places.
 const STAND = { x: 0.27, ahead: 1.02, apart: 0.02 };
 const ARC = 0.13;
-const END_AHEAD = 0.04;
-const LONGEST_ARM = 0.85;
-const HIDDEN = { x: 0.46, y: 0.12, behind: 0.05, lift: -0.08 };
 const HEEL = [0.004 * SIZE, 0.012 * SIZE];
-const TOE = [0.008 * SIZE, -0.17 * SIZE];
+// Under the claws and not the toes, or the claws go into the ground as the paw rolls off.
+const TOE = [0.004 * SIZE, -0.2 * SIZE];
 
 const SLOWING = 0.6;
 const EASE_AT = (LENGTH - SLOWING) / SPEED;
@@ -36,7 +34,8 @@ export const landing = (paw, k) => (k - paw * 0.5) * CYCLE;
 
 // The last landing comes when the eyes have all but arrived, and both paws then stay where they are.
 const STOPPED = EASE_AT + (SLOWING / SPEED) * Math.log(SLOWING / 0.12);
-const lastStep = (paw) => Math.floor(STOPPED / CYCLE + paw * 0.5);
+// Rounded up, because a paw set on its stone while the eyes are still coming is further off than an arm reaches.
+const lastStep = (paw) => Math.ceil(STOPPED / CYCLE + paw * 0.5);
 const STANDS = 0.3;
 
 export function plant(paw, k) {
@@ -47,9 +46,9 @@ export function plant(paw, k) {
   const wide = last ? STAND.x : PAW_X;
   const at = placeBeside(s, side * (wide + (hash2(k, paw, 31) - 0.5) * 0.04));
   const toes = placeBeside(s + 0.09, side * wide);
-  // At the ledge toes out and lifted, because flat and straight ahead the hand hides its own toes and claws.
-  const yaw = at.yaw - side * (last ? 0.3 : 0.04 + hash2(k, paw, 33) * 0.09);
-  return { x: at.x, z: at.z, y: footing(toes.x, toes.z, groundHeight(toes.x, toes.z)) - 0.004, yaw, spread: last ? 2.4 : 1, tip: last ? 0.07 : 0 };
+  // At the ledge toes out, because straight ahead the hand hides its own claws.
+  const yaw = at.yaw - side * (last ? 0.46 : 0.04 + hash2(k, paw, 33) * 0.09);
+  return { x: at.x, z: at.z, y: footing(toes.x, toes.z, groundHeight(toes.x, toes.z)) - 0.004, yaw, spread: last ? 2.4 : 1 };
 }
 
 function turned(at, pivot, pitch) {
@@ -66,7 +65,7 @@ const SETTLE = 0.09;
 const ROLL = 0.13;
 
 function stand(at, since) {
-  let pitch = at.tip ?? 0;
+  let pitch = 0;
   let pivot = HEEL;
   if (since < SETTLE) pitch = mix(LAND_PITCH, pitch, smooth(0, SETTLE, since));
   else if (since > STANCE - ROLL) {
@@ -74,7 +73,7 @@ function stand(at, since) {
     pivot = TOE;
   }
   const load = smooth(0, 0.11, since) * (1 - smooth(STANCE - 0.2, STANCE - 0.02, since));
-  return { wrist: turned(at, pivot, pitch), pitch, yaw: at.yaw, load, spread: mix(at.spread ?? 1, 0.2, smooth(STANCE - 0.25, STANCE, since)), curl: at.tip ? -0.3 : 0.05, lift: 0, planted: true, since };
+  return { wrist: turned(at, pivot, pitch), pitch, yaw: at.yaw, load, spread: mix(at.spread ?? 1, 0.2, smooth(STANCE - 0.25, STANCE, since)), curl: 0.05, lift: 0, planted: true, since };
 }
 
 export function pawAt(paw, time) {
@@ -127,20 +126,4 @@ export function headAt(time) {
     pitch: -PITCH_DOWN + 0.018 * Math.cos(step * 2 + 1.1) * moving - dip * 0.5,
     yaw: at.yaw + 0.012 * Math.sin(step + 2) * moving,
   };
-}
-
-// The arm is a cheat for the eyes alone: it aims at a point beside and under them, so that its end stays out of the picture.
-export function forearm(paw, state, time) {
-  const { wrist, lift } = state;
-  const s = walked(time);
-  const eye = pointAt(s);
-  const forward = [-Math.sin(eye.yaw), -Math.cos(eye.yaw)];
-  const ahead = (wrist[0] - eye.x) * forward[0] + (wrist[2] - eye.z) * forward[1];
-  const aim = placeBeside(s, SIDES[paw] * HIDDEN.x, Math.min(-HIDDEN.behind, ahead - 0.45));
-  const under = groundHeight(wrist[0], wrist[2]) + (eyeAt(s) - EYE_HEIGHT);
-  const away = [aim.x - wrist[0], under + HIDDEN.y + HIDDEN.lift * lift - wrist[1], aim.z - wrist[2]];
-  const far = Math.hypot(...away);
-  const back = -(away[0] * forward[0] + away[2] * forward[1]) / far;
-  const length = clamp((ahead - END_AHEAD) / back, FORE_METRES, LONGEST_ARM);
-  return wrist.map((v, i) => v + (away[i] / far) * length);
 }

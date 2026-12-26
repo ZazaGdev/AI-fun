@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPaw } from '../src/body/paw-mesh.js';
-import { FORE_METRES, SIZE, WRIST, padDistance } from '../src/body/paw-shape.js';
+import { FORE_METRES, SIZE, UPPER_METRES, WRIST, padDistance } from '../src/body/paw-shape.js';
 import { LONGEST, STRIDE, growRoots } from '../src/fur/roots.js';
 
 const mesh = buildPaw();
@@ -24,12 +24,20 @@ describe('the shape of the paw', () => {
     const width = (Math.max(...hand.map((p) => p[0])) - Math.min(...hand.map((p) => p[0]))) * SIZE;
     const length = (WRIST[2] - Math.min(...points.map((p) => p[2]))) * SIZE;
     const arm = Math.max(...points.map((p) => Math.hypot(p[1] - WRIST[1], p[2] - WRIST[2]))) * SIZE;
-    expect(width).toBeGreaterThan(0.24);
+    expect(width).toBeGreaterThan(0.28);
     expect(width).toBeLessThan(0.34);
     expect(length).toBeGreaterThan(0.25);
-    expect(length).toBeLessThan(0.36);
-    expect(arm).toBeGreaterThan(FORE_METRES);
-    expect(arm).toBeLessThan(FORE_METRES + 0.14);
+    expect(length).toBeLessThan(0.3);
+    expect(width, 'a bear paw is wider than long: see pawDistance in paw-shape.js').toBeGreaterThan(length);
+    expect(arm).toBeGreaterThan(FORE_METRES + UPPER_METRES);
+    expect(arm).toBeLessThan(FORE_METRES + UPPER_METRES + 0.16);
+  });
+
+  it('has a leg nearly as wide as the paw, with no narrow wrist', () => {
+    const width = (list) => Math.max(...list.map((p) => p[0])) - Math.min(...list.map((p) => p[0]));
+    const paw = width(points.filter((p) => p[2] < -0.02));
+    const wrist = width(points.filter((p) => Math.abs(p[2] - WRIST[2]) < 0.008));
+    expect(wrist / paw, 'widen the wrist in limb() of paw-shape.js').toBeGreaterThan(0.8);
   });
 });
 

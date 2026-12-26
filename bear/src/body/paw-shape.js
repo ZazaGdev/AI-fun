@@ -1,34 +1,41 @@
 export const SIZE = 1.55;
 export const WRIST = [0, 0.055, 0.01];
-export const FORE_METRES = 0.55;
+export const FORE_METRES = 0.49;
+export const UPPER_METRES = 0.45;
 export const FORE_AXIS = [0, 0.47, 0.883];
-export const ELBOW = WRIST.map((v, i) => v + (FORE_AXIS[i] * FORE_METRES) / SIZE);
+const back = (metres) => WRIST.map((v, i) => v + (FORE_AXIS[i] * metres) / SIZE);
+export const ELBOW = back(FORE_METRES);
+export const SHOULDER = back(FORE_METRES + UPPER_METRES);
 
-const TOE_X = [-0.073, -0.039, 0, 0.039, 0.072];
-const TOE_AHEAD = [-0.004, 0.009, 0.012, 0.008, -0.004];
-const TOE_SIZE = [0.86, 0.98, 1.03, 1, 0.94];
+const TOE_X = [-0.078, -0.041, 0, 0.041, 0.077];
+const TOE_AHEAD = [-0.01, 0.003, 0.008, 0.003, -0.011];
+const TOE_SIZE = [0.9, 0.98, 1.02, 1, 0.94];
 
 export const TOES = TOE_X.map((x, i) => {
   const ahead = TOE_AHEAD[i];
   const size = TOE_SIZE[i];
   return {
     size,
-    knuckle: [x * 0.9, 0.05, -0.104 - ahead * 0.5],
-    mid: [x * 1.01, 0.047, -0.14 - ahead],
-    tip: [x * 1.08, 0.03, -0.167 - ahead],
-    radii: [0.022 * size, 0.0205 * size, 0.0182 * size],
+    knuckle: [x * 0.92, 0.046, -0.088 - ahead * 0.5],
+    mid: [x * 0.99, 0.041, -0.112 - ahead],
+    tip: [x * 1.02, 0.033, -0.132 - ahead],
+    radii: [0.026 * size, 0.0245 * size, 0.022 * size],
   };
 });
 
+export const GAPS = TOE_X.slice(1).map((x, i) => (x + TOE_X[i]) / 2);
+
 export const PADS = [
-  { at: [-0.002, 0.017, -0.089], half: [0.064, 0.017, 0.031] },
-  ...TOES.map((t) => ({ at: [t.tip[0], 0.0165, t.tip[2] + 0.008], half: [t.radii[2] * 0.82, 0.0145, t.radii[2] * 1.05] })),
+  { at: [-0.002, 0.017, -0.074], half: [0.072, 0.017, 0.033] },
+  ...TOES.map((t) => ({ at: [t.tip[0], 0.0165, t.tip[2] + 0.008], half: [t.radii[2] * 0.82, 0.0145, t.radii[2]] })),
   { at: [0.028, 0.015, 0.004], half: [0.024, 0.014, 0.02] },
 ];
 
-export const CLAW = { length: 0.072, bend: 0.07, wide: 0.0062, high: 0.0086, blunt: 0.002, lift: 0.36 };
+// It turns down late (`late` above 1), because a claw that bends at once is hidden from the eyes behind its own toes.
+export const CLAW = { length: 0.125, lift: 0.26, turn: 1.6, late: 1.7, wide: 0.0078, high: 0.012, blunt: 0.0014 };
 
-export const clawRoot = (toe) => [toe.tip[0], toe.tip[1] + toe.radii[2] * 0.42, toe.tip[2] - toe.radii[2] * 0.48];
+// Set well back in the toe, so that the hair hides where the claw begins.
+export const clawRoot = (toe) => [toe.tip[0], toe.tip[1] + toe.radii[2] * 0.62, toe.tip[2] + toe.radii[2] * 0.15];
 
 const sub = (p, a) => [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -79,10 +86,13 @@ export function segmentDistance(p, a, b) {
   return Math.hypot(pa[0] - ba[0] * h, pa[1] - ba[1] * h, pa[2] - ba[2] * h);
 }
 
+// Squeezed before measuring, so that the leg is wider than deep, as a bear's is.
 function limb(p) {
-  const squeezed = [p[0] * 1.06, p[1], p[2]];
-  const d = roundCone(squeezed, ELBOW, WRIST, 0.064, 0.051);
-  return smin(d, ellipsoid(squeezed, [0.006, 0.187, 0.257], [0.059, 0.058, 0.085]), 0.05);
+  const squeezed = [p[0] * 0.58, p[1], p[2]];
+  const fore = roundCone(squeezed, ELBOW, WRIST, 0.047, 0.05);
+  const muscle = ellipsoid(squeezed, [0.002, 0.135, 0.162], [0.048, 0.05, 0.09]);
+  const upper = roundCone(squeezed, SHOULDER, ELBOW, 0.04, 0.047);
+  return smin(smin(fore, muscle, 0.05), upper, 0.02);
 }
 
 export function toeDistance(p, toe) {
@@ -97,15 +107,14 @@ export function padDistance(p) {
 }
 
 export function pawDistance(p) {
-  let hand = ellipsoid(p, [0.001, 0.047, -0.056], [0.092, 0.041, 0.076]);
-  hand = smin(hand, ellipsoid(p, [0.03, 0.035, -0.022], [0.05, 0.033, 0.05]), 0.025);
+  let hand = ellipsoid(p, [0, 0.038, -0.056], [0.108, 0.041, 0.08]);
+  hand = smin(hand, ellipsoid(p, [0.01, 0.036, -0.012], [0.088, 0.039, 0.052]), 0.025);
   let toes = Infinity;
-  for (const toe of TOES) {
-    toes = smin(toes, toeDistance(p, toe), 0.0045);
-    hand = smin(hand, roundCone(p, [toe.knuckle[0] * 0.45, 0.066, -0.03], toe.knuckle, 0.016, toe.radii[0] * 0.9), 0.012);
-  }
-  hand = smin(hand, toes, 0.014);
-  let d = smin(limb(p), hand, 0.022);
+  for (const toe of TOES) toes = smin(toes, toeDistance(p, toe), 0.009);
+  hand = smin(hand, toes, 0.016);
+  // Shallow furrows are all that tells a bear's toes apart from above.
+  for (const x of GAPS) hand = -smin(-hand, roundCone(p, [x * 0.9, 0.088, -0.086], [x * 1.04, 0.043, -0.166], 0.0055, 0.0095), 0.01);
+  let d = smin(limb(p), hand, 0.03);
   d = smin(d, padDistance(p), 0.005);
   return Math.max(d, 0.0015 - p[1]);
 }

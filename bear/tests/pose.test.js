@@ -2,13 +2,13 @@ import { Vector3 } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { buildClaws, buildPaw, mirrored } from '../src/body/paw-mesh.js';
 import { SIDES } from '../src/body/gait.js';
-import { FORE, newBones, poseBones } from '../src/body/skeleton.js';
 import { LENGTHS, STEPS_PER_SECOND } from '../src/day/numbers.js';
 import { buildCave } from '../src/place/cave.js';
 import { groundHeight } from '../src/place/ground-height.js';
 import { eyeAt, pointAt } from '../src/place/path.js';
 import { createClock } from '../src/play/clock.js';
 import { poseAt } from '../src/play/pose.js';
+import { bonesOf, isHand, skinned } from './posed.js';
 
 const STEP = 1 / STEPS_PER_SECOND;
 const DEGREE = Math.PI / 180;
@@ -36,15 +36,10 @@ const skins = [mirrored(right), right];
 const claws = SIDES.map(buildClaws);
 
 function posed(paw, state) {
-  const bones = poseBones(newBones(), SIDES[paw], { ...state, wrist: new Vector3(...state.wrist), elbow: new Vector3(...state.elbow) });
-  const at = new Vector3();
+  const bones = bonesOf(paw, state);
   return [skins[paw], claws[paw]].flatMap((mesh) => {
     const points = [];
-    for (let k = 0; k < mesh.positions.length / 3; k += 3) {
-      const point = new Vector3();
-      for (let b = 0; b < 4; b++) point.addScaledVector(at.fromArray(mesh.positions, k * 3).applyMatrix4(bones[mesh.bones[k * 4 + b]]), mesh.weights[k * 4 + b]);
-      points.push({ point, hand: mesh.bones[k * 4] !== FORE });
-    }
+    for (let k = 0; k < mesh.positions.length / 3; k += 3) points.push({ point: skinned(mesh, bones, k), hand: isHand(mesh, k) });
     return points;
   });
 }
@@ -114,7 +109,8 @@ describe('the poses of the morning', () => {
         let near = Infinity;
         for (const { point, hand } of posed(paw, state)) {
           if (hand) under = Math.min(under, point.y - groundHeight(point.x, point.z));
-          near = Math.min(near, point.distanceTo(eye));
+          // Hands and claws only: the upper arm goes past under the eyes, which gait.test keeps out of the picture.
+          if (hand) near = Math.min(near, point.distanceTo(eye));
         }
         const when = `${phase} at ${phaseTime.toFixed(2)} s, paw ${paw}`;
         expect(under, `${when} is under the ground: raise its wrist in src/play/pose.js`).toBeGreaterThan(-0.05);
