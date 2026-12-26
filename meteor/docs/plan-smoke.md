@@ -162,3 +162,29 @@ Chunk 1 is done. Next: chunk 2.
 - New check `rims`: points brighter with the stones than without them, for each darker one. 1.99 moving and 1.84 paused before, 1.1 to 1.2 and 0.4 to 0.9 now, 1.4 allowed.
 - `flicker` hides the flying stones now: one that passes a point is a change that is meant (5.0 % from the roof 1 s after the hit with them, before the cure already).
 - Still there: single bright points between leaves before dust, low at 20 s.
+
+**2026-12-26 to 27, chunk 2 steps B and C (two builders).** Step B (66fa95e): 307 heavier clods and stones, 0.45 to 1.1 m, come down 60 to 220 m from the hit and stay. Step C: a first draft (298cc8b), then ef48f17 after the lead's look: its falling trails read as rain.
+
+Built (`src/blast/drawn-trails.js`, `src/city/trails.js`), 450 ribbons in all (the draft had 1866 and more):
+
+- 100 trails of the rising stones. Each gives off dust for 4 to 7 s after its start, then what hangs goes on ageing and drifting. A fifth are broad and dense, two in five middling, two in five faint.
+- 30 crumbling clods trail on the way down, in 90 stretches of 0.35 to 1.2 s with gaps of 0.7 to 2 s, 2.5 to 4 m wide.
+- 260 kicks of 52 pieces (no slabs, over 0.8 m, the big ones outside the cloud first), gone within 2.5 s.
+- Every ribbon swells and narrows where its dust was left and fades toward its own two borders.
+
+This differs from Files item 5: fewer trails (100, not about 150), dust stops 4 to 7 s after the start, and the sky part of the colour is warm (the grey-blue one made falling dust look like rain).
+
+Checks: unit tests 142 of 142 (`tests/trails.test.js` is new, each of its 8 tests seen to fail). Page checks `start` (12.4 s), `firstHit` (28 ms), `rims`, `flicker`, `steady`, `strike`, `again`, `still`, `cloud`, `wave` pass.
+
+Picture time against the build before steps B and C, 1920 x 1080, in turns on a shared PC. One build against itself varies by up to 5 ms, so this shows no large cost and cannot prove the 1.5 ms:
+
+- At 12 and 23 s, two runs each: between -1.1 and +1.4 ms in every view.
+- At 5 s, when the trails are busiest, six runs each: above -0.4 ms (mean), terrace +0.6 ms by the median and +1.7 ms by the mean.
+
+Still wrong or not looked at:
+
+- The kicks are faint: a small brown smear round the stone that shows only from near by. Near the crater they are hidden in the cloud.
+- A falling stretch far off is a thin torn streak some 10 points wide, and from the terrace a few of them stand upright.
+- Against blue sky the thin parts of a falling stretch look grey-blue, only its dense parts brown.
+- Looked at at 4, 5, 9, 10, 11 and 12 s after the hit, not in every second from 1 to 12.
+- The cloud's foot at 12, 23 and 52 s was not set beside the old one here. Steps B and C do not feed or change the cloud.
