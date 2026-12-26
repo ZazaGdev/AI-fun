@@ -13,18 +13,20 @@ export function createClock(seed = 1, { hazards = true, endless = false, onStep,
   const made = (day) => createDay({ seed, day, hazards });
   let owed = 0;
   let pressed = false;
+  let pressedAt;
   let stopped = 0;
   const clock = {
     day: made(1),
     paused: false,
-    press() {
+    press(point) {
       pressed = true;
+      pressedAt = point;
     },
     steps(count, look, stopOnCatch = false) {
       const mouse = { yaw: 0, pitch: 0, ...look };
       for (let i = 0; i < count; i++) {
         const before = clock.day.state;
-        const { yaw, pitch } = pressed || before.doing === 'lunging' ? aim(before, mouse) : mouse;
+        const { yaw, pitch } = pressed ? aim(before, mouse, pressedAt) : mouse;
         const events = clock.day.step({ yaw, pitch, press: pressed });
         const { state } = clock.day;
         onStep?.(events, state, clock.day, mouse);

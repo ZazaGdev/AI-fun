@@ -10,7 +10,7 @@
 //   throw     thing                    it leaves the pool
 //   splash    thing, into              into false as it leaves the water, true as it goes back in
 //   slide     thing                    it lands on the lip and slides off
-//   press     {}                       a chomp starts, or the bear is woken
+//   press     { yaw, pitch, id }       a chomp starts at that ray, id is the chosen thing or null; {} wakes the bear
 //   caught    thing, belly, combo      a salmon or golden salmon is in the jaws
 //   swallow   { id, kind }             the held fish goes down
 //   missed    { yaw, pitch }           jaws shut on nothing
@@ -22,15 +22,38 @@
 //   timeUp    {}                       the afternoon ran out
 //   card      { caught, golden, bestCombo, belly }
 //   next      { day }                  the number of the day to make
-import { inSight } from './aim.js';
+import { angleBetween, distanceTo, viewDirection } from './aim.js';
 import { fly, launch, snapshot } from './air.js';
 import { CHOMP, HAZARDS, KINDS, LENGTHS, PHASES, STEPS_PER_SECOND } from './numbers.js';
 import { mix } from '../place/noise.js';
-import { paceOf, planThrows } from './throws.js';
+import { paceOf, placeAt, planThrows } from './throws.js';
 
 const steps = (seconds) => Math.round(seconds * STEPS_PER_SECOND);
 
 export const coneOf = (day) => mix(CHOMP.cone, CHOMP.coneLeast, (Math.min(day, CHOMP.coneLeastDay) - 1) / (CHOMP.coneLeastDay - 1));
+
+const placeAfter = ({ arc }, now, ahead) => placeAt(arc, (now - arc.from) / STEPS_PER_SECOND + ahead / STEPS_PER_SECOND);
+
+// The thing nearest to the ray, now or as the lunge ends, that the mouth can still get to: `wait` is how many steps
+// after the press it first is in reach, never more than CHOMP.wait past the lunge.
+export function chosenOf(things, now, yaw, pitch, cone) {
+  const view = viewDirection(yaw, pitch);
+  const lunge = steps(CHOMP.lunge);
+  const last = lunge + steps(CHOMP.wait);
+  let best = null;
+  let nearest = cone;
+  for (const thing of things) {
+    const angle = Math.min(angleBetween(view, thing.place), angleBetween(view, placeAfter(thing, now, lunge)));
+    if (angle > nearest) continue;
+    let wait = lunge;
+    while (wait <= last && distanceTo(placeAfter(thing, now, wait)) > CHOMP.reach) wait++;
+    // Only for a fish clicked on closely, or one who hammers the button blind would be handed what swims in.
+    if (wait > last || (wait > lunge && angle > CHOMP.waitCone)) continue;
+    best = { thing, wait };
+    nearest = angle;
+  }
+  return best;
+}
 
 export function createDay({ seed = 1, day = 1, hazards = true } = {}) {
   const throws = planThrows(seed, day, hazards);
@@ -60,7 +83,8 @@ export function createDay({ seed = 1, day = 1, hazards = true } = {}) {
   let doingUntil = 0;
   let thrownSoFar = 0;
   let fullAt = 0;
-  let queued = false;
+  let queued = null;
+  let bitten = null;
   let struggles = 0;
 
   function become(doing, seconds) {
@@ -78,7 +102,7 @@ export function createDay({ seed = 1, day = 1, hazards = true } = {}) {
       if (state.doing === 'dazed' || state.doing === 'pinched') events.push({ type: 'recovered', from: state.doing });
       become('free', 0);
       state.held = null;
-      queued = false;
+      queued = null;
     }
     if (phase === 'card') {
       const { caught, golden, bestCombo, belly } = state;
@@ -86,14 +110,16 @@ export function createDay({ seed = 1, day = 1, hazards = true } = {}) {
     }
   }
 
-  function chomp() {
-    queued = false;
-    events.push({ type: 'press' });
+  function chomp({ yaw, pitch }) {
+    queued = null;
+    const chosen = chosenOf(state.things, now, yaw, pitch, cone);
+    bitten = { yaw, pitch, thing: chosen?.thing ?? null, until: chosen ? now + chosen.wait : 0 };
+    events.push({ type: 'press', yaw, pitch, id: chosen?.thing.id ?? null });
     become('lunging', CHOMP.lunge);
   }
 
-  function pressed() {
-    if (state.doing === 'free') return chomp();
+  function pressed(aim) {
+    if (state.doing === 'free') return chomp(aim);
     if (state.doing === 'pinched' && struggles < CHOMP.struggles) {
       struggles++;
       doingUntil -= steps(CHOMP.struggle);
@@ -101,11 +127,14 @@ export function createDay({ seed = 1, day = 1, hazards = true } = {}) {
       return;
     }
     const freeAt = state.doing === 'holding' ? doingFrom + steps(CHOMP.afterHit) : doingUntil;
-    if (state.doing !== 'lunging' && freeAt - now <= steps(CHOMP.early)) queued = true;
+    if (state.doing !== 'lunging' && freeAt - now <= steps(CHOMP.early)) queued = aim;
   }
 
-  function bite(yaw, pitch) {
-    const thing = inSight(state.things, yaw, pitch, cone, CHOMP.reach);
+  function bite() {
+    const { yaw, pitch, until } = bitten;
+    const there = bitten.thing && state.things.includes(bitten.thing) ? bitten.thing : null;
+    const thing = there && distanceTo(there.place) <= CHOMP.reach ? there : null;
+    if (!thing && there && now < until) return;
     if (!thing) {
       state.combo = 0;
       events.push({ type: 'missed', yaw, pitch });
@@ -148,7 +177,7 @@ export function createDay({ seed = 1, day = 1, hazards = true } = {}) {
     }
     if (state.doing === 'dazed' || state.doing === 'pinched') events.push({ type: 'recovered', from: state.doing });
     become('free', 0);
-    if (queued) chomp();
+    if (queued) chomp(queued);
   }
 
   function fishing(input) {
@@ -156,9 +185,9 @@ export function createDay({ seed = 1, day = 1, hazards = true } = {}) {
     while (!fullAt && thrownSoFar < throws.length && since >= steps(throws[thrownSoFar].at)) {
       state.things.push(launch(throws[thrownSoFar++], now, events));
     }
-    if (input.press && !fullAt) pressed();
+    if (input.press && !fullAt) pressed({ yaw: input.yaw ?? 0, pitch: input.pitch ?? 0 });
     carryOn();
-    if (state.doing === 'lunging' && now >= doingUntil) bite(input.yaw ?? 0, input.pitch ?? 0);
+    if (state.doing === 'lunging' && now >= doingUntil) bite();
     if (fullAt) {
       if (now >= fullAt) enter('sunset');
     } else if (since >= steps(LENGTHS.fishing)) {

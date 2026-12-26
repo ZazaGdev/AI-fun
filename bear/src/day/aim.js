@@ -10,18 +10,3 @@ export function angleBetween(a, b) {
 }
 
 export const viewDirection = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
-
-export function inSight(things, yaw, pitch, cone, reach) {
-  const view = viewDirection(yaw, pitch);
-  let best = null;
-  let nearest = cone;
-  for (const thing of things) {
-    if (distanceTo(thing.place) > reach) continue;
-    const angle = angleBetween(view, thing.place);
-    if (angle <= nearest) {
-      best = thing;
-      nearest = angle;
-    }
-  }
-  return best;
-}

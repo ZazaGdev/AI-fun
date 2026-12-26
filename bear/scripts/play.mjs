@@ -16,18 +16,15 @@ function steer() {
   if (s.phase !== 'fishing') return out;
   const REACH = 1.9;
   const far = (p) => Math.hypot(...p);
-  const soon = (thing) => thing.place.map((v, i) => v + thing.direction[i] * thing.speed * 0.1);
-  const [thing] = s.things.filter((one) => (one.kind === 'salmon' || one.kind === 'golden') && !one.sliding && s.time - one.startTime > 0.25
-    && !(one.direction[1] < 0 && far(one.place) > REACH)).sort((a, b) => a.startTime - b.startTime);
-  if (!thing) return out;
-  const p = soon(thing);
-  const right = Math.atan2(p[0], -p[2]) - s.aim.yaw;
-  const up = Math.atan2(p[1], Math.hypot(p[0], p[2])) - s.aim.pitch;
-  const RAD = Math.PI / 180;
-  const pitch = s.look.pitch + up;
-  out.x = innerWidth * (0.5 - (s.look.yaw - right) / (120 * RAD));
-  out.y = innerHeight * (0.5 - pitch / ((pitch > 0 ? 74 : 70) * RAD));
-  out.bite = s.doing === 'free' && Math.hypot(right, up) < 9 * RAD && far(p) < REACH - 0.08;
+  const soon = (thing) => thing.place.map((v, i) => v + thing.direction[i] * thing.speed * 0.17);
+  const found = s.things.filter((one) => (one.kind === 'salmon' || one.kind === 'golden') && !one.sliding && s.time - one.startTime > 0.25
+    && !(one.direction[1] < 0 && far(one.place) > REACH)).sort((a, b) => a.startTime - b.startTime)
+    .map((thing) => ({ thing, at: window.__bear.onScreen(thing.place) })).find(({ at }) => at && Math.abs(at.x) < 0.95 && Math.abs(at.y) < 0.95);
+  if (!found) return out;
+  const { thing, at } = found;
+  out.x = ((at.x + 1) / 2) * innerWidth;
+  out.y = ((1 - at.y) / 2) * innerHeight;
+  out.bite = s.doing === 'free' && far(soon(thing)) < REACH - 0.08;
   return out;
 }
 
@@ -104,7 +101,7 @@ try {
       } else await wait(8);
     }
     const end = await now();
-    check(most >= LEAST, `${most} fish caught with ${bites} bites by mouse and Space`, `At least ${LEAST} are wanted: compare aimOf in src/play/view.js with inSight in src/day/aim.js.`);
+    check(most >= LEAST, `${most} fish caught with ${bites} bites by mouse and Space`, `At least ${LEAST} are wanted: compare rayOf in src/play/view.js with chosenOf in src/day/day.js.`);
     if (!short) check(end.day === 2, `day ${end.day} came after ${[...seen].join(', ')}`, 'Look at endless in src/play/clock.js.');
 
     const pictures = await page.evaluate(() => window.__pictures);

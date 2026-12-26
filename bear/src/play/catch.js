@@ -2,16 +2,12 @@
 // at any moment of a chomp.
 import { Vector3 } from 'three/webgpu';
 import { armed } from '../body/arm.js';
-import { inSight } from '../day/aim.js';
-import { coneOf } from '../day/day.js';
 import { CHOMP, STEPS_PER_SECOND } from '../day/numbers.js';
-import { placeAt } from '../day/throws.js';
-import { dayToWorld } from '../fish/space.js';
 import { looksOf, facing } from '../fish/motion.js';
 import { clamp, mix, smooth } from '../place/noise.js';
 import { GONE, HELD, MOUTH, SIDE, between, bump, cameraOf, clap, ease, grip, lerp, standing, toWorld, wayToWorld } from './catch-shapes.js';
 import { poseAt } from './pose.js';
-import { aimOf, anglesTo, forwardOf, viewOf } from './view.js';
+import { anglesTo, forwardOf, viewOf, worldOfAim } from './view.js';
 
 export const TIMES = { toMouth: 0.25, atMouth: 0.37, gone: 0.45, back: 0.42, home: 0.94, slap: 0.24, missHome: 0.54 };
 const BEAT = Math.PI * 2 * 6;
@@ -152,22 +148,16 @@ export function createChomp({ onEffect = () => {} } = {}) {
     });
   }
 
-  function press(state, events, look) {
+  function press(state, event, look) {
     const { view, stones } = baseOf(state, look);
     const before = frameAt(state.time, view, stones);
     const eyes = before.view;
     const off = Object.fromEntries(Object.keys(still()).map((key) => [key, eyes[key] - view[key]]));
-    const aim = aimOf(view);
-    const thing = inSight(state.things, aim.yaw, aim.pitch, coneOf(state.day), CHOMP.reach);
-    let fish = null;
-    let turn = { yaw: 0, pitch: 0 };
-    if (thing) {
-      const age = state.time + CHOMP.lunge - thing.arc.from / STEPS_PER_SECOND;
-      const to = anglesTo(view, dayToWorld(thing.sliding ? thing.place : placeAt(thing.arc, age)));
-      // Only part of the way up, so that the falls stay behind the catch and not the sky.
-      turn = { yaw: clamp(to.yaw - view.yaw, -0.35, 0.35), pitch: clamp((to.pitch - view.pitch) * 0.4, -0.2, 0.18) };
-      fish = fishOf(thing);
-    }
+    const thing = state.things.find((one) => one.id === event.id);
+    const way = worldOfAim(event.yaw, event.pitch);
+    const to = anglesTo(view, [view.x + way[0], view.y + way[1], view.z + way[2]]);
+    const turn = { yaw: to.yaw - view.yaw, pitch: to.pitch - view.pitch };
+    const fish = thing ? fishOf(thing) : null;
     record = { press: state.time, end: null, caught: false, aim: turn, fish, from: { off, paws: before.paws } };
     due = [];
     later(state.time + 0.02, (s, l) => splashAtPaws(s.time, s, l, 0.13, 0.3, false));
@@ -215,7 +205,7 @@ export function createChomp({ onEffect = () => {} } = {}) {
         onEffect({ type: 'clear' });
       }
       for (const event of events) {
-        if (event.type === 'press' && state.phase === 'fishing') press(state, events, look);
+        if (event.type === 'press' && state.phase === 'fishing') press(state, event, look);
         else if (event.type === 'caught' && record) caught(state, event, look);
         else if (event.type === 'missed' && record) missed(state);
       }

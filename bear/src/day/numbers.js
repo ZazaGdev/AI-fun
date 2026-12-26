@@ -55,7 +55,9 @@ export const HAZARDS = {
 };
 
 export const CHOMP = {
-  lunge: 0.1,
+  lunge: 0.17,
+  wait: 0.25,
+  waitCone: 7,
   cone: 16,
   coneLeast: 13,
   coneLeastDay: 4,

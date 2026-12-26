@@ -21,7 +21,9 @@ import { createClock } from './play/clock.js';
 import { createSchool } from './fish/school.js';
 import { SPLASH } from './fish/splash.js';
 import { createChomp } from './play/catch.js';
-import { aimOf, viewOf } from './play/view.js';
+import { Vector3 } from 'three/webgpu';
+import { dayToWorld } from './fish/space.js';
+import { rayOf, viewOf } from './play/view.js';
 import { createHud } from './ui/hud.js';
 import { EXPOSURE, poseAt } from './play/pose.js';
 import { createKeys } from './ui/keys.js';
@@ -115,7 +117,7 @@ async function start() {
   const clock = createClock(1, {
     hazards: false,
     endless: true,
-    aim: (state, look) => aimOf(viewOf(poseAt(state), look)),
+    aim: (state, look, point) => rayOf(seen ?? viewOf(poseAt(state), look), point ?? mouse.pointer, innerWidth / innerHeight),
     onStep(events, state, day, look) {
       school.note(events, state, day);
       chomp.note(events, state, day, look);
@@ -124,8 +126,9 @@ async function start() {
   const hud = createHud();
   let view = 'bear';
   const mouse = createLook();
-  const keys = createKeys(clock);
+  const keys = createKeys(clock, mouse);
   const { look } = mouse;
+  let seen = null;
   let drawn = false;
   const before = new Matrix4();
   let pictures = 0;
@@ -159,7 +162,8 @@ async function start() {
     school.hold(made.held ? [made.held] : []);
     school.update(state, camera.position, made.drawn);
     picture.effects({ blur: own ? made.blur : 0, wet: picture.drops.update(state.time) && own, snort: made.snort, snortAge: made.snortAge });
-    hud.show(state, own ? aimOf(made.view) : null);
+    seen = own ? made.view : null;
+    hud.show(state, own ? rayOf(made.view, mouse.pointer, innerWidth / innerHeight) : null, mouse.pointer);
     setFrame(camera, canvas.height, pictures);
     picture.exposed.value = pose.exposure;
     // The muzzle is lit apart from the scene, so the rock has to be told to it.
@@ -223,7 +227,7 @@ async function start() {
     last = now;
     if (byHand) return;
     clock.pass(seconds, look);
-    mouse.step(seconds);
+    mouse.step(seconds, clock.day.state.phase === 'fishing');
     draw();
     scale.note(seconds * 1000);
   };
@@ -235,16 +239,23 @@ async function start() {
   };
   window.__bear = {
     ready: true, renderer, scene, camera, picture, paws, place, shafts, school, furLook, insideTune, marks, loaded: Math.round(performance.now()),
-    state: () => ({ ...clock.day.state, look: { ...look }, aim: aimOf(viewOf(poseAt(clock.day.state), look)), walked: walked(poseAt(clock.day.state).walkTime ?? 0), paused: clock.paused, view }),
+    state: () => ({ ...clock.day.state, look: { ...look }, aim: rayOf(seen ?? viewOf(poseAt(clock.day.state), look), mouse.pointer, innerWidth / innerHeight), walked: walked(poseAt(clock.day.state).walkTime ?? 0), paused: clock.paused, view }),
     pause: () => { clock.paused = true; },
     play: () => { clock.paused = false; byHand = false; },
     runTo(phase, seconds) {
       clock.runTo(phase, seconds);
+      seen = null;
       drawn = false;
     },
-    input({ yaw = 0, pitch = 0, chomp: press = false }) {
-      mouse.set(yaw, pitch);
-      if (press) clock.press();
+    input({ yaw = 0, pitch = 0, point, chomp: press = false }) {
+      mouse.point(point ?? { x: 0, y: 0 });
+      if (point) mouse.settle();
+      else mouse.set(yaw, pitch);
+      if (press) clock.press({ ...mouse.pointer });
+    },
+    onScreen(place) {
+      const at = new Vector3(...dayToWorld(place)).project(camera);
+      return at.z < 1 && at.z > -1 ? { x: at.x, y: at.y } : null;
     },
     view(to) {
       view = to;
