@@ -244,6 +244,26 @@ Out of scope in this round: boot, driftwood, crab, title, end card. Reference ph
 
 After A and B the owner looks again (the page and stills); C1 and C2 need no answer and go on meanwhile. Then one fresh review of the whole round.
 
+## Round 3 (after the second look; beats anything above that says otherwise)
+
+The owner's words: "The bear looks kind of all right. I think we need the sounds for that, and also 10 fish is enough to finish the game and go, like, be able to go back to house. And also one thing, initially when the bear is
+sleeping and it kind of should stand up and go out, instead now it stays, the camera stays on the same level as it was laying down still."
+
+The look of paws and catch is accepted: nothing about them changes. Ten fish end the fishing (done in C1). Sounds as in 8 (C2), last. Before them:
+
+- **9 (chunk C1b). Standing up.** Lying, the eye is 0.31 m above the ground, and it walks at 0.58 m, which reads as still lying. A brown bear on all fours carries its eyes about 1 m high, as at the ledge.
+  - *Height.* The way out and the way home are walked with the eye at about 1.0 m (0.95 to 1.05: the best picture decides), so `eyeAt` is one height all along and nothing rises at the ledge any more. The fishing picture stays as it is.
+  - *Getting up.* The stretch stays as it is and is followed by a phase part of its own, about 1.6 s (`LENGTHS.stretch` grows by that much; `STRETCH` keyframes keep their times): paws drawn in under the chest one after the other, a short dip as it takes weight, then one heave up from 0.58 to
+    full height in about 0.8 s, forequarters first, with a sway to one side and back, a small overshoot and a settling; the look goes from the moss up to the mouth of the cave. Then the first step. It must be felt as getting up, not as a lift going up. Head speed at most 1.2 m/s and no jump.
+  - *Lying down.* `asleep` opens with the eye at about 0.8 m over the bed, already facing the mouth, and sinks in about 1.6 s with a roll to the side into the lying pose (`bedHead`), front first, a small bounce as the weight lands, paws set down first. The pats come after it; `LENGTHS.asleep` grows to about 9.5.
+    `home` ends with the lids shutting at full height.
+  - *Paws at the new height.* They must be in the picture as much as now (the test's 90 % of the walk stays) and planted as well: land further ahead (about 0.95 m instead of 0.73, as the ledge has 1.02), look down by a few degrees more if needed, stride a little longer rather than faster. Shoulder and upper arm as at the ledge.
+    No cut end of an arm in any pose, 16:9 and 21:9: biggest step out and home, getting up, lying down. The snout stays where it is in the picture.
+  - *Room.* `clear.js` and what hangs over the way (branches, ferns, the roof and the gap of the mouth) must leave 0.25 m round the eye at the new height; the roof of the cave too (`rockAt`). `shadow-bear.js` stands on the ground at any height of the eye. `insideShare` for the muzzle still holds.
+  - *Light of the way home.* Too dark and too red now: path and fur are one brown-red. About one and a half times as bright on the way (`home` only; `sunset` and `asleep` stay), the red of the sun taken back towards gold, more of the violet-blue sky in the shade, so that green stays green and the dark mouth of the cave stays the darkest place.
+  - *Tests.* Eye at least 0.95 m above the ground over the whole of `walk`, `fishing` and `home` (dips of the step allowed, 0.05); lying in `bed` under 0.35; it rises between them without going down more than 0.05 on the way, and comes down in `asleep`; speeds as above; the arm tests over the new parts; the lids are not shut while it gets up
+    or lies down. `path.test.js` and `gait.test.js` change only where they name the height of the eye or the place of the step. New stills: `up-1` to `up-4` over the getting up, `down-1` to `down-3` over the lying down.
+
 ## Outcome
 
 Started 2026-12-25, 19:13. Hours, tokens, cost and lines are counted from the session's own log at the end.
@@ -261,6 +281,20 @@ computer first, no blood, no Blender.
 - **4b, salmon and the first catch.** A salmon made by code (lofted body, scales, fins with rays, bends as it swims), afternoon light, lunge, both paws, splash, drops on the eye, wet fur. Then the first look of the owner: a local address and four stills.
 - **5 and 6** as below in the plan. Speed is near its limit already: 8.4 to 10.5 ms at `way-2`, 25 million triangles over all passes. Save in the wood (shadow passes, distant strands) before adding more.
 - Still open in the wood, for chunk 6: soft scans of the big fallen trunk and stumps, the even green coat of moss on trunk feet, pale thin trunks far off, dew.
+
+### Outcome, Round 2 chunk C1
+
+**Checked by the lead: sunset, cave and sleep are approved; the way home itself is too dark and too red (goes into 9).**
+
+**Built.** The tenth fish (the owner's number, instead of five) or the end of the time brings the sunset; the light is moved by `src/picture/evening.js`; the bear walks home (`HOME` in `src/body/gait.js`), the lids hide the two cuts, it pats the moss twice and sleeps
+into day 2. Colours only: the sun stays in its place in the sky.
+
+**Numbers.** `npm run play`, a whole day: 10 fish with 10 bites, all phases to day 2, clean console, no shader built while playing, 99 of 100 pictures under 20.9 ms with the card shared (usual 7.0). 11.5 ms a picture on the way home, 12.1 at `way-2`. Made-up players: one who tries has
+10 fish in every one of 600 days (days of 59 to 76 s), one who only hammers the button in 6 to 36 of 100. 164 tests.
+
+**Differs from the design.** `HOME` starts at s 11.2, slows from 1.2 to 0.72 m/s, ends near 1.7. The next day starts one step after `card`, so that `runTo('card')` still arrives. A bite still going as time runs out ends as a miss. Fish and splash keep their morning colours.
+
+**Still gives the picture away.** The back of the cave is very dim.
 
 ### Outcome, Round 2 chunk B
 
