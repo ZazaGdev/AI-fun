@@ -99,8 +99,10 @@ export function createSound() {
     },
     place(name) {
       if (name === around) return;
-      mixer?.bed(around, 0, 0, context.currentTime);
-      mixer?.bed(name, 1, 0, context.currentTime);
+      if (context) {
+        mixer.bed(around, 0, 0, context.currentTime);
+        mixer.bed(name, 1, 0, context.currentTime);
+      }
       around = name;
     },
     stacks({ gain, pan }) {
