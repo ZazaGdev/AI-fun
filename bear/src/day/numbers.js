@@ -3,7 +3,7 @@
 export const STEPS_PER_SECOND = 120;
 
 export const PHASES = ['waking', 'bed', 'stretch', 'walk', 'fishing', 'sunset', 'home', 'asleep', 'card'];
-export const LENGTHS = { waking: 5, bed: 8, stretch: 3, walk: 15, fishing: 38, sunset: 5, home: 9, asleep: 6, card: 0 };
+export const LENGTHS = { waking: 5, bed: 8, stretch: 3, walk: 15, fishing: 38, sunset: 3.5, home: 10, asleep: 8, card: 0 };
 
 export const PLACE = { lipHeight: -0.89, lipEdge: -1.38, pool: -3.3, slideSpeed: 0.8, slideMost: 0.65 };
 
@@ -39,7 +39,7 @@ export const WINDOW = {
 };
 
 export const KINDS = {
-  salmon: { length: [0.45, 0.65], spin: 2.5, belly: 0.04 },
+  salmon: { length: [0.45, 0.65], spin: 2.5, belly: 0.1 },
   golden: { length: [0.45, 0.55], spin: 3.5, belly: 0.1, pace: 1.25, share: 1 / 9 },
   boot: { length: [0.28, 0.32], spin: 4, daze: 1.4 },
   driftwood: { length: [0.5, 0.8], spin: 3, daze: 1.0 },
@@ -68,5 +68,5 @@ export const CHOMP = {
   early: 0.12, // a press this long before the bear is free is kept
   struggle: 0.25, // taken off the pinch by one press
   struggles: 2,
-  full: 0.8, // the afternoon goes on this long after the belly is full
+  full: 1.1, // the afternoon goes on this long after the belly is full
 };

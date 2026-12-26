@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three/webgpu';
 import { abs, attribute, cos, exp, float, fract, sin, mix, normalize, positionGeometry, positionWorld, smoothstep, varying, vec2, vec3 } from 'three/tsl';
 import { inView } from '../fur/strands.js';
-import { ownSpeed } from '../picture/frame.js';
+import { duskTint, ownSpeed } from '../picture/frame.js';
 import { riverCourse } from './ground-height.js';
 import { clamp, mix as blend, smooth } from './noise.js';
 import { END_U } from './path.js';
@@ -151,7 +151,7 @@ export function createPool(geometry, noise) {
   }, 'pool');
   material.positionNode = position;
   material.normalNode = inView(normal);
-  material.emissiveNode = mix(deep, mirror.color.mul(1.5), fresnel).mul(float(1).sub(white.mul(0.9)));
+  material.emissiveNode = mix(deep, mirror.color.mul(1.5), fresnel).mul(float(1).sub(white.mul(0.9))).mul(duskTint);
   material.mrtNode = ownSpeed(positionWorld, positionWorld);
 
   const mesh = new Mesh(geometry, material);

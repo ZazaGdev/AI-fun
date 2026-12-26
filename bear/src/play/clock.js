@@ -3,12 +3,10 @@ import { PHASES, STEPS_PER_SECOND } from '../day/numbers.js';
 
 const STEP = 1 / STEPS_PER_SECOND;
 
-const SHUT = 2;
-
 // Only the page holds its breath when the paws close, so that the day's own time and result stay as they are.
 export const HIT_STOP = 0.06;
 
-// Endless, because the evening is not made yet and the page must be playable round after round.
+// Endless, because there is no card yet and the page must be playable day after day.
 export function createClock(seed = 1, { hazards = true, endless = false, onStep, aim = (state, look) => look } = {}) {
   const made = (day) => createDay({ seed, day, hazards });
   let owed = 0;
@@ -25,13 +23,14 @@ export function createClock(seed = 1, { hazards = true, endless = false, onStep,
     steps(count, look, stopOnCatch = false) {
       const mouse = { yaw: 0, pitch: 0, ...look };
       for (let i = 0; i < count; i++) {
+        // Left one step late, so that runTo can still arrive at the card.
+        if (endless && clock.day.state.phase === 'card') clock.day = made(clock.day.state.day + 1);
         const before = clock.day.state;
         const { yaw, pitch } = pressed ? aim(before, mouse, pressedAt) : mouse;
         const events = clock.day.step({ yaw, pitch, press: pressed });
         const { state } = clock.day;
         onStep?.(events, state, clock.day, mouse);
         pressed = false;
-        if (endless && state.phase === 'sunset' && state.phaseTime >= SHUT) clock.day = made(state.day + 1);
         if (stopOnCatch && events.some((event) => event.type === 'caught')) {
           stopped = HIT_STOP;
           return;

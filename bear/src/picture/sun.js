@@ -26,6 +26,7 @@ export function createSun(scene, sky) {
   light.shadow.shadowNode = cascades;
   scene.add(light, light.target);
   return {
+    light,
     // The whole wood changes little from one picture to the next, so its map is drawn less often.
     renew(tick, all) {
       const wood = cascades.lights[2]?.shadow;

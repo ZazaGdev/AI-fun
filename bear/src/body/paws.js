@@ -38,8 +38,8 @@ export async function createPaws(say, growing = growPaws(STRANDS)) {
       }
     },
     // `states` as pawAt gives them, with elbow and shoulder; walkTime is null while the bear is not walking.
-    update(states, walkTime, clock) {
-      const landings = walkTime === null ? [] : recentLandings(walkTime);
+    update(states, walkTime, clock, way) {
+      const landings = walkTime === null ? [] : recentLandings(walkTime, 0.8, way);
       paws.forEach((paw, i) => {
         const state = states[i];
         paw.pose.keep();

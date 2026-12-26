@@ -13,6 +13,7 @@ import { createScale } from './picture/scale.js';
 import { AMBIENT, SUN_LIGHT, createSky } from './picture/sky.js';
 import { createShafts } from './picture/shafts.js';
 import { createSun } from './picture/sun.js';
+import { createEvening } from './picture/evening.js';
 import { furrows } from './place/ground.js';
 import { InsideHemisphere, insideEnvironment, insideShare, insideTune } from './place/inside-light.js';
 import { growCave } from './place/cave-rock.js';
@@ -77,7 +78,8 @@ async function start() {
   scene.fogNode = sky.fog;
   const sun = createSun(scene, sky);
   // The sky's cool light under the crowns, which the baked shade would otherwise leave black.
-  scene.add(new InsideHemisphere(0x9dbcec, 0x5a4c38, 3.6));
+  const hemisphere = new InsideHemisphere(0x9dbcec, 0x5a4c38, 3.6);
+  scene.add(hemisphere);
 
   await say('Loading: the cave and the forest');
   const place = await createPlace(mark, caving, sky.sunColor);
@@ -103,6 +105,7 @@ async function start() {
 
   const shafts = createShafts(renderer, sky.sun, sky.sunColor);
   const picture = createPicture(renderer, scene, camera, near, EXPOSURE, shafts);
+  const evening = createEvening({ sky, scene, sun: sun.light, lamp, hemisphere, shafts });
   const scale = createScale(renderer, camera, picture);
   scale.fit();
   addEventListener('resize', scale.fit);
@@ -140,7 +143,8 @@ async function start() {
     const { head } = pose;
     pose.furrows.forEach((f, i) => furrows[i].value.set(f.x, f.far, f.near, f.strength));
     const made = chomp.frame(state, pose, look);
-    paws.update(made.paws, pose.walkTime, state.time);
+    paws.update(made.paws, pose.walkTime, state.time, pose.way);
+    evening.set(pose.evening, pose.night);
     paws.wet(made.wet);
     fillFur(made.fill ?? 0);
     muzzle.wet(made.wet);
@@ -167,9 +171,9 @@ async function start() {
     setFrame(camera, canvas.height, pictures);
     picture.exposed.value = pose.exposure;
     // The muzzle is lit apart from the scene, so the rock has to be told to it.
-    const share = insideShare([head.x, head.y, head.z], [0, 0.5, -1]);
-    near.environmentIntensity = AMBIENT * share.sky;
-    lamp.intensity = SUN_LIGHT * 0.55 * (1 - share.inside * 0.88);
+    const share = insideShare([head.x, head.y, head.z], [0, 0.5, pose.homeward ? 1 : -1]);
+    near.environmentIntensity = AMBIENT * share.sky * evening.light.sky;
+    lamp.intensity = SUN_LIGHT * 0.55 * (1 - share.inside * 0.88) * evening.light.sun;
     muzzle.update(camera, (head.pitch + PITCH_DOWN) * 0.05 + made.nod, made.jaws);
     picture.nose.value = own ? 1 : 0;
     picture.rest(own && (pose.focus.strength > 0 || pose.lids > 0 || pose.breath > 0));
@@ -239,7 +243,7 @@ async function start() {
   };
   window.__bear = {
     ready: true, renderer, scene, camera, picture, paws, place, shafts, school, furLook, insideTune, marks, loaded: Math.round(performance.now()),
-    state: () => ({ ...clock.day.state, look: { ...look }, aim: rayOf(seen ?? viewOf(poseAt(clock.day.state), look), mouse.pointer, innerWidth / innerHeight), walked: walked(poseAt(clock.day.state).walkTime ?? 0), paused: clock.paused, view }),
+    state: () => ({ ...clock.day.state, look: { ...look }, aim: rayOf(seen ?? viewOf(poseAt(clock.day.state), look), mouse.pointer, innerWidth / innerHeight), walked: walked(poseAt(clock.day.state).walkTime ?? 0, poseAt(clock.day.state).way), paused: clock.paused, view }),
     pause: () => { clock.paused = true; },
     play: () => { clock.paused = false; byHand = false; },
     runTo(phase, seconds) {

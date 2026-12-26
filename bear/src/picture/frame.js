@@ -6,6 +6,8 @@ export const viewProjBefore = uniform(new Matrix4());
 export const pixelAtOne = uniform(0.00125);
 export const frameTick = uniform(0);
 export const sunWorld = uniform(new Vector3(0, 1, 0));
+// For what no light reaches: the far ridges and the water's own glow would otherwise stay in the morning.
+export const duskTint = uniform(new Vector3(1, 1, 1));
 
 export function setFrame(camera, height, tick = 0) {
   frameTick.value = tick % 32;

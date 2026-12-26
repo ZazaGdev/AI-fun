@@ -16,9 +16,9 @@ export async function createFalls(rock, sunColor) {
   return {
     meshes,
     // `paws` as poseAt gives them; `walkTime` is null while the bear is not walking.
-    update(paws, walkTime, time) {
+    update(paws, walkTime, time, way) {
       waterTime.value = time;
-      const landed = walkTime === null ? [] : recentLandings(walkTime, 30);
+      const landed = walkTime === null ? [] : recentLandings(walkTime, 30, way);
       paws.forEach((paw, i) => {
         const [x, y, z] = paw.wrist;
         const deep = smooth(WATER + 0.1, WATER + 0.01, y);

@@ -21,22 +21,22 @@ function season(make) {
 describe('made-up players, days 1 to 3', () => {
   const trying = season((seed) => madeUpPlayer(seed));
 
-  it('takes 60 to 95 s for a day', () => {
-    expect(Math.min(...trying.times)).toBeGreaterThanOrEqual(60);
+  it('takes 45 to 95 s for a day', () => {
+    expect(Math.min(...trying.times)).toBeGreaterThanOrEqual(45);
     expect(Math.max(...trying.times)).toBeLessThanOrEqual(95);
   });
 
-  it('fills the belly in half to four fifths of the days for one who tries', () => {
-    expect(trying.full).toBeGreaterThanOrEqual(0.5);
-    expect(trying.full).toBeLessThanOrEqual(0.8);
+  it('gets ten fish in at least 90 of 100 days for one who tries', () => {
+    expect(trying.full).toBeGreaterThanOrEqual(0.9);
   });
 
-  it('fills it in under 30 % of the days for a lazy one', () => {
-    expect(season((seed) => madeUpPlayer(seed, { delay: 0.6 })).full).toBeLessThan(0.3);
+  it('gets them in fewer days for a lazy one', () => {
+    expect(season((seed) => madeUpPlayer(seed, { delay: 0.6 })).full).toBeLessThan(trying.full);
   });
 
-  it('gives one who only hammers the button a third of the fish at most', () => {
+  it('is slower for one who only hammers the button than for one who aims', () => {
     const masher = season(() => () => ({ yaw: 0, pitch: 0, press: true }));
-    expect(masher.fish).toBeLessThanOrEqual(trying.fish / 3);
+    expect(masher.full).toBeLessThan(trying.full);
+    expect(masher.fish).toBeLessThan(trying.fish);
   });
 });

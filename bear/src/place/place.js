@@ -60,8 +60,10 @@ export async function createPlace(mark, growingCave, sunColor) {
     // Strands finer than a pixel cost as much as near ones and show nothing.
     update(head, walkedTo, moving, time, pose) {
       cave.update(time);
-      falls.update(pose.paws, pose.walkTime, time);
-      for (const piece of moss) piece.visible = piece.userData.from < walkedTo + 9 && piece.userData.from + PIECE > walkedTo - 4;
+      falls.update(pose.paws, pose.walkTime, time, pose.way);
+      // On the way home ahead is where s is smaller.
+      const [back, front] = pose.homeward ? [9, 4] : [4, 9];
+      for (const piece of moss) piece.visible = piece.userData.from < walkedTo + front && piece.userData.from + PIECE > walkedTo - back;
       for (const mesh of strewn) {
         const { kind } = mesh.userData;
         if (kind === 'cone' || kind === 'pebble' || kind === 'grass' || kind === 'bark') {
@@ -73,7 +75,7 @@ export async function createPlace(mark, growingCave, sunColor) {
         const { center, radius } = mesh.boundingSphere;
         mesh.visible = Math.hypot(center.x - head.x, center.z - head.z) - radius < 9;
       }
-      headNear.value.set(head.x, head.y, head.z - 0.2, moving);
+      headNear.value.set(head.x, head.y, head.z + (pose.homeward ? 0.2 : -0.2), moving);
     },
   };
 }

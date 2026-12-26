@@ -68,6 +68,15 @@ export async function createSky(url) {
   const environment = make(lit);
   const sun = new Vector3(Math.cos(SUN_AZIMUTH) * Math.cos(elevation), Math.sin(elevation), Math.sin(SUN_AZIMUTH) * Math.cos(elevation));
   const haze = uniform(new Color(0.11, 0.17, 0.24));
+  // Uniforms, because the evening may not build a shader while playing.
+  const tune = {
+    haze,
+    dusk: uniform(0),
+    horizon: uniform(new Color(0, 0, 0)),
+    zenith: uniform(new Color(0, 0, 0)),
+    glow: uniform(new Color(...SUN_COLOR)),
+  };
+  const glowColor = vec3(tune.glow);
 
   const away = positionWorld.sub(cameraPosition).length();
   // Thicker low down, so that the valley fills with blue while the crowns stay clear.
@@ -79,14 +88,18 @@ export async function createSky(url) {
   const seen = texture(picture, equirectUV(raised), 0).rgb;
   const off = direction.sub(vec3(sun.x, sun.y, sun.z)).length();
   const glow = off.div(-0.05).exp().mul(3).add(off.div(-0.3).exp().mul(0.3));
-  const background = mix(haze, seen.mul(0.7), smoothstep(-0.02, 0.16, direction.y)).add(vec3(...SUN_COLOR).mul(glow));
+  // The morning's clouds are kept as light and shade in the evening's colours.
+  const cloud = seen.dot(vec3(0.3, 0.6, 0.1)).clamp(0, 1.4).mul(0.55).add(0.65);
+  const evening = mix(vec3(tune.horizon), vec3(tune.zenith), smoothstep(0.02, 0.45, direction.y)).mul(cloud);
+  const sky = mix(seen.mul(0.7), evening, tune.dusk);
+  const background = mix(haze, sky, smoothstep(-0.02, 0.16, direction.y)).add(glowColor.mul(glow));
   const toSun = normalize(positionWorld.sub(cameraPosition)).dot(vec3(sun.x, sun.y, sun.z)).max(0).pow(4);
   // Thinner colour far off, so that the sun's glow does not wash the valley out.
   const near = float(1).sub(smoothstep(20, 90, away).mul(0.75));
-  const hazeColor = vec3(haze).add(vec3(...SUN_COLOR).mul(toSun.mul(0.35).mul(near)));
+  const hazeColor = vec3(haze).add(glowColor.mul(toSun.mul(0.35).mul(near)));
 
   return {
-    environment, sun, elevation, sunColor: new Color(...SUN_COLOR),
+    environment, sun, elevation, tune, sunColor: new Color(...SUN_COLOR),
     background: vec4(background, 1),
     fog: fog(hazeColor, hazeAmount),
   };

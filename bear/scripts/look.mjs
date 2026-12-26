@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { withPage } from './chrome.mjs';
 import { restShoulder } from '../src/body/arm.js';
-import { headAt, pawAt } from '../src/body/gait.js';
+import { HOME, OUT, headAt, pawAt } from '../src/body/gait.js';
 
 const SPEED = 1.25;
 // The walk eases in over its first moments, which costs it this much time.
@@ -11,18 +11,19 @@ const at = (metres) => metres / SPEED;
 const DEG = Math.PI / 180;
 
 // The moment of the walk where a wrist is furthest from its shoulder, which is where an arm would come apart.
-function biggestStep() {
+function biggestStep(way, until) {
   let found = { far: 0 };
-  for (let time = 1; time < 13; time += 0.01) {
+  for (let time = 1; time < until; time += 0.01) {
     for (let paw = 0; paw < 2; paw++) {
-      const from = restShoulder(paw, headAt(time));
-      const far = Math.hypot(...pawAt(paw, time).wrist.map((v, i) => v - from[i]));
+      const from = restShoulder(paw, headAt(time, way));
+      const far = Math.hypot(...pawAt(paw, time, way).wrist.map((v, i) => v - from[i]));
       if (far > found.far) found = { far, time, side: paw ? -1 : 1 };
     }
   }
   return found;
 }
-const BIG = biggestStep();
+const BIG = biggestStep(OUT, 13);
+const BIG_HOME = biggestStep(HOME, 9);
 
 const SHOTS = {
   'biggest-step': { at: BIG.time, view: 'bear', look: { yaw: BIG.side * 40 * DEG, pitch: -35 * DEG } },
@@ -80,6 +81,15 @@ const SHOTS = {
   'miss-right': { phase: 'fishing', at: 8, view: 'bear', click: { x: 0.65, y: -0.45 }, steps: 25 },
   'miss-high': { phase: 'fishing', at: 8, view: 'bear', click: { x: 0.3, y: 0.5 }, steps: 25 },
   'catch-strip': { phase: 'fishing', at: 11.93, view: 'bear', click: 8, steps: [7, 14, 22, 34, 48, 62, 76, 100] },
+  sunset: { phase: 'sunset', at: 2.4, view: 'bear' },
+  'sunset-early': { phase: 'sunset', at: 1, view: 'bear' },
+  'home-1': { phase: 'home', at: 0.9, view: 'bear' },
+  'home-2': { phase: 'home', at: 4.2, view: 'bear' },
+  'home-3': { phase: 'home', at: 7.2, view: 'bear' },
+  'home-step': { phase: 'home', at: BIG_HOME.time, view: 'bear', look: { yaw: BIG_HOME.side * 40 * DEG, pitch: -35 * DEG } },
+  'asleep-1': { phase: 'asleep', at: 1, view: 'bear' },
+  'asleep-pat': { phase: 'asleep', at: 1.6, view: 'bear' },
+  'asleep-2': { phase: 'asleep', at: 5.1, view: 'bear' },
 };
 
 const words = process.argv.slice(2);
@@ -156,7 +166,7 @@ try {
       }
     }
     if (words.includes('--speed')) {
-      for (const [name, phase, from] of [['the bed', 'bed', 1], ['way-2', 'walk', at(10) - 2 + LATE], ['the ledge', 'fishing', 1]]) {
+      for (const [name, phase, from] of [['the bed', 'bed', 1], ['way-2', 'walk', at(10) - 2 + LATE], ['the ledge', 'fishing', 1], ['the way home', 'home', 1]]) {
         const ms = await page.evaluate(async ([phase, from]) => {
           const b = window.__bear;
           b.view('bear');
@@ -165,7 +175,7 @@ try {
           b.runTo(phase, from);
           await b.speed(30);
           b.runTo(phase, from);
-          return b.speed(phase === 'walk' ? 240 : 200);
+          return b.speed(phase === 'walk' || phase === 'home' ? 240 : 200);
         }, [phase, from]);
         console.log(`one picture at ${name}: ${ms.toFixed(2)} ms without a limit`);
       }

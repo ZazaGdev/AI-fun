@@ -1,8 +1,8 @@
 import { cardLoad, withPage } from './chrome.mjs';
 
-const LEAST = 5;
 const SIZE = { width: 1920, height: 1080 };
 const short = process.argv.includes('--short');
+const LEAST = short ? 5 : 10;
 const fromFishing = short || process.argv.includes('--from=fishing');
 const problems = [];
 const check = (good, text, fix) => {
@@ -102,7 +102,11 @@ try {
     }
     const end = await now();
     check(most >= LEAST, `${most} fish caught with ${bites} bites by mouse and Space`, `At least ${LEAST} are wanted: compare rayOf in src/play/view.js with chosenOf in src/day/day.js.`);
-    if (!short) check(end.day === 2, `day ${end.day} came after ${[...seen].join(', ')}`, 'Look at endless in src/play/clock.js.');
+    if (!short) {
+      const evening = ['sunset', 'home', 'asleep'].filter((phase) => !seen.has(phase));
+      check(evening.length === 0, evening.length ? `never saw ${evening.join(', ')}` : 'sunset, the way home and sleep were seen', 'Look at LENGTHS in src/day/numbers.js and poseAt in src/play/pose.js.');
+      check(end.day === 2, `day ${end.day} came after ${[...seen].join(', ')}`, 'Look at endless in src/play/clock.js.');
+    }
 
     const pictures = await page.evaluate(() => window.__pictures);
     const all = pictures.filter((p) => p.day === 1);

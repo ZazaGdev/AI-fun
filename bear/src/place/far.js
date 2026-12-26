@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import { attribute, mx_noise_float, positionWorld } from 'three/tsl';
-import { ownSpeed } from '../picture/frame.js';
+import { duskTint, ownSpeed } from '../picture/frame.js';
 import { noise2, randomFrom } from './noise.js';
 
 // Firs as triangles, because a crest of noise alone reads as blue blocks at the end of the valley.
@@ -43,7 +43,7 @@ function ridge(far, low, high, color, seed, tree) {
   geometry.setAttribute('haze', new Float32BufferAttribute(colors, 3));
   geometry.setIndex(index);
   const material = new MeshBasicNodeMaterial({ side: 2 });
-  material.colorNode = attribute('haze', 'vec3').mul(mx_noise_float(positionWorld.mul(0.09)).mul(0.12).add(1));
+  material.colorNode = attribute('haze', 'vec3').mul(mx_noise_float(positionWorld.mul(0.09)).mul(0.12).add(1)).mul(duskTint);
   material.fog = false;
   material.mrtNode = ownSpeed(positionWorld, positionWorld);
   const mesh = new Mesh(geometry, material);

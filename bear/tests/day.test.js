@@ -96,11 +96,12 @@ describe('a day', () => {
     expect(game.state.doing).toBe('free');
   });
 
-  it('gives more belly for the golden fish', () => {
+  it('counts the golden fish as one of the ten', () => {
     const game = atFishing(4, 2);
     expect(of(chompAt(game, 'golden'), 'caught').kind).toBe('golden');
     expect(game.state).toMatchObject({ golden: 1, caught: 1, belly: KINDS.golden.belly });
-    expect(KINDS.golden.belly).toBe(2.5 * KINDS.salmon.belly);
+    // Ten fish end the fishing, so each one is a tenth whatever its colour.
+    expect([KINDS.salmon.belly, KINDS.golden.belly]).toEqual([0.1, 0.1]);
   });
 
   it('counts a combo from two on, and a miss ends it with 0.45 s to recover', () => {
@@ -151,15 +152,22 @@ describe('a day', () => {
     expect(game.state.doing).toBe('free');
   });
 
-  it('ends the afternoon 0.8 s after the belly is full', () => {
+  it('starts the sunset with the tenth fish, swallowed, and catches no eleventh', () => {
     const game = createDay({ seed: 1, day: 1 });
-    const player = madeUpPlayer(1);
+    const player = madeUpPlayer(1, { delay: 0.1, turn: 400, error: 0 });
     let full = 0;
+    let fish = 0;
     while (game.state.phase !== 'sunset') {
-      if (of(game.step(player(game.state)), 'bellyFull')) full = game.state.time;
+      const events = game.step(player(game.state));
+      fish += events.filter((e) => e.type === 'caught').length;
+      if (of(events, 'bellyFull')) {
+        full = game.state.time;
+        expect(fish).toBe(10);
+      }
     }
-    expect(game.state.belly).toBe(1);
+    expect(game.state).toMatchObject({ belly: 1, caught: 10, held: null, doing: 'free' });
     expect(game.state.time - full).toBeCloseTo(CHOMP.full, 5);
+    expect(run(game, 3, { press: true }).filter((e) => e.type === 'caught' || e.type === 'press')).toEqual([]);
   });
 
   it('lets what misses the mouth fall into the pool or slide off the lip', () => {

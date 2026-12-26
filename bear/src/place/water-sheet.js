@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three/webgpu';
 import { attribute, cameraViewMatrix, exp, float, mix, normalGeometry, normalize, positionGeometry, positionView, positionWorld, screenUV, smoothstep, varying, vec2, vec3, viewportSharedTexture } from 'three/tsl';
 import { inView } from '../fur/strands.js';
-import { ownSpeed } from '../picture/frame.js';
+import { duskTint, ownSpeed } from '../picture/frame.js';
 import { PAW_STONES } from './river-stones.js';
 import { A_FROM, A_TO, NOTCHES, flowLine, fluxAt, lipAt } from './river-shape.js';
 import { WaterMaterial, mirrored, viewZAt, wading, waterTime } from './water-kit.js';
@@ -188,7 +188,7 @@ export function createSheet(geometry, noise) {
   }, 'sheet');
   material.positionNode = position;
   material.normalNode = inView(normal);
-  material.emissiveNode = body.mul(float(1).sub(white.mul(0.85)));
+  material.emissiveNode = body.mul(float(1).sub(white.mul(0.85))).mul(duskTint);
   material.opacityNode = alpha;
   material.transparent = true;
   material.forceSinglePass = true;

@@ -1,5 +1,5 @@
 import { armed } from '../body/arm.js';
-import { headAt, pawAt } from '../body/gait.js';
+import { HOME, headAt, pawAt } from '../body/gait.js';
 import { LENGTHS } from '../day/numbers.js';
 import { groundHeight } from '../place/ground-height.js';
 import { clamp, mix, smooth } from '../place/noise.js';
@@ -37,8 +37,8 @@ function lying(paw, rise) {
   return { ...paw, wrist: lifted(paw.wrist), lift: 0, planted: true, since: 1, rise };
 }
 
-function walkPaw(i, time) {
-  return { ...pawAt(i, time), roll: 0 };
+function walkPaw(i, time, way) {
+  return { ...pawAt(i, time, way), roll: 0 };
 }
 
 const blend = (a, b, t) => {
@@ -134,7 +134,10 @@ function furrowsAt(t) {
 function lidsAt(phase, t) {
   if (phase === 'waking') return keyed([[0, 1], [0.35, 1], [1.05, 0.46], [1.5, 1], [1.75, 1], [2.45, 0.3], [2.85, 0.92], [3.1, 0.88], [4.3, 0]], Math.min(t, 4.3));
   if (phase === 'stretch') return keyed([[0, 0], [0.4, 0], [0.8, 0.45], [1.1, 0.45], [1.45, 0], [STRETCH, 0]], t);
-  if (phase === 'sunset') return smooth(0, 2, t);
+  if (phase === 'sunset') return keyed([[0, 0], [1, 0], [1.8, 0.42], [2.4, 0.28], [3.4, 1], [LENGTHS.sunset, 1]], t);
+  if (phase === 'home') return keyed([[0, 1], [0.1, 1], [0.7, 0], [9.1, 0], [9.9, 1], [LENGTHS.home, 1]], t);
+  // Shut early, so that the next morning is not seen to join on.
+  if (phase === 'asleep') return keyed([[0, 1], [0.1, 1], [0.8, 0], [3.3, 0], [3.9, 0.72], [4.6, 0.12], [5.1, 0.2], [5.9, 0.93], [6.4, 0.5], [6.8, 1], [LENGTHS.asleep, 1]], t);
   return 0;
 }
 
@@ -142,15 +145,81 @@ function focusAt(phase, t) {
   if (phase === 'waking') return { distance: mix(0.45, 5.6, smooth(3.1, 4.7, t)), strength: 1 };
   if (phase === 'bed') return { distance: 5.6, strength: 1 };
   if (phase === 'stretch') return { distance: mix(5.6, 1.1, smooth(0, 0.8, t)), strength: 1 - smooth(0.4, 1.4, t) };
+  if (phase === 'asleep') return { distance: keyed([[0, 5.6], [0.9, 5.6], [1.5, 0.55], [3.2, 0.55], [5.6, 0.2], [LENGTHS.asleep, 0.2]], t), strength: 1 };
   return { distance: 5, strength: 0 };
 }
 
 const BEFORE_WALK = ['waking', 'bed', 'stretch'];
 
+// The camera opens up as the light goes, as eyes do.
+const DUSK_GAIN = 1.15;
+const DUSK_GAIN_INSIDE = 1.65;
+const dusky = (evening, s) => mix(1, DUSK_GAIN, evening) * mix(1, mix(DUSK_GAIN_INSIDE, 1, smooth(2.8, 6, s)), evening);
+
+const NIGHT_GAIN = 1.2;
+const SUNSET_PITCH = 4 * DEG;
+const PATS = [{ from: 1.2, to: 2, high: 0.11 }, { from: 2.1, to: 2.9, high: 0.085 }];
+
+function fishingHead(walkTime, settled, time) {
+  const head = headAt(walkTime);
+  const air = breath(time) * settled;
+  return { ...head, y: head.y + 0.006 * air, pitch: mix(head.pitch, FISHING.pitch, settled) + 0.004 * air, roll: head.roll + 0.003 * breath(time * 0.63) * settled };
+}
+
+function patPaws(t, time) {
+  const paws = bedPaws(time);
+  const pat = PATS.find(({ from, to }) => t > from && t < to);
+  if (!pat) return paws;
+  const up = Math.sin((Math.PI * (t - pat.from)) / (pat.to - pat.from));
+  const near = paws[1];
+  near.wrist[1] += pat.high * up;
+  near.pitch -= 4 * pat.high * up;
+  near.spread -= 0.6 * up;
+  near.planted = up < 0.05;
+  return paws;
+}
+
+function homePose(t) {
+  const head = headAt(t, HOME);
+  const evening = mix(0.8, 1, smooth(0, LENGTHS.home, t));
+  return {
+    head,
+    paws: withArms(head, [walkPaw(0, t, HOME), walkPaw(1, t, HOME)]),
+    walkTime: t, way: HOME, homeward: true,
+    lids: lidsAt('home', t), focus: focusAt('home', t), hint: false,
+    exposure: exposureAt(head.s) * dusky(evening, head.s),
+    breath: 0, breathAge: 0, evening, night: 0,
+    look: { yaw: Infinity, pitch: Infinity },
+    furrows: furrowsAt(STRETCH),
+    shadowBear: true,
+  };
+}
+
+function asleepPose(t, time) {
+  const night = mix(0.3, 1, smooth(0, 6, t));
+  const sinking = smooth(4, 6.8, t);
+  const bed = bedHead(time);
+  const head = { ...bed, y: bed.y - 0.025 * sinking, pitch: bed.pitch - 0.05 * sinking };
+  return {
+    head,
+    paws: withArms(head, patPaws(t, time)),
+    walkTime: null, homeward: false,
+    lids: lidsAt('asleep', t), focus: focusAt('asleep', t), hint: false,
+    exposure: exposureAt(0) * dusky(1, 0) * mix(1, NIGHT_GAIN, night),
+    breath: 0, breathAge: 0, evening: 1, night,
+    look: { yaw: LOOK.yaw * IN_BED, pitch: LOOK.down * IN_BED },
+    furrows: furrowsAt(STRETCH),
+    shadowBear: false,
+  };
+}
+
 export function poseAt({ phase, phaseTime, time }) {
   const lids = lidsAt(phase, phaseTime);
   const focus = focusAt(phase, phaseTime);
   const hint = phase === 'bed' && phaseTime > 1.5;
+  if (phase === 'home') return homePose(phaseTime);
+  if (phase === 'asleep') return asleepPose(phaseTime, time);
+  if (phase === 'card') return asleepPose(LENGTHS.asleep, time);
   if (BEFORE_WALK.includes(phase)) {
     const stretching = phase === 'stretch';
     const head = stretching ? stretchHead(phaseTime, time) : bedHead(time);
@@ -164,27 +233,32 @@ export function poseAt({ phase, phaseTime, time }) {
       look: { yaw: LOOK.yaw * free, pitch: LOOK.down * free },
       furrows: furrowsAt(stretching ? phaseTime : 0),
       shadowBear: head.y > 0.52,
+      evening: 0, night: 0, homeward: false,
     };
   }
   // A fixed time, because the bear has long come to its stand by these phases.
   const walkTime = phase === 'walk' ? walkClock(phaseTime) : walkClock(LENGTHS.walk) + (phase === 'fishing' ? phaseTime : 100);
-  let head = headAt(walkTime);
   const fishing = phase === 'fishing';
-  if (fishing) {
-    const settled = smooth(0, 1.6, phaseTime);
-    const air = breath(time) * settled;
-    head = { ...head, y: head.y + 0.006 * air, pitch: mix(head.pitch, FISHING.pitch, settled) + 0.004 * air, roll: head.roll + 0.003 * breath(time * 0.63) * settled };
+  const sunset = phase === 'sunset';
+  let head = headAt(walkTime);
+  if (fishing) head = fishingHead(walkTime, smooth(0, 1.6, phaseTime), time);
+  if (sunset) {
+    const still = fishingHead(walkTime, 1, time);
+    const up = smooth(0.2, 2.4, phaseTime);
+    head = { ...still, y: still.y + 0.05 * up, pitch: mix(still.pitch, SUNSET_PITCH, up) };
   }
+  const evening = sunset ? 0.8 * smooth(0, 3, phaseTime) : 0;
   return {
     head,
     paws: withArms(head, [walkPaw(0, walkTime), walkPaw(1, walkTime)]),
     walkTime, lids, focus, hint,
-    exposure: exposureAt(head.s),
+    exposure: exposureAt(head.s) * dusky(evening, head.s),
     breath: 0,
     breathAge: 0,
-    look: { yaw: fishing ? FISHING.yaw : Infinity, pitch: Infinity },
-    tilt: fishing ? FISHING.tilt : undefined,
+    look: { yaw: fishing || sunset ? FISHING.yaw : Infinity, pitch: Infinity },
+    tilt: fishing || sunset ? FISHING.tilt : undefined,
     furrows: furrowsAt(STRETCH),
     shadowBear: true,
+    evening, night: 0, homeward: false,
   };
 }

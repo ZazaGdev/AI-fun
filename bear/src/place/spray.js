@@ -1,6 +1,6 @@
 import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import { attribute, cameraPosition, cross, dot, float, fract, max, normalize, positionGeometry, positionView, pow, saturate, screenUV, smoothstep, uniform, varying, vec2, vec3 } from 'three/tsl';
-import { ownSpeed, pixelAtOne, sunWorld } from '../picture/frame.js';
+import { duskTint, ownSpeed, pixelAtOne, sunWorld } from '../picture/frame.js';
 import { randomFrom } from './noise.js';
 import { A_FROM, A_TO, GRAVITY, LIP_DROP, POOL, WATER, fluxAt, lipAt, strikeAt, throwAt } from './river-shape.js';
 import { viewZAt, wading, waterTime } from './water-kit.js';
@@ -127,7 +127,7 @@ export function createSpray(noise, sunColor) {
 
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: 2 });
   material.positionNode = position;
-  material.colorNode = light;
+  material.colorNode = light.mul(duskTint);
   material.opacityNode = alpha;
   material.alphaTest = 0.004;
   material.mrtNode = ownSpeed(position, position.sub(velocity.mul(1 / 60)));

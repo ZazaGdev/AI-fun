@@ -1,4 +1,4 @@
-import { HemisphereLight, HemisphereLightNode } from 'three/webgpu';
+import { HemisphereLight, HemisphereLightNode, Vector3 } from 'three/webgpu';
 import { cameraViewMatrix, float, max, mix, mx_noise_float, normalWorld, pmremTexture, positionWorld, saturate, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
 
 export const MOUTH_DISC = { at: [0.1, 1.05, -5.3], radius: 1.75 };
@@ -74,10 +74,13 @@ export function insideShare([x, y, z], [nx, ny, nz] = [0, 1, 0]) {
 let here = null;
 const insideHere = () => (here ??= insideLight(positionWorld, normalWorld));
 
-export const insideEnvironment = (environment) => pmremTexture(environment).mul(insideHere().sky);
+// The colour of the sky picture's light, which the evening moves away from the morning's.
+export const skyTint = uniform(new Vector3(1, 1, 1));
+export const insideEnvironment = (environment) => pmremTexture(environment).mul(insideHere().sky).mul(skyTint);
 
 // Sunlit ground outside throws warm light in through the mouth.
-const WARM = vec3(1, 0.9, 0.77);
+export const mouthColor = uniform(new Vector3(1, 0.9, 0.77));
+const WARM = vec3(mouthColor);
 
 // A patch of sun painted on the bed, because two trunks of the wood stand in the real sun's way to it.
 export const BED_SUN = { at: [0.1, -0.66], half: [0.52, 0.56], from: [-0.55, 0.75, 0.05] };

@@ -253,6 +253,12 @@ export function createChomp({ onEffect = () => {} } = {}) {
       }
     },
     frame(state, pose, look) {
+      // A bite begun as the time ran out finishes and comes back, and nothing of it follows the bear home.
+      if (record && state.phase !== 'fishing') {
+        due = [];
+        if (state.phase !== 'sunset') record = null;
+        else if (record.end === null && state.time >= record.press + record.seconds) Object.assign(record, { end: state.time, caught: false, fish: null });
+      }
       const view = viewOf(pose, look);
       const made = frameAt(state.time, view, pose.paws.map(standing));
       // Untouched outside a chomp, because the moss is pressed by the angles a chomp's paws do not have.

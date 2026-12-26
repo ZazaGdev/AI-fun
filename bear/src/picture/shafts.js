@@ -22,6 +22,7 @@ export function createShafts(renderer, sun, sunColor) {
   const tick = uniform(0);
   const strength = uniform(0.85);
   const toSun = vec3(sun.x, sun.y, sun.z);
+  const color = uniform(sunColor.clone());
 
   const node = (depth) => Fn(() => {
     const view = getViewPosition(screenUV, depth.sample(screenUV).r, unproject);
@@ -47,11 +48,11 @@ export function createShafts(renderer, sun, sunColor) {
       light.addAssign(left.mul(thick).mul(lit));
       left.mulAssign(thick.mul(-0.6).exp());
     });
-    return vec4(vec3(sunColor.r, sunColor.g, sunColor.b).mul(light.mul(phase).mul(strength)), 1);
+    return vec4(vec3(color).mul(light.mul(phase).mul(strength)), 1);
   })();
 
   return {
-    strength, node,
+    color, strength, node,
     // Drawn once, as the sun stands still through the morning; what moves is left out.
     async draw(scene, moving) {
       // Stand-ins with bare materials, because compiling the real ones for a second target doubles the loading.
