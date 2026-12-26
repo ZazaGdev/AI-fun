@@ -166,7 +166,8 @@ describe('the button', () => {
     early.frame(0.2, STILL);
     expect(early.click()).toBe(true);
     expect(early.mode, 'a click must count only after 0.6 s of the replay: see click() in src/play/loop.js').toBe('replay');
-    early.frame(0.45, STILL);
+    early.frame(0.25, STILL);
+    early.frame(0.2, STILL);
     expect(early.click()).toBe(true);
     expect([early.mode, early.fight.steps]).toEqual(['playing', 0]);
 
