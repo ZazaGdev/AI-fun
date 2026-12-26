@@ -1,5 +1,5 @@
 export const STEP = 1 / 120;
-export const SEED = 2016;
+export const SEED = 2021;
 
 export const TIME = {
   crawl: 0.03,
@@ -17,9 +17,26 @@ export const PLAYER = {
   height: 1.7,
   chest: 1.15,
   head: 1.55,
-  reload: 0.45,
+  reload: 0.35,
+  // Not the rate of time, or the next shot would take ten seconds for one who stands still.
+  reloadRate: 0.4,
   bulletSpeed: 26,
   muzzle: { right: 0.14, down: 0.12, ahead: 0.4 },
+};
+
+export const GUN = {
+  rounds: 4,
+  dropped: 3,
+  speed: 14,
+  straight: 0.35,
+  gravity: 9.8,
+  radius: 0.09,
+  rise: 3.2,
+  share: 0.4,
+  most: 5,
+  reach: 1.1,
+  reachHeight: 2.2,
+  rest: 0.05,
 };
 
 export const BOTS = {
@@ -35,8 +52,12 @@ export const BOTS = {
   eye: 1.5,
   hand: 1.35,
   muzzle: { right: 0.18, ahead: 0.35 },
-  arrivals: [1.5, 3.0, 4.5],
+  mostAlive: 4,
+  fewest: 2,
+  shove: 0.9,
   openingDistance: 5,
   // Close by and not at the player, because whoever stands and looks around for the first time must not be hit after ten seconds.
   openingMiss: 0.5,
 };
+
+export const BULLET_RANGE = 60;

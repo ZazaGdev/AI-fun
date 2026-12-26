@@ -3,9 +3,12 @@ import { advanceBullet, createBullet } from '../src/sim/bullets.js';
 import { BOTS, PLAYER, STEP, TIME } from '../src/sim/feel.js';
 import { createFight } from '../src/sim/fight.js';
 import { add, clear, length, minus, segmentBox, unit, viewBasis } from '../src/sim/geometry.js';
+import { isFree, solidsOf } from '../src/sim/level.js';
+import { FIRST_TRAIN } from '../src/sim/levels/first-train.js';
 import { aimShot, eyeOf, movePlayer, createPlayer } from '../src/sim/player.js';
 import { createRandom } from '../src/sim/random.js';
-import { BOXES } from '../src/sim/room.js';
+
+const BOXES = FIRST_TRAIN.boxes.concat(FIRST_TRAIN.moving(100));
 
 // How near a bullet's endless line comes to a standing capsule's axis, found by small steps and not by the code under test.
 function nearest(from, dir, [x, z], radius, height) {
@@ -27,6 +30,12 @@ function fly(shot, rate, target) {
     if (met) return true;
   }
   return false;
+}
+
+function flight(bullet, boxes) {
+  let met = null;
+  for (let step = 0; step < 400 && !met; step++) met = advanceBullet(bullet, STEP, [], boxes);
+  return met;
 }
 
 describe('swept hits', () => {
@@ -60,18 +69,19 @@ describe('swept hits', () => {
     }
   });
 
-  it('never let a bullet through a box', () => {
+  it('never let a bullet through a box, and end one that leaves the place', () => {
     const random = createRandom(9);
-    for (let k = 0; k < 400; k++) {
-      const from = [random() * 14 - 7, 0.3 + random() * 3, random() * 10 - 5];
+    let left = 0;
+    for (let k = 0; k < 600; k++) {
+      const from = [random() * 24 - 12, 0.3 + random() * 3, random() * 10 - 6];
       if (BOXES.some((box) => segmentBox(from, from, box) !== null)) continue;
       const dir = unit([random() - 0.5, (random() - 0.5) * 0.3, random() - 0.5]);
-      const bullet = createBullet(k, 'player', from, dir, PLAYER.bulletSpeed, 0);
-      let met = null;
-      for (let step = 0; step < 400 && !met; step++) met = advanceBullet(bullet, STEP);
-      expect(met, `shot ${k} left the room`).not.toBeNull();
+      const met = flight(createBullet(k, 'player', from, dir, PLAYER.bulletSpeed, 0), BOXES);
+      expect(met, `shot ${k} flies on for ever`).not.toBeNull();
       expect(clear(from, add(met.at, dir, -0.001), BOXES), `shot ${k} passed a box`).toBe(true);
+      if (!met.box) left++;
     }
+    expect(left).toBeGreaterThan(0);
   });
 
   it('count the nearest thing on the way', () => {
@@ -85,32 +95,35 @@ describe('swept hits', () => {
 describe('aim', () => {
   it('sends the bullet within 1 cm of what is under the middle of the picture, from 200 places and directions', () => {
     const random = createRandom(21);
-    const player = createPlayer();
-    for (let k = 0; k < 200; k++) {
-      Object.assign(player, { x: random() * 15 - 7.5, z: random() * 11 - 5.5, vx: 0, vz: 0 });
-      movePlayer(player, { yaw: random() * Math.PI * 2, pitch: random() * 1.6 - 0.8 }, STEP);
-      const { from, dir, point } = aimShot(player, []);
+    const player = createPlayer(FIRST_TRAIN.start);
+    let tried = 0;
+    for (let k = 0; tried < 200; k++) {
+      Object.assign(player, { x: random() * 24 - 12, z: random() * 7 - 3.4, vx: 0, vz: 0 });
+      if (!isFree(FIRST_TRAIN, player.x, player.z)) continue;
+      tried++;
+      movePlayer(player, { yaw: random() * Math.PI * 2, pitch: random() * 1.6 - 0.8 }, STEP, solidsOf(FIRST_TRAIN));
+      const { from, dir, point } = aimShot(player, [], BOXES);
       const { forward } = viewBasis(player.yaw, player.pitch);
       const eye = eyeOf(player);
       expect(length(minus(add(eye, forward, length(minus(point, eye))), point))).toBeLessThan(1e-9);
-      const bullet = createBullet(k, 'player', from, dir, PLAYER.bulletSpeed, 0);
-      let met = null;
-      for (let step = 0; step < 400 && !met; step++) met = advanceBullet(bullet, STEP);
-      expect(length(minus(met.at, point)), `place ${k}`).toBeLessThan(0.01);
+      const met = flight(createBullet(k, 'player', from, dir, PLAYER.bulletSpeed, 0), BOXES);
+      // Under the open sky there is nothing to stop at, so the way itself has to pass the point.
+      const there = met.box ? met.at : add(from, dir, length(minus(point, from)));
+      expect(length(minus(there, point)), `place ${k}`).toBeLessThan(0.01);
     }
   });
 
   it('starts the bullet at the muzzle, and at the eye when a wall is in between', () => {
-    const player = createPlayer();
-    expect(length(minus(aimShot(player, []).from, eyeOf(player)))).toBeGreaterThan(0.4);
-    Object.assign(player, { x: -7.7, z: 0, yaw: Math.PI / 2 });
-    expect(aimShot(player, []).from).toEqual(eyeOf(player));
+    const player = createPlayer(FIRST_TRAIN.start);
+    expect(length(minus(aimShot(player, [], BOXES).from, eyeOf(player)))).toBeGreaterThan(0.4);
+    Object.assign(player, { x: -12.7, z: 2.5, yaw: Math.PI / 2 });
+    expect(aimShot(player, [], BOXES).from).toEqual(eyeOf(player));
   });
 });
 
 describe('stepping aside', () => {
   const opening = () => {
-    const fight = createFight();
+    const fight = createFight(FIRST_TRAIN);
     const bullet = fight.bullets[0];
     return { fight, bullet };
   };
@@ -120,7 +133,7 @@ describe('stepping aside', () => {
       const { fight } = opening();
       fight.bots.forEach((bot) => (bot.alive = false));
       fight.bots.length = 1;
-      fight.arrived = 3;
+      fight.arrived = FIRST_TRAIN.arrivals.length;
       const { player } = fight;
       fight.bullets = [createBullet(0, 0, [player.x + off, 1.2, player.z - 3], [0, 0, 1], BOTS.bulletSpeed, 0)];
       for (let k = 0; k < 1200; k++) fight.step({ yaw: 0, pitch: 0 });
@@ -134,7 +147,7 @@ describe('stepping aside', () => {
     const { player } = fight;
     bullet.at = [player.x, 1.2, player.z - 1.5];
     bullet.dir = [0, 0, 1];
-    for (let k = 0; k < 60; k++) fight.step({ strafe: 1, yaw: 0, pitch: 0 });
+    for (let k = 0; k < 60; k++) fight.step({ strafe: -1, yaw: 0, pitch: 0 });
     expect(player.dead).toBe(false);
     expect(fight.events.some((event) => event.type === 'end' && event.id === bullet.id && event.on === 'wall')).toBe(true);
   });

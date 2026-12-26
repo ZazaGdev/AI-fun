@@ -1,53 +1,68 @@
 import { BOTS, PLAYER } from './feel.js';
 import { add, anglesTo, clear, length, minus, unit, viewBasis } from './geometry.js';
-import { BOXES, DOORWAYS, LINKS, PLACES } from './room.js';
 
-export function sees(x, z, player) {
-  const eye = [x, BOTS.eye, z];
-  return clear(eye, [player.x, PLAYER.head, player.z], BOXES) || clear(eye, [player.x, PLAYER.chest, player.z], BOXES);
+// The chest when it can be seen and else the head, so that a low wall covers the body and no more.
+export function aimAt(from, player, boxes) {
+  for (const height of [PLAYER.chest, PLAYER.head]) {
+    const target = [player.x, height, player.z];
+    if (clear(from, target, boxes)) return target;
+  }
+  return null;
 }
+
+export const sees = (x, z, player, boxes) => aimAt([x, BOTS.eye, z], player, boxes) !== null;
 
 function between(random, least, most) {
   return least + (most - least) * random();
 }
 
-function createBot(id, place, [x, z]) {
+export function createBot(id, [x, z], place) {
   return { id, x, z, wasX: x, wasZ: z, facing: 0, state: 'walk', timer: 0, place, alive: true };
 }
 
-export function botAt(id, place) {
-  return createBot(id, place, PLACES[place]);
+function farFromWay([x, z], [ax, az], [bx, bz]) {
+  const [dx, dz] = [bx - ax, bz - az];
+  const share = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - ax - dx * share, z - az - dz * share);
 }
 
-export function botAtDoor(id, doorway) {
-  const door = DOORWAYS[doorway];
-  return createBot(id, door.place, door.inside);
-}
-
-export function choosePlace(bot, world) {
+export function choosePlace(bot, fight) {
+  const { player, links, level } = fight;
+  const me = [player.x, player.z];
+  const bearing = ([x, z]) => Math.atan2(x - player.x, z - player.z);
+  const others = fight.bots.filter((other) => other !== bot && other.alive && other.state !== 'door').map((other) => level.places[other.place]);
+  const sight = new Map();
+  const seesFrom = (name) => {
+    if (!sight.has(name)) sight.set(name, sees(...level.places[name], player, fight.boxes));
+    return sight.get(name);
+  };
   let best = null;
-  for (const name of LINKS[bot.place]) {
-    const [x, z] = PLACES[name];
+  for (const name of links[bot.place]) {
+    const at = level.places[name];
     let apart = 6;
-    for (const other of world.bots) {
-      if (other === bot || !other.alive) continue;
-      const [ox, oz] = PLACES[other.place];
-      apart = Math.min(apart, Math.hypot(x - ox, z - oz));
+    let around = Math.PI;
+    for (const other of others) {
+      apart = Math.min(apart, Math.hypot(at[0] - other[0], at[1] - other[1]));
+      const gap = bearing(at) - bearing(other);
+      around = Math.min(around, Math.abs(Math.atan2(Math.sin(gap), Math.cos(gap))));
     }
-    const near = Math.hypot(x - world.player.x, z - world.player.z) < 2.5 ? 2 : 0;
-    const score = (sees(x, z, world.player) ? 2 : 0) + apart * 0.35 - near + world.random() * 1.5;
+    const near = Math.hypot(at[0] - player.x, at[1] - player.z) < 2.5 ? 2 : 0;
+    const through = farFromWay(me, [bot.x, bot.z], at) < 1.2 ? 1 : 0;
+    // A place one step short of a sight counts too, or a hidden player would never be looked for.
+    const view = seesFrom(name) ? 2 : links[name].some(seesFrom) ? 0.8 : 0;
+    const score = view + apart * 0.25 + (around / Math.PI) * 1.5 - near - through + fight.random() * 1.5;
     if (best === null || score > best.score) best = { name, score };
   }
   bot.place = best.name;
   bot.state = 'walk';
 }
 
-function muzzleOf(bot, towards) {
+function muzzleOf(bot, towards, boxes) {
   const centre = [bot.x, BOTS.hand, bot.z];
   const { yaw } = anglesTo(centre, towards);
   const { forward, right } = viewBasis(yaw, 0);
   const at = add(add(centre, forward, BOTS.muzzle.ahead), right, BOTS.muzzle.right);
-  return clear(centre, at, BOXES) ? at : centre;
+  return clear(centre, at, boxes) ? at : centre;
 }
 
 export function spreadDirection(dir, random) {
@@ -58,20 +73,20 @@ export function spreadDirection(dir, random) {
   return forward;
 }
 
-function tryShot(bot, world) {
-  const { player } = world;
-  const chest = [player.x, PLAYER.chest, player.z];
-  const from = muzzleOf(bot, chest);
-  if (!clear(from, chest, BOXES)) return;
-  const lead = world.random() * BOTS.leadMost;
-  const flight = length(minus(chest, from)) / BOTS.bulletSpeed;
+function tryShot(bot, fight) {
+  const { player } = fight;
+  const from = muzzleOf(bot, [player.x, PLAYER.chest, player.z], fight.boxes);
+  const target = aimAt(from, player, fight.boxes);
+  if (!target) return;
+  const lead = fight.random() * BOTS.leadMost;
+  const flight = length(minus(target, from)) / BOTS.bulletSpeed;
   // In world time, which is what the bullet flies in; the player's own speed is per real second.
-  const at = add(chest, [player.vx / world.rate, 0, player.vz / world.rate], flight * lead);
-  world.shoot(bot.id, from, spreadDirection(unit(minus(at, from)), world.random), BOTS.bulletSpeed);
+  const at = add(target, [player.vx / fight.rate, 0, player.vz / fight.rate], flight * lead);
+  fight.shoot(bot.id, from, spreadDirection(unit(minus(at, from)), fight.random), BOTS.bulletSpeed);
 }
 
-function walk(bot, world, dt) {
-  const [x, z] = PLACES[bot.place];
+function walk(bot, fight, dt) {
+  const [x, z] = fight.level.places[bot.place];
   const far = Math.hypot(x - bot.x, z - bot.z);
   const stride = BOTS.speed * dt;
   if (far > stride) {
@@ -82,22 +97,24 @@ function walk(bot, world, dt) {
   }
   bot.x = x;
   bot.z = z;
-  if (!sees(x, z, world.player)) return choosePlace(bot, world);
+  if (!sees(x, z, fight.player, fight.boxes)) return choosePlace(bot, fight);
   bot.state = 'aim';
   bot.timer = BOTS.aim;
-  world.emit('aim', { bot: bot.id });
+  fight.emit('aim', { bot: bot.id });
 }
 
-export function updateBot(bot, world, dt) {
-  if (bot.state === 'walk') return walk(bot, world, dt);
-  if (bot.state === 'aim') bot.facing = anglesTo([bot.x, 0, bot.z], [world.player.x, 0, world.player.z]).yaw;
+export function updateBot(bot, fight, dt) {
+  if (bot.state === 'walk') return walk(bot, fight, dt);
+  const towards = () => anglesTo([bot.x, 0, bot.z], [fight.player.x, 0, fight.player.z]).yaw;
+  if (bot.state === 'aim') bot.facing = towards();
   bot.timer -= dt;
   if (bot.timer > 0) return;
-  if (bot.state === 'aim') {
-    if (sees(bot.x, bot.z, world.player)) tryShot(bot, world);
-    bot.state = 'wait';
-    bot.timer = between(world.random, BOTS.waitLeast, BOTS.waitMost);
-  } else choosePlace(bot, world);
+  if (bot.state === 'door') {
+    bot.state = 'walk';
+  } else if (bot.state === 'aim') {
+    if (sees(bot.x, bot.z, fight.player, fight.boxes)) tryShot(bot, fight);
+    restFor(bot, fight.random);
+  } else choosePlace(bot, fight);
 }
 
 export function restFor(bot, random) {

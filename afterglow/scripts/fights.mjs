@@ -1,9 +1,10 @@
 import { SEED, STEP } from '../src/sim/feel.js';
 import { createFight } from '../src/sim/fight.js';
+import { FIRST_TRAIN } from '../src/sim/levels/first-train.js';
 import { createAutopilot } from '../tests/autopilot.js';
 
 export function record(pilot, mostSteps = 120 * 240) {
-  const fight = createFight(SEED);
+  const fight = createFight(FIRST_TRAIN, SEED);
   const next = createAutopilot(pilot);
   const inputs = [];
   while (!fight.over && inputs.length < mostSteps) {
@@ -26,7 +27,7 @@ export function shortestWin(pilots = 24) {
 
 // Running to and fro in the open keeps time at full speed, so that a fight is lost quickly.
 export function quickLoss() {
-  const fight = createFight(SEED);
+  const fight = createFight(FIRST_TRAIN, SEED);
   const inputs = [];
   while (!fight.over && inputs.length < 120 * 60) {
     const input = { forward: 0, strafe: Math.floor(inputs.length / 60) % 2 ? 1 : -1, yaw: 0, pitch: 0, trigger: false };
@@ -38,7 +39,7 @@ export function quickLoss() {
 }
 
 export function fullestStep(inputs) {
-  const fight = createFight(SEED);
+  const fight = createFight(FIRST_TRAIN, SEED);
   let best = { step: 0, weight: 0 };
   const born = [];
   inputs.forEach((input, step) => {

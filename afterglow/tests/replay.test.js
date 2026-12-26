@@ -123,6 +123,16 @@ describe('the button', () => {
     expect(shots(game)).toBe(0);
   });
 
+  it('throws an empty gun at once, without waiting for it to be ready', () => {
+    const game = start();
+    game.fight.player.held = { rounds: 1 };
+    game.frame(STEP, walking, AHEAD);
+    game.frame(STEP, walking);
+    game.frame(STEP, walking, AHEAD);
+    game.frame(STEP, walking);
+    expect(game.fight.events.map((event) => event.type)).toContain('throw');
+  });
+
   it('begins a new try after a hit, and R does at once', () => {
     const game = start();
     for (let i = 0; i < 4000 && game.mode === 'playing'; i++) game.frame(1 / 60, { ...STILL, strafe: Math.floor(i / 30) % 2 ? -1 : 1 });

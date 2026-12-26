@@ -1,13 +1,14 @@
-import { add, firstBox, sweptCapsule } from './geometry.js';
-import { BOXES } from './room.js';
+import { BULLET_RANGE } from './feel.js';
+import { add, hitBoxes, length, minus, sweptCapsule } from './geometry.js';
 
 export function createBullet(id, by, from, dir, speed, born) {
   return { id, by, from: [...from], at: [...from], dir: [...dir], speed, born };
 }
 
-export function advanceBullet(bullet, dt, targets = [], boxes = BOXES) {
+export function advanceBullet(bullet, dt, targets, boxes) {
   const next = add(bullet.at, bullet.dir, bullet.speed * dt);
-  let t = firstBox(bullet.at, next, boxes);
+  const wall = hitBoxes(bullet.at, next, boxes);
+  let t = wall?.t ?? null;
   let target = null;
   for (const each of targets) {
     const hit = sweptCapsule(bullet.at, next, each.was, each.now, each.radius, each.height);
@@ -15,8 +16,8 @@ export function advanceBullet(bullet, dt, targets = [], boxes = BOXES) {
   }
   if (t === null) {
     bullet.at = next;
-    return null;
+    return length(minus(next, bullet.from)) > BULLET_RANGE ? { at: [...next], target: null, box: null, normal: null } : null;
   }
   bullet.at = add(bullet.at, bullet.dir, bullet.speed * dt * t);
-  return { at: [...bullet.at], target };
+  return { at: [...bullet.at], target, box: target ? null : wall.box, normal: target ? null : wall.normal };
 }

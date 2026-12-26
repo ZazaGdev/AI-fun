@@ -1,7 +1,7 @@
-import { BOXES } from '../sim/room.js';
+import { FIRST_TRAIN } from '../sim/levels/first-train.js';
 
 // Only what stands inside the room can throw a shadow worth seeing.
-export const OCCLUDERS = BOXES.filter((box) => box.kind === 'pillar' || box.kind === 'slab');
+export const OCCLUDERS = FIRST_TRAIN.boxes.filter((box) => ['column', 'kiosk', 'lift'].includes(box.kind));
 
 // In metres. Not zero, because a shadow edge must be soft, and only a way past a corner is shorter than this.
 export const SOFT = 0.14;

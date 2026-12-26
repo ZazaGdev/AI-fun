@@ -1,11 +1,12 @@
 import { createFight } from '../sim/fight.js';
+import { FIRST_TRAIN } from '../sim/levels/first-train.js';
 import { keep, shownOf } from './shown.js';
 
 export const SMOOTH = { half: 0.09, atShot: 0.08 };
 
 // Run once ahead, because the camera is smoothed by world time and so must know the time of steps not yet shown.
-function trackOf(inputs, seed) {
-  const fight = createFight(seed);
+function trackOf(inputs, seed, level) {
+  const fight = createFight(level, seed);
   const times = [0];
   const yaws = [];
   const pitches = [];
@@ -19,7 +20,7 @@ function trackOf(inputs, seed) {
     yaws.push(input.yaw);
     pitches.push(input.pitch);
     sums.push([yaw + input.yaw * dt, pitch + input.pitch * dt]);
-    if (events.some((event) => event.type === 'shot' && event.by === 'player')) shots.push({ time: fight.time, yaw: input.yaw, pitch: input.pitch });
+    if (events.some((event) => event.type === 'throw' || (event.type === 'shot' && event.by === 'player'))) shots.push({ time: fight.time, yaw: input.yaw, pitch: input.pitch });
   }
   return { times, yaws, pitches, sums, shots, end: fight.time };
 }
@@ -62,9 +63,9 @@ export function directionAt(track, time) {
   return { yaw, pitch };
 }
 
-export function createReplay(inputs, seed) {
-  const track = trackOf(inputs, seed);
-  const fight = createFight(seed);
+export function createReplay(inputs, seed, level = FIRST_TRAIN) {
+  const track = trackOf(inputs, seed, level);
+  const fight = createFight(level, seed);
   let index = 0;
   let clock = 0;
   let before = keep(fight);

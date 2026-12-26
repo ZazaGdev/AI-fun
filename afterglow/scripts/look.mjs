@@ -5,6 +5,7 @@ import { fullestStep, shortestWin, quickLoss } from './fights.mjs';
 import { GAME } from './serve-frame.mjs';
 import { sixteenTrails, trail } from '../src/picture/scenes.js';
 import { createFight } from '../src/sim/fight.js';
+import { FIRST_TRAIN } from '../src/sim/levels/first-train.js';
 
 const folder = process.argv[2];
 if (!folder) throw new Error('Say where the pictures go: npm run look -- <folder outside the project>.');
@@ -15,7 +16,7 @@ const win = shortestWin();
 const loss = quickLoss();
 
 function afterFall(inputs, count, later) {
-  const fight = createFight();
+  const fight = createFight(FIRST_TRAIN);
   let falls = 0;
   for (let i = 0; i < inputs.length; i++) {
     falls += fight.step(inputs[i]).filter((event) => event.type === 'fall').length;
@@ -25,7 +26,7 @@ function afterFall(inputs, count, later) {
 }
 
 function facingFall(inputs, step) {
-  const fight = createFight();
+  const fight = createFight(FIRST_TRAIN);
   let fallen = null;
   for (let i = 0; i < step && i < inputs.length; i++) for (const event of fight.step(inputs[i])) if (event.type === 'fall') fallen = fight.bots[event.bot];
   return { yaw: Math.atan2(-(fallen.x - fight.player.x), -(fallen.z - fight.player.z)), pitch: -0.12 };

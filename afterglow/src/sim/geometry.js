@@ -16,17 +16,19 @@ export function anglesTo(from, to) {
   return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) };
 }
 
-export function segmentBox(p0, p1, box) {
+export function segmentBox(p0, p1, box, grow = 0) {
   let enter = 0;
   let leave = 1;
   for (let axis = 0; axis < 3; axis++) {
+    const least = box.min[axis] - grow;
+    const most = box.max[axis] + grow;
     const way = p1[axis] - p0[axis];
     if (way === 0) {
-      if (p0[axis] < box.min[axis] || p0[axis] > box.max[axis]) return null;
+      if (p0[axis] < least || p0[axis] > most) return null;
       continue;
     }
-    const a = (box.min[axis] - p0[axis]) / way;
-    const b = (box.max[axis] - p0[axis]) / way;
+    const a = (least - p0[axis]) / way;
+    const b = (most - p0[axis]) / way;
     enter = Math.max(enter, Math.min(a, b));
     leave = Math.min(leave, Math.max(a, b));
     if (enter > leave) return null;
@@ -34,13 +36,31 @@ export function segmentBox(p0, p1, box) {
   return enter;
 }
 
-export function firstBox(p0, p1, boxes) {
+function faceOf(point, box, grow) {
+  let best = null;
+  for (let axis = 0; axis < 3; axis++) {
+    for (const [at, way] of [[box.min[axis] - grow, -1], [box.max[axis] + grow, 1]]) {
+      const off = Math.abs(point[axis] - at);
+      if (!best || off < best.off) best = { off, axis, way };
+    }
+  }
+  const normal = [0, 0, 0];
+  normal[best.axis] = best.way;
+  return normal;
+}
+
+// A box that moved by `shift` during the step is met as if it had stood still and the way had run against it, so that nothing slips through.
+export function hitBoxes(p0, p1, boxes, grow = 0) {
   let best = null;
   for (const box of boxes) {
-    const t = segmentBox(p0, p1, box);
-    if (t !== null && (best === null || t < best)) best = t;
+    const from = box.shift ? add(p0, box.shift) : p0;
+    const t = segmentBox(from, p1, box, grow);
+    if (t !== null && (best === null || t < best.t)) best = { t, box, from };
   }
-  return best;
+  if (!best) return null;
+  const inBox = add(best.from, minus(p1, best.from), best.t);
+  const normal = best.t > 0 ? faceOf(inBox, best.box, grow) : unit(minus(p0, p1));
+  return { t: best.t, box: best.box, normal };
 }
 
 export const clear = (p0, p1, boxes) => boxes.every((box) => segmentBox(p0, p1, box) === null);

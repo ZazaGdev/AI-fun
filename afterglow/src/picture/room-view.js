@@ -1,8 +1,9 @@
 import { BoxGeometry, BufferAttribute, Group, Mesh, ShaderMaterial } from 'three';
-import { BOXES, ROOM } from '../sim/room.js';
+import { FIRST_TRAIN } from '../sim/levels/first-train.js';
 import { LIGHT_GLSL } from './lighting.js';
 
-const KINDS = { floor: 0, ceiling: 1, wall: 2, pillar: 3, slab: 3 };
+const KINDS = { floor: 0, roof: 1, column: 3, kiosk: 3, lift: 3 };
+const HALF = { x: FIRST_TRAIN.floor.maxX, z: FIRST_TRAIN.floor.maxZ };
 
 const vertex = `
 attribute vec3 boxMin;
@@ -119,7 +120,7 @@ void main() {
   float low = min(near_.x, min(near_.y, near_.z));
   float high = max(near_.x, max(near_.y, near_.z));
   float edge = near_.x + near_.y + near_.z - low - high;
-  if (kind == 0) edge = min(abs(abs(vAt.x) - ${ROOM.halfX.toFixed(1)}), abs(abs(vAt.z) - ${ROOM.halfZ.toFixed(1)}));
+  if (kind == 0) edge = min(abs(abs(vAt.x) - ${HALF.x.toFixed(1)}), abs(abs(vAt.z) - ${HALF.z.toFixed(1)}));
   if (kind == 1) edge = 1.0;
   float width = 0.004 + far * 0.0007;
   float line = exp(-edge * edge / (width * width));
@@ -136,7 +137,7 @@ export function createRoomView(uniforms) {
   const material = new ShaderMaterial({ uniforms: { ...uniforms, uProbe: { value: 0 } }, vertexShader: vertex, fragmentShader: fragment });
   const room = new Group();
   let ceiling = null;
-  for (const box of BOXES) {
+  for (const box of FIRST_TRAIN.boxes) {
     const size = box.max.map((value, axis) => value - box.min[axis]);
     const geometry = new BoxGeometry(...size);
     geometry.translate(...box.min.map((value, axis) => value + size[axis] / 2));
@@ -144,9 +145,9 @@ export function createRoomView(uniforms) {
     for (const [name, value] of [['boxMin', box.min], ['boxMax', box.max]]) {
       geometry.setAttribute(name, new BufferAttribute(new Float32Array(Array.from({ length: count }, () => value).flat()), 3));
     }
-    geometry.setAttribute('kind', new BufferAttribute(new Float32Array(count).fill(KINDS[box.kind]), 1));
+    geometry.setAttribute('kind', new BufferAttribute(new Float32Array(count).fill(KINDS[box.kind] ?? 2), 1));
     const mesh = new Mesh(geometry, material);
-    if (box.kind === 'ceiling') ceiling = mesh;
+    if (box.kind === 'roof') ceiling = mesh;
     room.add(mesh);
   }
   return { group: room, material, ceiling };

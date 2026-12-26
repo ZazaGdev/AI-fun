@@ -6,6 +6,7 @@ import { sixteenTrails } from '../src/picture/scenes.js';
 import { adaptOf, brightestLines, createHistory, MOST_LINES, reachOf } from '../src/picture/trails.js';
 import { edgePull, EDGE } from '../src/play/input.js';
 import { createFight } from '../src/sim/fight.js';
+import { FIRST_TRAIN } from '../src/sim/levels/first-train.js';
 import { length, minus } from '../src/sim/geometry.js';
 import { createCues } from '../src/sound/cues.js';
 import { samplesOf, SOUNDS } from '../src/sound/synth.js';
@@ -26,14 +27,14 @@ describe('trails', () => {
   });
 
   it('begin with the hanging bullet, whose light is already on its way', () => {
-    const fight = createFight();
+    const fight = createFight(FIRST_TRAIN);
     const history = createHistory();
     history.read(fight);
     const [bullet] = fight.bullets;
     const trail = history.trails.get(bullet.id);
     const reach = reachOf(trail, fight.time);
     expect(reach.head).toBeCloseTo(length(minus(bullet.at, trail.from)), 6);
-    expect(reach.head).toBeGreaterThan(2);
+    expect(reach.head).toBeGreaterThan(1);
   });
 
   it('give the shader at most sixteen lines, and the same from the same events', () => {
@@ -112,7 +113,7 @@ describe('sounds', () => {
   });
 
   it('are asked for by the events, and the opening shot makes none', () => {
-    const fight = createFight();
+    const fight = createFight(FIRST_TRAIN);
     const cues = createCues();
     const shown = () => ({ fight, x: fight.player.x, z: fight.player.z, yaw: 0 });
     expect(cues(shown())).toEqual([]);

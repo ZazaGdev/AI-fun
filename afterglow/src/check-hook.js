@@ -1,5 +1,6 @@
 import { OrthographicCamera, WebGLRenderTarget } from 'three';
 import { createFight } from './sim/fight.js';
+import { FIRST_TRAIN } from './sim/levels/first-train.js';
 import { setLines, setPoints } from './picture/lighting.js';
 import { shownOfScene } from './picture/scenes.js';
 
@@ -64,7 +65,7 @@ export function createCheckHook({ game, picture, sound, input, restarted }) {
     stage,
     moment(inputs, step, view = {}) {
       held = true;
-      const fight = createFight();
+      const fight = createFight(FIRST_TRAIN);
       for (let i = 0; i < step && i < inputs.length; i++) fight.step(inputs[i]);
       const last = inputs[Math.min(step, inputs.length) - 1] ?? { yaw: 0, pitch: 0 };
       const shown = { fight, time: fight.time, x: fight.player.x, z: fight.player.z, yaw: last.yaw, pitch: last.pitch, bots: fight.bots.map(({ x, z }) => ({ x, z })), ...view };

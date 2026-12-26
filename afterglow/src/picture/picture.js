@@ -5,7 +5,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { PLAYER } from '../sim/feel.js';
 import { viewBasis } from '../sim/geometry.js';
-import { DOORWAYS } from '../sim/room.js';
+import { FIRST_TRAIN } from '../sim/levels/first-train.js';
 import { colourAt } from './colours.js';
 import { createFigures } from './figures.js';
 import { FinishShader } from './finish.js';
@@ -19,9 +19,9 @@ import { createWeapon } from './weapon.js';
 
 const BLOOM = 0.46;
 
-const doorLights = DOORWAYS.map((door) => {
+const doorLights = [FIRST_TRAIN.doors.west, FIRST_TRAIN.doors.east].map((door) => {
   const [x, z] = door.inside;
-  return { at: [x + (x > 8 ? 0.4 : 0), 2.1, z - (z < -6 ? 0.4 : 0)], colour: [0.012, 0.008, 0.05], size: 0.3 };
+  return { at: [x, 2.1, z], colour: [0.012, 0.008, 0.05], size: 0.3 };
 });
 
 export function createPicture(canvas) {

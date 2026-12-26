@@ -1,5 +1,6 @@
 import { SEED, STEP } from '../sim/feel.js';
 import { createFight } from '../sim/fight.js';
+import { FIRST_TRAIN } from '../sim/levels/first-train.js';
 import { createReplay } from './replay.js';
 import { keep, shownOf } from './shown.js';
 
@@ -8,8 +9,8 @@ export const REPLAY_AFTER = 0.7;
 const MOST_FRAME = 0.25;
 const DEAF_AFTER_HIT = 0.35;
 
-export function createGame(seed = SEED) {
-  const fight = createFight(seed);
+export function createGame(seed = SEED, level = FIRST_TRAIN) {
+  const fight = createFight(level, seed);
   let mode = 'start';
   let record = [];
   let before = keep(fight);
@@ -50,7 +51,7 @@ export function createGame(seed = SEED) {
     let { yaw, pitch } = input;
     let trigger = false;
     if (pending) {
-      if (fight.player.cooldown <= 0) {
+      if (fight.player.cooldown <= 0 || fight.player.held?.rounds === 0) {
         trigger = true;
         // A press that had to wait for the weapon goes where the player looks by then.
         if (!pending.waited) ({ yaw, pitch } = pending.at);
@@ -75,7 +76,7 @@ export function createGame(seed = SEED) {
 
   function startReplay() {
     score = { real: wonSteps * STEP, light: fight.wonAt };
-    replay = createReplay(record, seed);
+    replay = createReplay(record, seed, level);
     mode = 'replay';
   }
 

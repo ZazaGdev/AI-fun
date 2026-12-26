@@ -3,7 +3,7 @@ import { OCCLUDERS, seen, SHADOW_GLSL, SOFT } from '../src/picture/shadow.js';
 import { segmentBox } from '../src/sim/geometry.js';
 import { createRandom } from '../src/sim/random.js';
 
-const spot = (random) => [random() * 16 - 8, random() * 4, random() * 12 - 6];
+const spot = (random) => [random() * 18 - 9, random() * 4, random() * 6 - 3];
 const inside = (p) => OCCLUDERS.some(({ min, max }) => p.every((v, i) => v > min[i] - 0.01 && v < max[i] + 0.01));
 
 function deepest(p, q) {
@@ -19,9 +19,9 @@ function deepest(p, q) {
 }
 
 describe('light and the boxes of the room', () => {
-  it('knows the four pillars and two slabs', () => {
-    expect(OCCLUDERS).toHaveLength(6);
-    expect(SHADOW_GLSL).toContain(`const int BOX_COUNT = 6;`);
+  it('knows the eight columns, the kiosk and the lift', () => {
+    expect(OCCLUDERS).toHaveLength(10);
+    expect(SHADOW_GLSL).toContain(`const int BOX_COUNT = 10;`);
   });
 
   it('passes where the way is free and never through a box, over 4000 pairs', () => {
