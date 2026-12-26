@@ -113,5 +113,27 @@ export function piecesOf(fall, level, shards) {
     return steps;
   }
 
-  return { hit: struckPart.name, whole, bits, advance };
+  const told = new Uint8Array(posed.length);
+
+  // One for each part, or a fall is some hundred landings. Written without arrays: it runs in every picture.
+  function landings(time, tell) {
+    for (let k = 0; k < told.length; k++) {
+      if (told[k]) continue;
+      let first = null;
+      let at = Infinity;
+      for (let j = -1; j < bits[k].length; j++) {
+        const body = j < 0 ? whole[k] : bits[k][j];
+        const landed = body?.path.landed;
+        if (landed && body.from + landed.at < at) {
+          first = landed;
+          at = body.from + landed.at;
+        }
+      }
+      if (at > time) continue;
+      told[k] = 1;
+      tell(at, first, LARGE.has(posed[k].type));
+    }
+  }
+
+  return { hit: struckPart.name, whole, bits, advance, landings };
 }

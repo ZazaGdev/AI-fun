@@ -2,7 +2,7 @@ import { createInput } from './play/input.js';
 import { createGame } from './play/loop.js';
 import { createPicture } from './picture/picture.js';
 import { titleView } from './picture/title.js';
-import { createCues } from './sound/cues.js';
+import { createCues, paceOf, trainVoices } from './sound/cues.js';
 import { createSound } from './sound/sound.js';
 import { createCheckHook } from './check-hook.js';
 import { createUi, showOnly } from './ui/ui.js';
@@ -79,8 +79,9 @@ function start() {
     picture.render(shown, { cold, armed: aiming || game.mode === 'replay', warn: aiming });
     if (restarted && restarted.pictured === null) restarted.pictured = performance.now() - restarted.at;
 
-    sound.frame(shown.fight.rate, game.mode !== 'paused' && game.mode !== 'start');
-    for (const cue of cues(shown)) sound.play(cue);
+    sound.frame(paceOf(game.mode, shown.fight), game.mode !== 'paused' && game.mode !== 'start');
+    for (const cue of cues(shown, picture.knocks())) sound.play(cue);
+    sound.train(trainVoices(shown));
     ui.show(game.mode, game.score, sound.on);
     ui.hand(game.mode === 'playing', shown.fight.player.held);
     if (!hook) picture.took(dt);

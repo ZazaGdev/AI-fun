@@ -64,7 +64,7 @@ export function createFlight({ position, quaternion, velocity, spin, rate, radiu
   let turning = rate;
   let resting = 0;
   // Grows as it goes: room for the whole way at once is megabytes in the picture of a fall, and the collector stops it.
-  const flight = { path: new Float32Array(FIRST * 7), length: 0, struck: null };
+  const flight = { path: new Float32Array(FIRST * 7), length: 0, struck: null, landed: null };
 
   function step() {
     if (flight.length * 7 === flight.path.length) {
@@ -91,6 +91,8 @@ export function createFlight({ position, quaternion, velocity, spin, rate, radiu
     const ground = groundAt(p.x, p.z) + radius;
     const down = p.y <= ground;
     if (down) p.y = ground;
+    // Fast enough, or feet that already stand and pieces that slide along would be heard as falls.
+    if (flight.landed === null && (met || down) && falling < -1) flight.landed = { at: flight.length * FALL_STEP, x: p.x, y: p.y, z: p.z };
     if (toStrike && (met || down)) flight.struck = { at: flight.length * FALL_STEP, position: p.clone(), quaternion: q.clone(), velocity: new Vector3(v.x, Math.abs(falling), v.z) };
     if (!down) return;
     if (v.y < -1) {

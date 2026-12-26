@@ -84,9 +84,12 @@ export function createFigures(level) {
     for (const list of slot.bits) for (const id of list) show(id, false);
   };
 
+  const knocks = [];
+
   return {
     mesh,
     shards,
+    knocks,
     update(shown, history) {
       const { fight, time } = shown;
       const held = [];
@@ -106,6 +109,7 @@ export function createFigures(level) {
           }
           const t = time - fall.time;
           slot.pieces.advance(t);
+          slot.pieces.landings(t, (since, { x, y, z }, wood) => knocks.push({ fall: fall.n, time: fall.time + since, at: [x, y, z], wood }));
           for (const id of slot.whole) show(id, false);
           slot.pieces.whole.forEach((body, k) => (body && t < body.until ? place(slot.loose[k], body, t) : show(slot.loose[k], false)));
           slot.pieces.bits.forEach((list, k) => slot.bits[k].forEach((id, j) => (list[j] && t >= list[j].from ? place(id, list[j], t - list[j].from) : show(id, false))));

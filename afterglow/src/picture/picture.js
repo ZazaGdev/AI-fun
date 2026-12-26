@@ -146,6 +146,13 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
     scene,
     render,
     resize,
+    knocks: () => figures.knocks.splice(0),
+    // For the sound of a fight rendered offline, which needs the pieces' landings and no picture.
+    follow(shown) {
+      history.read(shown.fight);
+      figures.update(shown, history);
+      return figures.knocks.splice(0);
+    },
     history,
     count: () => ({ place: Math.round(place.reduce((sum, each) => sum + trianglesOf(each), 0)) }),
     get scale() { return scaler.scale; },

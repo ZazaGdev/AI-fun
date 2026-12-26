@@ -25,7 +25,7 @@ function setUp({ stored = null, locked = false } = {}) {
     constructor() {
       Object.assign(this, { state: 'suspended', currentTime: 0, sampleRate: 8000, destination: {}, started: [] });
       contexts.push(this);
-      for (const name of ['Gain', 'StereoPanner', 'BufferSource', 'Oscillator']) this[`create${name}`] = () => new Node(this);
+      for (const name of ['Gain', 'StereoPanner', 'BufferSource', 'BiquadFilter', 'WaveShaper']) this[`create${name}`] = () => new Node(this);
     }
     createBuffer() { return { copyToChannel() {} }; }
     async resume() { this.state = 'running'; }

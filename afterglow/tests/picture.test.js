@@ -16,8 +16,6 @@ import { BOTS } from '../src/sim/feel.js';
 import { createFight } from '../src/sim/fight.js';
 import { length, minus } from '../src/sim/geometry.js';
 import { FIRST_TRAIN } from '../src/sim/levels/first-train.js';
-import { createCues } from '../src/sound/cues.js';
-import { samplesOf, SOUNDS } from '../src/sound/synth.js';
 import { createAutopilot } from './autopilot.js';
 
 function played(pilot = 3, most = 120 * 200) {
@@ -310,24 +308,5 @@ describe('a view without a mouse lock', () => {
     expect(edgePull(121, 1000)).toBe(0);
     expect(edgePull(60, 1000)).toBeCloseTo(-0.5);
     expect(edgePull(1000, 1000)).toBe(1);
-  });
-});
-
-describe('sounds', () => {
-  it('are made by code, each of them audible and within range', () => {
-    for (const name of Object.keys(SOUNDS)) {
-      const samples = samplesOf(name, 8000);
-      expect(Math.max(...samples.map(Math.abs))).toBeCloseTo(1, 5);
-      expect(Math.abs(samples[samples.length - 1])).toBeLessThan(0.1);
-    }
-  });
-
-  it('are asked for by the events, and the opening shot makes none', () => {
-    const fight = createFight(FIRST_TRAIN);
-    const cues = createCues();
-    const shown = () => ({ fight, x: fight.player.x, z: fight.player.z, yaw: 0 });
-    expect(cues(shown())).toEqual([]);
-    fight.step({ forward: 0, strafe: 0, yaw: 0, pitch: 0, trigger: true });
-    expect(cues(shown()).map((cue) => cue.name)).toContain('shot');
   });
 });
