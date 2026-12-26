@@ -283,7 +283,8 @@ async function start() {
   if (gone) return;
   words.show();
   sound.load();
-  const checked = location.hash.includes('check');
+  // Because on a website no address may hand the game to a script, and its build is made with --mode site.
+  const checked = import.meta.env.MODE !== 'site' && location.hash.includes('check');
   // Without the fade for the scripts, because they photograph the page as soon as it is ready.
   cover.lift({ atOnce: checked });
   if (checked) {

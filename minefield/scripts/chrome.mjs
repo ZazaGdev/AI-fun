@@ -27,8 +27,10 @@ export async function serve({ built = process.argv.includes('--built') } = {}) {
   }
 }
 
+export const launch = (flags = []) => chromium.launch({ channel: 'chrome', headless: true, args: [...CARD_FLAGS, ...flags] });
+
 export async function openPage(origin, { size = { width: 1920, height: 1080 }, flags = [] } = {}) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...CARD_FLAGS, ...flags] });
+  const browser = await launch(flags);
   const problems = [];
   const strangers = [];
   try {
