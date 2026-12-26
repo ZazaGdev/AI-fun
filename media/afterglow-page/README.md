@@ -85,7 +85,7 @@ The owner playing both places, with the replay after each fight, without a cut a
 game's own sounds under it; -16.0 LUFS, true peak -1.6 dB. Small text at the top centre: "The morning waits while you stand
 still." at the start, "AFTERGLOW" at the end.
 
-**The owner has not watched this version yet: do not publish the film before their yes.** The page need not wait for it.
+The owner said yes to this film and its music on 2026-12-27: it may go on the page.
 
 ## What was checked, and how
 
