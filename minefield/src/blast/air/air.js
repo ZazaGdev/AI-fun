@@ -40,6 +40,7 @@ export function createAir(renderer, picture, trailsOf) {
       if (!sim.steps || sim.steps >= stepsIn(list)) return;
       light.update();
       flow();
+      march.since(now - list[0].at);
       march.within(boundsOf(list, now));
       march.mesh.visible = true;
       shadow.on.value = 1;

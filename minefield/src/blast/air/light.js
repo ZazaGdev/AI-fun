@@ -43,7 +43,7 @@ export function createLight(renderer, sim) {
           const reach = min(age.mul(2), 2.2).add(0.7);
           youth.assign(max(youth, smoothstep(1.5, 0.45, age).mul(smoothstep(reach, reach.mul(0.6), length(p.xz.sub(one.xy))))));
           const heart = vec3(one.x, SOIL + 0.2, one.y);
-          glow.assign(max(glow, smoothstep(0.15, 0.03, age).mul(smoothstep(0.75, 0.15, length(p.sub(heart))))));
+          glow.assign(max(glow, smoothstep(0.15, 0.03, age).mul(smoothstep(0.34, 0.1, length(p.sub(heart))))));
         });
       });
     });
