@@ -485,6 +485,17 @@ stand higher; in the lane view a tall frame like a shelf stands at the right edg
 
 He asked for the button "90 minutes later" too: an early look at it (3d) comes as soon as 3a stands, even with part of the damage.
 
+**The pits are now mounds of rubble** (47b4d2f, `src/damage/rubble.js`, `rubble-mesh.js`, `debris.js`): a height for every place on one lattice of 0.5 m over the town, a skin over it, and wall pieces, bricks, tiles and boards that
+lie on it. It rises within 1.5 s behind the front; the camera walks on it.
+
+**What is left, in this order** (the owner's third round: smoke of higher quality and without the last glitch, fire, a meteor that sheds glowing pieces, physics checked against sources, the button):
+
+1. Part A of the rubble, `docs/plan-rubble.md`: straight and steep sides, pieces as instances, loading time.
+2. The smoke, `docs/plan-smoke.md`.
+3. Part B of the houses: break lines uneven at several sizes, with long slopes, notches down through windows, single blocks and splintered boards that stick up; corners and junctions clearly higher than the walls between, in heaps only a few
+   stumps of 2 to 4 m; furniture of torn houses only in their sheltered far part, never standing free; undersides for falling boards if the corners allow it. Still one height per place, so that nothing can hang.
+4. Glowing pieces shed on the way down, fires (3e), then the button (3d), after the physics table `docs/physics.md`.
+
 ### After the owner's first look
 
 He saw a scale pattern in the sky round the meteor, smoke that trembles, and asked for a fast forward to 1 to 2 hours after the strike: smoke gone, some fires,

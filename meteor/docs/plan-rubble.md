@@ -1,0 +1,62 @@
+# Rubble, part A of chunk 3a-1: fast, and like rubble
+
+Helper: sonnet high (judgement in looks, and a new way to draw the pieces). The whole scene is described in `docs/plan.md`; of that file only "The numbers of the strike" and
+"Chunk 3a-1" matter here.
+
+State at 47b4d2f, stills at 187 s looked at by the lead: the brown pits are gone, mounds of rubble lie in their place, and from the air they already read as a ruined town. Up close they do not hold:
+
+- **Straw.** The skin's picture is laid on from straight above (`uv = p.xz` in `materials/rubble.js`), so on every steep side its pieces are drawn out into long upright fibres: under the door of a torn house, on
+  the banks inland, on each cone.
+- **Graves.** The mounds are smooth humps with sides of 60 degrees and more. Rubble does not stand steeper than about 38 degrees, and what one sees of it is not a smooth skin but hundreds of angular pieces lying in each other.
+- **Carved boxes.** Pieces of wall over about 1.5 m are smooth pink, green or yellow boxes with black strokes in them like wood grain: their texture is sheared by the place in the world, and its relief is far too strong.
+- **Too slow and too heavy.** 3.96 of 4.0 million corners; the debris picture is worked out while loading (300 to 600 ms); pieces are written corner by corner.
+
+## Goal
+
+At 3 m from the eye, at 30 m and from the air it reads as broken houses: chunks of masonry with brick in their breaks, single bricks, slabs that lean on each other, tiles, beams, and between them grit and plaster dust.
+Writing time of town and rubble together at most 0.4 s over the version before the rubble, corners at most 3.8 million.
+
+## Out of scope
+
+Walls, break lines, fates, furniture (all of that is part B). Smoke, sky, fall, crater, sound. Nothing before the hit may look different.
+
+## Files
+
+1. **`src/damage/rubble.js`, the shape.** After all houses are on the lattice, hold the slope of the *top* (ground plus rubble) to about 0.78, uneven between 0.65 and 0.9 by place, with a lower envelope:
+   `top[k] = min(top[k], top[n] + slope * distance)` in one pass forward and one back over the eight neighbours, twice, only where rubble lies. Not across the line of a wall that stands over 1 m there, or the rubble
+   would drain away from inside a room that still stands. Fewer and broader humps; unevenness comes from plates, steps and hollows. `mostFor` stays the most. If houses lose much volume by it, spread the foot, do not raise the top.
+2. **`src/damage/rubble-mesh.js`, `debris.js`, the pieces as instances.** One small table of shapes on the card (corner places and face normals by shape and variant, as a uniform array or a small storage buffer), one unit
+   geometry for pieces of 8 corners and one for the slabs of 12, and per piece: place, turn (quaternion), size, colour, paint, arrival, sink, look. One mesh per block of 80 m and geometry, so that blocks out of sight are not
+   drawn; small pieces cast no shadow. The rise by the exact time works as now, `positionPrevious` included. With the room this gives: about three times as many pieces, most of them 0.15 to 0.6 m, in nests of 3 to 12 that share a
+   material and lean on each other, denser at the foot of standing walls and on crests, thin at the edge of a mound. At most 40 draw calls for all rubble.
+3. **`src/materials/debris-map.js`, the picture made once by a script.** `scripts/bake-debris.mjs`, plain Node, writes through ffmpeg into `public/textures/`: at most 700 KB together, 1024 x 1024, still 3.2 m wide and tiling. No alpha channel,
+   because a browser may multiply colours by it: three pictures (kinds; slope x, slope z, tone; height, openness). Without the load on the start it can be better than now: bevelled edges, each piece tilted its own way, chunks in four
+   sizes from 3 to 40 cm, whole and half bricks, very few thin sticks, gaps with dark depth. List them in `docs/CREDITS.md` as own work. Load them side by side with the library, with the same clear sentence when a file is missing.
+4. **`src/materials/rubble.js`, the look.** Skin laid on from three sides by the normal with a narrow blend (or two, by the larger ones), so that a steep side shows pieces and no fibres; the bend of the normal must fit the side it came from.
+   Materials in patches of 1 to 2.5 m (brick here, plaster and concrete there, timber in a third place) instead of an even mix. From about 60 m on less contrast between single pieces and more between patches, so that far mounds
+   are no pale speckle. Pieces: texture from the piece's own places only, in metres, with a shift per piece and no share of the world's place; plaster relief as weak as on the walls; broken edges a little lighter; the
+   thin core side of a slab in brick or concrete.
+
+Look up three.js 0.188 in `node_modules/three` and in Context7 (`/mrdoob/three.js`), not from memory. How the town's other herds of equal things are drawn: `src/city/plants.js`, `src/city/ejecta.js`.
+
+## Verification
+
+- `tests/rubble.test.js`, new: height never negative nor above `mostFor`; slope of the top at most 0.95 between neighbours where no standing wall lies between; volume of each house 0.5 to 1.3 of the share that `rubbleOf` aims at; zero more
+  than `SPILL` from every house; no piece hovers (its lowest corner is under the top at that place) and none is buried whole; two runs give the same. Each test must be seen to fail once on purpose.
+- `npx vitest run` passes in full.
+- Writing time and corners by the bench script named in the hand-off, old and new three times each, in turns.
+- `npm run check` in full, in four parts, at most four side by side (`node scripts/check.mjs --only=...`), each with its own `METEOR_PORT` from 5211 to 5214. Never port 5210: the owner's build runs there. No part may be left out; a part
+  that did not run is reported as not run.
+- Before the hit: views 1, 2 and 3 at 0 s against the pictures named in the hand-off, average difference under 0.5 of 255.
+- Restart: view 5 at 1.0 s after the hit is the same picture after a restart (under 0.5 of 255).
+- Picture time at 1920 x 1080 at 187 s in the spots ring, h63 and t3, against the served build before the torn walls, in turns: at most 1.5 ms more. Say what else ran on the card.
+- Stills at 187 s from t3, c1, c2, h63, lane2, t98 and ring, and one from view 5 at 1 s after the hit, each **opened in full size** and in crops at three places, and judged against the four faults above. Fix what is still wrong, write down honestly what stays.
+
+## Risks
+
+- Instances and `positionPrevious`: a wrong place in the picture before smears the rise. Look at a strip of six pictures 1/30 s apart from 0.5 s after the hit.
+- The slope limit beside standing walls: rubble must not drop away from inside a torn room, nor stand as a cliff behind a wall that is only a stump.
+- Three sides cost texture reads: at most 14 per pixel; and a shader with more than 16 samplers does not build, so put the pictures into one array.
+- Normals of pieces that are scaled unevenly: divide by the size before turning them.
+
+## Outcome
