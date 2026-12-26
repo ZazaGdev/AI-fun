@@ -26,7 +26,7 @@ import { loadLibrary } from './materials/library.js';
 import { FAR, createView } from './picture/camera.js';
 import { clockBefore, clockNow, setFrame } from './picture/frame.js';
 import { createPicture } from './picture/pipeline.js';
-import { createScale } from './picture/scale.js';
+import { createScale, pictureTime } from './picture/scale.js';
 import { AMBIENT, createSky } from './picture/sky.js';
 import { createSun } from './picture/sun.js';
 import { RINGS, pick } from './play/pick.js';
@@ -234,7 +234,7 @@ async function start() {
   let last = null;
   let byHand = false;
   const loop = (time) => {
-    const seconds = last === null ? 0 : Math.min(0.1, (time - last) / 1000);
+    const { real, seconds } = pictureTime(last, time);
     last = time;
     if (byHand || document.hidden) return;
     if (pointer) stage.point(squareUnder(...pointer));
@@ -243,7 +243,7 @@ async function start() {
     stage.pass(seconds);
     view.update(seconds);
     draw();
-    scale.note(seconds * 1000);
+    scale.note(real);
   };
   addEventListener('visibilitychange', () => (last = null));
 

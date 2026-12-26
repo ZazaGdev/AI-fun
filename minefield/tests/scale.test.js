@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { createScale } from '../src/picture/scale.js';
+import { createScale, pictureTime } from '../src/picture/scale.js';
 
+const FAST = 1000 / 144;
+
+// The times reach the scale by the same way as in the loop of src/main.js.
 function play(scale, seconds, screenMs, cardMs) {
+  let last = null;
   for (let time = 0; time < seconds * 1000;) {
-    const ms = Math.max(screenMs, cardMs(scale.value ** 2));
-    scale.note(ms);
-    time += ms;
+    scale.note(pictureTime(last, time).real);
+    last = time;
+    time += Math.max(screenMs, cardMs(scale.value ** 2));
   }
 }
-const fresh = () => createScale(null, null, { setScale() {} });
+const fresh = (changed = () => {}) => createScale(null, null, { setScale: changed });
 
 describe('sharpness of the picture', () => {
   it('stays full when the screen sets the pace and not the card', () => {
@@ -33,11 +37,60 @@ describe('sharpness of the picture', () => {
     expect(scale.value).toBeLessThan(1);
   });
 
-  it('helps a very slow card and overlooks a hidden tab', () => {
+  it('gives the slowest cards the smallest step', () => {
+    for (const ms of [130, 150, 230, 400]) {
+      const scale = fresh();
+      play(scale, 300, 1000 / 60, (share) => ms * share);
+      expect(scale.value, `${ms} ms a picture at full size`).toBe(0.6);
+    }
+  });
+
+  it('overlooks a hidden tab and a wait of a second or more', () => {
     const scale = fresh();
-    for (let k = 0; k < 500; k++) scale.note(250);
+    for (let k = 0; k < 500; k++) scale.note(pictureTime(null, k * 60000).real);
+    for (let k = 0; k < 500; k++) scale.note(1000);
     expect(scale.value).toBe(1);
-    play(scale, 120, 16, (share) => 235 * share);
-    expect(scale.value).toBe(0.6);
+  });
+
+  it('cuts the time of a picture for the clock of the game only', () => {
+    expect(pictureTime(1000, 1230)).toEqual({ real: 230, seconds: 0.1 });
+    expect(pictureTime(null, 1230)).toEqual({ real: 0, seconds: 0 });
+  });
+
+  it('gets sharp again after a slow spell', () => {
+    for (const slow of [8, 6]) {
+      const scale = fresh();
+      play(scale, slow, FAST, (share) => 40 * share);
+      expect(scale.value).toBeLessThan(1);
+      play(scale, 60, FAST, () => 6);
+      expect(scale.value, `after ${slow} s of 40 ms`).toBe(1);
+    }
+  });
+
+  it('does not swing more than three times in ten minutes on a card between two steps', () => {
+    let changes = 0;
+    const scale = fresh(() => changes++);
+    play(scale, 600, FAST, (share) => 21 * share);
+    expect(scale.value).toBeLessThan(1);
+    expect(changes).toBeLessThanOrEqual(3);
+  });
+
+  it('waits twice as long each time it had to come down again', () => {
+    const ups = [];
+    let time = 0;
+    let shown = 1;
+    const scale = fresh((value) => {
+      if (value > shown) ups.push(time);
+      shown = value;
+    });
+    // Too slow at full size and far quicker one step down, which the pixels alone could not do.
+    play(scale, 600, FAST, (share) => {
+      const ms = share > 0.9 ? 20 : 10;
+      time += ms;
+      return ms;
+    });
+    expect(ups.length).toBeGreaterThan(2);
+    expect(ups.length).toBeLessThanOrEqual(5);
+    for (let k = 2; k < ups.length; k++) expect((ups[k] - ups[k - 1]) / (ups[k - 1] - ups[k - 2])).toBeGreaterThan(1.7);
   });
 });
