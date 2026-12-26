@@ -1,10 +1,11 @@
 // Laid over the scene after its own smoothing over time, which knows nothing of how dust moves and smears it.
 import { HalfFloatType, LinearFilter, Node, NodeMaterial, NodeUpdateType, QuadMesh, RenderTarget, RendererUtils, Vector2, Vector3 } from 'three/webgpu';
 import {
-  Fn, If, Loop, cos, dot, exp, float, int, max, min, mix, outputStruct, passTexture, screenUV, sin, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4,
+  Fn, If, Loop, cos, dot, exp, exp2, float, int, log2, max, min, mix, outputStruct, passTexture, screenUV, sin, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { HIT_POINT, UP } from '../event/script.js';
-import { awayAt, rayOf, upsampled } from './half.js';
+import { ROUND, TWO_THINGS, edgeOf } from './edge.js';
+import { alike, awayAt, rayOf, upsampled } from './half.js';
 
 // A short memory, because the smoke changes in place and a long one lags behind it.
 const SHARE = 0.3;
@@ -31,7 +32,7 @@ const target = (count = 1) => {
 
 export function createAir({ seen, cloud, trail }) {
   const size = seen.size;
-  const [dust, low, smoke, misted, joined, now, kept] = [target(2), target(2), target(2), target(2), target(2), target(), target()];
+  const [dust, low, smoke, misted, joined, now, kept] = [target(2), target(2), target(2), target(2), target(2), target(2), target(2)];
   const { street, mist } = cloud;
   const share = uniform(1);
   const rest = uniform(0);
@@ -108,14 +109,43 @@ export function createAir({ seen, cloud, trail }) {
   }
 
   const resolve = (depth) => {
-    const [present, facts, history] = [texture(joined.textures[0]), texture(joined.textures[1]), texture(kept.texture)];
-    return Fn(() => {
+    const [present, facts, history, historyAway] = [...joined.textures, ...kept.textures].map((one) => texture(one));
+    // As a power of two, because the sky is too far for a half float.
+    const mineOf = () => log2(awayAt(seen, depth, screenUV, rayOf(seen, screenUV)).max(0.1));
+    const color = Fn(() => {
       const uv = screenUV.toVar();
-      const mine = awayAt(seen, depth, uv, rayOf(seen, uv)).toVar();
+      const mineAt = mineOf().toVar();
+      const mine = exp2(mineAt).toVar();
       const sum = vec4(0).toVar();
       const squares = vec4(0).toVar();
       const evened = vec4(0).toVar();
       const weights = float(0).toVar();
+      const counted = float(0).toVar();
+      // Points on another thing count for nothing, or the thin dust before a passing stone is taken for a look the dust has.
+      const likeMine = (at) => alike(awayAt(seen, depth, at, rayOf(seen, at)), mine);
+      // What was smoothed for another thing is no past of this one: a stone has thin dust before it, the sky beside it all of it.
+      const sameThing = (at) => historyAway.sample(at).r.sub(mineAt).abs().lessThan(Math.log2(TWO_THINGS)).select(float(1), float(0));
+      // From the points beside it too, because the jitter puts a point on an edge before the stone in one picture and behind
+      // it in the next, and with no past at all it would blink.
+      const pastAt = (at) => {
+        const past = history.sample(at).toVar();
+        const known = sameThing(at).toVar();
+        If(known.lessThan(0.5), () => {
+          const beside = vec4(0).toVar();
+          const many = float(0).toVar();
+          for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+            const there = at.add(vec2(x, y).div(size)).toVar();
+            const same = sameThing(there).toVar();
+            beside.addAssign(history.sample(there).mul(same));
+            many.addAssign(same);
+          }
+          If(many.greaterThan(0), () => {
+            past.assign(beside.div(many));
+            known.assign(1);
+          });
+        });
+        return { past, known };
+      };
       const told = vec4(0).toVar();
       // At rest time alone evens the jitter out, so the neighbours count less there, or they blur the finest lobes. Not
       // left out, because the picture would then jump from soft to sharp at each pause.
@@ -124,9 +154,10 @@ export function createAir({ seen, cloud, trail }) {
         const by = vec2(float(i.mod(int(3))), float(i.div(int(3)))).sub(1).toVar();
         const at = uv.add(by.div(size)).toVar();
         const near = present.sample(at).toVar();
-        sum.addAssign(near);
-        squares.addAssign(near.mul(near));
-        const weight = float(1).div(awayAt(seen, depth, at, rayOf(seen, at)).sub(mine).abs().div(mine).mul(40).add(1)).toVar();
+        const weight = likeMine(at).toVar();
+        sum.addAssign(near.mul(weight));
+        squares.addAssign(near.mul(near).mul(weight));
+        counted.addAssign(weight);
         const counts = weight.mul(exp(dot(by, by).mul(narrow).negate())).toVar();
         evened.addAssign(near.mul(counts));
         weights.addAssign(counts);
@@ -139,7 +170,10 @@ export function createAir({ seen, cloud, trail }) {
       const out = own.toVar();
       If(share.lessThan(1), () => {
         const old = vec4(0).toVar();
-        If(rest.greaterThan(0), () => { old.assign(history.sample(uv)); }).Else(() => {
+        If(rest.greaterThan(0), () => { 
+          const { past, known } = pastAt(uv);
+          old.assign(mix(own, past, known));
+        }).Else(() => {
           // How far off the dust is and how it moves is asked of all nine too: at a thin edge the jitter lets every other
           // point miss the dust, and points that look for their history in different places tear the edge into a comb.
           const dusty = told.z.greaterThan(0.02).toVar();
@@ -154,23 +188,33 @@ export function createAir({ seen, cloud, trail }) {
           ).toVar();
           Loop(8, ({ i }) => {
             const turn = float(i).mul(Math.PI / 4);
-            const near = present.sample(uv.add(vec2(cos(turn), sin(turn)).mul(3).div(size))).toVar();
-            sum.addAssign(near);
-            squares.addAssign(near.mul(near));
+            const at = uv.add(vec2(cos(turn), sin(turn)).mul(3).div(size)).toVar();
+            const near = present.sample(at).toVar();
+            const weight = likeMine(at).toVar();
+            sum.addAssign(near.mul(weight));
+            squares.addAssign(near.mul(near).mul(weight));
+            counted.addAssign(weight);
           });
-          const mean = sum.div(17).toVar();
-          const spread = sqrt(max(squares.div(17).sub(mean.mul(mean)), vec4(0))).toVar();
+          const mean = sum.div(counted).toVar();
+          const spread = sqrt(max(squares.div(counted).sub(mean.mul(mean)), vec4(0))).toVar();
           // Turned over softly, because a hard clamp cuts the old picture off at one point and not at the next.
-          const past = history.sample(was).toVar();
+          const { past, known } = pastAt(was);
+          // Dust that runs by behind a window comes from under the wall: what was seen in this very place is nearer to it than nothing.
+          If(known.lessThan(0.5), () => {
+            const here = pastAt(uv);
+            past.assign(here.past);
+            known.assign(here.known);
+          });
           const far = past.sub(mean).abs().div(spread.add(mean.abs().mul(0.03)).add(0.002)).toVar();
           const lost = smoothstep(1.5, 5, max(max(far.x, far.y), max(far.z, far.w)));
           const inside = was.x.greaterThan(0).and(was.x.lessThan(1)).and(was.y.greaterThan(0)).and(was.y.lessThan(1));
-          old.assign(inside.select(mix(past, own, lost), own));
+          old.assign(inside.select(mix(own, past, lost.oneMinus().mul(known)), own));
         });
         out.assign(mix(old, own, share));
       });
       return out;
     })();
+    return [color, Fn(() => vec4(mineOf(), 0, 0, 1))()];
   };
 
   let quads = null;
@@ -180,7 +224,7 @@ export function createAir({ seen, cloud, trail }) {
       material.fragmentNode = node;
       return new QuadMesh(material);
     };
-    quads = { dust: quad(cloud.march(depth)), low: quad(street.march(depth)), smoke: quad(trail.march(depth)), mist: quad(mist.march(depth)), join: quad(outputStruct(...compose())), resolve: quad(resolve(depth)) };
+    quads = { dust: quad(cloud.march(depth)), low: quad(street.march(depth)), smoke: quad(trail.march(depth)), mist: quad(mist.march(depth)), join: quad(outputStruct(...compose())), resolve: quad(outputStruct(...resolve(depth))) };
   }
 
   function fit(renderer) {
@@ -230,7 +274,7 @@ export function createAir({ seen, cloud, trail }) {
       if (mist.shown.value > 0) draw(misted, quads.mist);
       draw(joined, quads.join);
       draw(now, quads.resolve);
-      renderer.copyTextureToTexture(now.texture, kept.texture);
+      now.textures.forEach((one, k) => renderer.copyTextureToTexture(one, kept.textures[k]));
     }
     RendererUtils.restoreRendererState(renderer, state);
   }
@@ -242,7 +286,7 @@ export function createAir({ seen, cloud, trail }) {
     over(color, scene) {
       const depth = scene.getTextureNode('depth');
       build(depth);
-      const layer = passTexture(node, now.texture);
+      const [layer, layerAway] = now.textures.map((one) => passTexture(node, one));
       const [nearMist, farMist] = misted.textures.map((one) => passTexture(node, one));
       return Fn(() => {
         const base = color.sample(screenUV).toVar();
@@ -253,22 +297,28 @@ export function createAir({ seen, cloud, trail }) {
             return awayAt(seen, depth, uv, rayOf(seen, uv)).toVar();
           };
           const mine = awayBy(0, 0);
-          const air = upsampled(layer, size, seen, depth, mine).toVar();
-          // The depth is jittered from picture to picture and the smoothed scene is not: at an edge the dust would blink.
-          const round = [awayBy(-1, 0), awayBy(1, 0), awayBy(0, -1), awayBy(0, 1)];
-          const step = round.reduce((most, one) => max(most, one.sub(mine).abs()), float(0));
-          If(step.greaterThan(mine.mul(0.06)), () => {
-            for (const one of round) air.addAssign(upsampled(layer, size, seen, depth, one));
-            air.divAssign(5);
-          });
           const laid = (under, over) => under.mul(over.a.oneMinus()).add(over.rgb);
+          // In two layers, because the clouds of earth stand inside the dome, so that one side of it lies behind them.
+          const [behind, before] = [vec4(0).toVar(), vec4(0).toVar()];
           If(mist.shown.greaterThan(0), () => {
-            // In two layers, because the clouds of earth stand inside the dome, so that one side of it lies behind them.
-            const behind = laid(out, upsampled(farMist, size, seen, depth, mine).toVar());
-            out.assign(laid(laid(behind, air), upsampled(nearMist, size, seen, depth, mine).toVar()));
-          }).Else(() => {
-            out.assign(laid(out, air));
+            behind.assign(upsampled(farMist, size, seen, depth, mine));
+            before.assign(upsampled(nearMist, size, seen, depth, mine));
           });
+          const dusted = (under, away) => laid(laid(under, behind), upsampled(layer, size, seen, depth, away, layerAway).toVar());
+          out.assign(dusted(base.rgb, mine));
+          // The depth is jittered from picture to picture and the smoothed scene is not: at an edge the dust would blink.
+          const round = ROUND.map(([x, y]) => awayBy(x, y));
+          const nearest = round.reduce((least, one) => min(least, one), mine).toVar();
+          const farthest = round.reduce((most, one) => max(most, one), mine).toVar();
+          If(farthest.greaterThan(nearest.mul(TWO_THINGS)), () => {
+            const colorBy = (x, y) => color.sample(screenUV.add(vec2(x, y).div(size.mul(2)))).rgb;
+            const { front, back, share: part } = edgeOf({ base: base.rgb.toVar(), mine, round, near: nearest, far: farthest, colorBy });
+            out.assign(mix(dusted(back, farthest), dusted(front, nearest), part));
+          }).ElseIf(farthest.sub(nearest).greaterThan(mine.mul(0.06)), () => {
+            for (const one of round.slice(0, 4)) out.addAssign(dusted(base.rgb, one));
+            out.divAssign(5);
+          });
+          out.assign(laid(out, before));
         });
         return vec4(out, base.a);
       })();

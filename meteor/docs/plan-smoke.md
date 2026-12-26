@@ -75,13 +75,24 @@ Find it first, by turning one off at a time.
    - `EJECTA` gets some 40 larger pieces more, along two or three rays out to about 300 m, fewer on the side of the sea (`physics.md`), on free ground only.
 3. `src/city/ejecta.js`: per corner the attributes the flight needs, moved in the vertex stage by the exact time since the hit (`fields.strike`), so that pause, pace and restart need nothing of their own. `positionPrevious` right, shadows too. Before the hit nothing is seen.
    In the air there have to be enough small ones to read as rain of earth: if 1100 are too few, add small clods that end in the ground (instances, 0.15 to 0.4 m).
-   Where one over 0.8 m lands: a low, flat, torn kick of dust in the street dust, gone within about 2 s. No ball.
-4. Trails, `src/city/trails.js` (new): about 150 of the larger pieces draw one from their own path. A point of it stays where the piece passed, sinks at no more than 1 m/s, drifts with `WIND`, spreads from 0.3 to 1 m at the stone to 3 to 6 m after 4 s and thins out over 5 to 9 s; torn by the noise along its length, with gaps, thickest near the crater.
-   Ribbons that face the eye, lit like the street dust. They have to be drawn after the dust layer, because that one is laid over the whole scene: soft against the scene's depth, and hidden by the dust by its share and distance in `air.dust`. Where a path comes straight at the eye a ribbon collapses: widen it there to its own width.
+   (1 to 3 up to here are done: 0647389 and 9f10b59, step A.)
+4. **Step B, more to be seen outside the cloud.** Most stones stay within 70 m of the hit, where the cloud hides them, so the rain of earth reads weak from view 1 and view 5. About 300 larger clods and stones more, 0.45 to 1.1 m, that come down 60 to 220 m from the hit in the bundles of the jets, few on the side of the sea,
+   on free ground only (`dry` in `ejecta.js`), thrown by `throwPieces`, those with `blocked` left out as in `clodGeometry`. They stay where they land, sunk by 0.3 to 0.5 of their height. Coarse ones (`ICO`), in the mesh of the clods, so that `EJECTA.most` stays.
+5. **Step C, trails and kicks**, `src/city/trails.js` (new) with its pure part in `src/blast/drawn-trails.js` or the like, so that tests reach it.
+   - About 150 of the larger pieces (rays, blocks, the new ones of step B, the larger stones; the ones that fly farthest and highest first) draw a trail from their own closed path (`flightAt` of `thrown.js`, its copy for the card in `materials/flying.js`).
+   - A trail is a ribbon of some 24 points in time behind the stone, from now back to at most 5 s ago and never before the start. A point stays where the piece passed at its time, sinks at no more than 1 m/s, drifts with `WIND` of `src/cloud/grid.js` (grown in over its first second), spreads from 0.3 to 1 m at the stone to 3 to 6 m
+     after 4 s and thins out over 5 to 9 s. After the landing it goes on ageing until it is gone. All from `strike.since`, so that pause, pace and restart need nothing of their own.
+   - Torn by noise along its length and across it (the 3D billows or `mx_noise`), with gaps, thickest near the crater and where the piece is young, soft at both sides. Never a line of even width and never a string of beads. The noise is fixed to the place in the air and not to the stone, or it seems to run along the trail.
+   - The ribbon faces the eye. Where the path comes straight at the eye it collapses: widen it there to its own width.
+   - A kick, where a piece over 0.8 m lands: 5 to 8 short ribbons of the same kind and mesh, thrown outward from the landing place low over the ground (each with a closed path of its own, up 0.4 to 1.2 m and out 1.5 to 4 m), brown, torn, gone within about 2 s. No ball and no ring.
+   - Lit like the street dust (`DUST`, sun, sky and `shade` as in `street-march.js` or `skirt.js`): warm at the sun's side, dark brown before the bright sky.
+   - Drawn after the dust layer, because that is laid over the whole scene: into a target of its own at half size or full, with premultiplied colour, and laid over `hazy` in `src/picture/pipeline.js` before `shock.bend`. Soft against the scene's depth (`awayAt` of `half.js`, fades over about 1 m), and hidden by dust that stands before it by
+     its share and distance in `air.dust` (r distance, g share; see `clear` in `shock.js`). The camera is jittered by the smoothing for the scene's passes: these ribbons must be drawn without that jitter, or they tremble in a paused picture. Built once while loading as the other passes are (`firstHit` in `check.mjs` measures it).
+   - At most 1.5 ms a picture at 1920 x 1080.
 
 **Verification.**
 
-- Unit tests: every flight ends in the place and turn in which its piece lies; none goes through a wall that stands at that time; none is under the ground on its way; a trail's points never sink faster than 1 m/s; two runs give the same; nothing that goes down feeds the fluid. Each seen to fail once.
+- Unit tests: those of `tests/ejecta.test.js` hold for the new pieces too; a trail's points never sink faster than 1 m/s, lie on the path at age 0, drift with the wind and never lie under the ground; a kick is gone after 2.5 s; two runs give the same. Each new one seen to fail once.
 - In motion, as strips of six pictures 1/6 s apart from 1 to 12 s after the hit, from view 1 (the terrace on the hill), view 5 and [300, 52, 70] to [40, 0, 150]; each opened in full size. Pass: no round soft blob in any picture, every falling thing has edges, trails lag behind their stones.
 - The cloud at 12, 23 and 52 s beside the old one: not thinner at its foot. If it is, give the mass back near the crater, not through falling jets.
 - All checks and the picture time as above. Fast small stones may flicker with the smoothing over time: they need their motion, and under about 1.5 pixels they are left out.
@@ -143,3 +154,11 @@ Still wrong:
 - Terrace at 23 s: +2.6 ms where 2.5 were allowed, within what one build varies by itself. Accepted, to be measured again on a quiet PC.
 
 Chunk 1 is done. Next: chunk 2.
+
+**2026-12-26, chunk 2 step A (9f10b59, builder) and the rims (lead).** The stones round the crater fly and land where they lie: 42 far ones on three rays, small clods, checks start, again and strike pass.
+
+- Before dust the stones had bright rims of 1 to 3 points and pale smears behind them, and leaves had rims as well. Three causes: the smoothed picture holds the colours of stone and sky in one point, and dust was laid over both by one distance; the history of the dust did not know for which depth it was made;
+  and at rest a point on an edge is before the stone in one picture and behind it in the next. Cure: `src/picture/edge.js` tells the two colours apart, dusts each and mixes them again; `resolve` keeps the depth beside the history and refuses a past of another depth, asking its neighbours and then its own place first.
+- New check `rims`: points brighter with the stones than without them, for each darker one. 1.99 moving and 1.84 paused before, 1.1 to 1.2 and 0.4 to 0.9 now, 1.4 allowed.
+- `flicker` hides the flying stones now: one that passes a point is a change that is meant (5.0 % from the roof 1 s after the hit with them, before the cure already).
+- Still there: single bright points between leaves before dust, low at 20 s.

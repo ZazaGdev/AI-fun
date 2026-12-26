@@ -83,6 +83,11 @@ const measure = async ([view, count, jump]) => {
 
 export async function flicker(page) {
   const found = [];
+  // Without the flying stones: one that passes a point is meant to darken it for a picture or two.
+  const showStones = (shown) => page.evaluate((on) => {
+    window.__meteor.scene.traverse((one) => { if (one.geometry?.getAttribute?.('flyFrom')) one.visible = on; });
+  }, shown);
+  await showStones(false);
   await page.evaluate(() => window.__meteor.restart());
   for (const time of TIMES) {
     for (const view of SEEN_FROM) {
@@ -97,6 +102,7 @@ export async function flicker(page) {
       found.push({ time, view, ...(await page.evaluate(measure, [{ from, to, fov }, PICTURES, JUMP])) });
     }
   }
+  await showStones(true);
   const worst = found.filter((f) => f.share > SHARE || f.cloud === 0);
   const said = found.map((f) => `${f.time} s ${f.view} ${(f.share * 100).toFixed(2)} % of ${(f.cloud * 100).toFixed(0)} % covered`).join(', ');
   report('flicker', !worst.length, `${said} go up and down, of the points dust and smoke cover (at most ${SHARE * 100} %)${worst.length ? ': steady the march or the history in src/picture/air.js' : ''}`);
