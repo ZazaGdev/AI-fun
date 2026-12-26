@@ -174,7 +174,8 @@ async function start() {
     const share = insideShare([head.x, head.y, head.z], [0, 0.5, pose.homeward ? 1 : -1]);
     near.environmentIntensity = AMBIENT * share.sky * evening.light.sky;
     lamp.intensity = SUN_LIGHT * 0.55 * (1 - share.inside * 0.88) * evening.light.sun;
-    muzzle.update(camera, (head.pitch + PITCH_DOWN) * 0.05 + made.nod, made.jaws);
+    // Small enough that the snout sits at the ledge where it did when the walk looked less far down.
+    muzzle.update(camera, (head.pitch + PITCH_DOWN) * 0.0375 + made.nod, made.jaws);
     picture.nose.value = own ? 1 : 0;
     picture.rest(own && (pose.focus.strength > 0 || pose.lids > 0 || pose.breath > 0));
     picture.focus.set(pose.focus);

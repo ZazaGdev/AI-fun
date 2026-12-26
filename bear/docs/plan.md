@@ -282,7 +282,20 @@ computer first, no blood, no Blender.
 - **5 and 6** as below in the plan. Speed is near its limit already: 8.4 to 10.5 ms at `way-2`, 25 million triangles over all passes. Save in the wood (shadow passes, distant strands) before adding more.
 - Still open in the wood, for chunk 6: soft scans of the big fallen trunk and stumps, the even green coat of moss on trunk feet, pale thin trunks far off, dew.
 
-### Outcome, Round 2 chunk C1
+### Outcome, Round 3 chunk C1b
+
+**Built.** The eyes are 1 m up on the way out, at the ledge and on the way home (`EYE` in `src/place/path.js`). The stretch is followed by 1.6 s of getting up (`riseHead`, `risePaws` in `src/play/pose.js`): paws drawn in, a dip, one heave
+with a sway and a small overshoot. `asleep` (9.5 s) opens standing at 0.8 m and lets itself down (`downHead`). The way home has a gold and violet light of its own (`HOMEWARD` in `src/picture/evening.js`). The shadow bear stands on the ground.
+
+**Differs from the design.** Paws land 0.92 m ahead (not 0.95) and turn in a little as they walk: straight ahead, the planted paw was narrower than the test's 250 px. The arm's shoulder moved from 0.34 below and 0.22 behind the eyes to 0.44 and 0.62, or
+its cut end showed on a look down at 21:9. The eyes look 28 degrees down on the way out (24) and 22 on the way home (13). The stride is 1.22 s (1.11). Things are kept clear of the chest's old height too (`CHEST` in `src/place/clear.js`), or flat
+root mats came up on the trail. Over the cave floor the eye dips to 0.94 m above the ground. The snout's nod per angle is smaller (0.0375), so that it sits where it did at the ledge and on the way out; on the way home it is a little lower.
+
+**Numbers.** 168 tests. `npm run play`: 10 fish, all phases to day 2, clean console, no shader built while playing, usual 7.1 ms, 99 of 100 under 21.0 ms (27.7 with the card shared). 12.7 ms a picture at `way-2` (12.1 before), 11.9 on the
+way home (11.5), 11.9 at the ledge.
+
+**Still gives the picture away.** Walking, a paw shows smaller than before and often only one at a time. Through much of the heave no paw is in the picture.
+
 
 **Checked by the lead: sunset, cave and sleep are approved; the way home itself is too dark and too red (goes into 9).**
 
