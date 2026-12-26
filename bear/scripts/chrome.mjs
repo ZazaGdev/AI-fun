@@ -15,7 +15,7 @@ export function cardLoad() {
   }
 }
 
-export async function withPage(work, { path = '/', size = { width: 1920, height: 1080 }, flags = [], ready }) {
+export async function withPage(work, { path = '/', size = { width: 1920, height: 1080 }, flags = [], ready, framed = false }) {
   const root = fileURLToPath(new URL('..', import.meta.url));
   await build({ root, logLevel: 'error' });
   const server = await preview({ root, logLevel: 'error' });
@@ -32,9 +32,17 @@ export async function withPage(work, { path = '/', size = { width: 1920, height:
     page.on('request', (request) => {
       if (!/^(https?:\/\/localhost[:/]|blob:|data:)/.test(request.url())) problems.push(`The page asked for ${request.url()}, but it has to run with nothing from outside.`);
     });
-    await page.goto(`http://localhost:${PORT}${path}`);
+    const address = `http://localhost:${PORT}${path}`;
+    let game = page;
+    if (framed) {
+      const around = `http://localhost:${PORT}/around-the-frame`;
+      const body = `<body style="margin:0"><iframe sandbox="allow-scripts" src="${address}" style="border:0;width:100vw;height:100vh"></iframe>`;
+      await page.route(around, (route) => route.fulfill({ contentType: 'text/html', body }));
+      await page.goto(around);
+      game = page.frames().find((one) => one !== page.mainFrame());
+    } else await page.goto(address);
     try {
-      await page.waitForFunction(ready);
+      await game.waitForFunction(ready, undefined, { timeout: PATIENCE });
     } catch {
       throw new Error(`The page did not get ready in ${PATIENCE / 1000} s. Its console said: ${[...new Set(problems)].slice(0, 6).join('\n') || 'nothing'}. Fix the first message, or open the page with npm run dev.`);
     }
@@ -44,7 +52,7 @@ export async function withPage(work, { path = '/', size = { width: 1920, height:
     });
     if (!/nvidia/i.test(card)) throw new Error(`The browser got "${card}" and not the NVIDIA card, so nothing it shows counts: close other headless browsers, check the driver, run again.`);
     console.log(`card: ${card}`);
-    await work(page, problems);
+    await work(page, problems, game);
   } finally {
     await browser.close();
     await server.close();

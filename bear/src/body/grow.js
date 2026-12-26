@@ -1,5 +1,8 @@
+// Inside the script and not a module, because a sandboxed frame may start neither a worker from a file nor a module.
+import GrowWorker from './grow-worker.js?worker&inline';
+
 const inWorker = (job) => new Promise((done, failed) => {
-  const worker = new Worker(new URL('./grow-worker.js', import.meta.url), { type: 'module' });
+  const worker = new GrowWorker();
   worker.onmessage = ({ data }) => {
     worker.terminate();
     done(data);

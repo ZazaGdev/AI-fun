@@ -191,7 +191,8 @@ export function createDay({ seed = 1, day = 1, hazards = true } = {}) {
     if (state.doing === 'lunging' && now >= doingUntil) bite();
     if (fullAt) {
       if (now >= fullAt) enter('sunset');
-    } else if (since >= steps(LENGTHS.fishing)) {
+    // Never in the middle of a bite, or the fish would jump out of the mouth.
+    } else if (since >= steps(LENGTHS.fishing) && state.doing !== 'lunging' && state.doing !== 'holding') {
       events.push({ type: 'timeUp' });
       enter('sunset');
     }

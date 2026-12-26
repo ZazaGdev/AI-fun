@@ -11,7 +11,7 @@ import { LENGTH } from '../src/place/path.js';
 import { createChomp } from '../src/play/catch.js';
 import { createClock } from '../src/play/clock.js';
 import { poseAt } from '../src/play/pose.js';
-import { aimOf, viewOf } from '../src/play/view.js';
+import { rayOf, viewOf } from '../src/play/view.js';
 import { bonesOf, isHand, skinned } from './posed.js';
 
 const DEG = Math.PI / 180;
@@ -69,7 +69,7 @@ function* frames() {
     const chomp = createChomp();
     const clock = createClock(1, {
       hazards: false,
-      aim: (state, held) => aimOf(viewOf(poseAt(state), held)),
+      aim: (state, held) => rayOf(viewOf(poseAt(state), held), { x: 0, y: 0 }, 16 / 9),
       onStep: (events, state, day, held) => chomp.note(events, state, day, held),
     });
     clock.runTo('fishing', at);

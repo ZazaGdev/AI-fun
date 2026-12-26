@@ -9,7 +9,8 @@ import { fillFur, furLook } from './fur/light.js';
 import { setFrame, viewProj, viewProjBefore } from './picture/frame.js';
 import { lids, mist, mistAge } from './picture/lids.js';
 import { createPicture } from './picture/pipeline.js';
-import { createScale } from './picture/scale.js';
+import { dropsLeft } from './picture/drops.js';
+import { createScale, createTicks } from './picture/scale.js';
 import { AMBIENT, SUN_LIGHT, createSky } from './picture/sky.js';
 import { createShafts } from './picture/shafts.js';
 import { createSun } from './picture/sun.js';
@@ -168,7 +169,7 @@ async function start() {
     camera.updateProjectionMatrix();
     school.hold(made.held ? [made.held] : []);
     school.update(state, camera.position, made.drawn);
-    picture.effects({ blur: own ? made.blur : 0, wet: picture.drops.update(state.time) && own, snort: made.snort, snortAge: made.snortAge });
+    picture.effects({ blur: own ? made.blur : 0, wet: picture.drops.update(state.time, dropsLeft(state)) && own, snort: made.snort, snortAge: made.snortAge });
     seen = own ? made.view : null;
     hud.show(state, own ? rayOf(made.view, mouse.pointer, innerWidth / innerHeight) : null, mouse.pointer);
     setFrame(camera, canvas.height, pictures);
@@ -229,16 +230,16 @@ async function start() {
   await renderer.backend.device.queue.onSubmittedWorkDone();
   mark('picture');
 
-  let last = null;
+  const tick = createTicks();
   let byHand = false;
   const loop = (now) => {
-    const seconds = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
-    last = now;
+    const { ms, seconds } = tick(now);
     if (byHand) return;
     clock.pass(seconds, look);
-    mouse.step(seconds, clock.day.state.phase === 'fishing');
+    // In the sunset too, or the first move of the mouse would throw the head to the side.
+    mouse.step(seconds, ['fishing', 'sunset'].includes(clock.day.state.phase));
     draw();
-    scale.note(seconds * 1000);
+    scale.note(ms);
   };
 
   const done = () => renderer.backend.device.queue.onSubmittedWorkDone();

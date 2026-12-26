@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lookAt } from '../src/day/aim.js';
 import { createDay } from '../src/day/day.js';
-import { CHOMP, HAZARDS, KINDS, PHASES, PLACE, STEPS_PER_SECOND } from '../src/day/numbers.js';
+import { CHOMP, HAZARDS, KINDS, LENGTHS, PHASES, PLACE, STEPS_PER_SECOND } from '../src/day/numbers.js';
 import { madeUpPlayer, play } from './player.js';
 
 const steps = (seconds) => Math.round(seconds * STEPS_PER_SECOND);
@@ -168,6 +168,25 @@ describe('a day', () => {
     expect(game.state).toMatchObject({ belly: 1, caught: 10, held: null, doing: 'free' });
     expect(game.state.time - full).toBeCloseTo(CHOMP.full, 5);
     expect(run(game, 3, { press: true }).filter((e) => e.type === 'caught' || e.type === 'press')).toEqual([]);
+  });
+
+  it('lets a bite begun in the last moment finish, and a fish in the jaws go down, before the time is up', () => {
+    let hits = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const game = atFishing(seed);
+      run(game, LENGTHS.fishing - 0.1);
+      const thing = game.state.things.find((one) => Math.hypot(...one.place) < 1.9);
+      const aim = thing ? sight(thing) : away;
+      const events = [...game.step({ ...aim, press: true }), ...run(game, 1.5, aim)].map((e) => e.type);
+      const [bitten, up] = [events.findIndex((type) => type === 'caught' || type === 'missed'), events.indexOf('timeUp')];
+      expect(events, `seed ${seed}`).toContain('press');
+      expect(bitten, `seed ${seed}`).toBeGreaterThan(0);
+      expect(up, `seed ${seed}: see the end of fishing() in day.js`).toBeGreaterThan(bitten);
+      if (events[bitten] !== 'caught') continue;
+      hits++;
+      expect(events.indexOf('swallow')).toBeLessThan(up);
+    }
+    expect(hits).toBeGreaterThan(0);
   });
 
   it('lets what misses the mouth fall into the pool or slide off the lip', () => {

@@ -6,6 +6,9 @@ import { randomFrom } from '../place/noise.js';
 export const MOST_DROPS = 28;
 const LASTS = 3;
 
+// Gone before the lids begin to move, because the picture with the lids has no drops in it.
+export const dropsLeft = ({ phase, phaseTime }) => (phase === 'sunset' ? Math.max(0, 1 - phaseTime) : 1);
+
 export function createEyeDrops() {
   const drops = uniformArray(Array.from({ length: MOST_DROPS }, () => new Vector4()), 'vec4');
   const trails = uniformArray(Array.from({ length: MOST_DROPS }, () => new Vector4()), 'vec4');
@@ -37,7 +40,7 @@ export function createEyeDrops() {
     clear() {
       list = [];
     },
-    update(time) {
+    update(time, left = 1) {
       list = list.filter((d) => time - d.from < d.life && time - d.from > -0.2);
       for (let i = 0; i < MOST_DROPS; i++) {
         const d = list[i];
@@ -49,10 +52,10 @@ export function createEyeDrops() {
         const dry = age / d.life;
         const slid = d.fall * (age + (d.run ? 0.5 * age * age : 0));
         const shrink = 1 - 0.55 * dry * dry;
-        drops.array[i].set(d.x + 0.004 * Math.sin(age * 5 + d.sway), d.y + slid, d.r * shrink, Math.min(1, age / 0.03) * Math.min(1, (1 - dry) * 3));
+        drops.array[i].set(d.x + 0.004 * Math.sin(age * 5 + d.sway), d.y + slid, d.r * shrink, left * Math.min(1, age / 0.03) * Math.min(1, (1 - dry) * 3));
         trails.array[i].set(d.run ? Math.min(9, slid / d.r) : 0.4, d.run ? 1 : 0.3, 0, 0);
       }
-      return list.length > 0;
+      return left > 0 && list.length > 0;
     },
 
     through(sample) {

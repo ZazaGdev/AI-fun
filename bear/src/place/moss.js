@@ -5,6 +5,8 @@ import { StrandMaterial } from '../fur/light.js';
 import { ownSpeed, sunWorld } from '../picture/frame.js';
 import { furrowAt, pawPrints } from './ground.js';
 import { HALF_WIDTH, PIECE, STRIDE } from './moss-grow.js';
+// Inline for the sandboxed frame, see grow.js.
+import MossWorker from './moss-worker.js?worker&inline';
 import { placeBeside } from './path.js';
 
 export { PIECE, tuftsOn } from './moss-grow.js';
@@ -12,7 +14,7 @@ export { PIECE, tuftsOn } from './moss-grow.js';
 // Grown beside the rest, because on the page's own thread it held the loading for more than a second and a half.
 export function growMossAside(things, feet) {
   return new Promise((done, failed) => {
-    const worker = new Worker(new URL('./moss-worker.js', import.meta.url), { type: 'module' });
+    const worker = new MossWorker();
     worker.onmessage = ({ data }) => {
       worker.terminate();
       done(data);

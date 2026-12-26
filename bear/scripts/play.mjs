@@ -183,6 +183,18 @@ try {
     console.log(`picture scale at the end: ${(await page.evaluate(() => window.__bear.stats())).scale}`);
   }, { size: SIZE, ready: () => window.__bear?.ready });
   check(said.length === 0, 'nothing in the console, no address outside', [...new Set(said)].slice(0, 6).join('\n'));
+
+  const locked = await withPage(async (page, _, game) => {
+    check((await game.content()).includes('three.js authors'), 'the built page holds the licence of three.js', 'Look at notice in vite.config.js.');
+    check(await game.evaluate(() => origin === 'null'), 'the frame is locked', 'Look at framed in scripts/chrome.mjs.');
+    await game.waitForFunction(() => window.__bear.state().phase === 'bed');
+    await page.mouse.click(SIZE.width / 2, SIZE.height / 2);
+    await page.waitForTimeout(300);
+    check(await game.evaluate(() => window.__bear.state().phase === 'stretch'), 'a click gets the bear up in a locked frame', 'Look at src/ui/keys.js.');
+    await game.waitForFunction(() => window.__bear.sound.mixer);
+    check(await game.evaluate(() => window.__bear.sound.context.state === 'running'), 'the sound begins in a locked frame', 'Look at begin in src/sound/sound.js.');
+  }, { size: SIZE, ready: () => window.__bear?.ready, framed: true });
+  check(locked.length === 0, 'nothing in the console in a locked frame', [...new Set(locked)].slice(0, 6).join('\n'));
 } catch (error) {
   console.error(`not run to the end: ${error.message}`);
   process.exit(1);

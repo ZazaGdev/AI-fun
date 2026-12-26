@@ -126,8 +126,8 @@ export function createCues(seed = 7) {
     } else if (phase === 'asleep') {
       if (at(0.6)) out.push(cue('step', { gain: 0.35, cutoff: 1100, pan: -0.25 }));
       if (at(0.8)) out.push(cue('step', { gain: 0.35, cutoff: 1100, pan: 0.25 }));
-      if (at(1.75)) out.push(cue('pat', { gain: 0.8, pace: 0.6, cutoff: 900 }));
-      for (const pat of PATS) if (at(pat.to - 0.05)) out.push(cue('pat', { gain: 0.6, pan: 0.2 }));
+      if (at(1.75)) out.push(cue('pat', { gain: 0.4, pace: 0.6, cutoff: 900 }));
+      for (const pat of PATS) if (at(pat.to - 0.05)) out.push(cue('pat', { gain: 0.4, pan: 0.2 }));
       if (at(6.9)) out.push(cue('snore', { gain: 0.2 }));
       if (at(8.7)) out.push(cue('snore', { gain: 0.3 }));
     } else if (phase === 'waking' && state.day > 1 && at(0.9)) out.push(cue('snore', { gain: 0.16 }));

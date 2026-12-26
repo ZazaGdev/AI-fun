@@ -3,6 +3,18 @@ const STEPS = [1, 0.85, 0.72, 0.6];
 const TOO_SLOW = 18;
 const WATCHED = 90;
 const HITCHES = 5;
+const MOST_STEP = 0.1;
+
+// The day never takes a longer step, but the picture scale has to be told the whole time, or it takes the slowest
+// cards for quick ones and never helps them.
+export function createTicks() {
+  let last = null;
+  return (now) => {
+    const ms = last === null ? 0 : now - last;
+    last = now;
+    return { ms, seconds: Math.min(MOST_STEP, ms / 1000) };
+  };
+}
 
 export function createScale(renderer, camera, picture) {
   let step = 0;

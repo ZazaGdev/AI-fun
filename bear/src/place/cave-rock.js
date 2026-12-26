@@ -5,13 +5,15 @@ import { inView } from '../fur/strands.js';
 import { ownSpeed, sunWorld } from '../picture/frame.js';
 import { nearEye } from './clear.js';
 import { rockAt } from './cave.js';
+// Inline for the sandboxed frame, see grow.js.
+import CaveWorker from './cave-worker.js?worker&inline';
 import { insideLight } from './inside-light.js';
 import { loadModel, loadTexture, stood } from './models.js';
 import { randomFrom } from './noise.js';
 import { fromThreeSides } from './triplanar.js';
 
 export const growCave = () => new Promise((done, failed) => {
-  const worker = new Worker(new URL('./cave-worker.js', import.meta.url), { type: 'module' });
+  const worker = new CaveWorker();
   worker.onmessage = ({ data }) => {
     worker.terminate();
     done(data);

@@ -283,6 +283,22 @@ computer first, no blood, no Blender.
 - **5 and 6** as below in the plan. Speed is near its limit already: 8.4 to 10.5 ms at `way-2`, 25 million triangles over all passes. Save in the wood (shadow passes, distant strands) before adding more.
 - Still open in the wood, for chunk 6: soft scans of the big fallen trunk and stumps, the even green coat of moss on trunk feet, pale thin trunks far off, dew.
 
+### Outcome, the review of rounds 2 and 3
+
+One fresh review of the whole range, no critical finding, all six findings mended by the lead:
+
+- The three workers are inside the script, so the page also starts in a sandboxed frame. `npm run play` ends with a run in such a frame: it loads, a click gets the bear up, the sound begins. The server of the game has to send
+  `Access-Control-Allow-Origin: *`; the preview here does.
+- The afternoon waits for a bite that has begun and for the fish in the jaws. Before, the fish could jump back out of the mouth.
+- In the sunset the head follows the mouse as softly as while fishing. A click or Space in the pause is dropped, a held P counts once. The drops on the eye fade out in the first second of the sunset.
+- The picture scale is told the whole time of a picture and so helps the slowest cards too.
+- The licence of three.js is in the built page. The thump of lying down and the pats are half and two thirds as loud as before.
+
+**Numbers.** 193 tests. `npm run play` three times on 2026-12-26, no FAIL: usual 7.1 to 13.9 ms, 99 of 100 under 20.9 to 27.8 ms. Two of the three runs had a cluster of long pictures (404 ms in `walk`, 223 ms in `home`), each at another place, the third had
+none: taken for other work on the shared PC, not proven. In the last run the picture scale went down to 0.72 for it.
+
+**Still open, for chunk 6.** All three runs have 40 to 85 ms within the first moments of `fishing`, at 25.4 s of the day, with no shader built then: that one is the game's own.
+
 ### Outcome, Round 3 chunk C2
 
 **Built.** The bear is heard (`src/sound/`): six loops (falls, river, fir wood birds, wind, crickets, slow breath) set by the place along the way and the time of day, and 38 single sounds from the events of the day and the times of the pose.

@@ -32,6 +32,8 @@ Everything in `public/` is CC0 from Poly Haven (https://polyhaven.com/license). 
 | `public/models/rock_face_01.glb` | Dario Barresi | https://polyhaven.com/a/rock_face_01 |
 | `public/models/rock_face_02.glb` | Dario Barresi, Rico Cilliers | https://polyhaven.com/a/rock_face_02 |
 
+The picture is drawn with [three.js](https://threejs.org) (MIT licence, Copyright 2010-2026 three.js authors). The build puts the text of its licence at the top of the built page.
+
 ## Sounds
 
 The files in `src/sound/files/` are cut, lowered and layered by `scripts/sound/loops.py` from recordings on [Freesound](https://freesound.org), all CC0 1.0 (public domain, http://creativecommons.org/publicdomain/zero/1.0/). The licence was read on the page of each sound on 2026-12-26. The thumps under steps, pats and jaws and the fall of the gulp are made by the script, the room of the cave by `src/sound/mixer.js`.
