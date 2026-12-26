@@ -188,3 +188,7 @@ Still wrong or not looked at:
 - Against blue sky the thin parts of a falling stretch look grey-blue, only its dense parts brown.
 - Looked at at 4, 5, 9, 10, 11 and 12 s after the hit, not in every second from 1 to 12.
 - The cloud's foot at 12, 23 and 52 s was not set beside the old one here. Steps B and C do not feed or change the cloud.
+
+**2026-12-27, white dots (lead).** Stones one point wide stood as tiny white dots before the dark cloud, and single leaves as bright specks: in the picture smoothed over time such a point is mostly sky. `edgeOf` now takes its colours from the picture before that smoothing, where each point holds one thing only.
+
+Unit tests 142 of 142. Page checks `start` (13.3 s), `firstHit` (28 ms), `rims` (0.61 moving and 0.30 paused, from 1.1 to 1.2 and 0.4 to 0.9), `flicker` and `steady` pass. No new check for the dots: they were judged by eye in crops.

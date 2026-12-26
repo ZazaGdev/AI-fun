@@ -283,7 +283,7 @@ export function createAir({ seen, cloud, trail }) {
 
   return {
     dust: texture(joined.textures[1]),
-    over(color, scene) {
+    over(color, scene, raw) {
       const depth = scene.getTextureNode('depth');
       build(depth);
       const [layer, layerAway] = now.textures.map((one) => passTexture(node, one));
@@ -311,8 +311,8 @@ export function createAir({ seen, cloud, trail }) {
           const nearest = round.reduce((least, one) => min(least, one), mine).toVar();
           const farthest = round.reduce((most, one) => max(most, one), mine).toVar();
           If(farthest.greaterThan(nearest.mul(TWO_THINGS)), () => {
-            const colorBy = (x, y) => color.sample(screenUV.add(vec2(x, y).div(size.mul(2)))).rgb;
-            const { front, back, share: part } = edgeOf({ base: base.rgb.toVar(), mine, round, near: nearest, far: farthest, colorBy });
+            const rawBy = (x, y) => raw.sample(screenUV.add(vec2(x, y).div(size.mul(2)))).rgb;
+            const { front, back, share: part } = edgeOf({ base: base.rgb.toVar(), mine, round, near: nearest, far: farthest, rawBy });
             out.assign(mix(dusted(back, farthest), dusted(front, nearest), part));
           }).ElseIf(farthest.sub(nearest).greaterThan(mine.mul(0.06)), () => {
             for (const one of round.slice(0, 4)) out.addAssign(dusted(base.rgb, one));

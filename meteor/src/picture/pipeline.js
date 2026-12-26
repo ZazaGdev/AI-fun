@@ -39,7 +39,7 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud, st
   const smooth = traa(main.getTextureNode('output'), main.getTextureNode('depth'), main.getTextureNode('velocity'), camera);
   const air = createAir({ seen: fall.trail.seen, cloud: cloud.air, trail: fall.trail });
   const trails = createTrails({ thrown, seen: fall.trail.seen, strike, sky: cloud.sky, shade: cloud.shade, billows: cloud.billows });
-  const hazy = rtt(trails.over(air.over(smooth, before), before, air.dust), null, null, { type: HalfFloatType });
+  const hazy = rtt(trails.over(air.over(smooth, before, main.getTextureNode('output')), before, air.dust), null, null, { type: HalfFloatType });
   const time = uniform(0);
   const exposed = uniform(exposure);
   const flash = uniform(0);
