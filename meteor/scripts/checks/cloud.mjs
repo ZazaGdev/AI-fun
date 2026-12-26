@@ -1,17 +1,18 @@
 import { boxAt, sinceAt } from '../../src/cloud/grid.js';
 import { headShape } from '../../src/cloud/shape.js';
-import { HIT_POINT } from '../../src/event/script.js';
+import { HIT_AT, HIT_POINT } from '../../src/event/script.js';
 import { report } from './report.mjs';
 
 // A tenth of a thousandth: far below what the march draws.
 const EMPTY = 0.0001;
 
-// The bounds must shut out two clouds that went wrong: one torn (629 and 702 m at 81 and 121 s, filled 0.59 and 0.20) and one trimmed to a fist of 280 m.
+// The bounds must shut out two clouds that went wrong: one torn (629 and 702 m 60 and 100 s after the hit, filled 0.59 and 0.20) and one trimmed to a fist of 280 m.
+// Seconds after the hit.
 const HEAD = [
-  { time: 36 }, { time: 40, wide: [320, 420] }, { time: 45 }, { time: 48 },
-  { time: 51, wide: [400, 520], top: [350, 430] }, { time: 54 }, { time: 57 }, { time: 60 }, { time: 70 },
-  { time: 81, wide: [420, 540], top: [470, 580] },
-  { time: 121, wide: [0, 660], free: true },
+  { since: 15 }, { since: 19, wide: [320, 420] }, { since: 24 }, { since: 27 },
+  { since: 30, wide: [400, 520], top: [350, 430] }, { since: 33 }, { since: 36 }, { since: 39 }, { since: 49 },
+  { since: 60, wide: [420, 540], top: [470, 580] },
+  { since: 100, wide: [0, 660], free: true },
 ];
 // The probe sees every fourth cell, so one sample more or less at the rim is already some 4 %.
 const SHRINK = 0.04;
@@ -31,27 +32,27 @@ async function head(page) {
       await t.runTo(goal);
       const found = await t.cloud.probe();
       return { slice: Array.from(found.slice), steps: found.steps };
-    }, want.time);
+    }, HIT_AT + want.since);
     const { cell, origin } = boxAt(sinceAt(steps));
     const { wide, top, filled } = headShape({ slice, cell, origin, ground: HIT_POINT[1] });
     const fell = !want.free && wide < before * (1 - SHRINK);
     ok &&= !fell && (!want.wide || within(wide, want.wide)) && (!want.top || within(top, want.top)) && (want.free || filled >= FILLED);
     before = wide;
-    said.push(`${want.time} s: ${wide.toFixed(0)} m wide${want.wide ? ` (${want.wide.join(' to ')})` : ''}${fell ? ' SHRANK' : ''}, ${top.toFixed(0)} m high${want.top ? ` (${want.top.join(' to ')})` : ''}, filled ${filled.toFixed(2)}`);
+    said.push(`${want.since} s: ${wide.toFixed(0)} m wide${want.wide ? ` (${want.wide.join(' to ')})` : ''}${fell ? ' SHRANK' : ''}, ${top.toFixed(0)} m high${want.top ? ` (${want.top.join(' to ')})` : ''}, filled ${filled.toFixed(2)}`);
   }
-  report('cloud-head', ok, `${said.join(' | ')}${ok ? '' : `: the head may only widen (at most ${SHRINK * 100} % less than at the time before) and stay filled ${FILLED}: the trim in src/cloud/body.js eats what reaches past BODY in src/cloud/grid.js, so let BODY grow no slower than the flow spreads the cap`}`);
+  report('cloud-head', ok, `after the hit, ${said.join(' | ')}${ok ? '' : `: the head may only widen (at most ${SHRINK * 100} % less than at the time before) and stay filled ${FILLED}: the trim in src/cloud/body.js eats what reaches past BODY in src/cloud/grid.js, so let BODY grow no slower than the flow spreads the cap`}`);
 }
 
 // The trail is marched in two places, outside and inside the box of the cloud. The same picture with the cloud switched
 // off, so that the trail is all marched outside, must show the same smoke wherever no dust lies over it.
 export async function smokeSeam(page) {
-  const { share, smoke } = await page.evaluate(async () => {
+  const { share, smoke } = await page.evaluate(async (at) => {
     const t = window.__meteor;
     const { update } = t.cloud;
     const smoky = t.fall.trail.update;
     t.pause();
-    if (t.clock.stepped > 54) t.restart();
-    await t.runTo(54);
+    if (t.clock.stepped > at) t.restart();
+    await t.runTo(at);
     const canvas = document.querySelector('canvas');
     const flat = document.createElement('canvas');
     Object.assign(flat, { width: canvas.width, height: canvas.height });
@@ -92,12 +93,12 @@ export async function smokeSeam(page) {
       if (gap(both, apart, k) > 8) off++;
     }
     return { share: off / Math.max(1, smoke), smoke };
-  });
+  }, HIT_AT + 33);
   report('smoke-seam', smoke > 5000 && share < SEAM, `${(share * 100).toFixed(1)} % of ${smoke} pixels of bare smoke differ between the two marches (under ${SEAM * 100} %)${share < SEAM ? '' : ': light and density of the trail must come from smokeLight and trailAt in src/fall/trail.js both there and in src/cloud/march.js'}`);
 }
 
 export async function cloud(page) {
-  const at =(time) => page.evaluate(async (goal) => {
+  const at = (since) => page.evaluate(async (goal) => {
     const t = window.__meteor;
     t.pause();
     if (t.clock.stepped > goal) t.restart();
@@ -111,24 +112,24 @@ export async function cloud(page) {
       mark = Math.imul(mark ^ bits[i], 16777619) >>> 0;
     }
     return { ...found, sum, mark };
-  }, time);
+  }, HIT_AT + since);
 
   await page.evaluate(() => window.__meteor.restart());
   const seen = {};
-  for (const time of [22, 24, 25, 30, 40, 60, 120]) seen[time] = await at(time);
-  const broken = [22, 30, 60].filter((time) => seen[time].bad);
-  report('cloud-numbers', !broken.length, broken.length ? `cells that are not a number or infinite at ${broken.join(', ')} s: look for a division by zero in the cloud's passes` : 'every cell is a number at 22, 30 and 60 s');
-  const spilled = [22, 25, 40, 60, 120].filter((time) => seen[time].outer > EMPTY);
-  report('cloud-sides', !spilled.length, spilled.length ? `matter in the outer 3 cells at ${spilled.map((time) => `${time} s (${seen[time].outer})`).join(', ')}: keep the fade in the last pass of the cloud` : 'nothing touches a side or the top of the box');
-  const reach = [22, 24, 30, 60].map((time) => `${time} s: ${seen[time].top.toFixed(0)} m high, ${seen[time].wide.toFixed(0)} m wide`);
-  report('cloud-there', seen[24].sum > 0 && seen[60].top > 200, reach.join(' | '));
+  for (const since of [1, 3, 4, 9, 19, 39, 99]) seen[since] = await at(since);
+  const broken = [1, 9, 39].filter((since) => seen[since].bad);
+  report('cloud-numbers', !broken.length, broken.length ? `cells that are not a number or infinite ${broken.join(', ')} s after the hit: look for a division by zero in the cloud's passes` : 'every cell is a number 1, 9 and 39 s after the hit');
+  const spilled = [1, 4, 19, 39, 99].filter((since) => seen[since].outer > EMPTY);
+  report('cloud-sides', !spilled.length, spilled.length ? `matter in the outer 3 cells ${spilled.map((since) => `${since} s (${seen[since].outer})`).join(', ')} after the hit: keep the fade in the last pass of the cloud` : 'nothing touches a side or the top of the box');
+  const reach = [1, 3, 9, 39].map((since) => `${since} s: ${seen[since].top.toFixed(0)} m high, ${seen[since].wide.toFixed(0)} m wide`);
+  report('cloud-there', seen[3].sum > 0 && seen[39].top > 200, `after the hit, ${reach.join(' | ')}`);
 
   await page.evaluate(() => window.__meteor.restart());
-  const again = await at(24);
-  report('cloud-same', again.mark === seen[24].mark && again.steps === seen[24].steps, `the matter at 24 s after a restart is bit for bit that of the first run (${again.steps} steps)`);
+  const again = await at(3);
+  report('cloud-same', again.mark === seen[3].mark && again.steps === seen[3].steps, `the matter 3 s after the hit, run after a restart, is bit for bit that of the first run (${again.steps} steps)`);
 
   await page.waitForTimeout(1000);
-  const held = await at(24);
+  const held = await at(3);
   report('cloud-pause', held.mark === again.mark && held.steps === again.steps, 'a pause changes nothing in the cloud');
 
   await head(page);

@@ -1,6 +1,6 @@
 import { Vector3, Vector4 } from 'three/webgpu';
 import { Break, If, Loop, cross, dot, exp, float, length, log, max, mix, normalize, smoothstep, texture3D, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
-import { BRAKING, FAST_FOR, FAST_FROM, HIT_AT, REACH, TOP_SPEED, UP, along, distanceLeft, ease, lightAt } from '../event/script.js';
+import { BRAKING, FAST_FOR, FAST_FROM, FIRST_SEEN, HIT_AT, REACH, TOP_SPEED, UP, along, distanceLeft, ease, lightAt } from '../event/script.js';
 
 const BREAKS_AT = 3.05;
 
@@ -31,8 +31,7 @@ export function piecesAt(time) {
   });
 }
 
-export const headPower = (time) => (time >= HIT_AT || lightAt(time) <= 0 ? 0 : (7 * ease(FIRST_SEEN, FIRST_SEEN + 0.8, time) + 55 * lightAt(time) ** 0.62));
-const FIRST_SEEN = 11.6;
+export const headPower = (time) => (time >= HIT_AT || lightAt(time) <= 0 ? 0 : ease(FIRST_SEEN, FIRST_SEEN + 0.8, time) * (7 + 55 * lightAt(time) ** 0.62));
 
 export function createHead(noise) {
   const toward = uniformArray(Array.from({ length: BODIES }, () => new Vector3(0, 1, 0)), 'vec3');
@@ -121,7 +120,7 @@ export function createHead(noise) {
       const depth = dot(near.sub(eye), ray).toVar();
       If(depth.greaterThan(0).and(depth.lessThan(sceneAway)), () => {
         const gap = length(eye.add(ray.mul(depth)).sub(near));
-        const age = seconds.sub(passedNode(headAway.add(spot)).mod(100)).max(0).toVar();
+        const age = seconds.sub(passedNode(headAway.add(spot))).max(0).toVar();
         const wide = age.mul(2.5).add(1.8).toVar();
         const shown = max(wide, depth.mul(pixel).mul(0.9)).toVar();
         const thread = gap.div(shown);

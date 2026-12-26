@@ -2,7 +2,7 @@ import { Vector2, Vector3 } from 'three/webgpu';
 import {
   Break, Fn, If, Loop, cos, dot, exp, float, interleavedGradientNoise, length, log, max, min, mix, outputStruct, perspectiveDepthToViewZ, pow, property, screenCoordinate, screenUV, sin, smoothstep, sqrt, texture3D, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
-import { HIT_AT, HIT_POINT, UP, distanceLeft, lightColorAt, lightAt } from '../event/script.js';
+import { FIRST_SEEN, HIT_AT, HIT_POINT, UP, distanceLeft, lightColorAt, lightAt } from '../event/script.js';
 import { passedNode } from './head.js';
 
 const WIND = [3.4, 0, 1.1];
@@ -218,7 +218,7 @@ export function createTrail({ noise, sky }) {
     boxHigh,
     seen,
     update(now) {
-      const on = now > 12.2 && now < HIT_AT + GONE_AFTER;
+      const on = now > FIRST_SEEN + 0.6 && now < HIT_AT + GONE_AFTER;
       smoking.value = on ? 1 : 0;
       time.value = now;
       if (!on) return;

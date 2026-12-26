@@ -8,15 +8,15 @@ import { HIT_AT } from '../../src/event/script.js';
 import { HIT, WALL_X } from '../../src/ground/height.js';
 import { report } from './report.mjs';
 
-const AFTER = 40;
-const SAME_AT = 24;
+const AFTER = HIT_AT + 19;
+const SAME_AT = HIT_AT + 3;
 const SLOW_PACE = 1 / 16;
-const REACHED_AT = 33;
+const REACHED_AT = HIT_AT + 12;
 const DEEP_ENOUGH = 3;
 // The fourth start of the first set of noise, because while the dust is young a jump shows most.
 const TURN_AT = HIT_AT + sinceOf(4);
 const JUMP = 1.6;
-const LAID_AT = [40, 80, 130, 200];
+const LAID_AT = [19, 59, 109, 179].map((since) => HIT_AT + since);
 // Distance from the hit, cover asked there, and how far off it may be. Wide, because the flow itself decides part of it.
 const COVER = [[60, 0.8, 0.15], [150, 0.5, 0.15], [230, 0.2, 0.1]];
 const RING = 3;

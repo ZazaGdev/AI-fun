@@ -1,11 +1,11 @@
 import { HIT, groundHeight } from '../ground/height.js';
 
 export const STEP = 1 / 60;
-export const HIT_AT = 21;
-export const FIRST_LIGHT = 12;
-export const EVENT_END = 260;
+export const HIT_AT = 8;
+export const FIRST_SEEN = 0.3;
+export const EVENT_END = HIT_AT + 239;
 
-export const PHASES = [[0, 'Evening'], [6, 'A second light'], [HIT_AT, 'The strike'], [45, 'Dust and fire'], [150, 'The evening after']];
+export const PHASES = [[0, 'Evening'], [FIRST_SEEN + 0.8, 'A second light'], [HIT_AT, 'The strike'], [HIT_AT + 24, 'Dust and fire'], [HIT_AT + 129, 'The evening after']];
 
 export const phaseAt = (time) => PHASES.findLast(([from]) => time >= from)?.[1] ?? PHASES[0][1];
 
@@ -39,7 +39,7 @@ export const ease = (from, to, value) => {
 };
 
 // Seconds to go against the light on the town, with the low sun as 11.
-export const LIGHT_TABLE = [[0, 90], [0.2, 70], [0.7, 40], [1.5, 24], [2.6, 22], [3, 60], [3.6, 6], [5, 1.2], [7, 0.15], [9, 0.01]];
+export const LIGHT_TABLE = [[0, 90], [0.2, 70], [0.7, 40], [1.5, 24], [2.6, 22], [3, 60], [3.6, 8], [5, 3.2], [7, 0.6], [9, 0.01]];
 
 const logs = LIGHT_TABLE.map(([, light]) => Math.log(light));
 const rises = LIGHT_TABLE.slice(1).map(([s], k) => (logs[k + 1] - logs[k]) / (s - LIGHT_TABLE[k][0]));

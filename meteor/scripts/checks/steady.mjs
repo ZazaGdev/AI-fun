@@ -1,4 +1,5 @@
 import { VIEWS } from '../../src/camera/views.js';
+import { HIT_AT } from '../../src/event/script.js';
 import { report } from './report.mjs';
 
 // The owner's faults of 2026-12-26, each with what it measured while it was there.
@@ -77,8 +78,8 @@ const lookAtHead = async ([time, from]) => {
 };
 
 async function sky(page) {
-  const found = await page.evaluate(lookAtHead, [20, VIEWS.terrace.from]);
-  report('sky-smooth', found.rough <= SCALES.allowed, `the light of the head is ${found.rough.toFixed(2)} of 255 rough in the sky round it at 20 s (${SCALES.allowed} allowed, ${SCALES.broken} when scales lay over the sky)${found.rough <= SCALES.allowed ? '' : ': tear only the core of the head, in src/fall/head.js'}`);
+  const found = await page.evaluate(lookAtHead, [HIT_AT - 1, VIEWS.terrace.from]);
+  report('sky-smooth', found.rough <= SCALES.allowed, `the light of the head is ${found.rough.toFixed(2)} of 255 rough in the sky round it a second before the hit (${SCALES.allowed} allowed, ${SCALES.broken} when scales lay over the sky)${found.rough <= SCALES.allowed ? '' : ': tear only the core of the head, in src/fall/head.js'}`);
   report('trail-lit', found.spike <= SPIKE.allowed, `the trail near the head is at most ${found.spike.toFixed(0)} of 255 darker than the sky without it (${SPIKE.allowed} allowed, ${SPIKE.broken} when it was a dark spike)${found.spike <= SPIKE.allowed ? '' : ': lay the glow of src/picture/sky.js before the smoke, in src/fall/trail.js'}`);
 }
 
@@ -132,7 +133,7 @@ const watchSmoke = async ([time, view, ROUGH]) => {
 
 async function smoke(page) {
   const found = [];
-  for (const time of [46, 58]) found.push({ time, ...(await page.evaluate(watchSmoke, [time, SMOKE, ROUGH])) });
+  for (const time of [HIT_AT + 25, HIT_AT + 37]) found.push({ time, ...(await page.evaluate(watchSmoke, [time, SMOKE, ROUGH])) });
   const jerk = Math.max(...found.map((f) => f.jerk));
   const comb = Math.max(...found.map((f) => f.comb));
   const said = (what, digits) => found.map((f) => `${f[what].toFixed(digits)} at ${f.time} s`).join(', ');

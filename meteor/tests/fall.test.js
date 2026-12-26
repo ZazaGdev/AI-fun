@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { followAt } from '../src/camera/flight.js';
 import { FAST_FOR, FAST_FROM, HIT_AT, HIT_POINT, LIGHT_TABLE, STEP, TOP_SPEED, distanceLeft, headAt, lightAt, passedAt } from '../src/event/script.js';
-import { piecesAt } from '../src/fall/head.js';
+import { headPower, piecesAt } from '../src/fall/head.js';
 import { exposureAt, flashAt } from '../src/picture/eye.js';
 
 describe('the way', () => {
@@ -26,14 +26,14 @@ describe('the light on the town', () => {
     for (const [s, light] of LIGHT_TABLE) expect(lightAt(HIT_AT - s)).toBeCloseTo(light, 6);
   });
   it('is nothing before the first light and two seconds after the hit', () => {
-    expect(lightAt(10)).toBe(0);
+    expect(lightAt(HIT_AT - 11)).toBe(0);
     expect(lightAt(HIT_AT + 2)).toBe(0);
   });
 });
 
 describe('the eye', () => {
   it('never jumps by more than a fifth in one step, but in the flare and at the hit', () => {
-    for (let time = 0; time < 40; time += STEP) {
+    for (let time = 0; time < HIT_AT + 19; time += STEP) {
       const left = HIT_AT - time;
       if ((left > 2.6 && left < 3.6) || (left < 0.05 && left > -1)) continue;
       expect(Math.abs(exposureAt(time + STEP) / exposureAt(time) - 1), `at ${time.toFixed(2)} s`).toBeLessThan(0.2);
@@ -42,9 +42,17 @@ describe('the eye', () => {
   it('closes in the flare and is open again after the event', () => {
     expect(exposureAt(HIT_AT - 2.8)).toBeLessThan(0.45);
     expect(exposureAt(HIT_AT + 2.5)).toBeGreaterThan(0.9);
-    expect(exposureAt(60)).toBe(1);
+    expect(exposureAt(HIT_AT + 39)).toBe(1);
     expect(flashAt(HIT_AT - STEP)).toBe(0);
     expect(flashAt(HIT_AT + 2)).toBe(0);
+  });
+});
+
+describe('the approach', () => {
+  it('lights up after the start and is clearly coming three seconds in', () => {
+    expect(headPower(0)).toBe(0);
+    expect(headPower(1.2)).toBeGreaterThan(20);
+    expect(headPower(3), 'the owner has to see it coming within 3 s of the start: raise LIGHT_TABLE at 5 s to go, or move HIT_AT').toBeGreaterThan(100);
   });
 });
 
@@ -58,8 +66,8 @@ describe('the pieces', () => {
 
 describe('the following camera', () => {
   it('is back on the square half a second before the hit', () => {
-    expect(followAt(10.9)).toBe(0);
-    expect(followAt(17)).toBe(1);
+    expect(followAt(0)).toBe(0);
+    expect(followAt(HIT_AT - 4)).toBe(1);
     expect(followAt(HIT_AT - 0.5)).toBe(0);
   });
 });

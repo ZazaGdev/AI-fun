@@ -1,7 +1,8 @@
 import { VIEWS } from '../../src/camera/views.js';
+import { HIT_AT } from '../../src/event/script.js';
 import { report } from './report.mjs';
 
-const TIMES = [22, 26, 40];
+const TIMES = [1, 5, 19].map((since) => HIT_AT + since);
 const SEEN_FROM = ['terrace', 'roof', 'above'];
 const PICTURES = 24;
 const JUMP = 14;

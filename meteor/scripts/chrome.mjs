@@ -17,8 +17,10 @@ export function cardLoad() {
 
 export async function withPage(work, { path = '/', size = { width: 1920, height: 1080 }, flags = [], ready }) {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  await build({ root, logLevel: 'error' });
-  const server = await preview({ root, logLevel: 'error' });
+  // A folder for each port, or two runs side by side empty each other's build.
+  const into = { root, logLevel: 'error', build: { outDir: `node_modules/.site-${PORT}` } };
+  await build(into);
+  const server = await preview(into);
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...CARD_FLAGS, ...flags] });
   const problems = [];
   try {

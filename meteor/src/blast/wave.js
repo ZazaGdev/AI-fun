@@ -28,7 +28,7 @@ export function mistAt(since) {
 }
 
 export const SKIRT = { inner: 28, weak: 230, reach: 330, hangs: 0.6, lasts: 2.1 };
-// Over before 24 s of event time, because from then on the picture must cost what it did.
+// Over before 3 s after the hit, because from then on the picture must cost what it did.
 export const SKIRT_UNTIL = arrivalAt(SKIRT.reach) + SKIRT.lasts;
 
 export const skirtStrength = (r) => Math.min(1, Math.sqrt(pressureAt(r) / 40)) * smooth(SKIRT.inner, SKIRT.inner + 14, r) * (1 - smooth(SKIRT.weak, SKIRT.reach, r));

@@ -46,7 +46,7 @@ All of it follows from these, in `src/event/script.js` and `src/blast/blast.js` 
   | 150 to 230 m | 32 to 16 | roofs stripped or lifted off, gables and doors in, every window, cars pushed and dented, trees broken |
   | over 230 m | under 16 | standing: windows out, loose tiles, hanging shutters, signs down, dust on everything |
 
-- Time, in seconds of the event: 0 to 12 calm; 12 first light, 70 km away; **21.0 the hit**; until 260 the after, and then it goes on
+- Time, in seconds of the event: 0.3 the star lights up; **8.0 the hit** (`HIT_AT`; 21.0 until 2026-12-26, so Outcomes up to chunk 3a-1 count 13 s more); until 247 the after, and then it goes on
   burning and drifting quietly until restart. Distance left before the hit, with s seconds to go:
   `565 * 1.1 * (exp(s / 1.1) - 1)`, its speed never over 14 km/s. No sound of it before the hit: it is faster than sound.
 
@@ -253,7 +253,7 @@ card. Stills go to a folder outside the repo, never into it.
   (nothing stays without support, near houses fall, houses beyond 230 m stand).
 - `npm run check`: on the card. Pause for 3 s changes no buffer while the camera moves; restart equals the first start bit for bit; running to 30 s at pace 1/16 gives the same
   state as at pace 1; no value that is not a number; no body rests in the air or under the ground; the cloud never touches its box; console clean.
-- `npm run check -- --flicker`: 24 pictures in a row at 22, 26 and 40 s, from three views: share of cloud points whose brightness goes up and down again by more than 14 of 255 in three
+- `npm run check -- --flicker`: 24 pictures in a row 1, 5 and 19 s after the hit, from three views: share of cloud points whose brightness goes up and down again by more than 14 of 255 in three
   pictures at most 2 %; paused, two pictures one second apart differ by less than 1 of 255 on average. At pace 1/16 too.
 - `npm run check -- --camera`: a flight at houses, heaps and crater wall never ends inside.
 - `npm run check -- --start`: ready in under 15 s, all requests inside the folder, from a subfolder in `sandbox="allow-scripts"`, one clear sentence without WebGPU.
@@ -471,18 +471,17 @@ While the owner's build is served on port 5210, checks run with `METEOR_PORT=521
 ### Chunk 3a-1, half done, and the earlier hit
 
 Walls of heap and torn houses are cut at a line by distance and what is above it goes with the front (`src/damage/`, 992faca, 8c07beb). 33,594 pieces of houses, 3.50 million corners, about 1.1 s more writing time.
-103 tests pass. Not run: the page check, and the pictures before the hit against those of the version before were not taken again after the last two edits.
+104 tests and, with the earlier hit, every part of `npm run check` pass on the torn walls. The pictures before the hit against those of the version before were not taken again after the last two edits.
 
 Wrong in the pictures at 200 s: heaps are neat rectangles with brown floors, like pits (rubble or dust has to lie there); break lines are too regular (saw teeth on timber, neat steps on masonry) and corners hardly
 stand higher; in the lane view a tall frame like a shelf stands at the right edge. Short: falling boards have no underside, shards share the corners of their sides, shards of heaps are up to 3 m.
 
-**The owner's second look**: sky and smoke are fine, but the meteor has to be clearly coming within 3 s of the page being ready. Decided: **`HIT_AT` goes from 21 to 8**, the fall itself stays as it is, because the head is seen
-from 7.5 s and grows from about 4 s before the hit. To do, not begun:
+**The owner's second look**: sky and smoke are fine, but the meteor has to be clearly coming within 3 s of the page being ready. Built: **`HIT_AT` went from 21 to 8**, the way of the fall is unchanged.
 
-- Times that are plain numbers become relative to the hit or follow the start: `FIRST_LIGHT`, `PHASES` and `EVENT_END` in `event/script.js`; `FIRST_SEEN` in `fall/head.js` (about 0.3 s after the start, so that the star lights up in view);
-  `now > 12.2` in `fall/trail.js`; `FROM` and `TO` in `picture/eye.js` (hit - 10 and + 9); `followAt` in `camera/flight.js` (rising in the first 1.6 s, back 2 to 0.5 s before the hit).
-- The light at 3 s after the start (5 s to go) may need to be a little stronger, so that it is clearly coming.
-- The same shift by 13 s in `scripts/check.mjs`, `scripts/checks/*.mjs`, `scripts/spots.mjs` and `tests/fall.test.js`, written as seconds from `HIT_AT`, with their limits unchanged. Views, slow motion and restart are covered by those checks.
+- The star lights up from 0.3 s (`FIRST_SEEN`), the camera rises with it in the first 1.6 s and is back 0.5 s before the hit. Every other time counts from `HIT_AT`, in the checks and the stills too, whose limits stayed.
+- The early light is stronger: 3.2 at 5 s to go (was 1.2) and 0.6 at 7 (was 0.15), so that at 3 s it is a small comet that already brightens roofs. A test in `tests/fall.test.js` keeps it so.
+- The thin glowing tail of the head took its age modulo 100 s, which turned the part from before the start into the hottest one.
+- `scripts/chrome.mjs` builds into a folder for each port, so that parts of the check can run side by side (`METEOR_PORT`).
 
 He asked for the button "90 minutes later" too: an early look at it (3d) comes as soon as 3a stands, even with part of the damage.
 

@@ -1,8 +1,8 @@
 import { HIT_AT, STEP, ease, lightAt } from '../event/script.js';
 
 const SUN = 11;
-const FROM = 11;
-const TO = 30;
+const FROM = HIT_AT - 10;
+const TO = HIT_AT + 9;
 // Below one, so that the eye never catches up and the light still feels violent.
 const ADAPTS = 0.6;
 const CLOSING = 0.1;

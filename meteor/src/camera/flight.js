@@ -9,7 +9,7 @@ const LOWEST_OVER_GROUND = 0.35;
 const LOWEST_OVER_SEA = 0.5;
 
 // Back on the square half a second before the hit.
-export const followAt = (time) => ease(11, 14, time) * (1 - ease(19, 20.5, time));
+export const followAt = (time) => ease(0, 1.6, time) * (1 - ease(HIT_AT - 2, HIT_AT - 0.5, time));
 
 export function createFlight(camera, element, { groundAt, walls }) {
   const held = new Set();

@@ -1,5 +1,6 @@
 import { VIEWS } from '../src/camera/views.js';
 import { PACES } from '../src/event/clock.js';
+import { HIT_AT } from '../src/event/script.js';
 import { withPage } from './chrome.mjs';
 import { cloud } from './checks/cloud.mjs';
 import { flicker } from './checks/flicker.mjs';
@@ -10,6 +11,7 @@ import { wave } from './checks/wave.mjs';
 
 const only = process.argv.slice(2).find((word) => word.startsWith('--only='))?.slice(7).split(',');
 const WAIT = 600;
+const BEFORE = HIT_AT - 2;
 
 const read = (page) => page.evaluate(() => {
   const t = window.__meteor;
@@ -36,24 +38,24 @@ async function start(page) {
 
 // Before all others, because the strike is only seen for the first time once in the life of a page.
 async function firstHit(page) {
-  const now = await page.evaluate(async () => {
+  const now = await page.evaluate(async (hit) => {
     const t = window.__meteor;
-    await t.runTo(20);
+    await t.runTo(hit - 1);
     t.play();
     return new Promise((done) => {
       let most = 0;
       let last = null;
       const step = (at) => {
-        if (last !== null && t.time > 20.5) most = Math.max(most, at - last);
+        if (last !== null && t.time > hit - 0.5) most = Math.max(most, at - last);
         last = at;
-        if (t.time < 23) requestAnimationFrame(step);
+        if (t.time < hit + 2) requestAnimationFrame(step);
         else done(most);
       };
       requestAnimationFrame(step);
     });
-  });
+  }, HIT_AT);
   await page.evaluate(() => { window.__meteor.restart(); window.__meteor.play(); });
-  limit('first-hit', { now, allowed: 120, broken: 273, unit: 'ms' }, 'is the longest a picture stands from 20.5 to 23 s when the strike is seen for the first time; draw every new pass once while loading, in src/main.js');
+  limit('first-hit', { now, allowed: 120, broken: 273, unit: 'ms' }, 'is the longest a picture stands from 0.5 s before the hit to 2 s after it when the strike is seen for the first time; draw every new pass once while loading, in src/main.js');
 }
 
 async function views(page) {
@@ -142,49 +144,49 @@ const unlike = (a, b) => a.reduce((sum, v, k) => sum + Math.abs(v - b[k]), 0) / 
 async function still(page) {
   await press(page, 'Digit1');
   await page.evaluate(helpers);
-  await page.evaluate(() => window.__to(19));
+  await page.evaluate((time) => window.__to(time), BEFORE);
   const before = await page.evaluate(() => window.__state());
   await hold(page, 'KeyA');
   await page.waitForTimeout(3000 - 2 * WAIT);
   const after = await page.evaluate(() => window.__state());
-  report('pause-buffers', before === after, `3 s of pause at 19 s with the camera moving ${before === after ? 'changes nothing' : 'changes the buffers: something moves by the wall clock'}`);
+  report('pause-buffers', before === after, `3 s of pause at ${BEFORE} s with the camera moving ${before === after ? 'changes nothing' : 'changes the buffers: something moves by the wall clock'}`);
 }
 
 async function again(page) {
   await page.evaluate(helpers);
-  const run = () => page.evaluate(async () => {
+  const run = () => page.evaluate(async (time) => {
     const t = window.__meteor;
     t.view('terrace');
-    await window.__to(19);
+    await window.__to(time);
     await t.byHand();
     return { state: await window.__state(), picture: await window.__small() };
-  });
+  }, BEFORE);
   const first = await run();
   await page.evaluate(() => window.__meteor.restart());
   const second = await run();
-  report('restart-same', first.state === second.state, 'the run after a restart has bit for bit the buffers of the first at 19 s');
-  await page.evaluate(() => window.__to(24));
-  await page.evaluate(() => window.__to(17));
+  report('restart-same', first.state === second.state, `the run after a restart has bit for bit the buffers of the first at ${BEFORE} s`);
+  await page.evaluate((time) => window.__to(time), HIT_AT + 3);
+  await page.evaluate((time) => window.__to(time), HIT_AT - 4);
   const third = await run();
   const far = unlike(first.picture, third.picture);
-  report('run-to', first.state === third.state && far < 1.5, `runTo from 17 s gives the picture of 19 s again (${far.toFixed(2)} of 255 apart, under 1.5)`);
+  report('run-to', first.state === third.state && far < 1.5, `runTo from ${HIT_AT - 4} s gives the picture of ${BEFORE} s again (${far.toFixed(2)} of 255 apart, under 1.5)`);
 }
 
 async function slow(page) {
   await page.evaluate(helpers);
-  const run = (pace) => page.evaluate(async (by) => {
+  const run = (pace) => page.evaluate(async ([by, goal]) => {
     const t = window.__meteor;
     t.view('terrace');
     t.restart();
     await t.byHand();
     t.clock.play();
     t.pace(by);
-    while (t.clock.time < 20 - 1e-6) t.clock.tick(1 / 60);
+    while (t.clock.time < goal - 1e-6) t.clock.tick(1 / 60);
     t.pause();
     t.pace(1);
     await t.byHand();
     return { time: t.clock.time, state: await window.__state() };
-  }, pace);
+  }, [pace, HIT_AT - 1]);
   const [full, sixteenth] = [await run(1), await run(1 / 16)];
   // To a millionth, because a time counted in sixteenths ends a rounding error apart.
   const round = (state) => state.replace(/-?\d+\.\d+(e-?\d+)?/g, (v) => Number(v).toPrecision(6));
