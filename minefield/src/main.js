@@ -101,7 +101,8 @@ async function start() {
   for (const tile of meadowTiles(under)) scene.add(createStrips(tile.data, tile.pieces, meadow, tile));
   scene.add(createStrips(litter(under), 3, meadow, { casts: false }), ...createFlora(under, taken));
 
-  const view = createView(innerWidth, innerHeight);
+  // At least 1, because a page loaded in a folded frame would give the camera a shape that is no number.
+  const view = createView(Math.max(1, innerWidth), Math.max(1, innerHeight));
   const { camera } = view;
   await say('Loading: the signs and flags');
   const signs = signTexture();
@@ -237,7 +238,7 @@ async function start() {
   const loop = (time) => {
     const { real, seconds } = pictureTime(last, time);
     last = time;
-    if (byHand || document.hidden) return;
+    if (byHand || document.hidden || !innerWidth || !innerHeight) return;
     if (pointer) stage.point(squareUnder(...pointer));
     else stage.point(-1);
     canvas.style.cursor = stage.hover === RINGS ? 'pointer' : '';

@@ -21,6 +21,8 @@ export function createScale(renderer, camera, picture) {
   let wait = CALM;
   let raised = false;
   const fit = () => {
+    // A website that folds its frame away would have every picture ask the card for a texture of 0 by 0.
+    if (!innerWidth || !innerHeight) return;
     const ratio = Math.min(devicePixelRatio, Math.sqrt(MOST_PIXELS / (innerWidth * innerHeight)));
     renderer.setPixelRatio(ratio);
     renderer.setSize(innerWidth, innerHeight);

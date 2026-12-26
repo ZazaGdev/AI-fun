@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createScale, pictureTime } from '../src/picture/scale.js';
 
 const FAST = 1000 / 144;
@@ -13,6 +13,22 @@ function play(scale, seconds, screenMs, cardMs) {
   }
 }
 const fresh = (changed = () => {}) => createScale(null, null, { setScale: changed });
+
+describe('size of the picture', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('stays as it was while the frame is folded away, and follows it when it is shown again', () => {
+    const sizes = [];
+    const fit = createScale({ setPixelRatio() {}, setSize: (width, height) => sizes.push([width, height]) }, { updateProjectionMatrix() {} }, null).fit;
+    vi.stubGlobal('devicePixelRatio', 1);
+    for (const [width, height] of [[900, 500], [0, 0], [900, 0], [640, 360]]) {
+      vi.stubGlobal('innerWidth', width);
+      vi.stubGlobal('innerHeight', height);
+      fit();
+    }
+    expect(sizes).toEqual([[900, 500], [640, 360]]);
+  });
+});
 
 describe('sharpness of the picture', () => {
   it('stays full when the screen sets the pace and not the card', () => {

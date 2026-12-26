@@ -1,3 +1,4 @@
+import { lockedFrame } from './frame.mjs';
 import { loading } from './loading.mjs';
 import { FIRST, SEED, click, frames, newBoard, state, truthOf } from './shared.mjs';
 
@@ -112,4 +113,5 @@ export async function pageRules(page, out) {
 
   await page.evaluate(() => window.__minefield.hand(true));
   await loading(page, out);
+  await lockedFrame(page, out);
 }
