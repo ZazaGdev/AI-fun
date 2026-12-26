@@ -1,12 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const PORT = Number(process.env.AFTERGLOW_PORT ?? 5220);
 export const ORIGIN = `http://localhost:${PORT}`;
 export const GAME = '/a/b/game/';
 
-const built = fileURLToPath(new URL('../dist/index.html', import.meta.url));
+export const DIST = resolve(fileURLToPath(new URL('..', import.meta.url)), process.env.AFTERGLOW_DIST || 'dist');
+const built = join(DIST, 'index.html');
 
 // The build as a page of its own under a subfolder, and at / inside a locked frame. No CORS headers, as a plain host would send none.
 export async function serve() {

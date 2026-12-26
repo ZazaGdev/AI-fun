@@ -1,10 +1,11 @@
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { lookingAt } from '../moments.mjs';
-import { GAME } from '../serve-frame.mjs';
+import { DIST, GAME } from '../serve-frame.mjs';
 import { playByHand } from './hand.mjs';
 import { middleOfScreen, stateOf } from './shared.mjs';
 
-const BUILT = pathToFileURL(fileURLToPath(new URL('../../dist/index.html', import.meta.url))).href;
+const BUILT = pathToFileURL(join(DIST, 'index.html')).href;
 
 async function fromDisk({ open, size }, out) {
   const page = await open(`${BUILT}#check`);
