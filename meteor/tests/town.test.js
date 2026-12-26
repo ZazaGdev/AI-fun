@@ -11,6 +11,7 @@ import { PROPS } from '../src/city/props.js';
 import { BEDS, KIOSK, STALLS, TERRACES } from '../src/city/square.js';
 import { FOUNTAIN, propPlaces } from '../src/city/street.js';
 import { createWriter } from '../src/city/writer.js';
+import { placeOf } from '../src/damage/falling.js';
 import { HIT, walkHeight } from '../src/ground/height.js';
 import { createDustMap } from '../src/materials/dusted.js';
 import { createLampField } from '../src/materials/lamplight.js';
@@ -34,15 +35,35 @@ function theMiddleGoes(city) {
   expect(left.map((p) => `${p.kind} at ${p.at.map((v) => v.toFixed(0))}`), 'give it to struckPieces in blast/strike.js').toEqual([]);
   const houses = pieces.list.filter((p) => p.building >= 0);
   const gone = () => houses.filter((p) => pieces.where(p.id).state === GONE).map((p) => p.id);
-  expect(gone()).toEqual(houses.filter((p) => p.falls <= 0.05).map((p) => p.id));
+  expect(gone()).toEqual(houses.filter((p) => p.falls <= 0.05 && !p.path).map((p) => p.id));
   city.update(camera, 40);
-  expect(gone()).toEqual(houses.filter((p) => p.falls !== undefined).map((p) => p.id));
+  expect(gone()).toEqual(houses.filter((p) => p.falls !== undefined && !p.path).map((p) => p.id));
+  // Or a house would vanish as before, with nothing of it left to fall.
+  expect(houses.filter((p) => p.path).length).toBeGreaterThan(30000);
   city.restart();
   city.update(camera, 0);
   expect(state()).toEqual(first);
   city.update(camera, 40);
   city.update(camera, 3);
   expect(state()).toEqual(first);
+}
+
+// A mesh that leaves the picture takes all it draws with it, also a part thrown far from its house.
+function nothingCulledAway({ list, paths }, meshes) {
+  const outside = [];
+  const rest = new Array(7);
+  for (const mesh of meshes) {
+    const ids = mesh.geometry.getAttribute('piece');
+    if (!ids || mesh.geometry.isInstancedBufferGeometry) continue;
+    const { center, radius } = mesh.geometry.boundingSphere;
+    for (const id of new Set(ids.array)) {
+      if (!list[id].path) continue;
+      placeOf(paths, id, list[id].at, 1000, rest);
+      const over = Math.hypot(rest[0] - center.x, rest[1] - center.y, rest[2] - center.z) - radius;
+      if (over > 0) outside.push(`${list[id].kind} of house ${list[id].building} lies ${over.toFixed(1)} m outside its mesh's sphere: grow it in city/city.js`);
+    }
+  }
+  expect(outside.slice(0, 6)).toEqual([]);
 }
 
 describe('the whole town', () => {
@@ -59,6 +80,7 @@ describe('the whole town', () => {
     expect(meshes.length).toBeGreaterThan(100);
     const broken = meshes.filter((mesh) => !mesh.geometry.getAttribute('position').array.every(Number.isFinite));
     expect(broken.length).toBe(0);
+    nothingCulledAway(city.pieces, meshes);
     theMiddleGoes(city);
   }, 60000);
 });

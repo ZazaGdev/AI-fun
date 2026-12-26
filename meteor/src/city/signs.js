@@ -97,7 +97,7 @@ export function createSigns() {
 
 export function createSignMaterial(signs, fields, pieces) {
   const material = new MeshStandardNodeMaterial();
-  const nodes = pieces.nodes();
+  const nodes = pieces.nodes(fields.strike, { glass: true });
   material.positionNode = nodes.position(shaken(fields, nodes));
   const n = normalize(nodes.normal);
   const p = positionWorld;

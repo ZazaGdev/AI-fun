@@ -2,15 +2,13 @@
 // formula in city/pieces.js, so a change to placeOf has to be made there too. Runs while loading, for some forty
 // thousand parts, so the numbers of one path are kept in rows made once.
 import { sidesOf } from '../city/facade.js';
+import { CRACK, SETTLE, STRIDE, TREMBLE } from '../city/pieces.js';
 import { GRAVITY } from '../blast/jets.js';
 import { clamp, noise2, randomFrom, smooth } from '../ground/noise.js';
 import { through, wallsRound } from './debris.js';
 import { isRuin } from './rubble.js';
 
-export const CRACK = 0.1;
-export const SETTLE = 0.35;
-export const STRIDE = 16;
-const TREMBLE = 55;
+export { CRACK, SETTLE, STRIDE };
 
 // Parts that lie on the walls and not in them: they wait for what carries them.
 const CARRIED = new Set(['roof', 'lid', 'tank', 'dish', 'cloth', 'furniture']);
@@ -223,7 +221,7 @@ function fly(paths, id, part, rubble, vx, vy, vz) {
   paths[k + 12] = drag;
   paths[k + 13] = pose.hop;
   paths[k + 14] = angle * 0.15;
-  paths[k + 15] = 1;
+  paths[k + 15] = part.piece.kind === 'glass' ? 2 : 1;
 }
 
 function blocked(paths, id, part, walls, houses, ends) {

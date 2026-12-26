@@ -39,7 +39,7 @@ export function createSolidMaterial(library, fields, pieces, { paint = false } =
   const material = paint ? new MeshPhysicalNodeMaterial() : new MeshStandardNodeMaterial();
   material.shadowSide = DoubleSide;
   const { chop } = fields;
-  const nodes = pieces.nodes();
+  const nodes = pieces.nodes(fields.strike);
   material.positionNode = nodes.position(shaken(fields, nodes));
 
   const rows = Object.values(TABLE);

@@ -1,5 +1,6 @@
 import { Mesh, Vector3 } from 'three/webgpu';
 import { createFalls, struckPieces } from '../blast/strike.js';
+import { fallsOf, placeOf } from '../damage/falling.js';
 import { fateOf } from '../damage/fate.js';
 import { cutParts } from '../damage/panels.js';
 import { createRubbleMeshes } from '../damage/rubble-mesh.js';
@@ -11,7 +12,7 @@ import { createCars } from '../cars/cars.js';
 import { writeChurch } from './church.js';
 import { addBuilding } from './buildings.js';
 import { createFar } from './far.js';
-import { createHerd, createPieces } from './pieces.js';
+import { STRIDE, createHerd, createPieces } from './pieces.js';
 import { writePier } from './pier.js';
 import { createPlants } from './plants.js';
 import { createSignMaterial, createSigns } from './signs.js';
@@ -58,6 +59,19 @@ function seaWall(pieces) {
   return writer;
 }
 
+// How far the parts of one group of houses come to lie from where they stood, or they would be culled with their house.
+function farthestOf(paths, list, from, to) {
+  const rest = new Array(7);
+  let far = 0;
+  for (let id = from; id < to; id++) {
+    if (!paths[id * STRIDE + 15]) continue;
+    const { at } = list[id];
+    placeOf(paths, id, at, 1000, rest);
+    far = Math.max(far, Math.hypot(rest[0] - at[0], rest[1] - at[1], rest[2] - at[2]));
+  }
+  return far;
+}
+
 export async function createCity({ scene, buildings, library, debris, fields, sky, say }) {
   const pieces = createPieces();
   const signs = createSigns();
@@ -72,9 +86,11 @@ export async function createCity({ scene, buildings, library, debris, fields, sk
     Object.assign(mesh, { castShadow: shadow, receiveShadow: true, renderOrder: order });
     scene.add(mesh);
     mesh.userData.casts = shadow;
-    if (reach < Infinity) nearOnly.push([mesh, reach]);
+    // Kept, because the sphere grows with the falling parts and trim would else be drawn from further off.
+    if (reach < Infinity) nearOnly.push([mesh, reach, mesh.geometry.boundingSphere.radius]);
     return mesh;
   };
+  const houseMeshes = [];
 
   const { made, work } = writeBuildings(pieces, buildings, signs);
   for (const [i, one] of work.entries()) {
@@ -86,10 +102,18 @@ export async function createCity({ scene, buildings, library, debris, fields, sk
       show(kit.clear, materials.clear, { shadow: false, order: 1, reach: TRIM_REACH }), show(kit.printed, materials.printed, { shadow: false }),
     ].filter(Boolean);
     if (detailed) for (let id = from; id < to; id++) pieces.list[id].group = meshes;
+    houseMeshes.push({ meshes, from, to });
   }
   await say('Loading: heaping the rubble');
   const rubble = createRubbleMeshes(buildings, fields, library, debris);
   for (const mesh of rubble.meshes) scene.add(mesh);
+  await say('Loading: breaking the houses');
+  const paths = fallsOf(pieces.list, buildings, rubble.rubble);
+  pieces.fall(paths);
+  for (const { meshes, from, to } of houseMeshes) {
+    const thrown = farthestOf(paths, pieces.list, from, to);
+    for (const mesh of meshes) mesh.geometry.boundingSphere.radius += thrown;
+  }
   show(seaWall(pieces), materials.solid);
   const [lights, blocks, walls] = [[], [], []];
   // Their camera walls are marked, because a landmark that is gone must not stop the camera.
@@ -134,15 +158,15 @@ export async function createCity({ scene, buildings, library, debris, fields, sk
   for (const id of struckPieces(pieces.list)) pieces.list[id].falls = 0;
   const falls = createFalls(pieces);
   return {
-    pieces, herds, signs, materials, cars, places, plants, lights, blocks, walls, rubble,
+    pieces, herds, signs, materials, cars, places, plants, lights, blocks, walls, rubble, placeOf,
     update(camera, time) {
       fields.strike.update(time);
       falls.update(time - HIT_AT);
       rubble.update(time - HIT_AT, camera);
       camera.updateMatrixWorld();
       camera.getWorldDirection(forward);
-      for (const [mesh, reach] of nearOnly) {
-        const { center, radius } = mesh.geometry.boundingSphere;
+      for (const [mesh, reach, radius] of nearOnly) {
+        const { center } = mesh.geometry.boundingSphere;
         const away = center.distanceTo(camera.position) - radius;
         mesh.visible = away < reach;
         // Bars and slats throw shadows thinner than a shadow pixel from further off, and each caster is drawn three times.

@@ -222,7 +222,7 @@ export function createRubbleMeshes(buildings, fields, library, debris) {
     mesh.onAfterShadow = () => { mesh.geometry.instanceCount = herd.shown; };
   }
   return {
-    meshes, corners, count,
+    meshes, corners, count, rubble,
     // Not drawn at all before the hit, so that it costs nothing there.
     update(since, camera) {
       for (const mesh of meshes) mesh.visible = since >= 0;

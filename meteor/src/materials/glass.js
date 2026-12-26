@@ -57,7 +57,7 @@ function room(at, look, size, seed, daylight, power, glowColor, isScreen) {
 export function createGlassMaterial(fields, pieces, sky, { clear = false, dark = false } = {}) {
   const material = new MeshStandardNodeMaterial();
   material.side = DoubleSide;
-  const nodes = pieces.nodes();
+  const nodes = pieces.nodes(fields.strike, { glass: true });
   material.positionNode = nodes.position();
   const extra = varying(attribute('extra', 'vec4'));
   const tint = varying(attribute('look', 'vec4'));
