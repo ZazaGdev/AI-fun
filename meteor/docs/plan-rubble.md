@@ -86,3 +86,30 @@ skin behind a doorway drawn out into upright strips. Then everything under Verif
 - Normals of pieces that are scaled unevenly: divide by the size before turning them.
 
 ## Outcome
+
+Built 2026-12-26, up to 4ac836a. Both chunks are in; three checks are not met (restart picture, picture time, writing time not measured cleanly).
+
+**Built.** A heap that holds its slope, pieces drawn as instances (37,920, four shapes of table, 39 draws), three baked pictures on the skin from three sides. Added at the end: `src/damage/bend.js` moves the two rows of lattice
+nodes beside a standing wall into the wall's thickness, because the 0.6 m lattice could not step from a full room to an empty street inside 0.25 m and the skin came through the face of the wall. `top`, `ground` and `heightAt`
+read the same bent triangles. Concrete houses have 2.5 times as many large pieces lying alone (new floor and wall panels of 1.4 to 2.8 m, bars by some).
+
+**Departures.** Blocks of 96 m, not 80. Lattice 0.6 m. Small pieces hidden past 110 m. 16 texture reads with the shared ones, not 14. The slope test leaves out the nodes moved into walls (they are no longer on the regular
+lattice; new tests look beside the walls). No tongue of rubble in doorways: the places of the doors are not at hand outside `buildings.js`.
+
+**Checks.**
+- `npx vitest run`: 120 of 120 pass. `npm run check`: all 16 checks pass, in four parts side by side; ready after 13.1 s, first hit 35 ms.
+- Before the hit, views 1 to 3 against the old site: 0.22, 0.29, 0.33 of 255. Pass.
+- Restart, view 5 at 1.0 s: 0.517 of 255 between the first run and the run after a restart. **Over 0.5.** The old site without rubble gives 0.509, and two runs that both follow a restart give 0.33.
+- Strip of six from 0.5 s after the hit: the heap comes out of the ground without smears or jumps.
+- Start, three times each in turns: old site 10.3 s, new 11.7 s. A fresh build of the old site's commit (3f64e79) gives 11.1 s against 11.6 s, so about 0.5 s is the rubble (its data 0.33 s in the browser). The kept old
+  site is 25 KB smaller than a fresh build of that commit and starts 1 s sooner; why was not found.
+- Picture time at 187 s, 1920 x 1080, middle of four in turns, old to new: t3 13.7 to 16.0 ms, h63 13.7 to 15.6, ring 15.8 to 17.6. **1.9 to 2.3 ms more, limit 1.5.** The PC is shared, so the numbers are not final.
+- Writing time: **not measured cleanly.** Five runs of `bench.mjs` gave 849 to 1409 ms with the processor at 93 to 100 % from other sessions' tests. In Node, nine runs each in turns under less load: 560 ms without the bend of
+  the lattice, 595 ms with it (middle values). Corners 3.60 million (limit 3.8).
+
+**What still looks wrong.**
+- Up close the skin reads as flat shards laid on each other more than as chunks of masonry, with large pale plates in the foreground of t3.
+- Heaps of concrete houses are still mostly one grey. The large slabs are smooth clean boxes, a few have an end in the air, and the bars hardly show.
+- In a doorway the rubble inside ends in an upright face within the wall's thickness.
+- The edge of a heap against the street is a sharp jagged line with little strewn beyond it.
+- Stumps under 1 m look like boxes stuck into the heap, and trees and posts stand through it.
