@@ -28,7 +28,7 @@ export function createSchool(sunColor) {
   const ribbons = createRibbons(noise, water);
   const splash = (what) => {
     splashes.add(what);
-    if (what.type === SPLASH.slap || what.type === SPLASH.burst) ribbons.add(what);
+    if (!what.drops && (what.type === SPLASH.slap || what.type === SPLASH.burst)) ribbons.add(what);
   };
   const slid = new Map();
   let poses = [];

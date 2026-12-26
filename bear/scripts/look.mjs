@@ -72,11 +72,11 @@ const SHOTS = {
   'fish-slide': { phase: 'fishing', at: 33.42, view: 'bear', look: { pitch: -18 * DEG } },
   slide: { phase: 'fishing', at: 33.42, view: 'bear', look: { pitch: -18 * DEG } },
   // Moments of day 1, seed 1, when a fish is at that side of the picture: `click` is its number.
-  ...Object.fromEntries(Object.entries({ 'catch-left': [11.93, 8], 'catch-right': [23.98, 16], 'catch-high': [10.39, 7], 'catch-low': [18.02, 12], catch: [16.1, null] })
+  ...Object.fromEntries(Object.entries({ 'catch-left': [11.93, 8], 'catch-right': [23.75, 16], 'catch-high': [10.39, 7], 'catch-low': [18.02, 12], catch: [16.1, null] })
     .flatMap(([name, [time, click]]) => [['open', 13], ['bite', 24], ['shake', 52]]
       .map(([moment, steps]) => [`${name}-${moment}`, { phase: 'fishing', at: time, view: 'bear', click: click ?? { x: 0, y: 0.1 }, steps }]))),
   'catch-drops': { phase: 'fishing', at: 16.1, view: 'bear', click: { x: 0, y: 0.1 }, steps: 80 },
-  'miss-left': { phase: 'fishing', at: 8, view: 'bear', click: { x: -0.65, y: -0.45 }, steps: 25 },
+  'miss-left': { phase: 'fishing', at: 8, view: 'bear', click: { x: -0.65, y: -0.45 }, steps: [25, 34, 44] },
   'miss-right': { phase: 'fishing', at: 8, view: 'bear', click: { x: 0.65, y: -0.45 }, steps: 25 },
   'miss-high': { phase: 'fishing', at: 8, view: 'bear', click: { x: 0.3, y: 0.5 }, steps: 25 },
   'catch-strip': { phase: 'fishing', at: 11.93, view: 'bear', click: 8, steps: [7, 14, 22, 34, 48, 62, 76, 100] },
@@ -114,6 +114,9 @@ try {
           return b.onScreen(thing.place);
         };
         const clicking = want.click !== undefined;
+        // Drawn once first, because the fish's place in the picture is read from the camera, and that is still the last still's.
+        b.input({});
+        await b.byHand();
         b.input(clicking ? { point: pointer() } : want.look ?? {});
         b.bare(Boolean(want.bare));
         for (let i = 0; i < gather; i++) await b.byHand();

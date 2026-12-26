@@ -3,7 +3,7 @@
 import { Vector3 } from 'three/webgpu';
 import { armed } from '../body/arm.js';
 import { viewDirection } from '../day/aim.js';
-import { CHOMP, PLACE } from '../day/numbers.js';
+import { PLACE } from '../day/numbers.js';
 import { dayToWorld } from '../fish/space.js';
 import { looksOf, facing } from '../fish/motion.js';
 import { clamp, mix, smooth } from '../place/noise.js';
@@ -17,6 +17,8 @@ const SHAKES = Math.PI * 2 * 5;
 const THRUST = 0.25;
 const AHEAD = 0.4;
 const DRY = 20;
+// Further than a fish can be taken, because a click on the water beside the bear has to be answered by the water.
+const SPLASHES = 2.8;
 
 const still = () => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, fov: 0 });
 const mixOff = (a, b, t) => Object.fromEntries(Object.keys(a).map((key) => [key, mix(a[key], b[key], t)]));
@@ -39,7 +41,7 @@ export function strikeOf({ yaw, pitch }) {
   if (way[1] >= 0) return null;
   const far = PLACE.lipHeight / way[1];
   const at = way.map((v) => v * far);
-  return far <= CHOMP.reach && at[2] >= PLACE.lipEdge - 0.25 ? dayToWorld(at) : null;
+  return far <= SPLASHES && at[2] >= PLACE.lipEdge - 0.25 ? dayToWorld(at) : null;
 }
 
 export function createChomp({ onEffect = () => {} } = {}) {
@@ -222,11 +224,11 @@ export function createChomp({ onEffect = () => {} } = {}) {
     const camera = cameraOf(frame.view);
     const seed = (state.time * 0.618) % 1;
     if (!water) {
-      onEffect({ type: 'burst', at: toWorld(camera, JAWS), velocity: wayToWorld(camera, [0, 0.3, 0.4]), time: state.time, length: 0.22, seed });
+      onEffect({ type: 'burst', at: toWorld(camera, JAWS), velocity: wayToWorld(camera, [0, 0.3, 0.4]), time: state.time, length: 0.22, seed, drops: true });
       return;
     }
-    onEffect({ type: 'slap', at: water, velocity: [0, -1, 0], time: state.time, length: 0.95, seed });
-    onEffect({ type: 'burst', at: [water[0], water[1] + 0.06, water[2]], velocity: [0, 1, 0], time: state.time, length: 0.8, seed: (seed + 0.2) % 1 });
+    onEffect({ type: 'land', at: water, velocity: [0, -1, 0], time: state.time - 0.03, length: 0.4, seed });
+    onEffect({ type: 'burst', at: [water[0], water[1] + 0.06, water[2]], velocity: [0, 1, 0], time: state.time, length: 0.8, seed: (seed + 0.2) % 1, drops: true });
     soak(state.time, 0.3);
     later(state.time + 0.08, (s) => onEffect({ type: 'eye', time: s.time, count: 6, seed: Math.round(s.time * 100) }));
   }

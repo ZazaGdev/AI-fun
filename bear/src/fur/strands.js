@@ -74,7 +74,7 @@ function createBeads(data, tipOf, pose) {
   return mesh;
 }
 
-export function createFur(data, pose) {
+export function createFur(data, pose, fine = 1) {
   const geometry = ribbonGeometry(data, 5, ['fRoot', 'fNormal', 'fComb', 'fBend', 'fClump', 'fBones', 'fWeights', 'fLook']);
   const root = attribute('fRoot', 'vec4');
   const normal = attribute('fNormal', 'vec4');
@@ -112,7 +112,7 @@ export function createFur(data, pose) {
   const centre = place(skin, pose.sway);
   const tangent = normalize(skin.mul(vec4(slope, 0)).xyz);
   const outward = normalize(skin.mul(vec4(normal.xyz, 0)).xyz);
-  const width = mix(float(0.00022), float(0.00034), guard).add(normal.w.mul(0.00012));
+  const width = mix(float(0.00022), float(0.00034), guard).add(normal.w.mul(0.00012)).mul(fine);
   const position = ribbonAt(centre, tangent, width);
 
   const patch = look.x;

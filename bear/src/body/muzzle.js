@@ -7,7 +7,6 @@ import { surfaceNets } from './surface-nets.js';
 import { ellipsoid, roundCone, smin } from './paw-shape.js';
 import { randomFrom } from '../place/noise.js';
 import { geometryOf } from './materials.js';
-import { chinShape, createJaws, lowerMove, upperMove } from './jaws.js';
 
 const CLOSED = { lift: 0, open: 0 };
 
@@ -46,14 +45,23 @@ function fuzz(mesh, count) {
     if (nose(root.toArray()) < 0.008) continue;
     const n = mixed(N).normalize();
     const flow = new Vector3(n.x * 0.25, -0.1, -1).addScaledVector(n, n.z - n.x * n.x * 0.25).normalize();
-    const T0 = flow.clone().multiplyScalar(0.85).addScaledVector(n, 0.4).add(new Vector3(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(0.4)).normalize();
-    const length = (0.006 + random() * 0.004) * (1 - 0.45 * Math.max(0, 1 - (root.z + 0.228) / 0.02));
+    const T0 = flow.clone().multiplyScalar(0.85).addScaledVector(n, 0.24).add(new Vector3(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(0.4)).normalize();
+    const length = (0.009 + random() * 0.007) * (1 - 0.45 * Math.max(0, 1 - (root.z + 0.228) / 0.02));
     const bend = flow.clone().multiplyScalar(0.4);
     data.push(...root.toArray(), length, n.x, n.y, n.z, random(), T0.x, T0.y, T0.z, 1, ...bend.toArray(), 0.8 + random() * 0.4,
       0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0.45 + random() * 0.5, 1.15, random() * 6, 0.3);
   }
   return new Float32Array(data);
 }
+
+// Only the upper jaw: from the bear's own eyes the lower one is hidden, and its teeth beside the snout read as a boar's tusks.
+const PIVOT = [0, -0.17, -0.05];
+const liftOf = (nod, { lift, open }) => new Matrix4().makeTranslation(PIVOT[0], PIVOT[1] + nod + 0.008 * lift, PIVOT[2])
+  .multiply(new Matrix4().makeScale(1 - 0.16 * lift, 1, 1))
+  .multiply(new Matrix4().makeRotationX((0.39 + 0.12 * open) * lift))
+  .multiply(new Matrix4().makeTranslation(-PIVOT[0], -PIVOT[1], -PIVOT[2]));
+// So near the eye a hair of the paws' width looks like a bristle.
+const FINE = 0.5;
 
 export function createMuzzle() {
   const mesh = surfaceNets(snout, [-0.095, -0.235, -0.285], [0.095, -0.08, -0.02], 0.0022);
@@ -83,49 +91,24 @@ export function createMuzzle() {
   skin.matrixAutoUpdate = false;
   skin.frustumCulled = false;
 
-  const fur = createFur(fuzz(mesh, 24000), pose);
+  const fur = createFur(fuzz(mesh, 64000), pose, FINE);
   fur.mesh.material.mrtNode = null;
   fur.mesh.material.receivedShadowPositionNode = null;
   fur.mesh.receiveShadow = false;
 
-  const jaws = createJaws();
-  const chinPose = createPose();
-  chinPose.ground.value = -100;
-  const shape = chinShape();
-  const chinSkin = new MeshStandardNodeMaterial();
-  chinSkin.colorNode = vec3(0.07, 0.042, 0.022).mul(float(1).sub(chinPose.wet.mul(0.4)));
-  chinSkin.roughnessNode = float(0.85);
-  const chin = new Mesh(shape, chinSkin);
-  chin.matrixAutoUpdate = false;
-  chin.frustumCulled = false;
-  const beard = createFur(fuzz({ positions: shape.attributes.position.array, normals: shape.attributes.normal.array, indices: shape.index.array }, 9000), chinPose);
-  beard.mesh.material.mrtNode = null;
-  beard.mesh.material.receivedShadowPositionNode = null;
-  beard.mesh.receiveShadow = false;
-
   const move = new Matrix4();
-  const place = (camera, mesh, local) => {
-    mesh.matrix.multiplyMatrices(camera.matrixWorld, local);
-    mesh.matrixWorldNeedsUpdate = true;
-  };
   return {
-    meshes: [skin, fur.mesh, jaws.upper, chin, beard.mesh, jaws.lip, jaws.lower],
+    meshes: [skin, fur.mesh],
     wet(amount) {
       pose.wet.value = amount;
-      chinPose.wet.value = amount;
     },
-    update(camera, nod, open = CLOSED) {
+    update(camera, nod, jaws = CLOSED) {
       camera.updateMatrixWorld();
-      const upper = upperMove(nod, open);
-      const lower = lowerMove(nod, open);
-      place(camera, skin, upper);
-      place(camera, jaws.upper, upper);
-      for (const part of [chin, jaws.lip, jaws.lower]) place(camera, part, lower);
-      for (const [one, local] of [[pose, upper], [chinPose, lower]]) {
-        move.multiplyMatrices(camera.matrixWorld, local);
-        one.now[0].copy(move);
-        one.before[0].copy(move);
-      }
+      move.multiplyMatrices(camera.matrixWorld, liftOf(nod, jaws));
+      skin.matrix.copy(move);
+      skin.matrixWorldNeedsUpdate = true;
+      pose.now[0].copy(move);
+      pose.before[0].copy(move);
     },
   };
 }

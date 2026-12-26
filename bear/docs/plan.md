@@ -231,6 +231,22 @@ computer first, no blood, no Blender.
 - **5 and 6** as below in the plan. Speed is near its limit already: 8.4 to 10.5 ms at `way-2`, 25 million triangles over all passes. Save in the wood (shadow passes, distant strands) before adding more.
 - Still open in the wood, for chunk 6: soft scans of the big fallen trunk and stumps, the even green coat of moss on trunk feet, pale thin trunks far off, dew.
 
+### Outcome, Round 2 chunk B
+
+**Checked by the lead beside the photos of bears at falls: ready for the owner's next look.**
+
+**Built.** The aim is the ray through the pointer (`rayOf` in `src/play/view.js`), the ring sits at the pointer, A/D and all four arrows move the same ring, Space bites there. The head follows the pointer by 22 degrees at most
+while fishing (`src/ui/look.js`). The fish is chosen at the press (`chosenOf` in `src/day/day.js`), and the bear waits up to 0.25 s for a fish clicked on within 7 degrees that is still coming into reach. The head goes to the click, the
+salmon is taken across the jaws, the head shakes, one paw (the side of the click) comes up under it, the other stays on its stone. A miss snaps shut at the clicked place, with a splash there if it is water.
+
+**Numbers.** Made-up clicks straight on a visible fish within 2.6 m, days 1 to 3, 4,107 clicks: 2.5 % miss (35.5 % without the wait). `npm run play -- --from=fishing --short`: 5 fish with 5 bites by mouse and Space, clean console,
+99 of 100 pictures under 20.9 ms (before the last change of the snout and the splash). Head and jaws within 6 degrees of the click. 154 tests.
+
+**Differs from the design.** `CHOMP.lunge` is 0.17 s and not 0.2: at 0.2 the made-up player fills the belly too seldom. No lower jaw is drawn: the bear cannot see it, and its teeth beside the snout read as a boar's tusks. The snout's hair is
+finer and denser than before (64,000 strands of half the width).
+
+**Still gives the picture away.** The water that flies off at a bite has long glassy strips. The claws of the raised paw show beside the snout as single horns.
+
 ### Outcome, Round 2 chunk A
 
 **Checked by the lead against the photos: paws, claws and forelegs are approved for the owner's next look.**

@@ -175,8 +175,8 @@ describe('the picture of a chomp', () => {
     expect(angleBetween(worldToDay(hit), viewDirection(0.2, -0.7))).toBeLessThan(0.1);
     for (const { run } of clicks.filter((c) => !c.fish)) {
       const water = strikeOf(run.ray);
-      const slaps = run.effects.filter((e) => e.type === 'slap');
-      expect(slaps.map((e) => e.at)).toEqual(water ? [water] : []);
+      const splashes = run.effects.filter((e) => e.type === 'land');
+      expect(splashes.map((e) => e.at)).toEqual(water ? [water] : []);
     }
   });
 
