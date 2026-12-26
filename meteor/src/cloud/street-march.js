@@ -301,7 +301,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                   const albedo = mix(vec3(...DUST), vec3(...OLD_DUST), smoothstep(5, 40, since)).mul(tone);
                   const source = albedo.mul(sunLight.mul(direct).mul(0.42).mul(crease).mul(clearAbove.mul(0.6).add(0.4)).add(skylit)).mul(swirls.mul(0.9).add(0.1)).mul(ragged.mul(0.85).add(0.45)).toVar();
                   source.mulAssign(mix(finest.sub(mean.x).mul(RELIEF).add(1), float(1), hazy));
-                  const fire = exp(max(off.sub(24), 0).div(-13)).mul(smoothstep(6.5, 2.5, since)).mul(smoothstep(10, 0, y)).toVar();
+                  const fire = exp(max(off.sub(24), 0).div(-13)).mul(smoothstep(3.3, 1.6, since)).mul(smoothstep(10, 0, y)).toVar();
                   source.addAssign(vec3(5.5, 1.5, 0.16).mul(fire).mul(smoothstep(0.35, 0.85, n.w.add(lobes.oneMinus().mul(0.4)))));
                   source.addAssign(sunLight.mul(pow(mu.max(0), 6).mul(0.035)).mul(nearby).mul(lit));
                   source.addAssign(sunLight.mul(pow(mu.max(0), 4).mul(0.035)).mul(hazy).mul(shade.sunAt(p).mul(0.6).add(0.4)));

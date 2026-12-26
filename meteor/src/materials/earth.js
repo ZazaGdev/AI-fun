@@ -49,7 +49,7 @@ function bounced(color, n, h) {
 }
 
 export function freshEarth(library, fields, p, geometryNormal) {
-  const { chop, strike } = fields;
+  const { chop } = fields;
   const n = normalize(geometryNormal).toVar();
   const w = weights(n);
   const off = p.xz.sub(vec2(HIT.x, HIT.z)).toVar();
@@ -84,9 +84,6 @@ export function freshEarth(library, fields, p, geometryNormal) {
 
   const floorOf = smoothstep(-7.5, -10, h).toVar();
   const crack = smoothstep(0.06, 0.0, abs(texture(chop, p.xz.div(3.7)).a.add(fine.mul(0.05)))).mul(smoothstep(-0.05, 0.3, texture(chop, p.xz.div(11).add(0.4)).r)).toVar();
-  const heat = smoothstep(1, 2.5, strike.since).mul(smoothstep(40, 9, strike.since));
-  const flicker = sin(strike.since.mul(5.3).add(mid.mul(21))).mul(0.25).add(0.75);
-  const glow = vec3(1, 0.23, 0.035).mul(crack.mul(floorOf).mul(heat).mul(flicker).mul(9));
 
   const bumped = normalize(n
     .add(mud.slope.mul(1.1)).add(rock.slope.mul(1.2))
@@ -98,7 +95,7 @@ export function freshEarth(library, fields, p, geometryNormal) {
   const ragged = r.add(broad.mul(7)).add(mid.mul(3));
   const weight = max(max(smoothstep(37, 31.5, ragged), steep), smoothstep(0.15, 0.55, mid.add(fine.mul(0.5))).mul(smoothstep(45, 34, ragged))).mul(smoothstep(45.6, 42, r));
   return {
-    weight: weight.toVar(), color, normal: bumped, ao, glow: glow.add(bounce),
+    weight: weight.toVar(), color, normal: bumped, ao, glow: bounce,
     rough: mix(float(0.93), float(0.62), smoothstep(0.1, 0.5, mid.negate()).mul(floorOf.oneMinus())),
   };
 }

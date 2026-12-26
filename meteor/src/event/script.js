@@ -63,15 +63,15 @@ export function lightAt(time) {
   return Math.exp((2 * u3 - 3 * u2 + 1) * logs[k] + (u3 - 2 * u2 + u) * wide * slopes[k] + (3 * u2 - 2 * u3) * logs[k + 1] + (u3 - u2) * wide * slopes[k + 1]);
 }
 
-const FIRE_FOR = 10;
+const FIRE_FOR = 3.5;
 
 export function fireAt(time) {
   const since = time - HIT_AT;
   if (since < 0 || since >= FIRE_FOR) return 0;
   // A dome that blinds, then down to a fire: in the ratios of the table above, where the low sun is 11.
-  const first = since < 0.3 ? 120 - 40 * ease(0, 0.3, since) : since < 1 ? 80 * (25 / 80) ** ease(0.3, 1, since) : 25 * Math.exp((1 - since) / 3.2);
+  const first = since < 0.3 ? 120 - 40 * ease(0, 0.3, since) : since < 0.8 ? 80 * (12 / 80) ** ease(0.3, 0.8, since) : 12 * (1 - ease(0.8, FIRE_FOR, since));
   const flicker = 1 + ease(0.3, 1, since) * (0.13 * Math.sin(since * 23) + 0.09 * Math.sin(since * 37 + 1.3));
-  return first * flicker * (1 - ease(FIRE_FOR - 3, FIRE_FOR, since));
+  return first * flicker;
 }
 
 export function fireColorAt(time) {

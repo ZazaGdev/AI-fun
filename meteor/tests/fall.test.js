@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { followAt } from '../src/camera/flight.js';
-import { FAST_FOR, FAST_FROM, HIT_AT, HIT_POINT, LIGHT_TABLE, STEP, TOP_SPEED, distanceLeft, headAt, lightAt, passedAt } from '../src/event/script.js';
+import { FAST_FOR, FAST_FROM, HIT_AT, HIT_POINT, LIGHT_TABLE, STEP, TOP_SPEED, distanceLeft, fireAt, headAt, lightAt, passedAt } from '../src/event/script.js';
 import { headPower, piecesAt } from '../src/fall/head.js';
 import { exposureAt, flashAt } from '../src/picture/eye.js';
 
@@ -61,6 +61,16 @@ describe('the pieces', () => {
     expect(piecesAt(HIT_AT - 4).every((p) => p.power === 0)).toBe(true);
     expect(piecesAt(HIT_AT - 2).some((p) => p.power > 0)).toBe(true);
     expect(piecesAt(HIT_AT - 0.2).every((p) => p.power === 0)).toBe(true);
+  });
+});
+
+describe('the fire at the hit', () => {
+  it('blinds at first, is a small fire after a second and is gone from 3.5 s on', () => {
+    expect(fireAt(HIT_AT)).toBe(120);
+    expect(fireAt(HIT_AT + 0.3)).toBeCloseTo(80, 0);
+    expect(fireAt(HIT_AT + 0.8), 'keep the fire at the hit short: see fireAt in src/event/script.js').toBeLessThan(16);
+    expect(fireAt(HIT_AT + 0.8)).toBeGreaterThan(8);
+    for (let since = 3.5; since < 12; since += STEP) expect(fireAt(HIT_AT + since)).toBe(0);
   });
 });
 

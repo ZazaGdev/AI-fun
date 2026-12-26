@@ -38,6 +38,8 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
     arrived,
   );
   const blast = uniform(0);
+  // Not by cooling the fluid, because its heat has to go on lifting the cloud.
+  const dies = smoothstep(3.3, 1.6, since);
   const sun = vec3(sky.sun.x, sky.sun.y, sky.sun.z);
   const sunLight = vec3(sky.sunColor.r, sky.sunColor.g, sky.sunColor.b).mul(sky.sunLight);
   const axis = vec3(...UP);
@@ -143,7 +145,7 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                 const solid = d.x.toVar();
                 const fire = float(0).toVar();
                 const burning = vec3(0).toVar();
-                If(m.w.greaterThan(0.015), () => {
+                If(m.w.greaterThan(0.015).and(dies.greaterThan(0)), () => {
                   const g = m.w;
                   const swirl = smoothstep(0.28, 0.72, n.w).toVar();
                   const depthIn = smoothstep(-0.25, 0.6, d.z).toVar();
@@ -151,10 +153,10 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                   const veil = smoothstep(0.5, 0.3, n.w.add(depthIn.mul(0.22)).add(d.w.sub(0.7).mul(0.25)));
                   heat.mulAssign(veil.mul(smoothstep(0.08, 0.45, since).mul(0.85)).oneMinus());
                   const cracks = smoothstep(0.82, 0.3, d.w).mul(swirl).mul(1.7).add(0.05);
-                  heat.mulAssign(mix(float(1), cracks, smoothstep(1.5, 5.5, since)));
+                  heat.mulAssign(mix(float(1), cracks, smoothstep(0.15, 0.55, since)));
                   heat.assign(max(heat, blast.mul(depthIn.mul(1.4).add(1.4))));
-                  const gap = smoothstep(1.2, 2.2, since).mul(smoothstep(8, 5, since)).toVar();
-                  heat.mulAssign(gap.mul(0.25).add(1));
+                  const gap = smoothstep(0.35, 0.8, since).mul(smoothstep(3, 1.8, since)).toVar();
+                  heat.mulAssign(gap.mul(0.25).add(1).mul(dies));
                   fire.assign(clamp(heat.sub(0.12).mul(0.5), 0, 0.3).mul(clamp(g.mul(5), 0, 1)));
                   // Where there is much earth it lies over the fire and the glow stays behind it.
                   fire.mulAssign(smoothstep(0.55, 0.9, d.y).mul(smoothstep(0.35, 1.1, since)).mul(float(0.6).sub(gap.mul(0.25))).oneMinus());
@@ -220,7 +222,8 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                         .add(vec3(0.42, 0.55, 0.78).mul(crown).mul(against.mul(1.6).add(1.1)))
                         // More sky light against the sun, because otherwise the eye gets a black hole in the body.
                         .add(vec3(0.3, 0.36, 0.48).mul(crease.mul(crease)).mul(lit.y.mul(0.7).add(0.3)).add(vec3(0.4, 0.2, 0.085).mul(crease.oneMinus().mul(0.6).add(0.12))).mul(against));
-                      const soaked = flame(lit.z.mul(1.5)).mul(lit.z).mul(1.6);
+                      const spread = lit.z.mul(dies).toVar();
+                      const soaked = flame(spread.mul(1.5)).mul(spread).mul(1.6);
                       const albedo = mix(mix(vec3(...DUST), vec3(...OLD_DUST), smoothstep(3, 14, since)), vec3(...EARTH), d.y);
                       // The shade above is too coarse for the small lobes, which would show at the edges alone.
                       const relief = finest.sub(BILLOW_MEAN[0]).mul(0.9).add(float(grain).sub(BILLOW_MEAN[0]).mul(0.5).mul(detailed)).mul(surface.veil.oneMinus()).add(1);
