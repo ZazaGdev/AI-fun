@@ -62,7 +62,7 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
 
   window.__afterglow = {
     async render({ kind, ...job }) {
-      const made = kind === 'fight' ? await renderFight({ ...job, follow: (shown) => picture.follow(shown) })
+      const made = kind === 'fight' ? await renderFight({ ...job, level: game.level, follow: (shown) => picture.follow(shown) })
         : await (kind === 'bed' ? renderBed : renderCues)(job);
       const { left, right, ...told } = made;
       return { ...told, data: await packed(left, right) };

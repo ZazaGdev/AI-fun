@@ -4,7 +4,7 @@ import { SEED } from './sim/feel.js';
 import { LEVELS } from './sim/levels/index.js';
 import { createPicture } from './picture/picture.js';
 import { titleView } from './picture/title.js';
-import { createCues, paceOf, trainVoices } from './sound/cues.js';
+import { ambientOf, createCues, paceOf, stacksVoice, trainVoices } from './sound/cues.js';
 import { createSound } from './sound/sound.js';
 import { createCheckHook } from './check-hook.js';
 import { createUi, showOnly } from './ui/ui.js';
@@ -87,9 +87,11 @@ function start() {
     if (!covered) picture.render(shown, { cold, armed: aiming || game.mode === 'replay' || game.mode === 'page', warn: aiming });
     if (restarted && restarted.pictured === null) restarted.pictured = performance.now() - restarted.at;
 
+    sound.place(ambientOf(game.level));
     sound.frame(paceOf(game.mode, shown.fight), game.mode !== 'paused' && game.mode !== 'start' && game.mode !== 'page');
     if (!covered) for (const cue of cues(shown, picture.knocks())) sound.play(cue);
     sound.train(trainVoices(shown));
+    sound.stacks(stacksVoice(shown));
     ui.show(game.mode, game.score, sound.on, game.level, game.following);
     if (game.mode === 'page') ui.page(game.paged);
     ui.hand(game.mode === 'playing', shown.fight.player.held);

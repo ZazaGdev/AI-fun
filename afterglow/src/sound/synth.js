@@ -32,6 +32,10 @@ const knockOfGun = (t, amount, noise) => after(t, 0, (s) => amount * (noise * fa
 
 const click = (t, noise) => noise * fade(t, 700) + ring(t, 3100, 120) * 0.6 + ring(t, 4700, 160) * 0.35;
 
+// Loose pages: a few short grains of hiss, each at its own strength.
+const GRAINS = [[0.03, 1], [0.1, 0.6], [0.17, 0.8], [0.27, 0.45], [0.36, 0.35], [0.45, 0.2]];
+const grains = (t) => GRAINS.reduce((sum, [at, loud]) => sum + loud * bell(t, at, 2200), 0);
+
 export const SOUNDS = {
   shot: [0.36, (t, k) => crack(t, k) + k.sweep(55 + 190 * fade(t, 30)) * fade(t, 24) * 0.9, { echoes: [[0.072, 0.26], [0.13, 0.13]] }],
   theirShot: [0.4, (t, k) => k.low(1, crack(t, k), 2300) * 1.4 + k.sweep(45 + 150 * fade(t, 26)) * fade(t, 20) * 0.8, { echoes: [[0.085, 0.3], [0.15, 0.15]] }],
@@ -59,6 +63,15 @@ export const SOUNDS = {
   roll: [2.4, (t, k) => k.low(1, k.low(0, k.noise(), 150), 150) * 3.5 + clack(t % 1.2, k) * 0.45, { loop: true }],
   brake: [1.6, (t, { noise, low }) => (Math.sin(TAU * 2140 * t) * (0.7 + 0.3 * Math.sin(TAU * 2.5 * t)) + Math.sin(TAU * 2215 * t) * 0.6
     + Math.sin(TAU * 3270 * t) * 0.25 * (0.6 + 0.4 * Math.sin(TAU * 3.75 * t))) * 0.5 + (noise() - low(0, noise(), 1800)) * 0.25, { loop: true }],
+  flutter: [0.24, (t, { noise, low }) => (low(0, noise(), 4200) - low(1, noise(), 900)) * Math.max(0, Math.sin(TAU * 27 * t)) ** 2 * Math.sin((Math.PI * t) / 0.24)],
+  thud: [0.22, (t, { noise, low }) => low(0, noise(), 500) * fade(t, 40) * 1.6 + ring(t, 96, 28) + ring(t, 210, 60) * 0.35],
+  pick: [0.12, (t, { noise, low }) => (low(0, noise(), 3000) - low(1, noise(), 700)) * bell(t, 0.035, 2600) + after(t, 0.05, (s) => low(2, noise(), 400) * fade(s, 70))],
+  rustle: [0.55, (t, { noise, low }) => (noise() - low(0, noise(), 2200)) * grains(t)],
+  rest: [0.36, (t, { noise, low }) => ring(t, 68, 14) + ring(t, 142, 26) * 0.5 + low(0, noise(), 500) * fade(t, 40) + ring(t, 1180, 60) * 0.12],
+  tick: [0.07, (t, { noise }) => ring(t, 2100, 150) + ring(t, 3400, 220) * 0.5 + noise() * fade(t, 900) * 0.4],
+  rails: [2, (t, { noise, low }) => low(1, low(0, noise(), 220), 220) * 3 + Math.sin(TAU * 310 * t) * 0.09 * (0.6 + 0.4 * Math.sin(TAU * 2 * t))
+    + Math.sin(TAU * 523 * t) * 0.04 + low(2, noise(), 1200) * fade(t % 0.25, 90) * 0.3, { loop: true }],
+  air: [8, (t, { noise, low }) => low(0, noise(), 600) - low(1, noise(), 90) + low(3, low(2, noise(), 140), 140) * 1.2, { loop: true }],
   morning: [12, (t, { noise, low }) => (low(0, noise(), 900) - low(1, noise(), 120)) * 0.55
     + low(3, low(2, noise(), 110), 110) * (1.6 + 0.5 * Math.sin((TAU * t) / 6)) + birds(t) * 0.16, { loop: true }],
 };

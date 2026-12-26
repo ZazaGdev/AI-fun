@@ -24,6 +24,7 @@ export function createSound() {
   let playing = false;
   let drawn = 0;
   let fading = 0;
+  let around = 'morning';
 
   const audible = () => on && wanted && !document.hidden && performance.now() - drawn < STILL;
 
@@ -59,7 +60,7 @@ export function createSound() {
       master.connect(context.destination);
       mixer = createMixer(context);
       mixer.out.connect(master);
-      mixer.bed('morning', 1, 0, context.currentTime);
+      mixer.bed(around, 1, 0, context.currentTime);
       settle();
     } catch (error) {
       quiet(error);
@@ -95,6 +96,15 @@ export function createSound() {
     },
     play(cue) {
       if (context && playing) mixer.play(cue, context.currentTime);
+    },
+    place(name) {
+      if (name === around) return;
+      mixer?.bed(around, 0, 0, context.currentTime);
+      mixer?.bed(name, 1, 0, context.currentTime);
+      around = name;
+    },
+    stacks({ gain, pan }) {
+      if (context && playing) mixer.bed('rails', gain, pan, context.currentTime);
     },
     train({ roll, brake }) {
       if (!context || !playing) return;

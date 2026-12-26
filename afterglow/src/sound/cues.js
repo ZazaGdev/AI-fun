@@ -1,3 +1,5 @@
+import { CLOCK } from '../picture/library/clock.js';
+import { shakesPages } from '../picture/pages.js';
 import { PLAYER } from '../sim/feel.js';
 
 const CLOSE = 1.3;
@@ -9,9 +11,18 @@ export const SILENT = {
   aim: 'the raised arm is the warning',
   won: 'the replay begins and says it',
 };
-export const HELD = { turn: 'the train rolls and brakes while it moves' };
+export const HELD = { turn: 'the train or the stacks roll while they move' };
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
+const stacks = (shown) => shown.fight.level.turn.kind === 'stacks';
+export const ambientOf = (level) => (level.turn.kind === 'stacks' ? 'air' : 'morning');
+
+// The point of the stacks nearest to the player, or their width would be heard from one side only.
+function ofStacks({ fight, x }) {
+  const from = Math.min(...fight.turning.map((box) => box.min[0]));
+  const to = Math.max(...fight.turning.map((box) => box.max[0]));
+  return [Math.max(from, Math.min(to, x)), 1, fight.turning[0].max[2]];
+}
 
 // The replay, and the world running on after a win, move at full speed whatever the rate of the fight's own step says.
 export const paceOf = (mode, fight) => (mode === 'replay' || mode === 'after' || fight.over === 'won' ? 1 : fight.rate);
@@ -46,12 +57,13 @@ export const BY_EVENT = {
   // The gun a fallen bot lets go of would be one noise with the shatter.
   drop(event, shown) {
     if (event.bot !== null || event.kind === 'air' || event.kind === 'bot') return null;
+    if (event.item === 'book') return sound('thud', shown, event.at);
     return sound(event.kind === 'glass' ? 'glass' : 'clank', shown, event.at);
   },
-  throw: () => ({ name: 'throw' }),
-  take: () => ({ name: 'take' }),
-  land: (event, shown) => sound('land', shown, event.at),
-  open: (event, shown) => sound('doors', shown, [shown.x, 1, -4.25]),
+  throw: (event) => ({ name: event.item === 'book' ? 'flutter' : 'throw' }),
+  take: (event) => ({ name: event.item === 'book' ? 'pick' : 'take' }),
+  land: (event, shown) => sound(event.item === 'book' ? 'thud' : 'land', shown, event.at),
+  open: (event, shown) => (stacks(shown) ? sound('rest', shown, ofStacks(shown)) : sound('doors', shown, [shown.x, 1, -4.25])),
   dead: () => ({ name: 'hit' }),
 };
 
@@ -61,6 +73,14 @@ export function createCues() {
   let ahead = new Map();
   let clatters = new Map();
   let cooling = false;
+  let second = 0;
+
+  // With the hands of the clock, which jump at each whole second of world time.
+  function tick(shown, heard) {
+    const now = Math.floor(shown.time);
+    if (stacks(shown) && now > second) heard.push(sound('tick', shown, CLOCK.at));
+    second = now;
+  }
 
   function passing(shown, heard) {
     for (const bullet of shown.fight.bullets) {
@@ -99,12 +119,16 @@ export function createCues() {
       ahead = new Map();
       clatters = new Map();
       cooling = false;
+      second = Math.floor(shown.time);
     }
     const heard = [];
     for (; read < events.length; read++) {
-      const cue = BY_EVENT[events[read].type]?.(events[read], shown);
+      const event = events[read];
+      const cue = BY_EVENT[event.type]?.(event, shown);
       if (cue) heard.push(cue);
+      if (event.type === 'end' && event.on === 'wall' && stacks(shown) && shakesPages(event)) heard.push(sound('rustle', shown, event.at, { after: 0.04 }));
     }
+    tick(shown, heard);
     passing(shown, heard);
     clatter(shown, knocks, heard);
     ready(fight, heard);
@@ -116,7 +140,7 @@ export function trainVoices(shown) {
   const { fight } = shown;
   const still = { roll: { gain: 0, pan: 0 }, brake: { gain: 0, pan: 0 } };
   // A death freezes the world, and the train would drone on for ever in it.
-  if (fight.turnAt === null || !fight.turning || fight.over === 'dead') return still;
+  if (stacks(shown) || fight.turnAt === null || !fight.turning || fight.over === 'dead') return still;
   const { glide } = fight.level.turn;
   const since = shown.time - fight.turnAt;
   if (since < 0 || since > glide + 0.3) return still;
@@ -128,4 +152,15 @@ export function trainVoices(shown) {
     roll: { gain: gain * clamp(since / 0.4) * clamp(left * 2.2), pan },
     brake: { gain: gain * clamp((since - 0.7) / 0.9) * clamp((glide + 0.2 - since) / 0.35), pan },
   };
+}
+
+export function stacksVoice(shown) {
+  const { fight } = shown;
+  const still = { gain: 0, pan: 0 };
+  if (!stacks(shown) || fight.turnAt === null || fight.over === 'dead') return still;
+  const share = (shown.time - fight.turnAt) / fight.level.turn.glide;
+  if (share <= 0 || share >= 1) return still;
+  const { gain, pan } = placed(shown, ofStacks(shown));
+  // As loud as they are fast: they start and stop softly.
+  return { gain: gain * Math.sqrt(4 * share * (1 - share)), pan };
 }

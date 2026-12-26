@@ -1,5 +1,7 @@
 import { createGame } from '../play/loop.js';
-import { createCues, paceOf, trainVoices } from './cues.js';
+import { SEED } from '../sim/feel.js';
+import { LEVELS } from '../sim/levels/index.js';
+import { ambientOf, createCues, paceOf, stacksVoice, trainVoices } from './cues.js';
 import { createMixer } from './mixer.js';
 
 export const RENDER_RATE = 48000;
@@ -34,8 +36,8 @@ export const renderBed = ({ name, seconds, pace = 1 }) => rendered(seconds, (mix
   return {};
 });
 
-function framesOf(inputs, follow) {
-  const game = createGame();
+function framesOf(inputs, follow, level) {
+  const game = createGame(SEED, LEVELS, { from: LEVELS.indexOf(level) });
   game.begin();
   const script = (step) => inputs[Math.min(step, inputs.length - 1)];
   const cues = createCues();
@@ -50,22 +52,23 @@ function framesOf(inputs, follow) {
     for (const { name } of heard) names[name] = (names[name] ?? 0) + 1;
     if (game.mode === 'replay') replayFrom ??= frames.length * STEP;
     if (game.mode === 'after' || game.mode === 'dead') left--;
-    frames.push({ pace: paceOf(game.mode, shown.fight), train: trainVoices(shown), heard });
+    frames.push({ pace: paceOf(game.mode, shown.fight), train: trainVoices(shown), stacks: stacksVoice(shown), heard });
   }
   return { frames, names, replayFrom, ended: game.mode };
 }
 
-export function renderFight({ inputs, follow }) {
-  const { frames, ...told } = framesOf(inputs, follow);
+export function renderFight({ inputs, follow, level = LEVELS[0] }) {
+  const { frames, ...told } = framesOf(inputs, follow, level);
   return rendered(frames.length * STEP, (mixer) => {
-    mixer.bed('morning', 1, 0, 0);
+    mixer.bed(ambientOf(level), 1, 0, 0);
     let most = 0;
-    frames.forEach(({ pace, train, heard }, i) => {
+    frames.forEach(({ pace, train, stacks, heard }, i) => {
       const at = i * STEP;
       mixer.frame(pace, at);
       for (const cue of heard) mixer.play(cue, at);
       mixer.bed('roll', train.roll.gain, train.roll.pan, at);
       mixer.bed('brake', train.brake.gain, train.brake.pan, at);
+      mixer.bed('rails', stacks.gain, stacks.pan, at);
       most = Math.max(most, mixer.count);
     });
     return { ...told, most };

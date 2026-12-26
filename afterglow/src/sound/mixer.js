@@ -4,7 +4,10 @@ export const MOST_VOICES = 24;
 export const LOUD = {
   hit: 1, shot: 0.82, theirShot: 0.4, shatter: 0.48, land: 0.2, clank: 0.17, wall: 0.16, glass: 0.11, doors: 0.2,
   throw: 0.24, take: 0.15, pass: 0.22, ready: 0.035, wood: 0.17, china: 0.11, roll: 0.3, brake: 0.08, morning: 0.014,
+  flutter: 0.2, thud: 0.2, pick: 0.13, rustle: 0.07, rest: 0.15, tick: 0.17, rails: 0.2, air: 0.008,
 };
+// The air of a place goes on at its own speed and through a restart.
+export const AMBIENT = new Set(['morning', 'air']);
 // Being hit mostly happens in standing time, where the pitch of the rate would make it a rumble.
 const LEAST_PITCH = { hit: 0.8 };
 // Rounded off above the knee, or a heap of sounds at once would clip.
@@ -103,7 +106,7 @@ export function createMixer(context) {
         voice.speed = speedOf(voice);
         voice.source.playbackRate.setTargetAtTime(voice.speed, when, 0.02);
       }
-      for (const [name, bed] of beds) if (name !== 'morning') bed.source.playbackRate.setTargetAtTime(pitch, when, 0.02);
+      for (const [name, bed] of beds) if (!AMBIENT.has(name)) bed.source.playbackRate.setTargetAtTime(pitch, when, 0.02);
     },
     bed(name, gain, pan, when) {
       let bed = beds.get(name);
@@ -111,7 +114,7 @@ export function createMixer(context) {
         if (gain <= 0) return;
         bed = chain(name, 0);
         bed.source.loop = loops(name);
-        bed.source.playbackRate.value = name === 'morning' ? 1 : pitch;
+        bed.source.playbackRate.value = AMBIENT.has(name) ? 1 : pitch;
         bed.level.gain.value = 0;
         bed.source.start(when);
         beds.set(name, bed);
@@ -123,7 +126,7 @@ export function createMixer(context) {
       for (const voice of voices) voice.source.stop();
       voices.clear();
       for (const [name, bed] of beds) {
-        if (name === 'morning') continue;
+        if (AMBIENT.has(name)) continue;
         bed.source.stop();
         beds.delete(name);
       }
