@@ -14,10 +14,12 @@ export const LUMP_STRIDE = 28;
 const HEAVY = 40;
 const CELL = 1.2;
 // The skin is begun this long before the first heavy part is down, or the parts that are first would lie in the air.
-const LEAD = 0.55;
-const EARLIEST = 0.06;
+// Inside the house it can be begun sooner, because its own walls and roof still hide it there.
+const LEAD = { inside: 0.55, outside: 0.2 };
+// Not while the walls still stand whole, or a heap comes up out of the street before anything has fallen on it.
+const EARLIEST = { inside: 0.08, outside: 0.28 };
 // Also where nothing lands near, or the thin edge of a heap would still be growing long after the house is down.
-const LATEST = 0.95;
+const LATEST = 1;
 const SPAN = 0.7;
 
 const SOURCES = new Set(['shard', 'roof', 'lid']);
@@ -98,10 +100,12 @@ export function skinTimes(rubble, list, paths) {
     const k = j * nx + i;
     if (!(high[k] > 0) || owner[k] < 0) continue;
     const x = x0 + i * PITCH, z = z0 + j * PITCH;
-    const front = houses[owner[k]].fate.arrival;
-    const down = first(x, z, front + LATEST + LEAD);
+    const b = houses[owner[k]];
+    const front = b.fate.arrival;
+    const where = x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 ? 'inside' : 'outside';
+    const down = first(x, z, front + LATEST + LEAD[where]);
     // Uneven by place, or the heap grows as one sheet.
-    start[k] = clamp(down - LEAD, front + EARLIEST, front + LATEST) + 0.09 * (1 + noise2(x / 1.6, z / 1.6, 73));
+    start[k] = clamp(down - LEAD[where], front + EARLIEST[where], front + LATEST) + 0.14 * (1 + noise2(x / 1.3, z / 1.3, 73));
     span[k] = SPAN + 0.1 * noise2(x / 2.3, z / 2.3, 74);
   }
   return { start, span };

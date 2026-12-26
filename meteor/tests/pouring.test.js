@@ -23,6 +23,11 @@ function town() {
   return { list: pieces.list, buildings, rubble: data.rubble, blocks: data.blocks, paths, lumps };
 }
 
+const turned = ([x, y, z], [a, b, c, d]) => {
+  const [u, v, w] = [b * z - c * y + d * x, c * x - a * z + d * y, a * y - b * x + d * z];
+  return [x + 2 * (b * w - c * v), y + 2 * (c * u - a * w), z + 2 * (a * v - b * u)];
+};
+
 const wrongOf = (list) => list.slice(0, 6).join('\n');
 const startOf = (lump) => lumpAt(lump.rows, lump.n, lump.go);
 
@@ -122,10 +127,14 @@ describe('the rubble coming down', () => {
     for (let k = 0; k < high.length; k += 13) {
       if (high[k] < 0.3) continue;
       const x = x0 + (k % nx) * 0.6, z = z0 + Math.floor(k / nx) * 0.6;
-      const front = houses[owner[k]].fate.arrival;
+      const b = houses[owner[k]];
+      const front = b.fate.arrival;
       const full = rubble.heightAt(x, z);
+      // Out in the open a heap that grows before the walls have gone is seen to come up out of the street.
+      const open = x < b.x0 - 0.6 || x > b.x1 + 0.6 || z < b.z0 - 0.6 || z > b.z1 + 0.6;
+      const early = rubble.liftAt(x, z, front + (open ? 0.25 : 0.05));
+      if (early > 0.02) wrong.push(`${early.toFixed(2)} m of heap are there before anything can have fallen at ${x.toFixed(1)}, ${z.toFixed(1)}`);
       let was = rubble.liftAt(x, z, front);
-      if (was > 0.02) wrong.push(`${was.toFixed(2)} m of heap are there as the front arrives at ${x.toFixed(1)}, ${z.toFixed(1)}`);
       for (let t = front + 0.1; t < front + 2.6; t += 0.1) {
         const now = rubble.liftAt(x, z, t);
         if (now < was - 1e-6 || now - was > full * 0.4 + 0.02) wrong.push(`the heap at ${x.toFixed(1)}, ${z.toFixed(1)} goes from ${was.toFixed(2)} to ${now.toFixed(2)} m at ${t.toFixed(1)} s`);
@@ -143,8 +152,12 @@ describe('the rubble coming down', () => {
       if (!paths[p.id * STRIDE + 15] || Math.max(...[0, 1, 2].map((k) => p.box[k + 3] - p.box[k])) < 0.8) continue;
       asked++;
       const land = paths[p.id * STRIDE + 7];
-      const [x, , z] = placeOf(paths, p.id, p.at, land);
-      const short = rubble.heightAt(x, z) - rubble.liftAt(x, z, land + 0.3);
+      const [x, y, z, ...q] = placeOf(paths, p.id, p.at, land);
+      const middle = turned([0, 1, 2].map((k) => (p.box[k] + p.box[k + 3]) / 2), q);
+      const thin = Math.min(...[0, 1, 2].map((k) => (p.box[k + 3] - p.box[k]) / 2));
+      // How high over the ground the heap has to be there to hold the part.
+      const needed = Math.min(rubble.heightAt(x, z), y + middle[1] - thin - rubble.ground(x, z));
+      const short = needed - rubble.liftAt(x, z, land + 0.3);
       if (short > 0.4) hanging.push(`${p.kind} of house ${p.building} still hangs ${short.toFixed(2)} m up 0.3 s after it landed`);
     }
     expect(hanging.length / asked, wrongOf(hanging)).toBeLessThan(0.02);
