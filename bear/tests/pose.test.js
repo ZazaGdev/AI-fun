@@ -144,6 +144,15 @@ describe('the poses of the morning', () => {
     expect(up.findLast((_, i) => steps[i].phase === 'stretch')).toBeGreaterThan(0.95);
   });
 
+  it('carries the eyes a metre high all the way to the ledge and there', () => {
+    for (const [phase, long] of [['walk', LENGTHS.walk], ['fishing', 5]]) {
+      for (let t = 0; t < long; t += 0.05) {
+        const { head } = poseAt({ phase, phaseTime: t, time: t });
+        expect(head.y - groundHeight(head.x, head.z), `${phase} at ${t.toFixed(2)} s: see EYE in path.js`).toBeGreaterThan(0.95 - 0.05);
+      }
+    }
+  });
+
   it('shows the claws dragging with open eyes', () => {
     const stretch = morning(1).filter(({ phase }) => phase === 'stretch');
     const at = (t) => stretch[Math.round(t / STEP)].pose;
