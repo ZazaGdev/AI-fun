@@ -30,11 +30,12 @@ function landingsFrom(stage, camera) {
 
 // Offline, because nobody hears a headless page: the game's own cues and mixer, read sample by sample.
 // `script` is a list of [seconds, 'open' | 'flag' | 'again' | 'restart', square]. `bed` off leaves only the events, and
-// `without` names kinds of them to leave out as well.
-export async function renderSound({ buffers, script, seconds, seed, zoom = 0, bed = true, without = [] }) {
+// `without` names kinds of them to leave out as well. `from` is the game's clock at the start, so that a film hears the gusts it shows.
+export async function renderSound({ buffers, script, seconds, seed, zoom = 0, bed = true, without = [], from = 0 }) {
   const context = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
   const mixer = createMixer({ context, buffers });
   const stage = createStage({ slots: makeSlots(), seed });
+  stage.pass(from);
   const view = createView(1920, 1080);
   view.set({ zoom });
   const listener = listenerOf(view.camera);

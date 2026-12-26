@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "check": "node scripts/check.mjs",
-    "look": "node scripts/look.mjs"
+    "look": "node scripts/look.mjs",
+    "film": "node scripts/film/film.mjs",
+    "film:check": "node scripts/film/check.mjs"
   },
   "dependencies": {
     "three": "0.188.0"
