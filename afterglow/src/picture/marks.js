@@ -102,7 +102,7 @@ export function createMarks(level, layout) {
   const group = new Group();
   group.add(dents, stars, cracks, chips, puffs, lines);
 
-  const boxes = solidsForPieces(level);
+  const solids = [false, true].map((open) => solidsForPieces(level, open));
   const ground = groundOf(level);
   const paths = new Map();
   let stamp = null;
@@ -112,7 +112,7 @@ export function createMarks(level, layout) {
   const size = new Vector3();
   const way = new Vector3();
 
-  function chipsOf(hit) {
+  function chipsOf(hit, open) {
     if (!paths.has(hit.n)) {
       const random = createRandom(500 + hit.n * 17);
       const normal = new Vector3(...hit.normal);
@@ -126,7 +126,7 @@ export function createMarks(level, layout) {
           rate: 12,
           radius: 0.012,
           flat: null,
-        }, boxes, ground);
+        }, solids[open ? 1 : 0], ground);
       }));
     }
     return paths.get(hit.n);
@@ -183,7 +183,7 @@ export function createMarks(level, layout) {
         } else dents.setMatrixAt(count.dents++, matrix);
         // Books give loose pages instead, in pages.js.
         if (!glass && hit.kind !== 'books') {
-          chipsOf(hit).forEach((path, i) => {
+          chipsOf(hit, fight.turnAt !== null && hit.time >= fight.turnAt).forEach((path, i) => {
             path.advance(age);
             alongPath(path, age, position, quaternion);
             const r = 0.009 + hash(hit.n, i + 40) * 0.012;

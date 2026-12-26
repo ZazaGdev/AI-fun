@@ -55,7 +55,6 @@ function front(kit, x0, x1, face) {
   for (let i = -3; i <= 3; i++) kit.box('paint', middle + i * 0.07 - 0.018, middle + i * 0.07 + 0.018, 0.07, 0.15, face + 0.009, face + 0.013, PALETTE.dark, 0);
   labelHolder(kit, 'z', face + 0.009, 1, middle, 1.65, 0.38, 0.2);
   kit.put('metal', new CylinderGeometry(0.085, 0.085, 0.008, 28), PALETTE.grey, { position: [middle, WHEEL.y, face + 0.012], rotation: [Math.PI / 2, 0, 0] });
-  // The black rubber lips, where one block meets the next.
   for (const [a, b] of [[x0, x0 + 0.018], [x1 - 0.018, x1]]) kit.box('paint', a, b, 0.01, 2.475, face - 0.004, face + 0.02, PALETTE.black, 0.003);
 }
 

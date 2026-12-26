@@ -64,7 +64,8 @@ export function createHand(shapes, env) {
       back.copy(view.quaternion).invert();
       const eye = [shown.x, shown.eye ?? PLAYER.eye, shown.z];
       const sunward = [eye[0] + hour.sun.x * 30, eye[1] + hour.sun.y * 30, eye[2] + hour.sun.z * 30];
-      const roofed = level.turn.there ? fight.boxes : level.boxes;
+      // The beams of a glass roof are so thin that the hand would flicker at every step.
+      const roofed = level.turn.there ? fight.boxes.filter((box) => box.kind !== 'beam') : level.boxes;
       const open = clear(eye, sunward, roofed.filter((box) => box.kind !== 'glass' && box.kind !== 'floor')) ? 1 : 0.18;
       lit = open;
       sun.position.copy(hour.sun).applyQuaternion(back);

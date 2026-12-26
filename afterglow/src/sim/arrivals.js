@@ -24,6 +24,10 @@ function inSight(fight, [x, z]) {
 const unseenSpot = (fight) => fight.level.turn.later.find((spot) => !inSight(fight, spot)
   && fight.bots.every((bot) => !bot.alive || Math.hypot(bot.x - spot[0], bot.z - spot[1]) > 2 * BOTS.radius));
 
+const farDoor = ({ level, player }) => level.arrivals.map(({ door }) => door)
+  .reduce((best, door) => (away(level, door, player) > away(level, best, player) ? door : best));
+const away = (level, door, { x, z }) => Math.hypot(level.doors[door].inside[0] - x, level.doors[door].inside[1] - z);
+
 function moveTurn(fight) {
   const { level } = fight;
   const { turn } = level;
@@ -43,12 +47,25 @@ function moveTurn(fight) {
 function letIn(fight, alive, setOff) {
   const { turn } = fight.level;
   const wait = Math.max(0, fight.turnAt + turn.glide + turn.opens - fight.time);
+  let watched = false;
   for (let k = 0; fight.waiting.length && alive < BOTS.mostAlive; k++, alive++) {
     const spot = !turn.there || setOff ? undefined : unseenSpot(fight);
-    if (turn.there && !setOff && !spot) break;
+    if (turn.there && !setOff && !spot) {
+      watched = true;
+      break;
+    }
     const bot = enter(fight, fight.waiting.shift(), spot);
     bot.state = 'stand';
     bot.timer = wait + turn.slide + turn.apart * k;
+  }
+  // One who stands in the corridor sees every hidden spot, and the fight would wait for him for ever.
+  if (!watched) fight.watchedFrom = null;
+  else if (fight.watchedFrom === null) fight.watchedFrom = fight.time;
+  else if (fight.time - fight.watchedFrom >= turn.patience) {
+    fight.watchedFrom = null;
+    fight.waiting.shift();
+    enter(fight, farDoor(fight));
+    alive++;
   }
   return alive;
 }

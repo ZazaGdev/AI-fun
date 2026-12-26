@@ -16,7 +16,6 @@ export function buildRoof(kit, level) {
   }
   for (const x of RIBS_ALONG_Z) kit.box('satin', x - 0.035, x + 0.035, top - 0.09, top, minZ, maxZ, ROOM.lacquer, 0.008);
   for (const z of RIBS_ALONG_X) kit.box('satin', minX, maxX, top - 0.08, top, z - 0.035, z + 0.035, ROOM.lacquer, 0.008);
-  // The ring the roof lies on.
   for (const [x0, x1, z0, z1] of [[minX, maxX, minZ, minZ + 0.14], [minX, maxX, maxZ - 0.14, maxZ], [minX, minX + 0.14, minZ, maxZ], [maxX - 0.14, maxX, minZ, maxZ]]) {
     kit.box('satin', x0, x1, top - 0.26, top, z0, z1, ROOM.lacquer, 0.02);
   }

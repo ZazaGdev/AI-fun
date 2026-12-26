@@ -96,7 +96,8 @@ Nobody hears a headless browser: the sounds are measured, and how they sound is 
 `check` and `look` need Chrome; `speed` and `look` need an NVIDIA card, and the speed limit is set for an RTX 5070 Ti.
 `check` ends with a line per check, and a failed line names what went wrong. `look` takes `--only=first,doors` for some of
 its pictures; `ride` and `glass` show the bots in the train, `leavesbefore`, `leavesat` and `leaves` the west end as one
-comes. All names are in `scripts/moments.mjs`.
+comes. All names are in `scripts/moments.mjs`, those of the
+reading room (`--level=2`) in `scripts/moments-library.mjs`.
 
 `AFTERGLOW_PORT` changes the port from 5220, and `AFTERGLOW_DIST` names another folder for the build than `dist`.
 

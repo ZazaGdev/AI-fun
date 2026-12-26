@@ -88,7 +88,6 @@ export function booksMesh(list) {
   material ??= bookMaterial();
   const geometry = chamferBox(1, 1, 1, 0.07);
   const normal = geometry.attributes.normal;
-  // The top of a book is its pages.
   geometry.setAttribute('pages', new BufferAttribute(Float32Array.from({ length: normal.count }, (_, i) => (normal.getY(i) > 0.99 ? 1 : 0)), 1));
   const mesh = new InstancedMesh(geometry, material, list.length);
   const matrix = new Matrix4();

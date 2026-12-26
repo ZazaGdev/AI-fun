@@ -4,7 +4,6 @@ import { ROOM } from './colours.js';
 export const CREAM = '#f6f1e2';
 const INK = '#9aa3b2';
 
-// A low lamp: white stem, tinted shade.
 export function lamp(kit, x, z, top) {
   kit.turned('satin', x, z, [[0, top], [0.085, top], [0.08, top + 0.016], [0.012, top + 0.022], [0, top + 0.022]], ROOM.lacquer, 20);
   kit.rod('satin', [x, top + 0.01, z], [x, top + 0.23, z], 0.009, ROOM.lacquer, 8);
@@ -25,7 +24,6 @@ export function openBook(kit, x, z, top, cover = ROOM.tint) {
   }
 }
 
-// A shallow tray with cards standing in it.
 export function cardTray(kit, x, z, top, seed) {
   const [w, d] = [0.24, 0.3];
   kit.box('paint', x - w / 2, x + w / 2, top, top + 0.008, z - d / 2, z + d / 2, PALETTE.grey, 0.003);

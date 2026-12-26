@@ -50,7 +50,6 @@ export function buildGlobe(kit, { min, max }) {
   const middle = max[1] - 0.49;
   kit.turned('satin', x, z, [[0, 0], [0.34, 0], [0.34, 0.035], [0.3, 0.055], [0.07, 0.09], [0.045, 0.4], [0.09, 0.47], [0, 0.5]], ROOM.lacquer, 28);
   kit.put('satin', ball(), null, { position: [x, middle, z], rotation: [0.3, 0.9, 0.2] });
-  // The half ring it hangs in, pole to pole.
   const arc = Array.from({ length: 19 }, (_, i) => {
     const angle = -Math.PI / 2 + (i / 18) * Math.PI;
     return [x + Math.cos(angle) * 0.502 * 0.62, middle + Math.sin(angle) * 0.49, z + Math.cos(angle) * 0.502 * 0.78];

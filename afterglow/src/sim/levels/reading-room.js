@@ -187,6 +187,8 @@ export const READING_ROOM = {
     opens: 0,
     slide: 0.4,
     apart: 0.35,
+    // Seconds of world time in which no hidden spot is free before one who waits comes by a door instead.
+    patience: 1,
     doors: ['aisle1', 'aisle2', 'aisle3', 'aisle4'],
     later: [[3.4, -7.9], [-3.4, -7.9], [0, -7.9], [7.8, -7.9], [-7.8, -7.9]],
     shut: [box('barrier', WEST, EAST, NORTH, -3.4, 0, ROOF)],

@@ -13,7 +13,6 @@ export function buildDesk(kit, { min, max }) {
   const [x1, y1, z1] = max;
   kit.box('paint', x0 + 0.06, x1 - 0.06, 0, 0.1, z0 + 0.06, z1 - 0.06, PALETTE.grey, 0.006);
   kit.box('satin', x0 + 0.02, x1 - 0.02, 0.1, y1 - 0.09, z0 + 0.02, z1 - 0.025, ROOM.cool, 0.012);
-  // The shadow gap under the counter.
   kit.box('paint', x0 + 0.05, x1 - 0.05, y1 - 0.09, y1 - 0.05, z0 + 0.05, z1 - 0.05, PALETTE.dark, 0);
   kit.box('satin', x0, x1, y1 - 0.05, y1, z0, z1, ROOM.stone, 0.016);
   for (const a of [x0 + 0.02, x0 + 0.66]) {
