@@ -18,7 +18,7 @@ The owner on 2026-12-27: "Once the meteor strikes, the houses just basically dis
 
 ## Out of scope
 
-The rings `stripped` and `cracked` (26 and 10 houses, still untouched: 3c of `plan.md`), cars, the church and the things of the square (they vanish inside the flash), break lines, the shape and look of the finished heap, sound, fires. Nothing before the hit may look different.
+The rings `stripped` and `cracked` (34 and 2 houses, still untouched: 3c of `plan.md`), the one `torn` house that is written without detail (198 m from the hit; first look whether it swaps too, and if so it belongs in chunk 1), cars, the church and the things of the square (they vanish inside the flash), break lines, the shape and look of the finished heap, sound, fires. Nothing before the hit may look different.
 
 ## Files
 
