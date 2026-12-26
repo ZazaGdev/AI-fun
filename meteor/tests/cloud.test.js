@@ -63,6 +63,20 @@ describe('the clods that draw the jets', () => {
     expect(piecesBetween(all(), FEEDS_FOR, FEEDS_FOR + 1 / 30)).toEqual([]);
   });
 
+  it('never feed the fluid on the way down, and thin out before they stop', () => {
+    const step = 1 / 30;
+    for (const jet of all()) {
+      let last = null;
+      for (let from = 0; from < FEEDS_FOR; from += step) {
+        const [piece] = piecesBetween([jet], from, from + step);
+        if (!piece) continue;
+        expect(piece.speed[1], `a clump falling at ${from.toFixed(2)} s: piecesBetween (jets.js) must feed only rising clumps, or round puffs sink over the town`).toBeGreaterThanOrEqual(6);
+        last = { from, earth: piece.earth };
+      }
+      if (last && last.from + 2 * step < jet.feeds) expect(last.earth, 'a clump that stops rising with much earth leaves a blunt cut: thin it out in piecesBetween').toBeLessThan(0.3);
+    }
+  });
+
   it('are about a hundred, unequal, most of them small, each head of three to five clods', () => {
     const jets = createJets();
     expect(jets.length).toBeGreaterThanOrEqual(90);

@@ -169,7 +169,9 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                 const lobes = mix(lobesOf(n, far), float(0.74), open.mul(0.92)).toVar();
                 const moving = smoothstep(2, 9, speed).toVar();
                 // A moving face is never wholly filled, or its foot would be one smooth wall without a lobe.
-                const body = bodyOf(covered(top, y).min(moving.mul(-0.36).add(1)), lobes, far).toVar();
+                const cover = covered(top, y).toVar();
+                // Where there is little cover only the noise's highest peaks stay, which float free as single round balls.
+                const body = bodyOf(cover.min(moving.mul(-0.36).add(1)), lobes, far).mul(smoothstep(0.05, 0.25, cover)).toVar();
                 const veil = smoothstep(0.6, 0.95, n.w).mul(smoothstep(0.05, 0.9, m.x)).mul(smoothstep(m.x.mul(2.2).add(4), m.x.mul(0.6), y)).mul(0.16);
                 const load = max(behind.y, m.y.mul(0.6)).toVar();
                 const edge = smoothstep(0.02, 0.45, rootOf(load).add(layers.w.sub(0.5).mul(open.mul(-0.6).add(0.7))).add(ragged.sub(0.68).mul(0.5))).toVar();

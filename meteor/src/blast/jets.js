@@ -4,6 +4,7 @@ export const JETS = 104;
 export const LUMPS = 48;
 export const FEEDS_FOR = 8;
 const GRAVITY = 9.81;
+const RISES = [6, 14];
 
 function seeded(seed) {
   let a = seed >>> 0;
@@ -78,19 +79,22 @@ export function jetAt({ from, speed, drag }, since) {
   };
 }
 
-export function piecesBetween(jets, from, to, ground = HIT_POINT[1]) {
+export function piecesBetween(jets, from, to) {
   const pieces = [];
   for (const jet of jets) {
     if (from >= jet.feeds) continue;
     const a = jetAt(jet, from);
     const b = jetAt(jet, to);
-    if (b.at[1] < ground && b.speed[1] < 0) continue;
+    // Smoke put in on the way down falls as a round puff of one cell.
+    if (b.speed[1] <= RISES[0]) continue;
+    const u = Math.min(1, (b.speed[1] - RISES[0]) / (RISES[1] - RISES[0]));
+    const rising = u * u * (3 - 2 * u);
     // The tail thins toward the end of the feeding, or every jet would stop with a blunt cut.
     const left = Math.min(1, (jet.feeds - from) / (jet.feeds * 0.45));
     // Torn earth comes in knots: an even feed draws a smooth stick.
     const knot = 0.5 + 0.5 * Math.sin(jet.knots + from * 23) * Math.sin(jet.knots * 3.7 + from * 9.3);
     const spread = jet.clods > 1 ? Math.min(9, from * (1.4 + jet.radius * 0.5)) : 0;
-    pieces.push({ a: a.at, b: b.at, speed: b.speed, radius: jet.radius * (0.55 + 0.45 * left) * (0.7 + 0.65 * knot), earth: jet.earth * (0.35 + 0.65 * left) * (0.45 + 1.1 * knot), heat: jet.heat, clods: jet.clods, spread, seed: jet.knots });
+    pieces.push({ a: a.at, b: b.at, speed: b.speed, radius: jet.radius * (0.55 + 0.45 * Math.min(left, rising)) * (0.7 + 0.65 * knot), earth: jet.earth * (0.35 + 0.65 * left) * rising * (0.45 + 1.1 * knot), heat: jet.heat, clods: jet.clods, spread, seed: jet.knots });
   }
   return pieces;
 }
