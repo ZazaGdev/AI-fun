@@ -32,8 +32,11 @@ function theMiddleGoes(city) {
   expect(near.length).toBeGreaterThan(300);
   const left = near.filter((p) => pieces.where(p.id).state !== GONE);
   expect(left.map((p) => `${p.kind} at ${p.at.map((v) => v.toFixed(0))}`), 'give it to struckPieces in blast/strike.js').toEqual([]);
-  expect(pieces.list.filter((p) => p.building >= 0 && pieces.where(p.id).state === GONE)).toEqual([]);
+  const houses = pieces.list.filter((p) => p.building >= 0);
+  const gone = () => houses.filter((p) => pieces.where(p.id).state === GONE).map((p) => p.id);
+  expect(gone()).toEqual(houses.filter((p) => p.falls <= 0.05).map((p) => p.id));
   city.update(camera, 40);
+  expect(gone()).toEqual(houses.filter((p) => p.falls !== undefined).map((p) => p.id));
   city.restart();
   city.update(camera, 0);
   expect(state()).toEqual(first);

@@ -2,7 +2,7 @@ const ROOM = 0.45;
 // Shorter than the thinnest house is deep, because a longer step could come out on the far side of a wall.
 const STRIDE = 0.4;
 
-export const boxOf = (b) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: -5, y1: b.ground + b.height + (b.flat || b.family === 'block' ? 0 : 1.8) });
+export const boxOf = (b) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: -5, y1: b.ground + b.height + (b.flat || b.family === 'block' ? 0 : 1.8), struck: b.detailed && b.fate?.ring === 'heap' });
 
 export function createWalls(boxes) {
   let struck = false;

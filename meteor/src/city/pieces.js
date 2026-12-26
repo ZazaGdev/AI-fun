@@ -113,7 +113,8 @@ export function createPieces() {
       return {
         fixed: { home: base.xyz, mark: base.w, held: restAt.element(id.add(1)).xyz },
         state: varying(from.w), root: from.xyz, rest: varying(positionGeometry.add(base.xyz)),
-        seed: varying(base.xyz.dot(vec3(0.371, 0.713, 0.527)).fract()),
+        // A shard of a wall brings the number of its house, or each would be read at its own place in the texture.
+        seed: varying(select(restAt.element(id.add(1)).z.lessThan(-4), restAt.element(id.add(1)).x, base.xyz.dot(vec3(0.371, 0.713, 0.527)).fract())),
         soil: varying(restAt.element(id.add(1)).w), high: varying(positionGeometry.y),
         tint: varying(restAt.element(id.add(1)).xyz), turned: (v) => turned(v, turn),
         normal: varying(turned(normalize(attribute('normal', 'vec4').xyz), turn)),

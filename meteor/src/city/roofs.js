@@ -1,40 +1,22 @@
-import { noise2, randomFrom, smooth } from '../ground/noise.js';
 import { KIND } from '../materials/solid.js';
 import { slab } from './pieces.js';
-import { unit } from './writer.js';
 
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 const TILE_PAINT = [[0.36, 0.15, 0.085], [0.3, 0.13, 0.08], [0.4, 0.19, 0.11], [0.27, 0.15, 0.11]];
 const SHEET_PAINT = [[0.4, 0.41, 0.4], [0.3, 0.16, 0.1], [0.17, 0.27, 0.3], [0.3, 0.33, 0.27], [0.44, 0.4, 0.33]];
 
-export function roofOf(kit, b, style, home, faces) {
-  if (b.flat) flatRoof(kit, b, style, home, faces);
-  else if (style.timber) pitched(kit, b, style, home, b.family === 'kiosk' ? 'sheet' : style.strip < 0.5 ? 'tiles' : 'sheet');
-  else if (b.family === 'house' && style.strip < 0.62) pitched(kit, b, style, home, 'tiles');
-  else flatRoof(kit, b, style, home, faces);
-}
+const coverOf = (b, style) => {
+  if (b.flat) return null;
+  if (style.timber) return b.family === 'kiosk' ? 'sheet' : style.strip < 0.5 ? 'tiles' : 'sheet';
+  return b.family === 'house' && style.strip < 0.62 ? 'tiles' : null;
+};
 
-function rafters(core, { at, out, side, edge, slope, thick, top, l0, l1, k, count, chance }) {
-  const on = (s, l, down) => at(side * s, top - s * slope - down, l);
-  const bar = (s0, s1, m0, m1, d0, d1) => {
-    const up = [on(s0, m0, d0), on(s0, m1, d0), on(s1, m1, d0), on(s1, m0, d0)];
-    const low = [on(s0, m0, d1), on(s0, m1, d1), on(s1, m1, d1), on(s1, m0, d1)];
-    core.quad(up, out);
-    core.quad(low, out.map((v) => -v), [0.6, 0.6, 0.6, 0.6]);
-    const along = at(0, 0, 1).map((v, i) => v - at(0, 0, 0)[i]);
-    const down = at(side, 0, 0).map((v, i) => v - at(0, 0, 0)[i]);
-    [[0, 1, down, -1], [1, 2, along, 1], [2, 3, down, 1], [3, 0, along, -1]].forEach(([i, j, n, sign]) => core.quad([up[i], up[j], low[j], low[i]], n.map((v) => v * sign), [0.7, 0.7, 0.6, 0.6]));
-  };
-  core.set({ color: [0.27, 0.2, 0.13], kind: KIND.planks, shade: 0.7 });
-  // Boards end unevenly past the joint, because the next part of the roof hides them there until the two come apart.
-  const wide = 0.24;
-  for (let s = 0.02; s + wide < edge - 0.02; s += wide + 0.012) {
-    if (chance() < 0.16) continue;
-    const from = k ? l0 + (chance() - 0.6) * 0.5 : l0 + 0.02;
-    const to = k < count - 1 ? l1 + (chance() - 0.4) * 0.5 : l1 - 0.02;
-    bar(s, s + wide, from, to, 0.012, 0.03);
-  }
-  for (let m = l0 + 0.35; m < l1; m += 0.75) bar(0.1 + chance() * 0.2, edge - 0.08 - chance() * 0.12, m - 0.035, m + 0.035, thick + 0.002, thick + 0.12);
+export const deckOf = (b, style) => (coverOf(b, style) ? null : b.height - (b.family === 'block' ? 0.85 : 0.5));
+
+export function roofOf(kit, b, style, home, faces, { parapet = true } = {}) {
+  const cover = coverOf(b, style);
+  if (cover) pitched(kit, b, style, home, cover);
+  else flatRoof(kit, b, style, home, faces, parapet);
 }
 
 function pitched({ pieces, core }, b, style, home, cover) {
@@ -63,25 +45,13 @@ function pitched({ pieces, core }, b, style, home, cover) {
     const thick = cover === 'tiles' ? 0.13 : 0.05;
     const rows = b.detailed && cover === 'tiles' ? Math.round(edge / 0.33) : 1;
     // Real steps from row to row, because the edge of a tile roof against the sky is what the eye checks first.
-    const deck = { ...core.pen };
-    const cover2 = b.weak ? { ...deck, piece: pieces.add({ kind: 'cover', at: middle, size, mass: 1, building: b.id }) } : deck;
-    const chance = randomFrom(b.id * 97 + k * 7 + side);
-    const across = b.weak ? Math.round((l1 - l0) / (cover === 'tiles' ? 0.42 : 0.7)) : 1;
     for (let r = 0; r < rows; r++) {
       const [s0, s1] = [(edge * r) / rows, (edge * (r + 1)) / rows];
       const [h0, h1] = [y0 + rise - s0 * slope, y0 + rise - s1 * slope + (rows > 1 ? 0.035 : 0)];
-      for (let c = 0; c < across; c++) {
-        const [m0, m1] = [l0 + ((l1 - l0) * c) / across, l0 + ((l1 - l0) * (c + 1)) / across];
-        // These cells leave with the first jolt of a falling roof, so that its parts show gaps and torn edges.
-        const brittle = c === 0 || c === across - 1 || r >= rows - 1 ? 0.6 : 0.2 + 0.3 * smooth(0.35, 0.75, noise2(m0 * 0.9 + side * 9, s0 * 0.9 + b.id));
-        core.set(chance() < brittle ? cover2 : deck);
-        core.quad([at(side * s0, h0, m0), at(side * s0, h0, m1), at(side * s1, h1, m1), at(side * s1, h1, m0)], out);
-        // Not the riser's own normal, because far rows are thinner than a pixel and then crawl.
-        if (rows > 1) core.quad([at(side * s1, h1, m0), at(side * s1, h1, m1), at(side * s1, h1 - 0.045, m1), at(side * s1, h1 - 0.045, m0)], out, [0.8, 0.8, 0.4, 0.4]);
-      }
+      core.quad([at(side * s0, h0, l0), at(side * s0, h0, l1), at(side * s1, h1, l1), at(side * s1, h1, l0)], out);
+      // Not the riser's own normal, because far rows are thinner than a pixel and then crawl.
+      if (rows > 1) core.quad([at(side * s1, h1, l0), at(side * s1, h1, l1), at(side * s1, h1 - 0.045, l1), at(side * s1, h1 - 0.045, l0)], out, [0.8, 0.8, 0.4, 0.4]);
     }
-    core.set(deck);
-    if (b.weak) rafters(core, { at, out, side, edge, slope, thick, top: y0 + rise, l0, l1, k, count, chance });
     core.set({ color: style.trim, kind: KIND.planks, shade: 0.45 });
     core.quad([at(0, y0 + rise - thick, l0), at(0, y0 + rise - thick, l1), at(side * edge, low - thick, l1), at(side * edge, low - thick, l0)], out.map((v) => -v));
     core.set({ shade: 0.95 });
@@ -90,37 +60,27 @@ function pitched({ pieces, core }, b, style, home, cover) {
       if (end) core.quad([at(0, y0 + rise + 0.02, l), at(side * edge, low + 0.02, l), at(side * edge, low - thick - 0.05, l), at(0, y0 + rise - thick - 0.05, l)], alongX ? [Math.sign(l), 0, 0] : [0, 0, Math.sign(l)]);
     }
   }
-  const loose = (kind, at0, size, mass) => (b.weak ? { ...home, piece: pieces.add({ kind, at: at0, size, mass, building: b.id }), middle: at0 } : home);
-  const top = [cx, y0 + rise, cz];
-  core.set({ ...loose('post', top, alongX ? [half * 2, 0.2, 0.2] : [0.2, 0.2, half * 2], 40), color: paint.map((v) => v * 0.85), kind: cover === 'tiles' ? KIND.concrete : KIND.metal });
+  core.set({ ...home, color: paint.map((v) => v * 0.85), kind: cover === 'tiles' ? KIND.concrete : KIND.metal });
   core.tube([at(0, y0 + rise + 0.02, -half), at(0, y0 + rise + 0.02, half)], cover === 'tiles' ? 0.11 : 0.06, 8, { capped: true });
   for (const end of [-1, 1]) {
     const l = (end * long) / 2;
-    core.set(loose('gable', at(0, y0 + rise / 2, l), alongX ? [0.12, rise, w * 0.7] : [w * 0.7, rise, 0.12], w * rise * 14));
-    const n = alongX ? [end, 0, 0] : [0, 0, end];
-    const ring = (l1) => [at(-w / 2, y0 - 0.01, l1), at(w / 2, y0 - 0.01, l1), at(0, y0 + rise - 0.03, l1)];
-    const [outer, inner] = [ring(l), ring(l - end * 0.09)];
-    core.quad(outer, n);
-    if (!b.weak) continue;
-    // With a back and edges, because it comes off with the roof and floats with either side up.
-    core.set({ color: [0.27, 0.2, 0.13], kind: KIND.planks, shade: 0.75 });
-    core.quad(inner, n.map((v) => -v));
-    [[0, 1, at(0, -1, 0)], [1, 2, at(rise, w / 2, 0)], [2, 0, at(-rise, w / 2, 0)]].forEach(([i, j, to]) => core.quad([outer[i], outer[j], inner[j], inner[i]], unit(to.map((v, k) => v - at(0, 0, 0)[k]))));
+    core.set(home);
+    core.quad([at(-w / 2, y0 - 0.01, l), at(w / 2, y0 - 0.01, l), at(0, y0 + rise - 0.03, l)], alongX ? [end, 0, 0] : [0, 0, end]);
   }
   core.set(home);
 }
 
-function flatRoof(kit, b, style, home, faces) {
+function flatRoof(kit, b, style, home, faces, parapet) {
   const { pieces, core, trim } = kit;
   const { random } = style;
   const top = b.ground + b.height;
-  const deck = top - (b.family === 'block' ? 0.85 : 0.5);
+  const deck = b.ground + deckOf(b, style);
   core.set({ ...home, color: [0.4, 0.38, 0.35], kind: KIND.concrete, shade: 0.9 });
   core.quad([[b.x0 + 0.2, deck, b.z0 + 0.2], [b.x1 - 0.2, deck, b.z0 + 0.2], [b.x1 - 0.2, deck, b.z1 - 0.2], [b.x0 + 0.2, deck, b.z1 - 0.2]], [0, 1, 0]);
   for (const { face } of faces) {
     core.set({ ...home, shade: 0.8 });
-    face.flat(core, 0.2, face.long - 0.2, deck - b.ground, b.height, -0.2, -1);
-    core.set({ color: style.slab, kind: KIND.concrete, shade: 1 });
+    if (parapet) face.flat(core, 0.2, face.long - 0.2, deck - b.ground, b.height, -0.2, -1);
+    core.set({ ...home, color: style.slab, kind: KIND.concrete, shade: 1 });
     face.box(core, -0.05, face.long + 0.05, b.height - 0.02, b.height + 0.07, -0.25, 0.06, 'tdfb');
   }
   if (b.family !== 'block' && !b.detailed) return;

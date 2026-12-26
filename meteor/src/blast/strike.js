@@ -1,5 +1,6 @@
 import { uniform } from 'three/tsl';
 import { CHURCH_ID } from '../city/church.js';
+import { GONE } from '../city/pieces.js';
 import { HIT_AT } from '../event/script.js';
 import { HIT, SQUARE } from '../ground/height.js';
 import { frontAt } from './blast.js';
@@ -19,6 +20,22 @@ export function createStrike() {
       since.value = time < HIT_AT ? -1 : time - HIT_AT;
       front.value = frontAt(time - HIT_AT);
     },
+  };
+}
+
+// Sorted once and walked by a mark, because some twenty thousand pieces fall and a picture may not look at each.
+export function createFalls(pieces) {
+  const order = pieces.list.filter((p) => p.falls !== undefined).sort((a, b) => a.falls - b.falls);
+  let down = 0;
+  return {
+    update(since) {
+      while (down < order.length && order[down].falls <= since) pieces.setState(order[down++].id, GONE);
+      while (down && order[down - 1].falls > since) {
+        const { id, state } = order[--down];
+        pieces.setState(id, state);
+      }
+    },
+    reset() { down = 0; },
   };
 }
 

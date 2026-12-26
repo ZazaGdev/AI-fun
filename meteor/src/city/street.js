@@ -1,6 +1,7 @@
 import { CRATER } from '../blast/crater.js';
 import { CROSS, HARBOUR, HIT, KERB, LANES, MAIN, PIER, ROAD_END, SHORE_ROAD, SQUARE, STREET_HALF, TERRACE, WALL_X, cityHeight, groundHeight, isRoad } from '../ground/height.js';
 import { randomFrom } from '../ground/noise.js';
+import { fallsAt } from '../damage/walls.js';
 import { SHAKEN, markShaken } from '../materials/shaken.js';
 import { KIND } from '../materials/solid.js';
 import { inside } from './layout.js';
@@ -250,6 +251,7 @@ export function createStreet({ pieces, herd, show, materials, buildings, signs }
     markShaken(pieces, id, SHAKEN.wire);
     wires.set({ piece: id, middle, color: [0.02, 0.02, 0.022], kind: KIND.rubber, shade: 1 });
     wires.tube(Array.from({ length: 13 }, (_, i) => { const t = i / 12; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 4 * sag * t * (1 - t), a[2] + (b[2] - a[2]) * t]; }), r, 3);
+    return id;
   };
   for (const [i, pole] of poles.entries()) {
     const next = poles[i + 1];
@@ -257,7 +259,10 @@ export function createStreet({ pieces, herd, show, materials, buildings, signs }
     if (next?.line === pole.line && next.x - pole.x < 50) for (const dz of [-0.75, -0.35, 0.35, 0.75]) wire(tip(pole, dz, 0), tip(next, dz, 0), 0.4 + dz * 0.1);
     for (const b of buildings) {
       const [bx, bz] = [Math.min(b.x1 - 0.5, Math.max(b.x0 + 0.5, pole.x)), pole.z > (b.z0 + b.z1) / 2 ? b.z1 : b.z0];
-      if (Math.hypot(bx - pole.x, bz - pole.z) < 11 && b.family !== 'kiosk') wire(tip(pole, 0, 0.8), [bx, b.ground + Math.min(b.height - 0.5, 5.2), bz], 0.35, 0.009);
+      if (Math.hypot(bx - pole.x, bz - pole.z) >= 11 || b.family === 'kiosk') continue;
+      const up = Math.min(b.height - 0.5, 5.2);
+      const id = wire(tip(pole, 0, 0.8), [bx, b.ground + up, bz], 0.35, 0.009);
+      if (b.detailed && b.fate && b.fate.standsTo(bx, bz) < up) pieces.list[id].falls = fallsAt([bx, 0, bz]);
     }
   }
 

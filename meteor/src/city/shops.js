@@ -18,12 +18,22 @@ function rollerShutter(core, face, [a, c, d, e], color, open) {
   face.box(core, a, c, low - 0.05, low + 0.01, -0.12, -0.06);
 }
 
-export function shopFront(kit, face, { box: [u0, u1, v0, v1], seed, home, style, b, index }) {
-  const { core, trim, printed, signs, pieces } = kit;
-  const { random } = style;
+export function shopFront(kit, face, { box: [u0, u1, v0, v1], seed, home, style, b, index, work, indoors }) {
+  const { core } = kit;
   const [a, c, d, e] = [u0, u1, v0 - 0.02, v0 + 2.42];
   core.set({ ...home, color: style.base, shade: 1 });
-  face.panel(core, [u0, u1, v0 - 0.02, v1], [a + 0.001, c - 0.001, d + 0.001, e], { back: INDOORS });
+  const opening = [a + 0.001, c - 0.001, d + 0.001, e];
+  if (work) work.hole(work.add({ rect: [u0, u1, v0 - 0.02, v1], owner: home, color: style.base, back: indoors }), [opening[0], opening[1], d, e]);
+  else face.panel(core, [u0, u1, v0 - 0.02, v1], opening, { back: INDOORS });
+  const fit = () => fitting(kit, face, [a, c, d, e], { u0, u1, v0, seed, home, style, b, index });
+  // Everything in the opening and over it is torn off by the blast, whatever the wall round it does.
+  if (work) work.tie([u0, u1, v0, e + 0.6], fit, true);
+  else fit();
+}
+
+function fitting(kit, face, [a, c, d, e], { u0, u1, v0, seed, home, style, b, index }) {
+  const { core, trim, printed, signs, pieces } = kit;
+  const { random } = style;
   const closed = seed < 0.28;
   let leftPane = null;
   if (!closed && b.detailed) {
@@ -99,7 +109,7 @@ function awning(core, trim, face, [a, c, v], color, random) {
   for (const u of [a + 0.06, c - 0.06]) trim.tube([face.at(u, v - drop - 0.25, 0.02), face.at(u, v - drop + 0.14, out - 0.03)], 0.012, 5);
 }
 
-export function rooms({ pieces, core, trim }, b, style) {
+export function rooms({ pieces, core, trim }, b, style, lid = null) {
   const { random } = style;
   const [x0, x1, z0, z1] = [b.x0 + DEEP, b.x1 - DEEP, b.z0 + DEEP, b.z1 - DEEP];
   const y = b.ground + 0.1;
@@ -119,6 +129,8 @@ export function rooms({ pieces, core, trim }, b, style) {
     }
   };
   plate(y, 1, [[0.33, 0.3, 0.25], [0.24, 0.17, 0.12], [0.36, 0.35, 0.33]][b.id % 3], KIND.paving + lit);
+  // Because the ceiling and the inner walls of a torn house would hang over its stumps.
+  Object.assign(pen, lid);
   plate(top, -1, [0.52, 0.51, 0.47], KIND.concrete + lit);
   const paint = [[0.5, 0.46, 0.38], [0.38, 0.44, 0.44], [0.55, 0.44, 0.34]][(b.id * 3) % 3];
   const deepX = x1 - x0 > 9;

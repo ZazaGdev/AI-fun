@@ -1,5 +1,6 @@
 import { Mesh, Vector3 } from 'three/webgpu';
-import { struckPieces } from '../blast/strike.js';
+import { createFalls, struckPieces } from '../blast/strike.js';
+import { fateOf } from '../damage/fate.js';
 import { HIT_AT } from '../event/script.js';
 import { HARBOUR, WALL_TOP, WALL_X } from '../ground/height.js';
 import { createGlassMaterial } from '../materials/glass.js';
@@ -8,7 +9,7 @@ import { createCars } from '../cars/cars.js';
 import { writeChurch } from './church.js';
 import { addBuilding } from './buildings.js';
 import { createFar } from './far.js';
-import { GONE, createHerd, createPieces } from './pieces.js';
+import { createHerd, createPieces } from './pieces.js';
 import { writePier } from './pier.js';
 import { createPlants } from './plants.js';
 import { createSignMaterial, createSigns } from './signs.js';
@@ -24,6 +25,7 @@ const SMALL_SHADOWS = 60;
 export function writeBuildings(pieces, buildings, signs) {
   const groups = new Map();
   for (const b of buildings) {
+    b.fate = fateOf(b, buildings);
     const key = `${Math.floor((b.x0 + b.x1) / 2 / (b.detailed ? 62 : 130))} ${Math.floor(((b.z0 + b.z1) / 2 + 30) / (b.detailed ? 60 : 120))} ${b.detailed}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(b);
@@ -123,16 +125,13 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
   }
 
   const forward = new Vector3();
-  const struck = struckPieces(pieces.list);
-  let gone = false;
+  for (const id of struckPieces(pieces.list)) pieces.list[id].falls = 0;
+  const falls = createFalls(pieces);
   return {
     pieces, herds, signs, materials, cars, places, plants, lights, blocks, walls,
     update(camera, time) {
       fields.strike.update(time);
-      if (gone !== time >= HIT_AT) {
-        gone = !gone;
-        for (const id of struck) pieces.setState(id, gone ? GONE : pieces.list[id].state);
-      }
+      falls.update(time - HIT_AT);
       camera.updateMatrixWorld();
       camera.getWorldDirection(forward);
       for (const [mesh, reach] of nearOnly) {
@@ -148,6 +147,9 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
       light.update(time);
       pieces.show();
     },
-    restart: () => pieces.restart(),
+    restart() {
+      pieces.restart();
+      falls.reset();
+    },
   };
 }

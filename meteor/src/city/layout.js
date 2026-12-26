@@ -122,7 +122,6 @@ export function createLayout(seed = 11) {
   }
   for (const b of buildings) {
     b.hall = b.detailed && b.family !== 'timber' && b.family !== 'kiosk';
-    b.weak = false;
     // The level of the front, so that no door on the street is buried or hangs in the air; a plinth takes up the slope behind.
     const at = b.front === '-x' ? b.x0 : b.front === '+x' ? b.x1 : (b.x0 + b.x1) / 2;
     b.ground = b.x0 < 81 ? groundHeight((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) : cityHeight(at);
