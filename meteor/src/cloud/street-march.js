@@ -10,11 +10,23 @@ import { BILLOW_MEAN } from './billows.js';
 import { createSkirt } from './skirt.js';
 import { GRID, RIM } from './street-map.js';
 import { setAt } from './street-phase.js';
+import { FINE_TILE } from './surface.js';
 
 const SPAN = GRID.cells * GRID.cell;
 const BLOCKS = 32;
 const BLOCK = SPAN / BLOCKS;
-const STEPS = 100;
+const STEPS = 160;
+// Only short steps may go past this, or far rays reach farther than before and lay a flat sheet over the shore and the sea.
+const FAR_STEPS = 100;
+// Metres. Only the skin of near dust needs steps this short.
+const SHORTEST = 0.3;
+// Short steps before they lengthen, so that a long way through thin rags does not use up the loop.
+const PATIENCE = 40;
+// The thickness of dust after which its shade is worked out anew: the shade changes little within less.
+const RELIT = 0.25;
+// Stronger than in the big cloud, because the street dust in front is what is seen nearest.
+const PITS = 0.45;
+const RELIEF = 0.9;
 const HAZE = 0.14;
 const LEAP = 7;
 const CEILING = 46;
@@ -53,22 +65,28 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
   const covered = (top, y) => clamp(top.sub(y).div(top.mul(0.6).add(1)), 0, 1);
   const lobesOf = (n, far) => dot(n.xyz, mix(vec3(0.58, 0.29, 0.13), vec3(0.68, 0.25, 0.07), far));
   // Cut deep where the lobes are low, so that the skin is cauliflower and not a fog.
-  const bodyOf = (cover, lobes, far) => smoothstep(0, far.mul(0.75).add(0.16), cover.mul(1.2).sub(lobes.oneMinus().mul(1.65)));
+  const bodyOf = (cover, lobes, far, pitted = 0) => smoothstep(0, far.mul(0.75).add(0.16), cover.mul(1.2).sub(lobes.oneMinus().mul(1.65)).sub(float(pitted).mul(PITS)));
   // Thinned dust keeps its look longer this way, and it is gone by two and a half minutes.
   const rootOf = (load) => load.sub(0.004).max(0).sqrt();
   const thickness = (load) => rootOf(load).mul(smoothstep(150, 100, since)).mul(EXTINCTION);
 
-  function noiseAt(xz, y, drift, far) {
+  // The second set must be turned against the first, or the tile shows as rows from above.
+  function turnedOf(xz, drift) {
     const other = xz.sub(drift.zw).toVar();
-    // The second set must be turned against the first, or the tile shows as rows from above.
-    const turned = vec2(other.x.mul(0.8).sub(other.y.mul(0.6)), other.x.mul(0.6).add(other.y.mul(0.8))).toVar();
+    return vec2(other.x.mul(0.8).sub(other.y.mul(0.6)), other.x.mul(0.6).add(other.y.mul(0.8))).toVar();
+  }
+
+  function sizedAt(xz, y, drift, turned, tile) {
     const [wa, wb] = [sets[0].weight, sets[1].weight];
-    const sized = (tile) => {
-      const read = (k, q) => texture3D(billows, vec3(q.x, y.sub(sets[k].rise), q.y).div(tile).add(sets[k].offset), 0);
-      const [a, b] = [read(0, xz.sub(drift.xy)), read(1, turned)];
-      // Divided by the length of the weights, because otherwise the mix of two noises is flat half of the time.
-      return mean.add(a.sub(mean).mul(wa).add(b.sub(mean).mul(wb)).mul(inverseSqrt(wa.mul(wa).add(wb.mul(wb)))));
-    };
+    const read = (k, q) => texture3D(billows, vec3(q.x, y.sub(sets[k].rise), q.y).div(tile).add(sets[k].offset), 0);
+    const [a, b] = [read(0, xz.sub(drift.xy)), read(1, turned)];
+    // Divided by the length of the weights, because otherwise the mix of two noises is flat half of the time.
+    return mean.add(a.sub(mean).mul(wa).add(b.sub(mean).mul(wb)).mul(inverseSqrt(wa.mul(wa).add(wb.mul(wb)))));
+  }
+
+  function noiseAt(xz, y, drift, far) {
+    const turned = turnedOf(xz, drift);
+    const sized = (tile) => sizedAt(xz, y, drift, turned, tile);
     const n = mean.toVar();
     If(far.lessThan(1), () => { n.assign(sized(TILE)); });
     If(far.greaterThan(0), () => { n.assign(mix(n, sized(FAR_TILE), far)); });
@@ -104,6 +122,14 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
         const firstAt = float(0).toVar();
         const leaping = float(0).toVar();
         const close = int(0).toVar();
+        const bare = float(1).toVar();
+        const tight = float(0).toVar();
+        const spent = float(0).toVar();
+        const last = float(0).toVar();
+        const unlit = float(RELIT).toVar();
+        const keptTau = float(0).toVar();
+        const keptToSun = float(0).toVar();
+        const keptUp = float(0).toVar();
         const mu = dot(ray, sun).toVar();
         // Little is thrown back, because dust lit from behind the eye would otherwise turn to cream.
         const phase = lobe(0.6, mu).mul(0.34).add(lobe(-0.2, mu).mul(0.36)).toVar();
@@ -119,8 +145,8 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
             clear.mulAssign(under.color.a.oneMinus());
           });
         };
-        Loop(STEPS, () => {
-          If(t.greaterThanEqual(to).or(clear.lessThan(0.025)), () => { Break(); });
+        Loop(STEPS, ({ i }) => {
+          If(t.greaterThanEqual(to).or(clear.lessThan(0.025)).or(float(i).sub(spent).greaterThanEqual(FAR_STEPS)), () => { Break(); });
           If(t.greaterThanEqual(under.at), underlay);
           const p = seen.eye.add(ray.mul(t)).toVar();
           // Longer where little can still be seen, because the reads of the haze and the layers must be paid for.
@@ -130,6 +156,10 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
           const empty = tops.x.lessThan(0.08).and(tops.w.lessThan(0.04)).or(p.y.greaterThan(tops.y.add(tops.x.mul(1.1)).add(14))).toVar();
           If(empty.and(close.lessThanEqual(0)), () => {
             leaping.assign(1);
+            bare.assign(1);
+            tight.assign(0);
+            last.assign(0);
+            unlit.assign(RELIT);
             t.addAssign(max(ds, LEAP));
           }).Else(() => {
             If(leaping.greaterThan(0), () => {
@@ -138,7 +168,12 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
               close.assign(int(float(LEAP).div(ds).add(1)));
               t.subAssign(max(ds, LEAP).sub(ds));
             }).Else(() => {
-              const stretch = min(ds, to.sub(t)).toVar();
+              const short = clamp(t.mul(0.01), SHORTEST, ds).toVar();
+              const reach = ds.div(short).add(2).min(12).toVar();
+              const skinned = mix(ds.mul(0.6), short, smoothstep(0.05, 0.4, clear)).mul(spent.div(PATIENCE).max(1)).min(ds);
+              const advance = tight.greaterThan(0).select(skinned, ds).toVar();
+              const met = float(0).toVar();
+              const back = float(0).toVar();
               const land = landAt(p.xz).toVar();
               const y = p.y.sub(land.r).toVar();
               const followed = texture(street.carried, uvOf(p.xz), 0).mul(FOLLOWS).toVar();
@@ -170,8 +205,14 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                 const moving = smoothstep(2, 9, speed).toVar();
                 // A moving face is never wholly filled, or its foot would be one smooth wall without a lobe.
                 const cover = covered(top, y).toVar();
+                const detailed = smoothstep(90, 25, t).mul(open.oneMinus()).toVar();
+                const finest = float(mean.x).toVar();
+                If(detailed.greaterThan(0).and(cover.greaterThan(0.05)), () => {
+                  const own = dot(sizedAt(p.xz, y, drift, turnedOf(p.xz, drift), FINE_TILE).yz, vec2(0.6, 0.4));
+                  finest.assign(mix(mean.x, own, detailed));
+                });
                 // Where there is little cover only the noise's highest peaks stay, which float free as single round balls.
-                const body = bodyOf(cover.min(moving.mul(-0.36).add(1)), lobes, far).mul(smoothstep(0.05, 0.25, cover)).toVar();
+                const body = bodyOf(cover.min(moving.mul(-0.36).add(1)), lobes, far, mean.x.sub(finest)).mul(smoothstep(0.05, 0.25, cover)).toVar();
                 const veil = smoothstep(0.6, 0.95, n.w).mul(smoothstep(0.05, 0.9, m.x)).mul(smoothstep(m.x.mul(2.2).add(4), m.x.mul(0.6), y)).mul(0.16);
                 const load = max(behind.y, m.y.mul(0.6)).toVar();
                 const edge = smoothstep(0.02, 0.45, rootOf(load).add(layers.w.sub(0.5).mul(open.mul(-0.6).add(0.7))).add(ragged.sub(0.68).mul(0.5))).toVar();
@@ -208,21 +249,38 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                 const inside = min(min(p.x.sub(GRID.x0), float(GRID.x0 + SPAN).sub(p.x)), min(p.z.sub(GRID.z0), float(GRID.z0 + SPAN).sub(p.z)));
                 const tongues = large.x.sub(mean.x).mul(110).add(layers.y.sub(mean.y).mul(45));
                 const rim = smoothstep(RIM.gone, RIM.full, inside.add(tongues)).mul(smoothstep(0, RIM.seen, inside));
-                const sigma = min(density.mul(thickness(load)).add(haze).add(rag), mix(float(0.06), float(1), smoothstep(8, 80, t))).mul(swirls.mul(0.85).add(0.15)).mul(smoothstep(0.3, 2.5, t)).mul(rim).toVar();
-                If(sigma.greaterThan(0.0015), () => {
-                  const tau = float(0).toVar();
+                // The thin haze keeps the far wider thinning, or it lies over the lobes near the eye as a flat veil.
+                const cap = mix(mix(float(0.06), float(1), smoothstep(8, 80, t)), mix(float(0.06), float(1), smoothstep(3, 25, t)), smoothstep(0, 0.5, body));
+                const sigma = min(density.mul(thickness(load)).add(haze).add(rag), cap).mul(swirls.mul(0.85).add(0.15)).mul(smoothstep(0.3, 2.5, t)).mul(rim).toVar();
+                If(t.lessThan(90).and(body.greaterThan(0.05)).and(sigma.greaterThan(0.04)), () => {
+                  met.assign(1);
+                  If(tight.equal(0), () => {
+                    If(bare.greaterThan(0), () => { back.assign(1); }).Else(() => { advance.assign(short); });
+                  });
+                });
+                If(sigma.greaterThan(0.0015).and(back.equal(0)), () => {
+                  const stretch = min(advance, to.sub(t)).toVar();
                   const reachOf = far.mul(2).add(1).mul(2.5).toVar();
-                  const along = p.add(sun.mul(reachOf)).toVar();
-                  const alongY = y.add(sun.y.mul(reachOf)).toVar();
-                  const toSun = mix(lobesOf(noiseAt(along.xz, alongY, drift, far), far), float(0.74), open.mul(0.92)).toVar();
-                  const there = mapAt(along.xz).toVar();
-                  tau.addAssign(bodyOf(covered(topOf(there.x).mul(ragged.mul(0.95).add(0.42)), alongY), toSun, far).mul(thickness(there.y)).mul(4.5));
-                  for (const [away, long] of [[9, 9], [24, 20]]) {
-                    const at = mapAt(p.xz.add(sun.xz.mul(away))).toVar();
-                    tau.addAssign(covered(topOf(at.x), y.add(sun.y.mul(away))).mul(thickness(at.y)).mul(0.45 * long));
-                  }
-                  // Up and toward the eye, where the open air is, so that folds show on an upright face too.
-                  const up = mix(lobesOf(noiseAt(p.xz.sub(ray.xz.mul(reachOf)), y.add(reachOf), drift, far), far), float(0.74), open.mul(0.92)).toVar();
+                  If(tight.equal(0).or(unlit.greaterThanEqual(RELIT)), () => {
+                    unlit.assign(0);
+                    const tau = float(0).toVar();
+                    const along = p.add(sun.mul(reachOf)).toVar();
+                    const alongY = y.add(sun.y.mul(reachOf)).toVar();
+                    const toSun = mix(lobesOf(noiseAt(along.xz, alongY, drift, far), far), float(0.74), open.mul(0.92)).toVar();
+                    const there = mapAt(along.xz).toVar();
+                    tau.addAssign(bodyOf(covered(topOf(there.x).mul(ragged.mul(0.95).add(0.42)), alongY), toSun, far).mul(thickness(there.y)).mul(4.5));
+                    for (const [away, long] of [[9, 9], [24, 20]]) {
+                      const at = mapAt(p.xz.add(sun.xz.mul(away))).toVar();
+                      tau.addAssign(covered(topOf(at.x), y.add(sun.y.mul(away))).mul(thickness(at.y)).mul(0.45 * long));
+                    }
+                    keptTau.assign(tau);
+                    keptToSun.assign(toSun);
+                    // Up and toward the eye, where the open air is, so that folds show on an upright face too.
+                    keptUp.assign(mix(lobesOf(noiseAt(p.xz.sub(ray.xz.mul(reachOf)), y.add(reachOf), drift, far), far), float(0.74), open.mul(0.92)));
+                  });
+                  const tau = keptTau;
+                  const toSun = keptToSun;
+                  const up = keptUp;
                   const houses = smoothstep(-1.5, 1.5, p.y.sub(land.g));
                   // Only half of the big cloud's shade, or the whole town round the strike would be one dull tone.
                   const lit = houses.mul(shade.sunAt(p).mul(0.65).add(0.35)).toVar();
@@ -242,6 +300,7 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                   const tone = mix(mix(float(0.72), float(1.28), smoothstep(0.3, 0.7, layers.w)), float(1), open);
                   const albedo = mix(vec3(...DUST), vec3(...OLD_DUST), smoothstep(5, 40, since)).mul(tone);
                   const source = albedo.mul(sunLight.mul(direct).mul(0.42).mul(crease).mul(clearAbove.mul(0.6).add(0.4)).add(skylit)).mul(swirls.mul(0.9).add(0.1)).mul(ragged.mul(0.85).add(0.45)).toVar();
+                  source.mulAssign(mix(finest.sub(mean.x).mul(RELIEF).add(1), float(1), hazy));
                   const fire = exp(max(off.sub(24), 0).div(-13)).mul(smoothstep(6.5, 2.5, since)).mul(smoothstep(10, 0, y)).toVar();
                   source.addAssign(vec3(5.5, 1.5, 0.16).mul(fire).mul(smoothstep(0.35, 0.85, n.w.add(lobes.oneMinus().mul(0.4)))));
                   source.addAssign(sunLight.mul(pow(mu.max(0), 6).mul(0.035)).mul(nearby).mul(lit));
@@ -252,10 +311,20 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                   deep.addAssign(t.mul(share));
                   If(firstAt.equal(0).and(through.lessThan(0.97)), () => { firstAt.assign(t); });
                   clear.mulAssign(through);
+                  unlit.addAssign(sigma.mul(stretch));
                 });
               });
-              t.addAssign(ds);
-              close.subAssign(1);
+              If(back.greaterThan(0), () => {
+                t.assign(max(from, t.sub(last).add(short)));
+                tight.assign(reach);
+              }).Else(() => {
+                t.addAssign(advance);
+                last.assign(advance);
+                If(tight.greaterThan(0), () => { spent.addAssign(1); });
+                tight.assign(met.greaterThan(0).select(reach, max(tight.sub(1), 0)));
+                bare.assign(met.oneMinus());
+                close.subAssign(1);
+              });
             });
           });
         });

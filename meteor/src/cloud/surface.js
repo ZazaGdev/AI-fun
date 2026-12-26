@@ -8,6 +8,10 @@ import { GRID } from './street-map.js';
 
 export const EXTINCTION = 0.45;
 const CUT = 2;
+// Metres over which the finest noise repeats: its lobes are a tenth to a twenty-fifth of it.
+export const FINE_TILE = 6;
+// Cut deeper, the finest lobes break thin dust into grain and not into lobes.
+const PITS = 0.16;
 const CRUST = 0.02;
 // Because the fluid's floor is one height and the ground is not: how far down and up the lookup may follow the land.
 export const SINK = 12;
@@ -157,12 +161,19 @@ export function createSurface({ sim, billows, land }) {
     return mix(mean.x, own, smoothstep(0, 0.5, sets[0].weight.sub(sets[1].weight).abs()));
   };
 
-  function density(m, n, grain = BILLOW_MEAN[0]) {
+  // Of one size in metres, unlike the others, so that the skin keeps its grain however large the lobes grow.
+  const fineOf = (p, drift) => {
+    const k = sets[0].weight.greaterThan(sets[1].weight);
+    const own = dot(texture3D(billows, drawn(p.sub(vec3(...HIT_POINT)).sub(k.select(drift[0], drift[1]))).div(FINE_TILE).add(0.19), 0).yz, vec2(0.6, 0.4));
+    return mix(mean.x, own, smoothstep(0, 0.5, sets[0].weight.sub(sets[1].weight).abs()));
+  };
+
+  function density(m, n, grain = BILLOW_MEAN[0], pitted = 0) {
     const held = m.x.add(m.y).toVar();
     const billow = mix(billowOf(n), n.w.mul(0.5).add(0.43), smoothed).toVar();
     const level = levelOf(held.mul(gather)).toVar();
     // Much at the edge and little inside, or the creases go right through and leave holes and rings.
-    const cut = billow.oneMinus().add(float(grain).oneMinus().mul(0.22).mul(veil.oneMinus())).mul(bite).mul(smoothstep(0.55, 1.35, level).mul(0.5).oneMinus());
+    const cut = billow.oneMinus().add(float(grain).oneMinus().mul(0.22).add(float(pitted).mul(PITS)).mul(veil.oneMinus())).mul(bite).mul(smoothstep(0.55, 1.35, level).mul(0.5).oneMinus());
     const inside = level.sub(cut).sub(CRUST).toVar();
     const share = m.y.div(held.max(1e-3)).toVar();
     const drifts = mix(float(1), smoothstep(0.3, 0.72, n.w).mul(2.2), smoothed);
@@ -214,5 +225,5 @@ export function createSurface({ sim, billows, land }) {
     soft.value = Math.min(0.22, Math.max(0.05, (CUT * 2) / (width / total)));
   }
 
-  return { origin, cell, since, sheer, margin, speedAt, uvwOf, tornAt, lowered, driftAt, noiseAt, grainOf, density, update, size };
+  return { origin, cell, since, sheer, veil, margin, speedAt, uvwOf, tornAt, lowered, driftAt, noiseAt, grainOf, fineOf, density, update, size };
 }

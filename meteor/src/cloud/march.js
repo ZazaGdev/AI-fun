@@ -3,9 +3,17 @@ import {
 } from 'three/tsl';
 import { HIT_POINT, UP } from '../event/script.js';
 import { awayAt, jitterOf, rayOf } from '../picture/half.js';
+import { BILLOW_MEAN } from './billows.js';
 import { EXTINCTION, SINK, createSurface } from './surface.js';
 
-const STEPS = 96;
+const STEPS = 160;
+// Metres. The dust is opaque within a few metres of its skin, so only there do short steps pay.
+const SHORTEST = 0.45;
+const STRIDE = 0.018;
+// Short steps before they lengthen, so that a long way through thin veils does not use up the loop.
+const PATIENCE = 50;
+// The thickness of dust after which its shade is worked out anew: the shade changes little within less.
+const RELIT = 0.25;
 const DUST = [0.52, 0.4, 0.28];
 // Old dust must be greyer, because the warm dust of the first seconds under a low sun reads as cream.
 const OLD_DUST = [0.27, 0.245, 0.22];
@@ -15,7 +23,7 @@ const SHADOW = [[0.45, 1], [1.6, 1.8], [4, 3.6]];
 
 export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
   const surface = createSurface({ sim, billows, land });
-  const { cell, since, margin, uvwOf, tornAt, lowered, driftAt, noiseAt, grainOf, density, size, origin } = surface;
+  const { cell, since, margin, uvwOf, tornAt, lowered, driftAt, noiseAt, grainOf, fineOf, density, size, origin } = surface;
   // The tear of the point being lit serves its shadow samples too, or each would cost four more reads of the noise.
   const matterAt = (p, tear, moved) => {
     const m = between(p.add(tear.xyz), moved).toVar();
@@ -56,9 +64,11 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
       const from = max(max(max(nearer.x, nearer.y), nearer.z), 0.5).toVar();
       const to = min(min(min(farther.x, farther.y), farther.z), awayAt(seen, depth, screenUV, ray)).toVar();
       If(to.greaterThan(from), () => {
-        const fine = max(cell.mul(1.05), to.sub(from).div(100)).toVar();
+        const longest = max(cell.mul(1.05), to.sub(from).div(100)).toVar();
+        // Near the eye long steps find a thin part in one picture and miss it in the next, which shows as grain.
+        const strideAt = (t) => clamp(t.mul(STRIDE), 0.8, longest);
         const jitter = jitterOf(seen).toVar();
-        const t = from.add(fine.mul(jitter)).toVar();
+        const t = from.add(strideAt(from).mul(jitter)).toVar();
         const clear = float(1).toVar();
         const sum = vec3(0).toVar();
         const firstAt = float(0).toVar();
@@ -66,6 +76,11 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
         const leaping = float(0).toVar();
         const empty = float(1).toVar();
         const close = float(0).toVar();
+        const spent = float(0).toVar();
+        const unlit = float(RELIT).toVar();
+        const shaded = float(0).toVar();
+        const roofed = float(1).toVar();
+        const overhead = vec2(0).toVar();
         const mu = dot(ray, sun).toVar();
         // Forward for the bright rim against the sun, a little back for the lit side.
         const phase = lobe(0.6, mu).mul(0.3).add(lobe(-0.22, mu).mul(0.72)).toVar();
@@ -88,13 +103,22 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
           If(lit.w.lessThan(0.03).and(inHull.equal(0)), () => {
             leaping.assign(1);
             empty.assign(1);
-            t.addAssign(fine.mul(3));
+            t.addAssign(longest.mul(3));
           }).Else(() => {
             If(leaping.greaterThan(0), () => {
               leaping.assign(0);
-              t.subAssign(fine.mul(2));
+              t.subAssign(longest.mul(2));
             }).Else(() => {
-              const step = close.greaterThan(0).select(fine.mul(0.34), fine).toVar();
+              const coarse = strideAt(t).toVar();
+              const short = clamp(t.mul(0.015), SHORTEST, longest.mul(0.34)).toVar();
+              // Farther off short steps show nothing, and in the view over the town they cost more than there is to spend.
+              const distant = smoothstep(90, 130, t).toVar();
+              const third = coarse.mul(0.34).toVar();
+              short.assign(mix(short, third, distant));
+              // Enough short steps to get back over the coarse one, and on past the small gaps between lobes.
+              const reach = mix(coarse.div(short).add(2).min(24), float(4), distant).toVar();
+              const skinned = mix(coarse.mul(0.6), short, smoothstep(0.05, 0.4, clear)).mul(spent.div(PATIENCE).max(1)).min(longest);
+              const step = close.greaterThan(0).select(mix(skinned, third, distant), coarse).toVar();
               const speed = texture3D(sim.velocity, uvw, 0).xyz.toVar();
               const carried = speed.mul(lead).toVar();
               const moved = speed.mul(sim.before.long).toVar();
@@ -111,7 +135,11 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                 // Must be the unwarped place, otherwise the tear's own slide combs the noise into hair.
                 const drift = driftAt(uvwOf(at), carried);
                 const n = noiseAt(at, drift).toVar();
-                const d = density(m, n, grainOf(at, drift)).toVar();
+                const grain = grainOf(at, drift).toVar();
+                const detailed = smoothstep(90, 25, t).toVar();
+                const finest = float(BILLOW_MEAN[0]).toVar();
+                If(detailed.greaterThan(0), () => { finest.assign(mix(finest, fineOf(at, drift), detailed)); });
+                const d = density(m, n, grain, float(BILLOW_MEAN[0]).sub(finest)).toVar();
                 const solid = d.x.toVar();
                 const fire = float(0).toVar();
                 const burning = vec3(0).toVar();
@@ -134,32 +162,49 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                   burning.assign(flame(heat).mul(fire).mul(blast.mul(9).add(1)));
                 });
                 const nearby = smoothstep(170, 35, t).toVar();
-                solid.mulAssign(mix(float(1), smoothstep(0.25, 0.8, n.w).mul(1.7).add(0.12), nearby));
-                solid.mulAssign(mix(float(0.1), float(1), smoothstep(3, 75, t)));
+                const patches = smoothstep(0.25, 0.8, n.w).mul(1.7).add(0.12).toVar();
+                // All but the heart of the lobes must be thinned much farther out, or it lies over everything as a flat veil.
+                const thinned = mix(float(1), patches, nearby).mul(mix(float(0.1), float(1), smoothstep(3, 75, t)));
+                const whole = mix(float(1), patches, smoothstep(25, 3, t)).mul(mix(float(0.1), float(1), smoothstep(3, 25, t)));
+                solid.mulAssign(mix(thinned, whole, smoothstep(0.4, 1, d.z)));
                 const sigma = solid.add(fire).add(smoke).toVar();
                 If(sigma.greaterThan(0.002).or(smoked), () => {
-                  If(empty.greaterThan(0).and(close.equal(0)).and(solid.greaterThan(0.04)), () => {
-                    back.assign(1);
-                  }).Else(() => {
+                  If(solid.greaterThan(0.04), () => {
+                    // Only an empty stretch is gone back over: what thin dust there was is counted already.
+                    If(close.equal(0).and(empty.greaterThan(0)), () => {
+                      back.assign(1);
+                      close.assign(reach);
+                    }).Else(() => {
+                      If(close.equal(0), () => { step.assign(mix(short, coarse, distant)); });
+                      close.assign(mix(reach, close, distant));
+                    });
+                  });
+                  If(back.equal(0), () => {
                     const source = burning.toVar();
                     If(solid.greaterThan(0.001), () => {
-                      const thick = float(0).toVar();
-                      for (const [away, long] of SHADOW) {
-                        const toward = at.add(sun.mul(cell.mul(away))).toVar();
-                        const there = matterAt(toward, tear, moved);
-                        If(there.x.add(there.y).greaterThan(0.012), () => {
-                          thick.addAssign(density(there, noiseAt(toward, drift)).x.mul(cell.mul(long)));
-                        });
-                      }
                       // Held back until the fire is over, because the light of the first seconds must not change.
                       const aged = smoothstep(3.5, 20, since).toVar();
-                      // Thinned dust still has to shade itself, because by its true depth a veiling head is one even tone.
-                      thick.assign(thick.mul(0.85).add(lit.x.mul(aged.mul(1.3).add(0.8))).div(mix(float(1), surface.sheer.pow(0.35), aged.mul(smoothstep(140, 80, since)))));
-                      // What stands above takes the sky away, which shapes the lobes on the side the sun does not reach.
-                      const over = at.add(vec3(0, 1, 0).mul(cell.mul(1.7))).toVar();
-                      const overNoise = noiseAt(over, drift).toVar();
-                      const roof = density(matterAt(over, tear, moved), overNoise).toVar();
-                      const above = exp(roof.x.mul(cell.mul(2)).mul(-0.7)).mul(0.75).add(0.25).toVar();
+                      If(unlit.greaterThanEqual(RELIT), () => {
+                        unlit.assign(0);
+                        const thick = float(0).toVar();
+                        for (const [away, long] of SHADOW) {
+                          const toward = at.add(sun.mul(cell.mul(away))).toVar();
+                          const there = matterAt(toward, tear, moved);
+                          If(there.x.add(there.y).greaterThan(0.012), () => {
+                            thick.addAssign(density(there, noiseAt(toward, drift)).x.mul(cell.mul(long)));
+                          });
+                        }
+                        // Thinned dust still has to shade itself, because by its true depth a veiling head is one even tone.
+                        shaded.assign(thick.mul(0.85).add(lit.x.mul(aged.mul(1.3).add(0.8))).div(mix(float(1), surface.sheer.pow(0.35), aged.mul(smoothstep(140, 80, since)))));
+                        // What stands above takes the sky away, which shapes the lobes on the side the sun does not reach.
+                        const over = at.add(vec3(0, 1, 0).mul(cell.mul(1.7))).toVar();
+                        const overNoise = noiseAt(over, drift).toVar();
+                        const roof = density(matterAt(over, tear, moved), overNoise).toVar();
+                        roofed.assign(exp(roof.x.mul(cell.mul(2)).mul(-0.7)).mul(0.75).add(0.25));
+                        overhead.assign(vec2(roof.w, overNoise.x));
+                      });
+                      const thick = shaded;
+                      const above = roofed;
                       const direct = exp(thick.negate()).mul(phase).add(exp(thick.mul(-0.45)).mul(rim).mul(mix(float(0.16), float(0.42), smoothstep(5, 16, since)))).add(exp(thick.mul(-0.22)).mul(wide).mul(mix(float(0.24), float(0.11), aged))).add(exp(thick.mul(-0.05)).mul(wide).mul(0.045));
                       const folded = d.w.smoothstep(0.35, 0.9).mul(mix(float(0.55), float(0.85), aged)).add(mix(float(0.55), float(0.28), aged));
                       const sunlit = mix(sunLight, vec3(sky.sunLight * 0.75), aged.mul(0.14).add(0.12)).mul(direct).mul(folded).mul(0.47);
@@ -168,7 +213,7 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                       // Read from the billows, because the light volume is too coarse to tell a lobe's upper side from its under side.
                       const against = smoothstep(0.35, 0.9, mu).mul(aged).toVar();
                       // The largest lobes count for more, because the small ones alone read as speckle from far off.
-                      const crown = smoothstep(-0.05, 0.24, mix(d.w.sub(roof.w), n.x.sub(overNoise.x), 0.6)).mul(above).mul(open.add(0.45)).mul(aged);
+                      const crown = smoothstep(-0.05, 0.24, mix(d.w.sub(overhead.x), n.x.sub(overhead.y), 0.6)).mul(above).mul(open.add(0.45)).mul(aged);
                       // Deep in dust the light has been scattered many times and is warm and dim, never black.
                       const skylit = vec3(0.4, 0.56, 0.9).mul(open.mul(1.9).mul(crease.mul(0.82).add(0.18)).mul(above).add(0.14))
                         .add(vec3(0.34, 0.26, 0.19).mul(crease.mul(0.55).add(0.2)).mul(above.mul(0.6).add(0.4)))
@@ -177,7 +222,9 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                         .add(vec3(0.3, 0.36, 0.48).mul(crease.mul(crease)).mul(lit.y.mul(0.7).add(0.3)).add(vec3(0.4, 0.2, 0.085).mul(crease.oneMinus().mul(0.6).add(0.12))).mul(against));
                       const soaked = flame(lit.z.mul(1.5)).mul(lit.z).mul(1.6);
                       const albedo = mix(mix(vec3(...DUST), vec3(...OLD_DUST), smoothstep(3, 14, since)), vec3(...EARTH), d.y);
-                      source.addAssign(albedo.mul(sunlit.add(skylit).add(soaked)).mul(solid));
+                      // The shade above is too coarse for the small lobes, which would show at the edges alone.
+                      const relief = finest.sub(BILLOW_MEAN[0]).mul(0.9).add(float(grain).sub(BILLOW_MEAN[0]).mul(0.5).mul(detailed)).mul(surface.veil.oneMinus()).add(1);
+                      source.addAssign(albedo.mul(sunlit.add(skylit).mul(relief).add(soaked)).mul(solid));
                     });
                     // Seen from inside: the drifts differ in brightness too, and the air glows towards the sun.
                     source.mulAssign(mix(float(1), n.w.mul(1.5).add(0.25), nearby));
@@ -195,16 +242,18 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                     deep.addAssign(t.mul(share));
                     If(firstAt.equal(0).and(through.lessThan(0.97)), () => { firstAt.assign(t); });
                     clear.mulAssign(through);
+                    unlit.addAssign(sigma.mul(step));
                   });
                   empty.assign(0);
                 }).Else(() => { empty.assign(1); });
               }).Else(() => { empty.assign(1); });
+              If(empty.greaterThan(0), () => { unlit.assign(RELIT); });
               If(back.greaterThan(0), () => {
-                t.subAssign(fine.mul(0.67));
-                close.assign(4);
+                t.assign(max(from, t.sub(coarse).add(short)));
                 empty.assign(0);
               }).Else(() => {
                 t.addAssign(step);
+                If(close.greaterThan(0), () => { spent.addAssign(1); });
                 close.assign(max(close.sub(1), 0));
               });
             });

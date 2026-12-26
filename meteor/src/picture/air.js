@@ -7,7 +7,7 @@ import { HIT_POINT, UP } from '../event/script.js';
 import { awayAt, rayOf, upsampled } from './half.js';
 
 // A short memory, because the smoke changes in place and a long one lags behind it.
-const SHARE = 0.25;
+const SHARE = 0.3;
 // The march is jittered anew every picture, so a paused picture only rests once its history is held.
 const HELD_AFTER = 56;
 
