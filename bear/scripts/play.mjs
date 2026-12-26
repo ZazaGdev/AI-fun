@@ -1,3 +1,4 @@
+import { PHASES } from '../src/day/numbers.js';
 import { cardLoad, withPage } from './chrome.mjs';
 
 const SIZE = { width: 1920, height: 1080 };
@@ -63,6 +64,44 @@ try {
       b.play();
     }, fromFishing);
 
+    const early = await page.evaluate(() => {
+      const first = window.__bear.marks.picture;
+      return performance.getEntriesByType('resource').filter((one) => one.name.includes('.mp3') && one.startTime < first).length;
+    });
+    check(early === 0, `${early} sound files fetched before the first picture`, 'Call sound.load() at the end of start() in src/main.js.');
+    // A key with nothing to do: Playwright's own calls may count as a press, and then an M here would switch the sound off.
+    await page.keyboard.press('KeyQ');
+    await page.waitForFunction(() => window.__bear.sound.mixer);
+    await page.evaluate(() => {
+      const b = window.__bear;
+      const ear = b.sound.context.createAnalyser();
+      ear.fftSize = 32768;
+      b.sound.mixer.output.connect(ear);
+      const wave = new Float32Array(ear.fftSize);
+      const heard = {};
+      window.__heard = heard;
+      window.__listen = () => {
+        ear.getFloatTimeDomainData(wave);
+        let power = 0;
+        let peak = 0;
+        for (const value of wave) {
+          power += value * value;
+          peak = Math.max(peak, Math.abs(value));
+        }
+        return { power: power / wave.length, peak };
+      };
+      // Shorter than the analyser's own window, so that no peak falls between two looks.
+      setInterval(() => {
+        const { phase, paused } = b.state();
+        if (paused) return;
+        const { power, peak } = window.__listen();
+        const of = (heard[phase] ??= { power: 0, peak: 0, looks: 0 });
+        of.power += power;
+        of.peak = Math.max(of.peak, peak);
+        of.looks++;
+      }, 200);
+    });
+
     if (!fromFishing) {
       await page.waitForFunction(() => window.__bear.state().phase === 'bed');
       await wait(700);
@@ -75,6 +114,7 @@ try {
     const held = (await now()).time;
     await wait(500);
     check((await now()).time === held, 'P holds the day', 'Look at clock.paused in src/play/clock.js.');
+    check(await page.evaluate(() => window.__bear.sound.context.state === 'suspended'), 'P holds the sound', 'Look at audible in src/sound/sound.js.');
     await page.keyboard.press('KeyP');
 
     const seen = new Set();
@@ -109,6 +149,22 @@ try {
     }
 
     const pictures = await page.evaluate(() => window.__pictures);
+    const heard = await page.evaluate(() => window.__heard);
+    const db = (x) => (20 * Math.log10(x + 1e-9)).toFixed(1);
+    for (const [phase, of] of Object.entries(heard)) {
+      const level = Number(db(Math.sqrt(of.power / of.looks)));
+      const peak = Number(db(of.peak));
+      check(level > -45 && level < -12 && peak < -1, `sound in ${phase}: ${level} dBFS, peak ${peak}`, 'Wanted: between -45 and -12, peaks under -1. Change MOST in src/sound/levels.js, or the gains of the cues there.');
+    }
+    const unheard = PHASES.filter((phase) => phase !== 'card' && !heard[phase]);
+    if (!fromFishing) check(unheard.length === 0, unheard.length ? `no sound was measured in ${unheard.join(', ')}` : 'sound was measured in every phase', 'Look at src/sound/sound.js.');
+    await page.keyboard.press('KeyM');
+    await wait(1000);
+    const off = await page.evaluate(() => ({ state: window.__bear.sound.state, context: window.__bear.sound.context.state }));
+    await page.keyboard.press('KeyM');
+    await wait(1000);
+    const again = await page.evaluate(() => ({ state: window.__bear.sound.state, peak: window.__listen().peak }));
+    check(off.state === 'off' && off.context === 'suspended' && again.state === 'on' && again.peak > 0.001, 'M switches the sound off and on', 'Look at toggle in src/sound/sound.js.');
     const all = pictures.filter((p) => p.day === 1);
     const ms = all.map((p) => p.ms);
     const catching = all.filter((p) => first !== null && p.time > first - 0.2 && p.time < first + 1.2);

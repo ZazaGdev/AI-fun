@@ -283,6 +283,21 @@ computer first, no blood, no Blender.
 - **5 and 6** as below in the plan. Speed is near its limit already: 8.4 to 10.5 ms at `way-2`, 25 million triangles over all passes. Save in the wood (shadow passes, distant strands) before adding more.
 - Still open in the wood, for chunk 6: soft scans of the big fallen trunk and stumps, the even green coat of moss on trunk feet, pale thin trunks far off, dew.
 
+### Outcome, Round 3 chunk C2
+
+**Built.** The bear is heard (`src/sound/`): six loops (falls, river, fir wood birds, wind, crickets, slow breath) set by the place along the way and the time of day, and 38 single sounds from the events of the day and the times of the pose.
+In the cave the outside is duller and lower and the bear's own sounds have a short made room. It begins with the first key or click, M switches it (remembered), P, a hidden tab and a stopped picture silence it. The files are cut by
+`scripts/sound/loops.py`, the recordings are named in `docs/CREDITS.md`; `scripts/sound/render.mjs <out.wav>` writes a made-up day without the graphics card.
+
+**Numbers.** 185 tests. 44 mp3 files, 1.16 MB, fetched after the first picture. `npm run play`, loudness by phase in dBFS (peak): waking -33 (-10.7), bed -40.6 (-28.4), stretch -20.7 (-5.4), walk -24.4 (-5.5), fishing -21.1 (-3.3),
+sunset -19.2 (-6.2), home -25.1 (-6.1), asleep -24.4 (-5.3). 10 fish, all phases to day 2, clean console, no shader built while playing. Frame times with the card shared, not final: usual 13.9 ms, 99 of 100 under 27.8 ms.
+
+**Differs from the design.** The breath is the sleeping pig's, lowered, and so are part of the yawn and the huff: no bear recording of either. The jaws are made of celery, a horror-film bite and a wet slap, the swallow of a wet mouth sound and a falling tone.
+The pines of the bird recording are very quiet and sparse, so a wood thrush from broadleaf woods is laid under them. `render.mjs` plays a day without the hit stop.
+
+**To be listened to** (nothing was, only measured): the yawn (does it read as one), growl and grumble, the snore (a man, lowered), the bite and the snap, chewing and the gulp, the claws through moss, the steps in the water, the birds (noise left
+by the cleaning) and every loop for a join or a part that comes round too plainly.
+
 ### Outcome, Round 3 chunk C1b
 
 **Built.** The eyes are 1 m up on the way out, at the ledge and on the way home (`EYE` in `src/place/path.js`). The stretch is followed by 1.6 s of getting up (`riseHead`, `risePaws` in `src/play/pose.js`): paws drawn in, a dip, one heave

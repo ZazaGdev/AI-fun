@@ -11,9 +11,9 @@ export const insideOf = (s) => 1 - smooth(4.5, 6.5, s);
 
 const OPEN = 14000;
 // What a cave lets through from outside.
-const IN_CAVE = { loud: 0.5, cutoff: 1500 };
+const IN_CAVE = { loud: 0.65, cutoff: 1500 };
 // Loudness of each loop at its most: the files all have the same level.
-export const MOST = { falls: 0.62, river: 0.3, birds: 0.34, wind: 0.08, crickets: 0.22, breath: 0.085 };
+export const MOST = { falls: 0.4, river: 0.19, birds: 0.34, wind: 0.09, crickets: 0.28, breath: 0.085 };
 export const BEDS = Object.keys(MOST);
 
 const dayShare = (phase, t) => {
@@ -35,14 +35,15 @@ export function bedsOf({ phase, phaseTime }, { head }, excited = 0) {
   const close = 1 / (1 + (far / 4) ** 1.8);
   const inside = insideOf(head.s);
   const out = {};
-  const outside = (name, share, cutoff = OPEN) => {
-    out[name] = { gain: MOST[name] * share * mix(1, IN_CAVE.loud, inside), cutoff: Math.min(cutoff, mix(OPEN, IN_CAVE.cutoff, inside)), pace: 1 };
+  const outside = (name, share, cutoff = OPEN, through = IN_CAVE.cutoff) => {
+    out[name] = { gain: MOST[name] * share * mix(1, IN_CAVE.loud, inside), cutoff: Math.min(cutoff, mix(OPEN, through, inside)), pace: 1 };
   };
   outside('falls', near, 450 * (OPEN / 450) ** (near ** 0.7));
   outside('river', 0.06 + 0.94 * close, 900 * (OPEN / 900) ** close);
   outside('birds', dayShare(phase, phaseTime));
   outside('wind', 1);
-  outside('crickets', nightShare(phase, phaseTime));
+  // Dulled as the rest is, nothing of their high song would be left in the cave.
+  outside('crickets', nightShare(phase, phaseTime), OPEN, 6000);
   out.breath = { gain: MOST.breath * (1 + 0.6 * excited), cutoff: OPEN, pace: 1 + 0.45 * excited };
   return out;
 }
@@ -127,9 +128,9 @@ export function createCues(seed = 7) {
       if (at(0.8)) out.push(cue('step', { gain: 0.35, cutoff: 1100, pan: 0.25 }));
       if (at(1.75)) out.push(cue('pat', { gain: 0.8, pace: 0.6, cutoff: 900 }));
       for (const pat of PATS) if (at(pat.to - 0.05)) out.push(cue('pat', { gain: 0.6, pan: 0.2 }));
-      if (at(6.9)) out.push(cue('snore', { gain: 0.3 }));
-      if (at(8.7)) out.push(cue('snore', { gain: 0.45 }));
-    } else if (phase === 'waking' && state.day > 1 && at(0.9)) out.push(cue('snore', { gain: 0.22 }));
+      if (at(6.9)) out.push(cue('snore', { gain: 0.2 }));
+      if (at(8.7)) out.push(cue('snore', { gain: 0.3 }));
+    } else if (phase === 'waking' && state.day > 1 && at(0.9)) out.push(cue('snore', { gain: 0.16 }));
   }
 
   function answer(state, event, look, out) {
@@ -159,7 +160,7 @@ export function createCues(seed = 7) {
       }
     } else if (event.type === 'hazard') out.push(cue('snap', { gain: 0.8 }));
     // After the last fish is down.
-    else if (event.type === 'bellyFull') later(1.45, 'grumble', { gain: 0.55 });
+    else if (event.type === 'bellyFull') later(1.45, 'grumble', { gain: 0.45 });
   }
 
   return {
