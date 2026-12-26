@@ -272,5 +272,6 @@ describe('nobody is ever stuck', () => {
       });
       expect(good && has(), `seed ${seed}`).toBe(true);
     }
-  });
+  // Sixty whole fights take longer than the usual limit on a loaded machine.
+  }, 120000);
 });

@@ -22,7 +22,7 @@ uniform float uStrength;
 varying vec2 vUv;
 
 vec3 viewAt(vec2 uv) {
-  float depth = texture2D(tDepth, uv).x;
+  float depth = textureLod(tDepth, uv, 0.0).x;
   vec4 p = uInverse * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
   return p.xyz / p.w;
 }
@@ -71,7 +71,7 @@ void main() {
   float weights = 1.0;
   for (int i = -3; i <= 3; i++) {
     if (i == 0) continue;
-    vec2 each = texture2D(tAo, vUv + uStep * float(i)).xy;
+    vec2 each = textureLod(tAo, vUv + uStep * float(i), 0.0).xy;
     float w = exp(-abs(each.y - middle.y) / (0.03 + middle.y * 0.015)) * (1.0 - abs(float(i)) * 0.2);
     sum += each.x * w;
     weights += w;
