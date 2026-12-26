@@ -292,7 +292,7 @@ export function cutPlate(ring, random, { most = 2, least = 0.4 } = {}) {
 }
 
 // Boards break across and not along, so their shards are a few boards high and end in slanting splinters.
-export function cutBoards([u0, u1, v0, v1], random, { most = 2, least = 0.9, tall = 4 } = {}) {
+export function cutBoards([u0, u1, v0, v1], random, { most = 2, run: least = 0.9, tall = 4 } = {}) {
   const rows = [v0];
   let k = Math.floor(v0 / BOARD + 1e-6) + 2 + Math.floor(random() * 3);
   for (; k * BOARD < v1 - 1e-6; k += tall + Math.floor(random() * 3)) if (k * BOARD - rows.at(-1) >= THIN) rows.push(k * BOARD);

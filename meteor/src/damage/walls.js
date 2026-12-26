@@ -35,7 +35,11 @@ export function createWreck(kit, b, style, fate) {
   const { thick, heavy, broken, kind: brokenKind } = MATERIALS[material];
   // A heap is gone inside the fireball before anybody can follow one of its parts, so its parts may be large and rough.
   const heap = fate.ring === 'heap';
-  const rough = heap ? { most: 3, span: 1.8, tall: 8 } : { most: 2, span: 1, tall: 5 };
+  const rough = heap ? { most: 3, run: 2, span: 2, tall: 10 } : { most: 2, run: 1.3, span: 1, tall: 5 };
+
+  // What was drawn as part of the house keeps the house's texture, or it would change its look before the hit.
+  const grain = grainOf([(b.x0 + b.x1) / 2, b.ground + b.height / 2, (b.z0 + b.z1) / 2]);
+  const asHouse = (id) => pieces.tint(id, grain);
 
   const mark = (id, on = null) => {
     const piece = pieces.list[id];
@@ -82,7 +86,9 @@ export function createWreck(kit, b, style, fate) {
     function unless(kindName, box, mass, torn = false) {
       const [u0, u1, v0, v1] = box;
       if (!torn && stands(u0 + 0.01, u1 - 0.01, v1)) return undefined;
-      return tie(box, () => it.piece(kindName, [u0, u1, v0, v1, 0, 0.1], mass), true);
+      const made = tie(box, () => it.piece(kindName, [u0, u1, v0, v1, 0, 0.1], mass), true);
+      asHouse(made.piece);
+      return made;
     }
 
     const platesOf = ({ rect: [u0, u1, v0, v1], holes }) => {
@@ -404,7 +410,7 @@ export function createWreck(kit, b, style, fate) {
           const shards = material === 'timber' ? cutBoards([a, c, foot, e], random, rough) : cutPlate(rect(a, c, foot, e), random, rough);
           for (const shard of shards) {
             const own = slabsOfRing(shard);
-            if (areaOf(clipSlabs(own, line, true)) < 0.01) continue;
+            if (areaOf(clipSlabs(own, line, true)) < 0.001) continue;
             for (const run of runsOf(clipSlabs(own, coarse, true))) {
               const one = { region, slabs: run, shadeAt, box: boundsOf(run), area: areaOf(run) };
               one.outline = contour(run);
@@ -448,6 +454,7 @@ export function createWreck(kit, b, style, fate) {
       const [x0, y0, z0, x1, y1, z1] = box;
       const middle = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
       const piece = pieces.add({ kind: 'lid', at: middle, size: [x1 - x0, y1 - y0, z1 - z0], mass, building: b.id });
+      asHouse(piece);
       return { piece: mark(piece), middle };
     },
   };

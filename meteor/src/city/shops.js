@@ -23,7 +23,8 @@ export function shopFront(kit, face, { box: [u0, u1, v0, v1], seed, home, style,
   const [a, c, d, e] = [u0, u1, v0 - 0.02, v0 + 2.42];
   core.set({ ...home, color: style.base, shade: 1 });
   const opening = [a + 0.001, c - 0.001, d + 0.001, e];
-  if (work) work.hole(work.add({ rect: [u0, u1, v0 - 0.02, v1], owner: home, color: style.base, back: indoors }), [opening[0], opening[1], d, e]);
+  // Six millimetres of pier are left, or the plates beside the opening are too thin to be drawn and the jambs go with them.
+  if (work) work.hole(work.add({ rect: [u0, u1, v0 - 0.02, v1], owner: home, color: style.base, back: indoors }), [a + 0.006, c - 0.006, d, e]);
   else face.panel(core, [u0, u1, v0 - 0.02, v1], opening, { back: INDOORS });
   const fit = () => fitting(kit, face, [a, c, d, e], { u0, u1, v0, seed, home, style, b, index });
   // Everything in the opening and over it is torn off by the blast, whatever the wall round it does.
