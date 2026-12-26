@@ -1,3 +1,5 @@
+// This file runs once, on the start, before the engine has made its loops fast, and there a short list that is made and
+// taken apart at once is really made. So the paths run for every node take none.
 import { clamp, hash2, noise2, randomFrom, smooth } from '../ground/noise.js';
 
 export const RUINED = ['heap', 'torn'];
@@ -29,10 +31,10 @@ function gridOf(b, step, value) {
   const data = new Float32Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) data[j * nx + i] = value(x0 + i * step, z0 + j * step);
   const at = (x, z) => {
-    const [u, v] = [(x - x0) / step, (z - z0) / step];
+    const u = (x - x0) / step, v = (z - z0) / step;
     if (!(u >= 0 && v >= 0 && u < nx - 1 && v < nz - 1)) return 0;
-    const [i, j] = [Math.floor(u), Math.floor(v)];
-    const [s, t] = [u - i, v - j];
+    const i = Math.floor(u), j = Math.floor(v);
+    const s = u - i, t = v - j;
     const k = j * nx + i;
     return (data[k] * (1 - s) + data[k + 1] * s) * (1 - t) + (data[k + nx] * (1 - s) + data[k + nx + 1] * s) * t;
   };
@@ -50,13 +52,16 @@ function platesOf(b, seed) {
     cells.set([(a + hash2(a, c, seed)) * CELL, (c + hash2(a, c, seed + 1)) * CELL, (hash2(a, c, seed + 2) - 0.5) * 0.6, (hash2(a, c, seed + 3) - 0.5) * 0.55, (hash2(a, c, seed + 4) - 0.5) * 0.55], (j * wide + i) * 5);
   }
   return (x, z) => {
-    const [ix, iz] = [Math.floor(x / CELL) - i0, Math.floor(z / CELL) - j0];
+    const ix = Math.floor(x / CELL) - i0, iz = Math.floor(z / CELL) - j0;
     if (ix < 1 || iz < 1 || ix >= wide - 1 || iz >= deep - 1) return 0;
-    let [best, near] = [Infinity, 0];
+    let best = Infinity, near = 0;
     for (let j = iz - 1; j <= iz + 1; j++) for (let i = ix - 1; i <= ix + 1; i++) {
       const k = (j * wide + i) * 5;
       const d = (x - cells[k]) ** 2 + (z - cells[k + 1]) ** 2;
-      if (d < best) [best, near] = [d, k];
+      if (d < best) {
+        best = d;
+        near = k;
+      }
     }
     return cells[near + 2] + cells[near + 3] * (x - cells[near]) + cells[near + 4] * (z - cells[near + 1]);
   };
@@ -78,14 +83,16 @@ function sidesAlong(b, standsTo) {
 
 function held(sides, x, z, h) {
   let out = h;
-  for (const { axis, at, low, high, read } of sides) {
+  for (let n = 0; n < sides.length; n++) {
+    const side = sides[n];
+    const axis = side.axis, at = side.at, low = side.low, high = side.high;
     const off = (axis ? z : x) - at;
     if (off > 2.4 || off < -2.4) continue;
     const along = axis ? x : z;
     const past = along < low ? low - along : along > high ? along - high : 0;
     const d = Math.sqrt(off * off + past * past);
     if (d > 2.4) continue;
-    const s = read(along);
+    const s = side.read(along);
     const limit = s + WALL_OVER + Math.max(0, d - 0.35) * 1.2 + (1 - smooth(HOLDS[0], HOLDS[1], s)) * 5;
     if (out > limit) out = limit;
   }
@@ -110,7 +117,7 @@ export function rubbleOf(b, { ring, away, standsTo }) {
   }));
   const [west, east, north, south] = sides;
   const nearestWall = (x, z) => {
-    const [dw, de, dn, ds] = [Math.abs(x - b.x0), Math.abs(x - b.x1), Math.abs(z - b.z0), Math.abs(z - b.z1)];
+    const dw = Math.abs(x - b.x0), de = Math.abs(x - b.x1), dn = Math.abs(z - b.z0), ds = Math.abs(z - b.z1);
     const least = Math.min(dw, de, dn, ds);
     return least === dw ? west.read(z) : least === de ? east.read(z) : least === dn ? north.read(x) : south.read(x);
   };
@@ -142,7 +149,11 @@ export function rubbleOf(b, { ring, away, standsTo }) {
   // outside would come through the wall's face.
   const barred = (x, z) => (x > b.x0 + 0.05 && x < b.x1 - 0.05 && z > b.z0 + 0.05 && z < b.z1 - 0.05
     ? 1 : 1 - smooth(heap ? 1.3 : 0.8, heap ? 2.6 : 2.2, nearestWall(x, z)));
-  const thin = (x, z) => (heap ? 0 : (0.1 + 0.08 * noise2(x / 0.9, z / 0.9, seed + 8)) * smooth(-0.6, 0.4, Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z)));
+  const thin = (x, z) => {
+    if (heap) return 0;
+    const inside = smooth(-0.6, 0.4, Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z));
+    return inside === 0 ? 0 : (0.1 + 0.08 * noise2(x / 0.9, z / 0.9, seed + 8)) * inside;
+  };
 
   const shape = gridOf(b, 1.1, coarse);
   const rough = (x, z, base, scale) => held(sides, x, z, softly(base * scale + thin(x, z), most)) * barred(x, z);
@@ -189,10 +200,10 @@ function standingEdges(buildings, { x0, z0, nx, nz }) {
       const from = Math.floor((low - (axis ? x0 : z0)) / PITCH) - 1;
       const to = Math.ceil((high - (axis ? x0 : z0)) / PITCH) + 1;
       for (let u = from; u <= to; u++) for (let v = line - 1; v <= line + 1; v++) {
-        const [i, j] = axis ? [u, v] : [v, u];
+        const i = axis ? u : v, j = axis ? v : u;
         if (i < 0 || j < 0 || i >= nx || j >= nz) continue;
         for (let way = 0; way < 4; way++) {
-          const [a, c] = WAYS[way];
+          const a = WAYS[way][0], c = WAYS[way][1];
           const p = axis ? z0 + j * PITCH : x0 + i * PITCH;
           const q = axis ? z0 + (j + c) * PITCH : x0 + (i + a) * PITCH;
           if ((p - at) * (q - at) > 0 || p === q) continue;
@@ -310,6 +321,21 @@ export function createRubble(buildings, terrain) {
     return d + (read(k + nx) - d) * (1 - s) + (read(k + 1) - d) * (1 - t);
   }
 
+  // Not through across(), because every corner of every piece asks for this.
+  const top = (x, z) => {
+    const u = (x - x0) / PITCH, v = (z - z0) / PITCH;
+    if (!(u >= 0 && v >= 0 && u < nx - 1 && v < nz - 1)) return terrain(x, z);
+    const i = u | 0, j = v | 0;
+    const s = u - i, t = v - j;
+    const k = j * nx + i;
+    if (s + t <= 1) {
+      const a = topAt(k);
+      return a + (topAt(k + 1) - a) * s + (topAt(k + nx) - a) * t;
+    }
+    const d = topAt(k + nx + 1);
+    return d + (topAt(k + nx) - d) * (1 - s) + (topAt(k + 1) - d) * (1 - t);
+  };
+
   const readHigh = (k) => high[k];
   const heightAt = (x, z) => across(x, z, readHigh) ?? 0;
   const ownerAt = (x, z) => {
@@ -321,7 +347,7 @@ export function createRubble(buildings, terrain) {
     houses, x0, z0, nx, nz, high, owner, heightAt, ownerAt, risen,
     node: (i, j) => topAt(j * nx + i),
     ground: (x, z) => across(x, z, groundAt) ?? terrain(x, z),
-    top: (x, z) => across(x, z, topAt) ?? terrain(x, z),
+    top,
     // Not the full height, or the eye would be held up by rubble that has not risen yet.
     liftAt: (x, z, since) => (since < 0 ? 0 : heightAt(x, z) * risen(ownerAt(x, z), since)),
   };
