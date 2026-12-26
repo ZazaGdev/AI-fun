@@ -1,5 +1,6 @@
-import { EVERY, FIRST, SEED, click, landed, newBoard, same, state, truthOf } from './shared.mjs';
+import { EVERY, FIRST, SEED, click, landed, newBoard, same, screenOf, state, truthOf } from './shared.mjs';
 
+const SECOND = 6;
 const RULES = 'the rules are tested by npm test, so look at the mouse handlers in src/main.js and at src/play/stage.js';
 
 async function clockStands(page) {
@@ -85,7 +86,48 @@ async function lost(page, out) {
   out.expect('after the game no click changes anything', now.open.length === open && same(now.flagged, [wrongFlag, mines[0]]), `${now.open.length} open`, RULES);
 }
 
+const moveTo = async (page, square) => page.mouse.move(...(await screenOf(page, square)));
+
+async function bothButtons(page, out) {
+  const fix = 'take mousedown and mouseup in src/main.js: pointerdown and pointerup come only for the first button down and the last one up';
+  const right = { button: 'right' };
+  await newBoard(page);
+  const { mines, board } = truthOf(SEED, SECOND);
+  await moveTo(page, 0);
+  await page.mouse.down(right);
+  await moveTo(page, SECOND);
+  await page.mouse.down();
+  await page.mouse.up(right);
+  await page.mouse.up();
+  let now = await state(page);
+  out.expect('a left click while the right button is still down opens its square', now.flagged.includes(0) && now.open.includes(SECOND), `square 0 ${now.flagged.includes(0) ? 'flagged' : 'not flagged'}, square ${SECOND} ${now.open.includes(SECOND) ? 'open' : 'closed'}`, fix);
+
+  const closed = EVERY.filter((i) => !board.isOpen(i) && !mines.includes(i) && i !== 0);
+  if (closed.length < 2) {
+    out.notRun('a right click while the left button is down', `square ${SECOND} of seed ${SEED} leaves fewer than two closed squares without a mine: choose another SECOND in scripts/checks/games.mjs`);
+    return;
+  }
+  const [held, flag] = closed;
+  await moveTo(page, held);
+  await page.mouse.down();
+  await moveTo(page, flag);
+  await page.mouse.down(right);
+  await page.mouse.up(right);
+  await page.mouse.up();
+  now = await state(page);
+  out.expect('a right click while the left button is still down sets its flag', now.flagged.includes(flag) && !now.open.includes(held), `square ${flag} ${now.flagged.includes(flag) ? 'flagged' : 'not flagged'}`, fix);
+
+  await moveTo(page, held);
+  await page.mouse.down();
+  await page.mouse.move(-40, 300);
+  await page.mouse.up();
+  await moveTo(page, held);
+  now = await state(page);
+  out.expect('a press let go outside the window opens nothing', !now.open.includes(held), `square ${held}`, fix);
+}
+
 export async function games(page, out) {
   await won(page, out);
   await lost(page, out);
+  await bothButtons(page, out);
 }

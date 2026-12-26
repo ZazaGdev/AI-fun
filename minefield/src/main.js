@@ -199,7 +199,8 @@ async function start() {
 
   canvas.addEventListener('pointermove', (event) => (pointer = [event.clientX, event.clientY]));
   canvas.addEventListener('pointerleave', () => (pointer = null));
-  canvas.addEventListener('pointerdown', (event) => {
+  // Mouse events and not pointer events, because those say nothing of a second button while the first is down.
+  canvas.addEventListener('mousedown', (event) => {
     pointer = [event.clientX, event.clientY];
     words.touch();
     const square = squareUnder(...pointer);
@@ -207,7 +208,7 @@ async function start() {
     if (event.button === 2 && square >= 0) stage.flag(square);
     if (event.button === 0) pressed = square;
   });
-  addEventListener('pointerup', (event) => {
+  addEventListener('mouseup', (event) => {
     if (event.button !== 0) return;
     const square = squareUnder(event.clientX, event.clientY);
     const same = square === pressed;
