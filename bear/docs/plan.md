@@ -303,6 +303,11 @@ computer first, no blood, no Blender.
 - **5 and 6** as below in the plan. Speed is near its limit already: 8.4 to 10.5 ms at `way-2`, 25 million triangles over all passes. Save in the wood (shadow passes, distant strands) before adding more.
 - Still open in the wood, for chunk 6: soft scans of the big fallen trunk and stumps, the even green coat of moss on trunk feet, pale thin trunks far off, dew.
 
+### Outcome, the film
+
+The owner took the catch as it is, easy too (2026-12-26), and wants the film before any page. `node scripts/film/film.mjs <folder>` plays one day with planned clicks and takes it picture by picture: 57 s, 1920 x 1080 at 60 pictures a second, sound of the same clicks from
+`scripts/sound/render.mjs`. Left out by two fades: the middle of the walk and two of the ten fish. `--every=60` keeps one picture a second to look at first. The long run took 18 minutes, 10 of them on the graphics card. While the page is served on 5250, set `BEAR_PORT` to another port.
+
 ### Outcome, round 5: the simple catch
 
 Built by one builder (sonnet) from the design above, one fresh review, its two findings mended by the lead. Where it differs from the design:

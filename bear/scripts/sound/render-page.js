@@ -11,6 +11,20 @@ const SEED = 3;
 const TICK = 4;
 const NEXT_MORNING = 5;
 
+// The day of the film: its clicks and looks at the steps where they were.
+function playedDay({ seed, presses, looks, steps }) {
+  const game = createDay({ seed, day: 1, hazards: false });
+  const at = new Map(presses.map((press) => [press.step, press]));
+  let n = 0;
+  return () => {
+    const press = at.get(n);
+    const look = { yaw: looks[Math.min(looks.length - 1, Math.floor((n * looks.length) / steps))] };
+    n++;
+    const events = game.step(press ? { yaw: press.yaw, pitch: press.pitch, press: true } : {});
+    return { events, state: game.state, look };
+  };
+}
+
 function dayOf() {
   const player = madeUpPlayer(SEED);
   let game = createDay({ seed: SEED, day: 1, hazards: false });
@@ -28,13 +42,13 @@ function stepsOfADay() {
   return steps;
 }
 
-window.render = async () => {
-  const ticks = Math.ceil(stepsOfADay() / TICK);
+window.render = async (played) => {
+  const ticks = Math.ceil((played?.steps ?? stepsOfADay()) / TICK);
   const context = new OfflineAudioContext(2, Math.ceil((ticks * TICK * RATE) / STEPS_PER_SECOND), RATE);
   const buffers = new Map(await Promise.all(filesFor().map(async ([name, url]) => [name, await context.decodeAudioData(await (await fetch(url)).arrayBuffer())])));
   const mixer = createMixer({ context, buffers });
   const made = createCues();
-  const step = dayOf();
+  const step = played ? playedDay(played) : dayOf();
   const phases = [];
   const cues = [];
   let done = 0;
@@ -47,7 +61,7 @@ window.render = async () => {
       pose = poseAt(state);
       const time = done++ / STEPS_PER_SECOND;
       if (phases.at(-1)?.phase !== state.phase && state.phase !== 'card') phases.push({ phase: state.phase, day: state.day, from: time });
-      for (const cue of made.take(state, now.events, pose)) {
+      for (const cue of made.take(state, now.events, pose, now.look)) {
         mixer.once(cue);
         cues.push({ time, name: cue.name, gain: cue.gain });
       }
