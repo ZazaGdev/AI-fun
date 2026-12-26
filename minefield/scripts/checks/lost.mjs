@@ -7,6 +7,9 @@ const MOST_RESTART_MS = 300;
 const BLOCK = 8;
 const AT = 12;
 const SETTLE = 64;
+// 32 offsets of the smoothing and 12 of the shading.
+const ROUND = 96;
+const MOST_APART = 0.5;
 
 const FIX = 'see restart() in src/play/stage.js and the update() of everything a blast moves, called from draw() in src/main.js';
 
@@ -53,7 +56,7 @@ async function restarts(page, out) {
 async function picture(page) {
   await page.reload();
   await page.waitForFunction(() => window.__minefield?.ready);
-  return page.evaluate(async ({ seed, first, mine, at, block, settle }) => {
+  return page.evaluate(async ({ seed, first, mine, at, block, settle, round }) => {
     const t = window.__minefield;
     t.hand(true);
     await t.run(at - t.state().now);
@@ -62,7 +65,9 @@ async function picture(page) {
     await t.run(1.5);
     t.click(mine);
     await t.run(2);
-    // Come to rest first, because the smoothing of edges moves on with every picture drawn, and how many were drawn before depends on how fast the page loaded.
+    // To the same place in the round first, because the smoothing of edges and the shading go round with the pictures
+    // drawn since the load, and waiting longer does not bring two places together.
+    await t.still((round - (t.stats().pictures % round)) % round);
     const image = await createImageBitmap(await (await fetch(await t.still(settle))).blob());
     const canvas = new OffscreenCanvas(image.width, image.height);
     const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -77,7 +82,7 @@ async function picture(page) {
       }
     }
     return { means, scale: t.stats().scale };
-  }, { seed: SEED, first: FIRST, mine: truthOf(SEED).mines[0], at: AT, block: BLOCK, settle: SETTLE });
+  }, { seed: SEED, first: FIRST, mine: truthOf(SEED).mines[0], at: AT, block: BLOCK, settle: SETTLE, round: ROUND });
 }
 
 export async function lostGame(page, out) {
@@ -85,5 +90,5 @@ export async function lostGame(page, out) {
   await restarts(page, out);
   const [once, again] = [await picture(page), await picture(page)];
   const mean = once.means.reduce((sum, value, i) => sum + Math.abs(value - again.means[i]), 0) / once.means.length;
-  out.expect('the same seed and second of a lost game give the same picture twice', once.means.length > 0 && mean < 1, `${mean.toFixed(3)} of 255 apart on average, drawn at ${once.scale} and ${again.scale} of the full size`, 'take everything that moves from the game\'s clock and the seed, never from the time of day or Math.random()');
+  out.expect('the same seed and second of a lost game give the same picture twice', once.means.length > 0 && mean < MOST_APART,`${mean.toFixed(3)} of 255 apart on average, drawn at ${once.scale} and ${again.scale} of the full size`, 'take everything that moves from the game\'s clock and the seed, never from the time of day or Math.random()');
 }
