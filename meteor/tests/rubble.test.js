@@ -1,8 +1,10 @@
+import { statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { surfaceAt } from '../src/blast/crater.js';
 import { createLayout } from '../src/city/layout.js';
 import { lumpsOf } from '../src/damage/debris.js';
 import { fateOf } from '../src/damage/fate.js';
+import { rubbleData } from '../src/damage/rubble-mesh.js';
 import { PITCH, SPILL, createRubble, isRuin, mostFor, rubbleOf } from '../src/damage/rubble.js';
 import { cornersOf } from '../src/damage/shapes.js';
 
@@ -104,5 +106,17 @@ describe('the pieces on the rubble', () => {
     expect(Buffer.from(second.high.buffer).equals(Buffer.from(high.buffer)), 'a random number in damage/rubble.js has no seed').toBe(true);
     const again = second.houses.flatMap((_, i) => lumpsOf(second, i, second, [0.4, 0.35, 0.3]));
     expect(again).toEqual(all);
+  });
+});
+
+describe('what the rubble costs', () => {
+  it('is at most 40 draws', () => {
+    const { skin, blocks } = rubbleData(buildings);
+    expect(skin.length + blocks.length, 'make BLOCK in damage/rubble-mesh.js wider').toBeLessThanOrEqual(40);
+  });
+
+  it('loads at most 700 KB of pictures', () => {
+    const bytes = ['kind', 'slope', 'height'].reduce((sum, name) => sum + statSync(new URL(`../public/textures/debris_${name}.avif`, import.meta.url)).size, 0);
+    expect(bytes, 'raise the crf numbers in scripts/bake-debris.mjs and run it again').toBeLessThanOrEqual(700 * 1024);
   });
 });
