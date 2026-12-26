@@ -11,13 +11,16 @@ const PICTURES = 180;
 const FIRST_SECOND = [36, 96];
 const MOST_SINGLE = 20;
 const CALM_SHARE = 0.8;
+const LOSING = { view: { zoom: 0 }, first: FIRST, mine: truthOf(SEED).mines[0], count: 360, limits: [['high', 18, 'at the 99th percentile']] };
 const VIEWS = {
   'usual view': { view: { zoom: 0 } },
   'the opening': { view: { zoom: 0 }, first: FIRST },
   'closest view': { view: { zoom: 1, target: [0, 0, 1.2] } },
   'half played with ten flags and the plates': { view: { zoom: 0 }, first: FIRST, flags: truthOf(SEED).mines },
   // Its own limits, because a blast may cost more than playing; no middle, because only the worst pictures matter there.
-  'a lost game, from the click to 6 s after it': { view: { zoom: 0 }, first: FIRST, mine: truthOf(SEED).mines[0], count: 360, limits: [['high', 18, 'at the 99th percentile']] },
+  'a lost game, from the click to 6 s after it': LOSING,
+  // Last, because the sound has to be woken by a real press and then switched off again for the other views.
+  'a lost game with the sound running': { ...LOSING, sound: true },
 };
 const PLAYING = [['middle', MOST_MIDDLE, 'in the middle'], ['high', MOST_MS, 'at the 99th percentile']];
 
@@ -59,16 +62,35 @@ async function measure(page, spot) {
   }, { count: PICTURES, ...spot, seed: SEED, from: FIRST_SECOND[0], to: FIRST_SECOND[1] });
 }
 
-const middleOf = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const soundState = (page) => page.evaluate(() => window.__minefield.sound());
+
+// A press on the meadow and not the hook's click, because the browser lets only a real one start a sound.
+async function wake(page) {
+  await page.waitForFunction(() => window.__minefield.sound().ready);
+  if (!(await soundState(page)).on) await page.keyboard.press('m');
+  await page.mouse.click(5, 5);
+  await page.evaluate(() => window.__minefield.run(0.1));
+  await page.waitForFunction(() => window.__minefield.sound().context === 'running', null, { timeout: 8000 }).catch(() => {});
+}
+
+const middleOf =(values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
 export async function speed(page, out) {
   await page.evaluate(() => window.__minefield.hand(true));
   const found = {};
   for (let round = 0; round < ROUNDS; round++) {
     for (const [name, spot] of Object.entries(VIEWS)) {
+      if (spot.sound) await wake(page);
       const before = await othersLoad(page);
       const times = await measure(page, spot);
-      (found[name] ??= []).push({ ...times, load: Math.max(before, await othersLoad(page)) });
+      // Read before the card's load is, because a second without pictures puts the sound to sleep.
+      const { context, blasts } = await soundState(page);
+      const load = Math.max(before, await othersLoad(page));
+      if (spot.sound) {
+        if (context !== 'running' || !blasts.length) throw new Error(`The sound did not run while "${name}" was measured (context ${context}, ${blasts.length} blasts asked): see wake() here and in src/sound/sound.js.`);
+        await page.keyboard.press('m');
+      }
+      (found[name] ??= []).push({ ...times, load });
     }
   }
   for (const [name, rounds] of Object.entries(found)) {

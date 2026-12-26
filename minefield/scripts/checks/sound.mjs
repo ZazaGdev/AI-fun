@@ -7,6 +7,7 @@ const RATE = 48000;
 const MOST_PEAK = 0.708;
 const LATE_MOST = 0.02;
 const QUIET_AFTER = 0.05;
+const ENDED_WITHIN = 200;
 const SEE = 'see src/sound/sound.js, cues.js and mixer.js';
 
 const report = (page) => page.evaluate(() => window.__minefield.sound());
@@ -132,7 +133,8 @@ async function restartAfter(page, out, seconds) {
   await until(page, (at) => window.__minefield.state().now >= at, from + seconds);
   const before = (await report(page)).sounding;
   await page.keyboard.press('r');
-  await page.waitForTimeout(QUIET_AFTER * 1000 + 30);
+  // Longer than the 50 ms the offline check holds it to, because the browser says a while later that a source has ended.
+  await page.waitForFunction(() => window.__minefield.sound().sounding === 0, null, { timeout: ENDED_WITHIN }).catch(() => {});
   const after = await report(page);
   out.expect(`R ${seconds} s after a loss silences the blasts and the earth`, before > 0 && after.sounding === 0 && !(await shown(page)).end, `${before} sounding before, ${after.sounding} after`, 'see hush() in src/sound/mixer.js');
 }

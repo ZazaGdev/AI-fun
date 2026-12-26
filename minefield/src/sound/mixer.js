@@ -86,6 +86,8 @@ export function createMixer({ context, buffers, output = context.destination }) 
   let bus = node(context.createGain(), { gain: 1 }, all);
   let voices = [];
   let live = [];
+  // Kept apart from live, because hush() empties that whether or not the browser has stopped the sources.
+  const unended = new Map();
 
   function source(name, pace, when, to) {
     const made = context.createBufferSource();
@@ -99,6 +101,8 @@ export function createMixer({ context, buffers, output = context.destination }) 
   function keep(entry, kind, now) {
     live = live.filter((one) => one.end > now);
     live.push({ ...entry, kind });
+    unended.set(entry.source, kind);
+    entry.source.onended = () => unended.delete(entry.source);
   }
 
   function take(cue, when, listener) {
@@ -155,7 +159,7 @@ export function createMixer({ context, buffers, output = context.destination }) 
     master,
     rain,
     voices: (when = context.currentTime) => voices.filter((voice) => voice.end > when).length,
-    sounding: (when = context.currentTime) => live.filter((one) => one.end > when && ['blast', 'rain', 'bird'].includes(one.kind)).length,
+    sounding: () => [...unended.values()].filter((kind) => ['blast', 'rain', 'bird'].includes(kind)).length,
     play(cue, when, listener) {
       if (cue.kind === 'rain') return rain(cue, when, listener);
       if (cue.kind === 'blast' || cue.kind === 'bird') return far(cue, when, listener);
