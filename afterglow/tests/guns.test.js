@@ -34,7 +34,7 @@ describe('the gun', () => {
     }
     expect(shotsOf(fight)).toHaveLength(GUN.rounds);
     expect(shotsOf(fight).map((event) => event.rounds)).toEqual([3, 2, 1, 0]);
-    expect(fight.player.held).toEqual({ rounds: 0 });
+    expect(fight.player.held).toEqual({ kind: 'gun', rounds: 0 });
   });
 
   it('is ready again within 0.9 s of real time when you stand, and sooner when you move', () => {
@@ -76,21 +76,21 @@ describe('the gun', () => {
     fight.player.held = null;
     const { player } = fight;
     fight.guns = [
-      { id: 7, rounds: 0, state: 'lie', at: [player.x, GUN.rest, player.z] },
-      { id: 8, rounds: 2, state: 'lie', at: [player.x + 1, GUN.rest, player.z] },
+      { id: 7, kind: 'gun', rounds: 0, state: 'lie', at: [player.x, GUN.rest, player.z] },
+      { id: 8, kind: 'gun', rounds: 2, state: 'lie', at: [player.x + 1, GUN.rest, player.z] },
     ];
     fight.step(STILL);
-    expect(player.held).toEqual({ rounds: 2 });
+    expect(player.held).toEqual({ kind: 'gun', rounds: 2 });
     fight.step({ ...STILL, throw: true });
     fight.step(STILL);
-    expect(player.held).toEqual({ rounds: 0 });
+    expect(player.held).toEqual({ kind: 'gun', rounds: 0 });
   });
 
   it('is not taken from farther than 1.1 m or higher than 2.2 m', () => {
     for (const [off, high, taken] of [[1.09, 0.05, true], [1.11, 0.05, false], [0.5, 2.19, true], [0.5, 2.21, false]]) {
       const fight = alone();
       fight.player.held = null;
-      fight.guns = [{ id: 7, rounds: 1, state: 'lie', at: [fight.player.x - off, high, fight.player.z] }];
+      fight.guns = [{ id: 7, kind: 'gun', rounds: 1, state: 'lie', at: [fight.player.x - off, high, fight.player.z] }];
       takeGun(fight);
       expect(!!fight.player.held, `${off} m aside, ${high} m high`).toBe(taken);
     }

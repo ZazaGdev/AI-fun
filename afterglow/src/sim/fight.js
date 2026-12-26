@@ -9,8 +9,7 @@ import { aimShot, createPlayer, eyeOf, movePlayer, rateOf } from './player.js';
 import { createRandom } from './random.js';
 
 export function createFight(level, seed = SEED) {
-  const fight = { seed, level, links: linksOf(level) };
-  const solids = solidsOf(level);
+  const fight = { seed, level };
   const total = totalOf(level);
 
   fight.emit = (type, more = {}) => fight.events.push({ type, step: fight.steps, time: fight.time, ...more });
@@ -58,10 +57,14 @@ export function createFight(level, seed = SEED) {
   fight.restart = () => {
     Object.assign(fight, {
       random: createRandom(fight.seed), steps: 0, time: 0, rate: rateOf(createPlayer(level.start)), shots: 0,
-      player: createPlayer(level.start), bullets: [], events: [], arrived: 0, waiting: [...level.turn.doors],
+      player: createPlayer(level.start, level.hand), links: linksOf(level), bullets: [], events: [], arrived: 0, waiting: [...level.turn.doors],
       turnAt: null, openAt: null, opened: level.turn.doors.map(() => null), turning: null, boxes: level.boxes, over: null, wonAt: null,
-      guns: level.guns.map((gun, id) => createGun(id, gun.rounds, gun.at)), gunIds: level.guns.length,
+      guns: level.guns.map((gun, id) => createGun(id, gun.rounds, gun.at, gun.kind)), gunIds: level.guns.length,
     });
+    if (level.turn.there) {
+      fight.turning = level.moving(0).map((each) => ({ ...each, shift: [0, 0, 0] }));
+      fight.boxes = level.boxes.concat(fight.turning);
+    }
     fight.bots = level.openers.map((place, id) => createBot(id, level.places[place], place));
     for (const bot of fight.bots) fight.emit('in', { bot: bot.id, door: null });
     openingShot(fight.bots[0]);
@@ -100,7 +103,7 @@ export function createFight(level, seed = SEED) {
     const seen = fight.events.length;
     const { player } = fight;
     const was = [player.x, player.z];
-    movePlayer(player, input, STEP, solids);
+    movePlayer(player, input, STEP, solidsOf(level, !!level.turn.there && fight.openAt !== null));
     player.sinceShot += STEP;
     player.sinceThrow += STEP;
     const { held } = player;

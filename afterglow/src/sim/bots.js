@@ -1,5 +1,5 @@
 import { BOTS, PLAYER } from './feel.js';
-import { add, anglesTo, clear, length, minus, unit, viewBasis } from './geometry.js';
+import { add, anglesTo, clear, length, minus, segmentBox, unit, viewBasis } from './geometry.js';
 
 // The chest when it can be seen and else the head, so that a low wall covers the body and no more.
 export function aimAt(from, player, boxes) {
@@ -30,6 +30,10 @@ export function choosePlace(bot, fight) {
   const { player, links, level } = fight;
   const me = [player.x, player.z];
   const bearing = ([x, z]) => Math.atan2(x - player.x, z - player.z);
+  const within = (aisle, [x, z]) => x >= aisle.minX && x <= aisle.maxX && z >= aisle.minZ && z <= aisle.maxZ;
+  const aisle = level.aisles?.find((each) => within(each, me));
+  // One who is not seen may not come into the player's aisle, or he would be on them without warning.
+  const barred = aisle && !sees(bot.x, bot.z, player, fight.boxes) ? aisle : null;
   const others = fight.bots.filter((other) => other !== bot && other.alive && other.state !== 'stand').map((other) => level.places[other.place]);
   const sight = new Map();
   const seesFrom = (name) => {
@@ -39,6 +43,7 @@ export function choosePlace(bot, fight) {
   let best = null;
   for (const name of links[bot.place]) {
     const at = level.places[name];
+    if (barred && within(barred, at)) continue;
     let apart = 6;
     let around = Math.PI;
     for (const other of others) {
@@ -49,10 +54,12 @@ export function choosePlace(bot, fight) {
     const near = Math.hypot(at[0] - player.x, at[1] - player.z) < 2.5 ? 2 : 0;
     const through = farFromWay(me, [bot.x, bot.z], at) < 1.2 ? 1 : 0;
     // A place one step short of a sight counts too, or a hidden player would never be looked for.
-    const view = seesFrom(name) ? 2 : links[name].some(seesFrom) ? 0.8 : 0;
+    // Among many shelves the way to a sight is often longer than one step, and a search one step deep leaves a hidden player alone for seconds.
+    const view = seesFrom(name) ? 2 : links[name].some(seesFrom) ? 0.8 : level.search > 1 && links[name].some((next) => links[next].some(seesFrom)) ? 0.4 : 0;
     const score = view + apart * 0.25 + (around / Math.PI) * 1.5 - near - through + fight.random() * 1.5;
     if (best === null || score > best.score) best = { name, score };
   }
+  if (!best) return restFor(bot, fight.random);
   bot.place = best.name;
   bot.state = 'walk';
 }
@@ -77,12 +84,36 @@ function tryShot(bot, fight) {
   const { player } = fight;
   const from = muzzleOf(bot, [player.x, PLAYER.chest, player.z], fight.boxes);
   const target = aimAt(from, player, fight.boxes);
+  // Through a gap also at where the player was: one step to the side hides them, and nobody would ever fire through a shelf.
+  if (!target && bot.mark) fight.shoot(bot.id, from, spreadDirection(unit(minus(bot.mark, from)), fight.random), BOTS.bulletSpeed);
   if (!target) return;
   const lead = fight.random() * BOTS.leadMost;
   const flight = length(minus(target, from)) / BOTS.bulletSpeed;
   // In world time, which is what the bullet flies in; the player's own speed is per real second.
   const at = add(target, [player.vx / fight.rate, 0, player.vz / fight.rate], flight * lead);
   fight.shoot(bot.id, from, spreadDirection(unit(minus(at, from)), fight.random), BOTS.bulletSpeed);
+}
+
+function aim(bot, fight) {
+  bot.state = 'aim';
+  bot.timer = BOTS.aim;
+  fight.emit('aim', { bot: bot.id });
+}
+
+// Only where a level has shelves: their gaps hardly ever lie on the line between a place and the player, so bots who fire from
+// places alone would never use one.
+function atGap(bot, fight, dt) {
+  const { player, level } = fight;
+  if (!level.shelfRows) return false;
+  bot.look = (bot.look ?? 0) - dt;
+  if (bot.look > 0) return false;
+  bot.look = BOTS.gapLook;
+  const from = muzzleOf(bot, [player.x, PLAYER.chest, player.z], fight.boxes);
+  const target = aimAt(from, player, fight.boxes);
+  if (!target || !level.shelfRows.some((row) => segmentBox(from, target, row) !== null)) return false;
+  bot.look = BOTS.gapEvery;
+  bot.mark = target;
+  return true;
 }
 
 function walk(bot, fight, dt) {
@@ -93,15 +124,16 @@ function walk(bot, fight, dt) {
     bot.facing = Math.atan2(-(x - bot.x), -(z - bot.z));
     bot.x += ((x - bot.x) / far) * stride;
     bot.z += ((z - bot.z) / far) * stride;
+    if (atGap(bot, fight, dt)) aim(bot, fight);
     return;
   }
   bot.x = x;
   bot.z = z;
   if (!sees(x, z, fight.player, fight.boxes)) return choosePlace(bot, fight);
-  bot.state = 'aim';
-  bot.timer = BOTS.aim;
-  fight.emit('aim', { bot: bot.id });
+  aim(bot, fight);
 }
+
+const onItsWay = (bot, [x, z]) => Math.hypot(x - bot.x, z - bot.z) > 1e-6;
 
 export function updateBot(bot, fight, dt) {
   if (bot.state === 'walk') return walk(bot, fight, dt);
@@ -112,8 +144,12 @@ export function updateBot(bot, fight, dt) {
   if (bot.state === 'stand') {
     bot.state = 'walk';
   } else if (bot.state === 'aim') {
-    if (sees(bot.x, bot.z, fight.player, fight.boxes)) tryShot(bot, fight);
+    if (bot.mark || sees(bot.x, bot.z, fight.player, fight.boxes)) tryShot(bot, fight);
+    bot.mark = null;
     restFor(bot, fight.random);
+  } else if (fight.level.shelfRows && onItsWay(bot, fight.level.places[bot.place])) {
+    // One who stopped at a gap goes on to where it was going: only from a place are the ways known to be free.
+    bot.state = 'walk';
   } else choosePlace(bot, fight);
 }
 

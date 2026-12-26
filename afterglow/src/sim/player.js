@@ -1,8 +1,8 @@
 import { BOTS, GUN, PLAYER, TIME } from './feel.js';
 import { add, clear, hitBoxes, length, minus, sweptCapsule, unit, viewBasis } from './geometry.js';
 
-export function createPlayer(start) {
-  return { ...start, vx: 0, vz: 0, cooldown: 0, sinceShot: Infinity, sinceThrow: Infinity, held: { rounds: GUN.rounds }, dead: false };
+export function createPlayer(start, hand = { kind: 'gun', rounds: GUN.rounds }) {
+  return { ...start, vx: 0, vz: 0, cooldown: 0, sinceShot: Infinity, sinceThrow: Infinity, held: { ...hand }, dead: false };
 }
 
 export const eyeOf = (player) => [player.x, PLAYER.eye, player.z];

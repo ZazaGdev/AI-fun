@@ -14,10 +14,12 @@ export const HABITS = {
   turnDegrees: 150,
   throwWithin: 9,
   keepOff: 1.8,
+  patience: 2.5,
 };
 
 const radians = (degrees) => degrees * (Math.PI / 180);
 const around = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+const isOpen = (fight) => !!fight.level.turn.there && fight.openAt !== null;
 
 export function createAutopilot(seed = 1, habits = HABITS) {
   const random = createRandom(seed);
@@ -26,6 +28,13 @@ export function createAutopilot(seed = 1, habits = HABITS) {
   let pitch = 0;
   let wobble = [0, 0];
   let looked = -1;
+  // Asked again in every step for guns that lie still, and each answer tries hundreds of points.
+  const reached = new Map();
+  function standing(fight, x, z) {
+    const key = `${x},${z},${isOpen(fight)}`;
+    if (!reached.has(key)) reached.set(key, nearestFree(fight.level, x, z, isOpen(fight)));
+    return reached.get(key);
+  }
 
   const inView = (eye, at) => Math.abs(around(anglesTo(eye, at).yaw - yaw)) < radians(habits.fieldDegrees) / 2;
 
@@ -59,30 +68,44 @@ export function createAutopilot(seed = 1, habits = HABITS) {
     return { forward: (-sin * x - cos * z) / long, strafe: (cos * x - sin * z) / long };
   }
 
-  function route(fight, goal) {
-    const { level, links, player } = fight;
-    const me = [player.x, player.z];
-    const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-    if (freeWay(level, me, goal, 0.29)) return { next: goal, far: apart(me, goal) };
+  const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // Kept, because guns that lie still are asked for in every step and working this out anew was a third of the 60 fights.
+  const known = new Map();
+
+  function farFrom(fight, goal, open) {
+    const key = `${goal[0]},${goal[1]},${open}`;
+    if (known.has(key)) return known.get(key);
+    const { level, links } = fight;
     const names = Object.keys(level.places);
-    const rest = new Map(names.filter((name) => freeWay(level, level.places[name], goal, 0.29)).map((name) => [name, { far: apart(level.places[name], goal) }]));
-    const open = new Set(rest.keys());
-    while (open.size) {
+    const rest = new Map(names.filter((name) => freeWay(level, level.places[name], goal, 0.29, open)).map((name) => [name, apart(level.places[name], goal)]));
+    const todo = new Set(rest.keys());
+    while (todo.size) {
       let near = null;
-      for (const name of open) if (near === null || rest.get(name).far < rest.get(near).far) near = name;
-      open.delete(near);
+      for (const name of todo) if (near === null || rest.get(name) < rest.get(near)) near = name;
+      todo.delete(near);
       for (const other of links[near]) {
-        const far = rest.get(near).far + apart(level.places[near], level.places[other]);
-        if (!rest.has(other) || far < rest.get(other).far) {
-          rest.set(other, { far });
-          open.add(other);
+        const far = rest.get(near) + apart(level.places[near], level.places[other]);
+        if (!rest.has(other) || far < rest.get(other)) {
+          rest.set(other, far);
+          todo.add(other);
         }
       }
     }
+    known.set(key, rest);
+    return rest;
+  }
+
+  function route(fight, goal) {
+    const { level, player } = fight;
+    const me = [player.x, player.z];
+    const open = isOpen(fight);
+    // Among much furniture a corner a hair too close would hide every way, and the player's body slides round it anyway.
+    const near = level.hand ? 0.2 : 0.29;
+    if (freeWay(level, me, goal, near, open)) return { next: goal, far: apart(me, goal) };
     let best = null;
-    for (const [name, { far }] of rest) {
+    for (const [name, far] of farFrom(fight, goal, open)) {
       const at = level.places[name];
-      if (apart(me, at) < 0.35 || !freeWay(level, me, at, 0.29)) continue;
+      if (apart(me, at) < 0.35 || !freeWay(level, me, at, near, open)) continue;
       if (!best || apart(me, at) + far < best.far) best = { next: at, far: apart(me, at) + far };
     }
     return best ?? { next: goal, far: apart(me, goal) * 2 };
@@ -95,7 +118,7 @@ export function createAutopilot(seed = 1, habits = HABITS) {
 
   function roomy(fight, x, z) {
     const { player, level } = fight;
-    return freeWay(level, [player.x, player.z], [player.x + x * 0.7, player.z + z * 0.7], 0.25);
+    return freeWay(level, [player.x, player.z], [player.x + x * 0.7, player.z + z * 0.7], 0.25, isOpen(fight));
   }
 
   function dodge(fight, bullet) {
@@ -109,7 +132,7 @@ export function createAutopilot(seed = 1, habits = HABITS) {
     for (const gun of fight.guns) {
       if (gun.state === 'throw') continue;
       const [x, z] = gun.state === 'fall' ? gun.spot : [gun.at[0], gun.at[2]];
-      const goal = nearestFree(fight.level, x, z);
+      const goal = standing(fight, x, z);
       const cost = route(fight, goal).far + (gun.rounds ? 0 : 30);
       if (!best || cost < best.cost) best = { gun, goal, cost };
     }
@@ -121,13 +144,22 @@ export function createAutopilot(seed = 1, habits = HABITS) {
     let best = null;
     for (const bot of fight.bots) {
       if (!bot.alive) continue;
-      const at = [1.15, 1.6].map((height) => [bot.x, height, bot.z]).find((each) => clear(eye, each, fight.boxes));
+      // Chest first, but a thrown thing sags and a counter is often in its way.
+      const heights = fight.level.hand && !fight.player.held?.rounds ? [1.6, 1.15] : [1.15, 1.6];
+      const at = heights.map((height) => [bot.x, height, bot.z]).find((each) => clear(eye, each, fight.boxes));
       if (!at || !inView(eye, at)) continue;
       const far = length(minus(at, eye));
       const cost = far - (bot.state === 'aim' ? 4 : 0);
       if (!best || cost < best.cost) best = { bot, at, far, cost };
     }
     return best;
+  }
+
+  // Only where the level puts things in the way: a throw into a shelf close by falls at one's feet, to be taken and thrown again without end.
+  function wayForThrow(fight, at) {
+    if (!fight.level.hand) return true;
+    const eye = eyeOf(fight.player);
+    return [-0.12, 0.12].every((off) => clear(add(eye, [off, -0.2, off]), add(at, [off, -0.2, off]), fight.boxes));
   }
 
   function turn(to) {
@@ -146,6 +178,15 @@ export function createAutopilot(seed = 1, habits = HABITS) {
       if (!best || far < best.far) best = { bot, far };
     }
     return best;
+  }
+
+  // Whoever is behind what has moved is waited for in front of it, stepping to and fro, and not walked in upon.
+  function lookout(fight, bot) {
+    const { watch, places } = fight.level;
+    const heard = fight.events.findLast((event) => ['shot', 'fall', 'throw', 'in'].includes(event.type));
+    if (!watch || bot.z > watch.behind || fight.time - (heard?.time ?? 0) > habits.patience) return null;
+    const [first, second] = watch.places.map((name) => places[name]).sort((a, b) => Math.abs(a[0] - bot.x) - Math.abs(b[0] - bot.x));
+    return Math.floor(fight.time / 1.5) % 3 === 2 ? second : first;
   }
 
   return (fight) => {
@@ -168,23 +209,24 @@ export function createAutopilot(seed = 1, habits = HABITS) {
       const onIt = turn(angles.yaw + wobble[0]);
       pitch = angles.pitch + wobble[1];
       if (held?.rounds) trigger = onIt && player.cooldown <= STEP * 0.5;
-      else if (empty) trigger = onIt && far < habits.throwWithin;
+      else if (empty) trigger = onIt && far < habits.throwWithin && wayForThrow(fight, at);
     } else {
       turn(yaw + 1);
       pitch = 0;
     }
 
     const gun = held?.rounds ? null : wanted(fight);
-    const drop = !!held && !held.rounds && !!gun?.gun.rounds && (!enemy || enemy.far >= habits.throwWithin);
+    const roomToDrop = () => !fight.level.hand || clear(eyeOf(player), add(eyeOf(player), viewBasis(yaw, 0).forward, 3), fight.boxes);
+    const drop = !!held && !held.rounds && !!gun?.gun.rounds && (!enemy || enemy.far >= habits.throwWithin) && roomToDrop();
 
     const danger = threat(fight);
     let move = { forward: 0, strafe: 0 };
     if (danger) move = dodge(fight, danger);
     else if (near && near.far < habits.keepOff && roomy(fight, player.x - near.bot.x, player.z - near.bot.z)) move = walk(player.x - near.bot.x, player.z - near.bot.z);
     else if (!held && gun) move = goTo(fight, gun.goal);
-    else if (!enemy && near) move = goTo(fight, nearestFree(fight.level, near.bot.x, near.bot.z));
+    else if (!enemy && near) move = goTo(fight, lookout(fight, near.bot) ?? nearestFree(fight.level, near.bot.x, near.bot.z, isOpen(fight)));
     // Nobody left to see: a person walks about, because time all but stops for one who stands.
-    else if (!near) move = goTo(fight, fight.level.places[Math.floor(fight.time / 2) % 2 ? 'middle' : 'kioskSouth']);
+    else if (!near) move = goTo(fight, fight.level.places[(fight.level.roam ?? ['kioskSouth', 'middle'])[Math.floor(fight.time / 2) % 2]]);
     else if (player.cooldown > 0) move = dodge(fight, { side: Math.sin(fight.time * 3), dx: -Math.sin(yaw), dz: -Math.cos(yaw) });
     return { ...move, yaw, pitch, trigger, throw: drop };
   };

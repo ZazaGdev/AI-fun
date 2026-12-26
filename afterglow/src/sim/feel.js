@@ -44,6 +44,8 @@ export const BOTS = {
   aim: 0.45,
   waitLeast: 0.9,
   waitMost: 1.5,
+  gapEvery: 1.2,
+  gapLook: 0.06,
   leadMost: 0.7,
   spreadDegrees: 1.5,
   bulletSpeed: 15,
