@@ -38,7 +38,7 @@ export async function playByHand(page, where, size, out, mustLock) {
   out.expect(`${where}: the fight begins looking at the first bullet, wherever the mouse was before`, Math.abs(state.player.yaw) < 0.05, state.player.yaw.toFixed(2), 'turns() in src/main.js must keep the mouse from turning before the fight');
   out.expect(`${where}: the sound begins with the click`, state.audio === 'running', state.audio, 'sound.click() in src/main.js onClick');
   if (mustLock === false) out.expect(`${where}: there is no mouse lock`, !state.locked, state.locked, 'mayLock in src/main.js');
-  else out.note(`${where}: mouse lock ${state.locked ? 'taken' : 'refused by this headless browser'}`);
+  else out.expect(`${where}: the click takes the mouse lock`, state.locked, state.locked, 'see lock() in src/play/input.js and mayLock in src/main.js');
 
   await page.keyboard.down('w');
   await page.waitForTimeout(400);

@@ -239,9 +239,8 @@ describe('a figure', () => {
 describe('the train', () => {
   const layout = trainLayout(FIRST_TRAIN);
 
-  it('is the same at the same time since it set off, and ends at rest with its doors open at the bots', () => {
+  it('comes from far off and ends at rest with its doors open at the bots', () => {
     const { glide, opens, slide, doors } = FIRST_TRAIN.train;
-    for (let since = 0; since < 4; since += 0.13) expect(trainAt(FIRST_TRAIN, since)).toEqual(trainAt(FIRST_TRAIN, since));
     expect(trainAt(FIRST_TRAIN, 0).along).toBeCloseTo(-FIRST_TRAIN.train.comesFrom, 6);
     const rest = trainAt(FIRST_TRAIN, glide + opens + slide + 1);
     expect(rest.along).toBeCloseTo(0, 6);

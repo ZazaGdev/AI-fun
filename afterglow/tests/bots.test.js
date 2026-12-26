@@ -87,7 +87,8 @@ describe('bots', () => {
       const shot = fight.step({ yaw: 0, pitch: 0 }).find((event) => event.type === 'shot');
       const flat = Math.hypot(shot.dir[0], shot.dir[2]);
       const far = Math.hypot(fight.player.x - shot.from[0], fight.player.z - shot.from[2]);
-      expect(shot.from[1] + (shot.dir[1] / flat) * far).toBeCloseTo(height, 0);
+      const got = shot.from[1] + (shot.dir[1] / flat) * far;
+      expect(Math.abs(got - height), `aimed ${got.toFixed(2)} m high, wanted ${height} m: see aimAt in src/sim/bots.js`).toBeLessThan(0.15);
     }
   });
 
