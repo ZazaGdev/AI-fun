@@ -65,19 +65,23 @@ Find it first, by turning one off at a time.
 
 **Goal.** What falls is stones and clods with weight. Behind the larger ones hangs a thin torn trail of dust, which slows down, spreads and drifts with the wind while the stone falls on. No round blob anywhere, and no smoke that falls by itself.
 
-**Files.**
+**Files.** (Written anew by the lead on 2026-12-26: the pieces that lie round the crater do the flying themselves. So nothing is drawn twice, nothing pops in, and each lands exactly where it lies.)
 
-1. `src/blast/jets.js`, `src/cloud/source.js`: jets and hot lumps feed the fluid only on their way up (faster than about 6 m/s), thinning out toward the end instead of stopping at once. The torn curtain and the mass near the crater stay as they are.
-2. `src/blast/thrown.js` (new, the flight as pure functions) and `src/city/thrown.js` (new, the picture): 400 to 700 real pieces in the air as instances with flat broken faces, 0.15 to 2 m, many small and few large, dark damp earth and rock, turning, `positionPrevious` right.
-   - Drag by the square of the speed, by size: a stone of 1 m hardly slows, a clod of 0.2 m does so clearly. Start speed 30 to 95 m/s, steep, in the same bundles and gaps as the jets.
-   - Each piece ends where one of the stones, slabs or blocks of `src/city/ejecta.js` lies, and that one shows only from then on. The last ones land about 10 to 14 s after the hit. A few larger ones follow the rays of `physics.md` out to about 300 m.
-   - Where a large one lands: a low, flat, torn kick of dust in the street dust, gone within about 2 s. No ball.
-3. Trails: one in four of the pieces, the larger ones, draws a trail from its own path: 0.3 to 1 m wide at the stone, 3 to 6 m after 4 s, torn by the noise along its length, with gaps, thickest near the crater. A point of the trail stays where the stone passed, sinks at no more than 1 m/s, drifts with `WIND` and thins out over 5 to 9 s.
-   Marched with the dust or drawn as ribbons that face the eye: whichever holds at 20 m from the eye and costs less; soft where it meets houses and the ground.
+1. Done in 0647389: jets and hot lumps feed the fluid only on their way up.
+2. `src/blast/thrown.js` (new, pure): the flight of each piece of `ejectaGeometry` (its `userData.pieces` has kind, place, size and range of corners).
+   - Linear drag as in `jetAt`, by size (a stone of 1 m hardly slows, a clod of 0.2 m clearly does), so that the flight has a closed form: from the start near the crater, the landing place and the time in the air, the start speed follows. Steep, 30 to 95 m/s, in the bundles and gaps of the jets.
+   - Start 0 to 0.6 s after the hit, landings from about 2 to 14 s, the farther and higher ones later. Turning by a fixed axis and rate that ends in the turn in which the piece lies.
+   - Slabs stuck in the rim do not fly: they are folded up with the rim. Loose slabs, stones and blocks do. The little skirts of earth round a piece come up only when it has landed.
+   - `EJECTA` gets some 40 larger pieces more, along two or three rays out to about 300 m, fewer on the side of the sea (`physics.md`), on free ground only.
+3. `src/city/ejecta.js`: per corner the attributes the flight needs, moved in the vertex stage by the exact time since the hit (`fields.strike`), so that pause, pace and restart need nothing of their own. `positionPrevious` right, shadows too. Before the hit nothing is seen.
+   In the air there have to be enough small ones to read as rain of earth: if 1100 are too few, add small clods that end in the ground (instances, 0.15 to 0.4 m).
+   Where one over 0.8 m lands: a low, flat, torn kick of dust in the street dust, gone within about 2 s. No ball.
+4. Trails, `src/city/trails.js` (new): about 150 of the larger pieces draw one from their own path. A point of it stays where the piece passed, sinks at no more than 1 m/s, drifts with `WIND`, spreads from 0.3 to 1 m at the stone to 3 to 6 m after 4 s and thins out over 5 to 9 s; torn by the noise along its length, with gaps, thickest near the crater.
+   Ribbons that face the eye, lit like the street dust. They have to be drawn after the dust layer, because that one is laid over the whole scene: soft against the scene's depth, and hidden by the dust by its share and distance in `air.dust`. Where a path comes straight at the eye a ribbon collapses: widen it there to its own width.
 
 **Verification.**
 
-- Unit tests: every flight ends within 0.3 m of its stone on the ground; none goes through a wall that stands at that time; a trail's points never sink faster than 1 m/s; two runs give the same; nothing that goes down feeds the fluid. Each seen to fail once.
+- Unit tests: every flight ends in the place and turn in which its piece lies; none goes through a wall that stands at that time; none is under the ground on its way; a trail's points never sink faster than 1 m/s; two runs give the same; nothing that goes down feeds the fluid. Each seen to fail once.
 - In motion, as strips of six pictures 1/6 s apart from 1 to 12 s after the hit, from view 1 (the terrace on the hill), view 5 and [300, 52, 70] to [40, 0, 150]; each opened in full size. Pass: no round soft blob in any picture, every falling thing has edges, trails lag behind their stones.
 - The cloud at 12, 23 and 52 s beside the old one: not thinner at its foot. If it is, give the mass back near the crater, not through falling jets.
 - All checks and the picture time as above. Fast small stones may flicker with the smoothing over time: they need their motion, and under about 1.5 pixels they are left out.
