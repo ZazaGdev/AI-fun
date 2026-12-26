@@ -72,20 +72,25 @@ function lay({ long, wide, corners, thick, class: stuff, sharp }) {
   const bevel = between(0.5, 1.6) * (sharp ? 1 : 0.55);
   const rim = Math.min(thick, 0.016) * METRE;
   const own = random();
-  const bright = between(0.68, 1.32);
+  const bright = between(0.82, 1.18);
+  // A broken stone falls away to each side at another angle. Flat on top up to the rim it reads as a flake of slate.
+  const steep = edges.map(() => (sharp ? between(0.5, 2.4) : 0));
   for (let y = Math.floor(Math.min(...ys)); y <= Math.max(...ys); y++) {
     for (let x = Math.floor(Math.min(...xs)); x <= Math.max(...xs); x++) {
-      let inside = Infinity;
-      for (const [nx, ny, p] of edges) {
+      let inside = Infinity, side = Infinity;
+      for (let e = 0; e < edges.length; e++) {
+        const [nx, ny, p] = edges[e];
         const d = nx * (x - p[0]) + ny * (y - p[1]);
         if (d < inside) inside = d;
         if (inside < 0) break;
+        if (d * steep[e] < side) side = d * steep[e];
       }
       if (inside < 0) continue;
       const [px, py] = [wrap(Math.round(cx + x)), wrap(Math.round(cy + y))];
       const k = py * SIZE + px;
       const edge = clamp(1 - inside / rim, 0, 1);
-      const h = rest + (gx * x + gy * y) / METRE - (Math.max(0, kx * x + ky * y - at) / METRE) * fold - (edge * bevel * rim) / METRE
+      const flat = rest + (gx * x + gy * y) / METRE - (Math.max(0, kx * x + ky * y - at) / METRE) * fold - (edge * bevel * rim) / METRE;
+      const h = (sharp ? Math.min(flat, rest - thick * 0.8 + side / METRE) : flat)
         + 0.0009 * grain(px, py) + 0.003 * fine(px + 11, py + 5) * (sharp ? 1 : 0.3);
       if (h <= height[k]) continue;
       height[k] = h;
@@ -98,7 +103,7 @@ function lay({ long, wide, corners, thick, class: stuff, sharp }) {
 
 const chunk = (low, high, stuff) => {
   const long = between(low, high);
-  lay({ long, wide: long * between(0.55, 0.95), corners: 4 + Math.floor(random() * 4), thick: long * between(0.1, 0.3), class: stuff(), sharp: true });
+  lay({ long, wide: long * between(0.55, 0.95), corners: 4 + Math.floor(random() * 4), thick: long * between(0.22, 0.48), class: stuff(), sharp: true });
 };
 const mixed = () => {
   const roll = random();
@@ -109,10 +114,10 @@ const brick = (long) => lay({ long, wide: 0.112, corners: 4, thick: 0.03, class:
 // Each size comes in between the others and not after them, so that no one size lies on top of all.
 const work = [];
 const add = (count, make) => { for (let i = 0; i < count; i++) work.push([random(), make]); };
-add(5200, () => chunk(0.022, 0.05, mixed));
-add(2300, () => chunk(0.05, 0.11, mixed));
-add(420, () => chunk(0.12, 0.23, mixed));
-add(55, () => chunk(0.24, 0.4, () => (random() < 0.5 ? PLASTER : mixed())));
+add(4300, () => chunk(0.022, 0.05, mixed));
+add(1500, () => chunk(0.05, 0.12, mixed));
+add(420, () => chunk(0.13, 0.25, mixed));
+add(85, () => chunk(0.26, 0.44,() => (random() < 0.5 ? PLASTER : mixed())));
 add(120, () => brick(0.235));
 add(150, () => brick(between(0.09, 0.14)));
 add(16, () => lay({ long: between(0.3, 0.75), wide: between(0.022, 0.045), corners: 4, thick: 0.016, class: TIMBER, sharp: false }));
