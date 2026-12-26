@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { deduce } from '../scripts/film/deduce.js';
 import { GAMES, MOST_SECONDS, PICTURES } from '../scripts/film/games.js';
@@ -17,6 +18,16 @@ function play({ seed, moves }) {
   });
   return { board, played };
 }
+
+describe('the hand of the film', () => {
+  const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+  it('presses the buttons with events the game listens to', () => {
+    const sent = [...source('../scripts/film/director.js').matchAll(/\bpress\('(\w+)'/g)].map(([, type]) => type);
+    expect(sent.length).toBeGreaterThanOrEqual(2);
+    for (const type of sent) expect(source('../src/main.js'), `send from scripts/film/director.js what src/main.js listens to, not ${type}`).toContain(`addEventListener('${type}'`);
+  });
+});
 
 describe.each(Object.entries(GAMES))('the %s game of the film', (name, game) => {
   const { played, board } = play(game);

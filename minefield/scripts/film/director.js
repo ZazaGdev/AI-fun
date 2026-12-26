@@ -68,14 +68,14 @@ export function direct({ moves, zooms, rest, leave, step }) {
     }
   }
 
-  const pointer = (type, button) => canvas.dispatchEvent(new PointerEvent(type, { clientX: pos[0], clientY: pos[1], button, bubbles: true }));
+  const press = (type, button) => canvas.dispatchEvent(new MouseEvent(type, { clientX: pos[0], clientY: pos[1], button, bubbles: true }));
 
   function click(move) {
     const under = t.squareUnder(...pos);
     if (under !== move.to) throw new Error(`At ${move.at} s the cursor stands on square ${under} and not on ${move.to}: move that click or the zoom beside it in scripts/film/games.js.`);
     const button = move.what === 'flag' ? 2 : 0;
-    pointer('pointerdown', button);
-    if (!button) pointer('pointerup', button);
+    press('mousedown', button);
+    if (!button) press('mouseup', button);
     const { open, flagged, phase } = t.state();
     const done = button ? flagged.includes(move.to) : open.includes(move.to) || phase === 'lost';
     if (!done) throw new Error(`The ${move.what} of square ${move.to} at ${move.at} s did nothing: see the pointer handlers in src/main.js and the moves in scripts/film/games.js.`);
