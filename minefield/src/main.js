@@ -286,6 +286,7 @@ async function start() {
       hand: (on) => (byHand = on),
       thrown: () => ({ craters: cratersDrawn(), pieces: earth.drawn(), clouds: [plume.drawn(), air.drawn(), flash.drawn()].filter(Boolean).length }),
       restarted: () => restartMs,
+      drawn: () => pictures,
     });
   }
   renderer.setAnimationLoop(loop);

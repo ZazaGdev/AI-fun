@@ -19,7 +19,7 @@ function shadeOver(scene, sun) {
 }
 
 // For the scripts that check and photograph the page, which must take each moment again step by step.
-export function createHooks({ renderer, scene, sun, camera, view, stage, plates, sound, scale, draw, restart, centreOf, squareUnder, hand, restarted, thrown, air }) {
+export function createHooks({ renderer, scene, sun, camera, view, stage, plates, sound, scale, draw, restart, centreOf, squareUnder, hand, restarted, drawn, thrown, air }) {
   const squares = Array.from({ length: SQUARES }, (_, i) => i);
   const canvas = renderer.domElement;
   let sheet = null;
@@ -165,7 +165,8 @@ export function createHooks({ renderer, scene, sun, camera, view, stage, plates,
       for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
       return { ...made, data: btoa(text) };
     },
-    stats: () => ({ scale: scale.value, size: [canvas.width, canvas.height], zoom: view.zoom, triangles: renderer.info.render.triangles, calls: renderer.info.render.drawCalls }),
+    // `pictures` counts from the load, and the smoothing of edges goes round with it: two loads are alike only at the same place in a round.
+    stats: () => ({ scale: scale.value, size: [canvas.width, canvas.height], zoom: view.zoom, triangles: renderer.info.render.triangles, calls: renderer.info.render.drawCalls, pictures: drawn() }),
     async frameTimes(count) {
       hand(true);
       const times = [];
