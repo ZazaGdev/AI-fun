@@ -2,14 +2,14 @@ import { PerspectiveCamera, Vector3 } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { FOV } from '../src/body/gait.js';
 import { angleBetween, viewDirection } from '../src/day/aim.js';
-import { chosenOf, coneOf } from '../src/day/day.js';
-import { CHOMP, STEPS_PER_SECOND } from '../src/day/numbers.js';
+import { chosenOf, inSight } from '../src/day/day.js';
+import { CHOMP } from '../src/day/numbers.js';
 import { dayToWorld } from '../src/fish/space.js';
 import { poseAt } from '../src/play/pose.js';
 import { createClock } from '../src/play/clock.js';
 import { rayOf, viewOf } from '../src/play/view.js';
 
-const still = (id, place, velocity = [0, 0, 0]) => ({ id, place, arc: { from: 0, start: place, velocity, gravity: 0 } });
+const still = (id, place, velocity = [0, 0, 0]) => ({ id, kind: 'salmon', place, arc: { from: 0, start: place, velocity, gravity: 0 } });
 
 function fishingView(look) {
   const clock = createClock(1, { hazards: false });
@@ -29,7 +29,7 @@ function drawnAt(view, aspect, place) {
 
 const click = (view, aspect, things, point) => {
   const { yaw, pitch } = rayOf(view, point, aspect);
-  return chosenOf(things, 0, yaw, pitch, coneOf(1))?.thing.id ?? null;
+  return chosenOf(things, 0, yaw, pitch)?.id ?? null;
 };
 
 const PLACES = [[-0.9, -0.3, -1.2], [0.9, -0.3, -1.2], [0.1, 0.4, -1.4], [-0.2, -0.6, -1], [0, -0.2, -1.4]];
@@ -54,25 +54,35 @@ describe('the ray through the pointer', () => {
     for (const fish of two) expect(click(view, 16 / 9, two, drawnAt(view, 16 / 9, fish.place))).toBe(fish.id);
   });
 
-  it('never takes a fish outside the cone round the click', () => {
+  it('takes a fish only from a click on it or close beside it', () => {
     const view = fishingView({ yaw: 0, pitch: 0 });
+    const fish = still(1, [0.3, -0.2, -1.3], [0.2, 0.1, 0]);
+    const most = CHOMP.on + Math.atan(CHOMP.body / 1.2) * (180 / Math.PI);
     for (let x = -1; x <= 1; x += 0.1) {
       for (let y = -0.9; y <= 0.9; y += 0.15) {
         const { yaw, pitch } = rayOf(view, { x, y }, 16 / 9);
-        const fish = still(1, [0.3, -0.2, -1.3], [0.2, 0.1, 0]);
-        if (!chosenOf([fish], 0, yaw, pitch, coneOf(1))) continue;
-        const later = fish.place.map((v, i) => v + fish.arc.velocity[i] * CHOMP.lunge);
-        const ray = viewDirection(yaw, pitch);
-        expect(Math.min(angleBetween(ray, fish.place), angleBetween(ray, later))).toBeLessThanOrEqual(coneOf(1) + 1e-9);
+        if (!chosenOf([fish], 0, yaw, pitch)) continue;
+        const off = [-1, 0, 1].map((k) => angleBetween(viewDirection(yaw, pitch), fish.place.map((v, i) => v + fish.arc.velocity[i] * k * CHOMP.around)));
+        expect(Math.min(...off)).toBeLessThanOrEqual(most);
       }
     }
   });
 
-  it('waits for a fish on its way into reach only when it was clicked closely', () => {
-    const coming = still(1, [0, -0.2, -2.3], [0, 0, 1.4]);
-    const ray = rayOf(fishingView(), { x: 0, y: 0 }, 1);
-    const straight = chosenOf([coming], 0, 0, Math.atan2(-0.2, 2.3), coneOf(1));
-    expect(straight?.wait).toBeGreaterThan(Math.round(CHOMP.lunge * STEPS_PER_SECOND));
-    expect(chosenOf([coming], 0, 0.2, ray.pitch, coneOf(1))).toBeNull();
+  it('takes the fish nearest to the ray from however far off with anywhere, and never a boot', () => {
+    const fish = still(1, [0.6, -0.2, -1.2]);
+    const other = still(2, [-0.9, -0.2, -1.2]);
+    const boot = { ...still(3, [0, 0, -1.2]), kind: 'boot' };
+    expect(chosenOf([boot, other, fish], 0, 0, 0, true).id).toBe(1);
+    expect(chosenOf([boot], 0, 0, 0, true)).toBeNull();
+  });
+
+  it('takes nothing that the ledge hides, that is too far off or that is already on its way into the mouth', () => {
+    expect(inSight([0, -1.5, -2])).toBe(false);
+    expect(inSight([0, -1.2, -2])).toBe(true);
+    expect(inSight([0, -0.89, -1]), 'a fish lying on the ledge').toBe(true);
+    expect(inSight([0, -0.2, -3.7])).toBe(false);
+    for (const fish of [still(1, [0, -1.5, -2]), still(1, [0, -0.2, -3.7]), { ...still(1, [0, -0.2, -1.3]), kept: true }]) {
+      expect(chosenOf([fish], 0, 0, 0, true)).toBeNull();
+    }
   });
 });

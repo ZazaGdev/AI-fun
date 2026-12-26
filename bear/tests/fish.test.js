@@ -103,6 +103,32 @@ describe('the picture of a day', () => {
   });
 });
 
+describe('the flight as it is drawn', () => {
+  it.each([[1, false], [4, false], [8, false], [1, true], [4, true], [8, true]])('never jumps, on day %i, clicked: %s', (day, clicked) => {
+    let landings = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const game = createDay({ seed, day, hazards: false });
+      while (game.state.phase !== 'fishing') game.step();
+      const slid = new Map();
+      let before = new Map();
+      for (let n = 0; game.state.phase === 'fishing'; n++) {
+        for (const event of game.step({ press: clicked && n % 97 === 0, anywhere: true, yaw: 0, pitch: -0.3 })) if (event.type === 'slide') slid.set(event.id, game.state.time);
+        const now = new Map(game.state.things.map((thing) => [thing.id, poseOf(thing, game.state.time, slid.get(thing.id)).position]));
+        for (const [id, place] of now) {
+          const from = before.get(id);
+          if (!from) continue;
+          const far = Math.hypot(...place.map((v, i) => v - from[i]));
+          // Not less, because a fish that lands is lifted off the stones by half its height at once, hidden by the splash.
+          if (far > 0.2) throw new Error(`Fish ${id} of seed ${seed} jumps ${far.toFixed(2)} m in one step: see beside and down in src/fish/motion.js`);
+        }
+        before = now;
+      }
+      landings += slid.size;
+    }
+    if (!clicked) expect(landings).toBeGreaterThan(20);
+  }, 30000);
+});
+
 describe('the way up', () => {
   // Water leaving the lip at 1 m/s, because a fish between it and the rock would be under the falls.
   const fallen = (depth) => Math.sqrt((2 * depth) / 9.81);

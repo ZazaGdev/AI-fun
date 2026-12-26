@@ -31,7 +31,7 @@ describe('made-up players, days 1 to 3', () => {
   });
 
   it('gets them in fewer days for a lazy one', () => {
-    expect(season((seed) => madeUpPlayer(seed, { delay: 0.6 })).full).toBeLessThan(trying.full);
+    expect(season((seed) => madeUpPlayer(seed, { delay: 2 })).full).toBeLessThan(trying.full);
   });
 
   it('is slower for one who only hammers the button than for one who aims', () => {

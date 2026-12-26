@@ -7,7 +7,7 @@ export function createKeys(clock, mouse, sound) {
     if (event.code === 'KeyM' && !event.repeat) sound.toggle();
     if (event.code === 'Space') {
       event.preventDefault();
-      if (!event.repeat && !clock.paused) clock.press({ ...mouse.pointer });
+      if (!event.repeat && !clock.paused) clock.press({ ...mouse.pointer }, true);
     }
   });
   addEventListener('pointerdown', (event) => {

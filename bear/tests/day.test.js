@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { lookAt } from '../src/day/aim.js';
-import { createDay } from '../src/day/day.js';
+import { angleBetween, distanceTo, lookAt, viewDirection } from '../src/day/aim.js';
+import { createDay, inSight } from '../src/day/day.js';
 import { CHOMP, HAZARDS, KINDS, LENGTHS, PHASES, PLACE, STEPS_PER_SECOND } from '../src/day/numbers.js';
+import { randomFrom } from '../src/place/noise.js';
 import { madeUpPlayer, play } from './player.js';
 
 const steps = (seconds) => Math.round(seconds * STEPS_PER_SECOND);
@@ -21,14 +22,18 @@ function run(game, seconds, input = {}) {
   return events;
 }
 
-const sight = (thing) => lookAt(thing.place.map((v, i) => v + thing.direction[i] * thing.speed * CHOMP.lunge));
+const sight = (thing) => lookAt(thing.place);
 
+const bitten = (events) => events.some((e) => e.type === 'caught' || e.type === 'missed' || e.type === 'hazard');
+
+// Up to the step in which the jaws shut, so that what comes after is counted from there.
 function chompAt(game, kind) {
   while (game.state.phase === 'fishing') {
-    const thing = game.state.things.find((t) => t.kind === kind && t.direction[1] < 0.3 && Math.hypot(...t.place) < 1.75);
+    const thing = game.state.things.find((t) => t.kind === kind && t.direction[1] < 0.3 && distanceTo(t.place) < 1.75 && inSight(t.place));
     if (thing && game.state.doing === 'free') {
-      const events = [...game.step({ ...sight(thing), press: true })];
-      for (let i = 0; i < steps(CHOMP.lunge); i++) events.push(...game.step(sight(thing)));
+      const aim = sight(thing);
+      const events = [...game.step({ ...aim, press: true })];
+      while (!bitten(events)) events.push(...game.step(aim));
       return events;
     }
     game.step();
@@ -83,7 +88,7 @@ describe('a day', () => {
     expect(game.state.done).toBe(true);
   });
 
-  it('catches the salmon in view 0.10 s after the press, holds it and takes the next press 0.55 s after', () => {
+  it('catches the salmon that was clicked, holds it and takes the next press 0.55 s after', () => {
     const game = atFishing(2);
     const events = chompAt(game, 'salmon');
     const caught = of(events, 'caught');
@@ -175,7 +180,7 @@ describe('a day', () => {
     for (let seed = 1; seed <= 60; seed++) {
       const game = atFishing(seed);
       run(game, LENGTHS.fishing - 0.1);
-      const thing = game.state.things.find((one) => Math.hypot(...one.place) < 1.9);
+      const thing = game.state.things.find((one) => inSight(one.place));
       const aim = thing ? sight(thing) : away;
       const events = [...game.step({ ...aim, press: true }), ...run(game, 1.5, aim)].map((e) => e.type);
       const [bitten, up] = [events.findIndex((type) => type === 'caught' || type === 'missed'), events.indexOf('timeUp')];
@@ -199,5 +204,102 @@ describe('a day', () => {
     for (let seed = 1; seed <= 20; seed++) slid.push(...run(atFishing(seed, 3), 38).filter((e) => e.type === 'slide'));
     expect(slid.length).toBeGreaterThan(0);
     for (const slide of slid) expect(slide.place[1]).toBe(PLACE.lipHeight);
+  });
+});
+
+const DEG = Math.PI / 180;
+const FISH = ['salmon', 'golden'];
+const visible = (game) => game.state.things.filter((t) => FISH.includes(t.kind) && !t.kept && inSight(t.place));
+
+// The angle the rule measures, from the thing's own flight.
+const offOf = (ray, thing) => Math.min(...[-1, 0, 1].map((k) => angleBetween(viewDirection(ray.yaw, ray.pitch),
+  thing.place.map((v, i) => v + thing.direction[i] * thing.speed * k * CHOMP.around))));
+
+function fishingDay(seed, day) {
+  const game = atFishing(seed, day);
+  const random = randomFrom(seed * 31 + day);
+  return { game, random };
+}
+
+describe('the simple catch', () => {
+  it('catches the fish of a click within 5 degrees of it, at any moment of its flight, within 0.35 s', () => {
+    let clicks = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const { game, random } = fishingDay(seed, 1 + (seed % 4));
+      while (game.state.phase === 'fishing') {
+        const fish = visible(game);
+        if (game.state.doing !== 'free' || !fish.length || random() > 0.03 || game.state.belly >= 1) {
+          game.step();
+          continue;
+        }
+        const target = fish[Math.floor(random() * fish.length)];
+        const at = lookAt(target.place);
+        const [far, turn] = [random() * 5 * DEG, random() * Math.PI * 2];
+        const ray = { yaw: at.yaw + (far * Math.cos(turn)) / Math.cos(at.pitch), pitch: at.pitch + far * Math.sin(turn) };
+        const offs = new Map(fish.map((t) => [t.id, offOf(ray, t)]));
+        const events = [...game.step({ ...ray, press: true })];
+        const press = of(events, 'press');
+        expect(press.id, `seed ${seed}`).not.toBeNull();
+        if (press.id !== target.id) expect(offs.get(press.id), `seed ${seed}: another fish was taken`).toBeLessThanOrEqual(offs.get(target.id) + 0.5);
+        expect(press.seconds).toBeGreaterThanOrEqual(CHOMP.quick - 0.01);
+        expect(press.seconds).toBeLessThanOrEqual(CHOMP.slow + 0.01);
+        events.push(...run(game, 0.35));
+        expect(of(events, 'caught')?.id, `seed ${seed}: see kept in day.js and fly in air.js`).toBe(press.id);
+        clicks++;
+      }
+    }
+    expect(clicks).toBeGreaterThan(300);
+  });
+
+  it('misses with a click 40 degrees off every fish', () => {
+    let clicks = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const { game, random } = fishingDay(seed, 3);
+      while (game.state.phase === 'fishing') {
+        const things = game.state.things;
+        const ray = { yaw: (random() - 0.5) * 2, pitch: (random() - 0.7) * 1.4 };
+        if (game.state.doing !== 'free' || !things.length || random() > 0.05 || things.some((t) => offOf(ray, t) < 40)) {
+          game.step();
+          continue;
+        }
+        const events = [...game.step({ ...ray, press: true }), ...run(game, 0.2)];
+        expect(of(events, 'missed'), `seed ${seed}`).toBeDefined();
+        clicks++;
+      }
+    }
+    expect(clicks).toBeGreaterThan(50);
+  });
+
+  it('catches with Space whatever fish is in sight, however far from the pointer', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const { game } = fishingDay(seed, 2);
+      while (!visible(game).length) game.step();
+      const events = [...game.step({ yaw: 1.2, pitch: 0.5, press: true, anywhere: true }), ...run(game, 0.35)];
+      expect(of(events, 'caught'), `seed ${seed}`).toBeDefined();
+    }
+  });
+
+  it('keeps the fish of a click that comes while the last bite ends, and takes it as soon as the bear is free', () => {
+    let kept = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const { game } = fishingDay(seed, 4);
+      while (!visible(game).some((t) => t.direction[1] > 0.7)) game.step();
+      game.step({ ...away, press: true });
+      // The miss, and then up to a little before the bear is free.
+      run(game, CHOMP.lunge + CHOMP.afterMiss - CHOMP.early + 0.02 - 1 / STEPS_PER_SECOND);
+      const fish = visible(game)[0];
+      if (!fish) continue;
+      const aim = lookAt(fish.place);
+      expect([...game.step({ ...aim, press: true })].filter((e) => e.type === 'press')).toEqual([]);
+      expect(fish.kept, `seed ${seed}`).toBe(true);
+      // A second click neither takes it again nor gives it up.
+      game.step({ ...aim, press: true });
+      const events = run(game, 0.6);
+      expect(of(events, 'press').id, `seed ${seed}`).toBe(fish.id);
+      expect(of(events, 'caught').id, `seed ${seed}`).toBe(fish.id);
+      expect(events.filter((e) => e.type === 'press')).toHaveLength(1);
+      kept++;
+    }
+    expect(kept).toBeGreaterThan(5);
   });
 });

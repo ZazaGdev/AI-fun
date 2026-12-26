@@ -265,7 +265,7 @@ The look of paws and catch is accepted: nothing about them changes. Ten fish end
   - *Tests.* Eye at least 0.95 m above the ground over the whole of `walk`, `fishing` and `home` (dips of the step allowed, 0.05); lying in `bed` under 0.35; it rises between them without going down more than 0.05 on the way, and comes down in `asleep`; speeds as above; the arm tests over the new parts; the lids are not shut while it gets up
     or lies down. `path.test.js` and `gait.test.js` change only where they name the height of the eye or the place of the step. New stills: `up-1` to `up-4` over the getting up, `down-1` to `down-3` over the lying down.
 
-## Round 5, the simple catch (beats anything above that says otherwise; designed, not built)
+## Round 5, the simple catch (beats anything above that says otherwise; built, see its outcome)
 
 The owner's words: "bear catching the fish still doesn't look so good. Maybe we can make the pointer of the mouse look a bit different, and if user clicks correctly, it just catches the fish instead of like a smoothed out scope that is currently there. Let's just make it simple." And of
 the paws: "paws of bear looks better now". The paws are settled and stay as they are.
@@ -302,6 +302,20 @@ computer first, no blood, no Blender.
 - **4b, salmon and the first catch.** A salmon made by code (lofted body, scales, fins with rays, bends as it swims), afternoon light, lunge, both paws, splash, drops on the eye, wet fur. Then the first look of the owner: a local address and four stills.
 - **5 and 6** as below in the plan. Speed is near its limit already: 8.4 to 10.5 ms at `way-2`, 25 million triangles over all passes. Save in the wood (shadow passes, distant strands) before adding more.
 - Still open in the wood, for chunk 6: soft scans of the big fallen trunk and stumps, the even green coat of moss on trunk feet, pale thin trunks far off, dew.
+
+### Outcome, round 5: the simple catch
+
+Built by one builder (sonnet) from the design above, one fresh review, its two findings mended by the lead. Where it differs from the design:
+
+- The jaws are at [0, -0.22, -0.5]: at -0.24 the lower edge of the picture cut the fish off.
+- A miss splashes on the ground that is drawn (`strikeOf` follows the ray), as the lip is a horseshoe and the straight edge of the rules put splashes of the side rocks far below.
+- The head goes to the chosen fish and not to the click, or Space would turn it to the pointer. A click up to 0.2 s before the bear is free keeps its fish too.
+- From the review, older than this round: a fish on the ledge jumped up to half a metre in one step, when it slid across a paw or off the lip. Now it stays on the side it landed on. Test: "the flight as it is drawn", days 1, 4 and 8.
+- The sheets of water of a bite are gone from `ribbons.js`, only a fish that lands on the ledge has them.
+
+**Numbers.** 207 tests. `npm run play`, no FAIL: 10 fish with 10 bites, usual 13.8 ms, 99 of 100 under 21.0 ms, longest 34.8 ms, no shader built while playing.
+
+**Known.** Fishing is easy now: one who only clicks at the middle fills the belly on 93 of 100 days. A miss far down in the pool hardly shows in the foam. When boot, driftwood and crab are switched on, `catch.js` has to answer `hazard` first, or the head stays in the lunge.
 
 ### Outcome, round 4: the paws on the way home
 

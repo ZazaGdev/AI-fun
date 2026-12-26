@@ -8,13 +8,10 @@
 <style>
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0a08; }
 canvas { display: block; }
-body.fishing canvas { cursor: none; }
+body.fishing canvas { cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><g fill='%23f2e8d0' stroke='%232a1c10' stroke-width='1.6'><ellipse cx='16' cy='22' rx='8' ry='6.5'/><ellipse cx='5' cy='15' rx='3' ry='3.8'/><ellipse cx='11' cy='8' rx='3.2' ry='4.2'/><ellipse cx='21' cy='8' rx='3.2' ry='4.2'/><ellipse cx='27' cy='15' rx='3' ry='3.8'/></g></svg>") 16 22, crosshair; }
 #message { position: fixed; left: 0; right: 0; top: 46%; margin: 0; text-align: center; color: #e8e0d0; font: 16px system-ui, sans-serif; }
 #hint { position: fixed; left: 0; right: 0; bottom: 14%; margin: 0; text-align: center; color: #e8e0d0; font: 300 17px system-ui, sans-serif; letter-spacing: 0.04em; text-shadow: 0 1px 6px #000; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
 #hint.shown { opacity: 0.85; }
-#ring { position: fixed; left: 50%; top: 50%; width: 5.4vh; height: 5.4vh; margin: -2.7vh 0 0 -2.7vh; box-sizing: border-box; border: 1px solid #ece3cf; border-radius: 50%; box-shadow: 0 0 3px #0006; opacity: 0; transition: transform 0.14s ease-out, opacity 0.2s; pointer-events: none; }
-#ring.shown { opacity: 0.22; }
-#ring.shown.near { opacity: 0.6; transform: scale(0.52); }
 #word { position: fixed; left: 0; right: 0; top: 17%; margin: 0; text-align: center; color: #efe6d0; font: italic 900 9vh Impact, "Arial Black", sans-serif; letter-spacing: 0.03em; -webkit-text-stroke: 0.35vh #2a1c10; paint-order: stroke fill; text-shadow: 0.5vh 0.6vh 0 #2a1c10c0, 0 0 2vh #0008; opacity: 0; pointer-events: none; }
 #word span { display: inline-block; }
 #word.said { animation: said 0.6s ease-out forwards; }
@@ -28,7 +25,6 @@ body.fishing canvas { cursor: none; }
 <body>
 <p id="message">Loading</p>
 <p id="hint">Space or click to get up</p>
-<div id="ring"></div>
 <p id="word"></p>
 <div id="belly"><span></span><i><b></b></i></div>
 <script type="module" src="./src/main.js"></script>

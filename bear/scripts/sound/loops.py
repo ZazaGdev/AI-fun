@@ -26,7 +26,7 @@ RIVER, FALLS, BIRDS, THRUSH, WIND, CRICKETS = 394097, 379905, 288899, 156826, 38
 GRIZZLY, PIG, HUFF, SNORING = 519599, 158746, 233162, 114609
 GRASS, WADING, DIRT, SHOVEL, MOSS = 880335, 342932, 260130, 353907, 853612
 ROCK, STONE, DROP, SLAP = 583348, 364700, 420227, 450830
-BONES, CELERY, BISCUIT, CRACKERS, SLOPPY, SHAKE = 445987, 574752, 495657, 456376, 382673, 632413
+BONES, CELERY, BISCUIT, CRACKERS, SLOPPY = 445987, 574752, 495657, 456376, 382673
 
 
 def read(folder, number):
@@ -252,10 +252,6 @@ def gulp(take):
     return mixed((0, wet), (0.12, 0.7 * swallow))
 
 
-def shake(take):
-    return faded(band(part(take(SHAKE), 4.65, 5.75), 300, 9000), 0.04, 0.25)
-
-
 def pat(begin, end):
     def made(take):
         x = faded(band(part(take(MOSS), begin, end), 80, 3000), 0.01, 0.25)
@@ -279,7 +275,7 @@ SINGLES = {
     'bite-3': (bite(CELERY, 0.35, 0.58, 0.6, (1.12, 1.34)), 64),
     'snap-1': (snap(4.65, 4.74, 0.8), 64), 'snap-2': (snap(7.06, 7.15, 0.72), 64),
     'chew-1': (chew(BISCUIT, 1.95, 2.45, 0.74), 56), 'chew-2': (chew(BISCUIT, 37.6, 38.15, 0.72), 56), 'chew-3': (chew(CRACKERS, 8.55, 9.05, 0.7), 56),
-    'gulp': (gulp, 56), 'shake': (shake, 64), 'pat-1': (pat(13.15, 13.75), 56), 'pat-2': (pat(15.1, 15.75), 56),
+    'gulp': (gulp, 56), 'pat-1': (pat(13.15, 13.75), 56), 'pat-2': (pat(15.1, 15.75), 56),
 }
 
 

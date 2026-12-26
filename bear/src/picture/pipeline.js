@@ -5,7 +5,7 @@ import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { createEyeDrops } from './drops.js';
 import { createFocus } from './focus.js';
-import { breathMist, mist, mistAge, throughLids } from './lids.js';
+import { breathMist, throughLids } from './lids.js';
 
 export function createPicture(renderer, scene, camera, near, exposure, shafts) {
   renderer.toneMapping = NoToneMapping;
@@ -26,7 +26,6 @@ export function createPicture(renderer, scene, camera, near, exposure, shafts) {
   const time = uniform(0);
   const exposed = uniform(exposure);
   const nose = uniform(1);
-  const blur = uniform(0);
   const drops = createEyeDrops();
 
   // Two whole pipelines, as a pass that is only switched to nothing would still be paid for.
@@ -44,23 +43,16 @@ export function createPicture(renderer, scene, camera, near, exposure, shafts) {
       const corner = screenUV.sub(0.5).length();
       shown.mulAssign(float(1).sub(smoothstep(0.35, 0.85, corner).mul(0.24)));
       if (eyes) shown.assign(throughLids(breathMist(shown)));
-      if (wet) shown.assign(breathMist(shown));
       const grain = fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233)).add(time)).mul(43758.5453)).sub(0.5);
       return vec4(shown.add(grain.mul(0.016)), 1);
     });
     if (!wet) pipeline.outputNode = graded();
     else {
-      // Kept as a picture first, so that the drops and the rush of the lunge can look beside each pixel.
+      // Kept as a picture first, so that the drops can look beside each pixel.
       const whole = rtt(graded());
-      const rushed = (uv) => {
-        const way = uv.sub(0.5).mul(blur);
-        let sum = whole.sample(uv);
-        for (let i = 1; i < 8; i++) sum = sum.add(whole.sample(uv.sub(way.mul(i / 8))));
-        return sum.div(8);
-      };
       // Asked for the scene out here too, because three would otherwise draw it one level deeper than for the walk
       // and set up every object anew at the first lunge.
-      pipeline.outputNode = vec4(main.getTextureNode('depth').sample(screenUV).x.mul(0)).add(drops.through(rushed));
+      pipeline.outputNode = vec4(main.getTextureNode('depth').sample(screenUV).x.mul(0)).add(drops.through((uv) => whole.sample(uv)));
     }
     return pipeline;
   };
@@ -72,13 +64,8 @@ export function createPicture(renderer, scene, camera, near, exposure, shafts) {
 
   return {
     exposed, nose, focus, drops,
-    effects({ blur: rush, wet: onEye, snort, snortAge }) {
-      blur.value = rush * 0.035;
-      wet = onEye || rush > 0.01 || snort > 0.01;
-      if (snort > 0.01) {
-        mist.value = snort;
-        mistAge.value = snortAge;
-      }
+    effects({ wet: onEye }) {
+      wet = onEye;
     },
     rest(on) {
       eyes = on;

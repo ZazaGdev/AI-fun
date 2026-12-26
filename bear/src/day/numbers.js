@@ -31,10 +31,10 @@ export const THROWS = {
 
 export const WINDOW = {
   ahead: [1.0, 1.7],
-  aside: 1.3,
-  height: [-0.5, 0.45],
-  // The next two pull in the corners of the box, which the head could not turn to or the mouth could not reach.
-  yawMost: 49,
+  aside: 0.9,
+  height: [-0.4, 0.35],
+  // The next two pull in the corners of the box, because the view stands still and every fish has to be in the picture.
+  yawMost: 34,
   distanceMost: 1.8,
 };
 
@@ -55,17 +55,18 @@ export const HAZARDS = {
 };
 
 export const CHOMP = {
-  lunge: 0.17,
-  wait: 0.25,
-  waitCone: 7,
-  cone: 16,
-  coneLeast: 13,
-  coneLeastDay: 4,
-  reach: 1.9,
+  lunge: 0.17, // of a chomp at nothing
+  quick: 0.14, // the lunge to a fish as near as `near`, and `slow` to one at the edge of sight
+  slow: 0.3,
+  near: 1,
+  sight: 3.6,
+  on: 6, // degrees from the click to a fish, on top of the angle of `body` metres at its distance
+  body: 0.3,
+  around: 0.08, // a click counts for where the fish was or will be this much before and after
   hold: 0.45,
   afterHit: 0.55,
   afterMiss: 0.45,
-  early: 0.12, // a press this long before the bear is free is kept
+  early: 0.2, // a press this long before the bear is free is kept
   struggle: 0.25, // taken off the pinch by one press
   struggles: 2,
   full: 1.1, // the afternoon goes on this long after the belly is full

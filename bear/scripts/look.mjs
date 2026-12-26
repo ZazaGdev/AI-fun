@@ -77,14 +77,14 @@ const SHOTS = {
   'fish-slide': { phase: 'fishing', at: 33.42, view: 'bear', look: { pitch: -18 * DEG } },
   slide: { phase: 'fishing', at: 33.42, view: 'bear', look: { pitch: -18 * DEG } },
   // Moments of day 1, seed 1, when a fish is at that side of the picture: `click` is its number.
-  ...Object.fromEntries(Object.entries({ 'catch-left': [11.93, 8], 'catch-right': [23.75, 16], 'catch-high': [10.39, 7], 'catch-low': [18.02, 12], catch: [16.1, null] })
-    .flatMap(([name, [time, click]]) => [['open', 13], ['bite', 24], ['shake', 52]]
+  ...Object.fromEntries(Object.entries({ 'catch-left': [11.75, 8], 'catch-right': [13.2, 9], 'catch-high': [10.4, 7], 'catch-low': [18, 12], catch: [16.1, null] })
+    .flatMap(([name, [time, click]]) => [['way', 12], ['shut', 24], ['held', 52]]
       .map(([moment, steps]) => [`${name}-${moment}`, { phase: 'fishing', at: time, view: 'bear', click: click ?? { x: 0, y: 0.1 }, steps }]))),
   'catch-drops': { phase: 'fishing', at: 16.1, view: 'bear', click: { x: 0, y: 0.1 }, steps: 80 },
-  'miss-left': { phase: 'fishing', at: 8, view: 'bear', click: { x: -0.65, y: -0.45 }, steps: [25, 34, 44] },
+  'miss-left': { phase: 'fishing', at: 8, view: 'bear', click: { x: -0.55, y: -0.7 }, steps: [25, 34, 44] },
   'miss-right': { phase: 'fishing', at: 8, view: 'bear', click: { x: 0.65, y: -0.45 }, steps: 25 },
   'miss-high': { phase: 'fishing', at: 8, view: 'bear', click: { x: 0.3, y: 0.5 }, steps: 25 },
-  'catch-strip': { phase: 'fishing', at: 11.93, view: 'bear', click: 8, steps: [7, 14, 22, 34, 48, 62, 76, 100] },
+  'catch-strip': { phase: 'fishing', at: 11.75, view: 'bear', click: 8, steps: [3, 12, 22, 34, 48, 64, 74, 100] },
   sunset: { phase: 'sunset', at: 2.4, view: 'bear' },
   'sunset-early': { phase: 'sunset', at: 1, view: 'bear' },
   'home-1': { phase: 'home', at: 0.9, view: 'bear' },
@@ -156,7 +156,7 @@ try {
         console.log(`  ${path}`);
       }
       if (shot.click === undefined) continue;
-      // The whole page and not the canvas alone, because ring, words and belly bar are HTML.
+      // The whole page and not the canvas alone, because words and belly bar are HTML.
       const steps = [shot.steps].flat();
       let done = 0;
       for (const [k, to] of steps.entries()) {

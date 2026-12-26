@@ -43,7 +43,7 @@ describe('the single sounds of a made-up day', () => {
     expect(inPhase('stretch')).toEqual(new Set(['huff', 'growl', 'yawn', 'claws', 'step']));
     expect([...inPhase('walk')]).toContain('step');
     expect([...inPhase('walk')]).toContain('wet');
-    for (const kind of ['leap', 'bite', 'beat', 'shake', 'chew', 'gulp']) expect([...inPhase('fishing')]).toContain(kind);
+    for (const kind of ['leap', 'bite', 'beat', 'chew', 'gulp']) expect([...inPhase('fishing')]).toContain(kind);
     expect([...inPhase('sunset')]).toContain('grumble');
     expect(inPhase('home')).toEqual(new Set(['step']));
     expect(inPhase('asleep')).toEqual(new Set(['step', 'pat', 'snore']));

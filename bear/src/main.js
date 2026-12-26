@@ -150,7 +150,7 @@ async function start() {
     paws.update(made.paws, pose.walkTime, state.time, pose.way);
     evening.set(pose.evening, pose.night, pose.homeward);
     paws.wet(made.wet);
-    fillFur(Math.max(made.fill ?? 0, pose.fill ?? 0));
+    fillFur(pose.fill ?? 0);
     muzzle.wet(made.wet);
     shadow.group.visible = pose.shadowBear;
     shadow.update(head, pose.walkTime ?? 0);
@@ -169,9 +169,9 @@ async function start() {
     camera.updateProjectionMatrix();
     school.hold(made.held ? [made.held] : []);
     school.update(state, camera.position, made.drawn);
-    picture.effects({ blur: own ? made.blur : 0, wet: picture.drops.update(state.time, dropsLeft(state)) && own, snort: made.snort, snortAge: made.snortAge });
+    picture.effects({ wet: picture.drops.update(state.time, dropsLeft(state)) && own });
     seen = own ? made.view : null;
-    hud.show(state, own ? rayOf(made.view, mouse.pointer, innerWidth / innerHeight) : null, mouse.pointer);
+    hud.show(state, own);
     setFrame(camera, canvas.height, pictures);
     picture.exposed.value = pose.exposure;
     // The muzzle is lit apart from the scene, so the rock has to be told to it.
@@ -179,7 +179,7 @@ async function start() {
     near.environmentIntensity = AMBIENT * share.sky * evening.light.sky;
     lamp.intensity = SUN_LIGHT * 0.55 * (1 - share.inside * 0.88) * evening.light.sun;
     // Small enough that the snout sits at the ledge where it did when the walk looked less far down.
-    muzzle.update(camera, (head.pitch + PITCH_DOWN) * 0.0375 + made.nod, made.jaws);
+    muzzle.update(camera, (head.pitch + PITCH_DOWN) * 0.0375, made.jaws);
     picture.nose.value = own ? 1 : 0;
     picture.rest(own && (pose.focus.strength > 0 || pose.lids > 0 || pose.breath > 0));
     picture.focus.set(pose.focus);
@@ -223,7 +223,7 @@ async function start() {
   // The walk has its own pipeline, which would otherwise be built in the middle of the first step.
   picture.rest(false);
   again();
-  picture.effects({ blur: 0, wet: true, snort: 0, snortAge: 0 });
+  picture.effects({ wet: true });
   again();
   drawn = false;
   draw();
@@ -259,7 +259,8 @@ async function start() {
     },
     input({ yaw = 0, pitch = 0, point, chomp: press = false }) {
       mouse.point(point ?? { x: 0, y: 0 });
-      if (point) mouse.settle();
+      // A point is a click of the fishing, where the head stands still.
+      if (point) mouse.set(0, 0);
       else mouse.set(yaw, pitch);
       if (press) clock.press({ ...mouse.pointer });
     },

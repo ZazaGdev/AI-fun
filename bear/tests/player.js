@@ -1,6 +1,6 @@
-import { distanceTo, lookAt } from '../src/day/aim.js';
-import { createDay } from '../src/day/day.js';
-import { CHOMP, HAZARDS, STEPS_PER_SECOND } from '../src/day/numbers.js';
+import { lookAt } from '../src/day/aim.js';
+import { createDay, inSight } from '../src/day/day.js';
+import { HAZARDS, STEPS_PER_SECOND } from '../src/day/numbers.js';
 import { hash2, randomFrom } from '../src/place/noise.js';
 
 const RAD = Math.PI / 180;
@@ -29,22 +29,21 @@ export function madeUpPlayer(seed, { delay = 0.25, turn = 200, error = 3, fooled
         memo = { wanted, off: [spread() * error * RAD, spread() * error * RAD] };
         known.set(thing.id, memo);
       }
-      if (!memo.wanted || thing.sliding || state.time - Math.max(thing.startTime, freeSince) < delay) continue;
-      // The oldest is the one about to be lost, unless it is already on its way down past reach.
-      const gone = thing.direction[1] < 0 && distanceTo(thing.place) > CHOMP.reach;
-      if (!gone && (!target || thing.startTime < target.thing.startTime)) target = { thing, memo };
+      if (!memo.wanted || thing.kept || !inSight(thing.place) || state.time - Math.max(thing.startTime, freeSince) < delay) continue;
+      // The oldest is the one about to be lost.
+      if (!target || thing.startTime < target.thing.startTime) target = { thing, memo };
     }
     if (!target) return { yaw, pitch, press: false };
     const { thing, memo } = target;
-    const soon = thing.place.map((v, i) => v + thing.direction[i] * thing.speed * CHOMP.lunge);
-    const at = lookAt(soon);
+    const at = lookAt(thing.place);
     const dYaw = at.yaw + memo.off[0] - yaw;
     const dPitch = at.pitch + memo.off[1] - pitch;
     const away = Math.hypot(dYaw, dPitch);
     const share = Math.min(1, (turn * RAD) / STEPS_PER_SECOND / (away || 1));
     yaw += dYaw * share;
     pitch += dPitch * share;
-    const press = state.doing === 'free' && away < 4 * RAD && distanceTo(soon) < CHOMP.reach - 0.05;
+    // Early ones too: a click while the last bite ends keeps its fish.
+    const press = (state.doing === 'free' || state.doing === 'holding' || state.doing === 'recovering') && away < 4 * RAD;
     const struggle = state.doing === 'pinched' && random() < 0.05;
     return { yaw, pitch, press: press || struggle };
   };

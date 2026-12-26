@@ -28,7 +28,7 @@ export function createSchool(sunColor) {
   const ribbons = createRibbons(noise, water);
   const splash = (what) => {
     splashes.add(what);
-    if (!what.drops && (what.type === SPLASH.slap || what.type === SPLASH.burst)) ribbons.add(what);
+    if (what.type === SPLASH.slap) ribbons.add(what);
   };
   const slid = new Map();
   let poses = [];
@@ -96,7 +96,7 @@ export function createSchool(sunColor) {
       const sample = { id: -1, position: [0, -30, -18], quaternion: [0, 0, 0, 1], length: 0.5, curl: 0, wave: 0, phase: 0, gape: 0, arch: 0, kind: 0, male: 1, seed: 0.5 };
       fish.show(on ? [sample, { ...sample, id: -2, position: [0, -40, -30] }] : [], { x: 0, y: -30, z: -18 });
       if (on) splashes.add({ type: SPLASH.leave, at: [0, -30, -18], velocity: [0, 1, 0], time: 0, seed: 0.5 });
-      if (on) splash({ type: SPLASH.burst, at: [0, -30, -18], velocity: [0, 1, 0], time: 0, seed: 0.5 });
+      if (on) splash({ type: SPLASH.slap, at: [0, -30, -18], velocity: [0, 1, 0], time: 0, seed: 0.5 });
       if (on) {
         splashes.update(0);
         ribbons.update(0);

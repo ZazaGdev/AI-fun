@@ -15,17 +15,16 @@ function steer() {
   const s = window.__bear.state();
   const out = { phase: s.phase, day: s.day, doing: s.doing, caught: s.caught, time: s.time };
   if (s.phase !== 'fishing') return out;
-  const REACH = 1.9;
   const far = (p) => Math.hypot(...p);
-  const soon = (thing) => thing.place.map((v, i) => v + thing.direction[i] * thing.speed * 0.17);
-  const found = s.things.filter((one) => (one.kind === 'salmon' || one.kind === 'golden') && !one.sliding && s.time - one.startTime > 0.25
-    && !(one.direction[1] < 0 && far(one.place) > REACH)).sort((a, b) => a.startTime - b.startTime)
+  // Every fish in sight, early ones too: nearer than 3.6 m and not under the line from the eye over the lip.
+  const found = s.things.filter((one) => (one.kind === 'salmon' || one.kind === 'golden') && !one.kept
+    && far(one.place) < 3.5 && one.place[1] > Math.min(-0.89, (-0.89 * one.place[2]) / -1.38) + 0.05).sort((a, b) => a.startTime - b.startTime)
     .map((thing) => ({ thing, at: window.__bear.onScreen(thing.place) })).find(({ at }) => at && Math.abs(at.x) < 0.95 && Math.abs(at.y) < 0.95);
   if (!found) return out;
-  const { thing, at } = found;
+  const { at } = found;
   out.x = ((at.x + 1) / 2) * innerWidth;
   out.y = ((1 - at.y) / 2) * innerHeight;
-  out.bite = s.doing === 'free' && far(soon(thing)) < REACH - 0.08;
+  out.bite = s.doing === 'free';
   return out;
 }
 

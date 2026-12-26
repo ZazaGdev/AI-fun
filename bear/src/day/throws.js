@@ -1,8 +1,10 @@
 import { hash2, mix, randomFrom } from '../place/noise.js';
 import { angleBetween, distanceTo } from './aim.js';
-import { CHOMP, DAYS, HAZARDS, KINDS, LENGTHS, PLACE, THROWS, WINDOW } from './numbers.js';
+import { DAYS, HAZARDS, KINDS, LENGTHS, PLACE, THROWS, WINDOW } from './numbers.js';
 
 const isHazard = (kind) => HAZARDS.kinds.includes(kind);
+// Further off than this, a hazard in front of a fish is no trouble.
+const COVERS = 1.9;
 
 export function paceOf(day) {
   const later = Math.min(day, DAYS.last) - 1;
@@ -102,7 +104,7 @@ export function covers(a, b) {
   for (let t = Math.max(a.at, b.at); t < until; t += 0.05) {
     const p = placeAt(a, t - a.at);
     const q = placeAt(b, t - b.at);
-    if (distanceTo(p) > CHOMP.reach || distanceTo(q) > CHOMP.reach) continue;
+    if (distanceTo(p) > COVERS || distanceTo(q) > COVERS) continue;
     if (angleBetween(p, q) < HAZARDS.apart) return true;
   }
   return false;

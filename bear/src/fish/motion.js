@@ -71,12 +71,13 @@ export const velocityOf = ({ arc }, time) => [arc.velocity[0], arc.velocity[1] -
 const PAWS = [-0.28, 0.28];
 const CLEAR = 0.27;
 
-function beside([x, , z]) {
+// On the side it landed on, or a fish that slides over a paw would change sides in one step.
+function beside([x, , z], landed) {
   const near = smooth(-0.45, -0.75, z) * smooth(-1.6, -1.3, z);
   let push = 0;
   for (const paw of PAWS) {
-    const off = x - paw;
-    if (Math.abs(off) < CLEAR) push += (Math.sign(off || -paw) * CLEAR - off) * near;
+    const side = Math.sign(landed - paw || -paw);
+    push += side * Math.max(0, CLEAR - side * (x - paw)) * near;
   }
   return push;
 }
@@ -109,7 +110,7 @@ export function poseOf(thing, time, slid) {
   let lying = 0;
   if (slid !== undefined) {
     const since = time - slid;
-    const down = thing.sliding ? 1 : Math.exp(-Math.max(0, since - 0.3) / 0.15);
+    const down = thing.sliding ? 1 : Math.exp(-(time - thing.arc.from / STEPS_PER_SECOND) / 0.15);
     roll = mix(roll, hand * 1.15 + 0.3 * Math.sin(since * 23), down);
     curl = mix(curl, 2.2 * Math.sin(since * 17 + seed * 5), down);
     wave = mix(wave, 0.5, down);
@@ -117,8 +118,8 @@ export function poseOf(thing, time, slid) {
     lying = down * smooth(0, 0.1, since);
     gape = mix(gape, 0.2 + 0.15 * Math.sin(since * 19), down);
     arch = mix(arch, 0, down);
-    place[1] += thing.length * (0.2 + 0.07 * Math.abs(Math.sin(since * 17))) * (thing.sliding ? 1 : down);
-    place[0] += beside(place) * smooth(0, 0.12, since) * down;
+    place[1] += thing.length * (0.2 + 0.07 * Math.abs(Math.sin(since * 17))) * down;
+    place[0] += beside(place, thing.landed) * smooth(0, 0.12, since) * down;
   }
   return {
     id: thing.id,

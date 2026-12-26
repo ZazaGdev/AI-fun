@@ -52,6 +52,8 @@ const turn = (thing, step, velocity, gravity) => {
 export function fly(thing, step, gravity, events) {
   const vy = move(thing, step);
   const { place } = thing;
+  // Already as good as caught: nothing may take it from the mouth that is on its way.
+  if (thing.kept) return true;
   if (thing.sliding) {
     if (place[2] >= PLACE.lipEdge) return true;
     thing.sliding = false;
@@ -64,6 +66,7 @@ export function fly(thing, step, gravity, events) {
     if (place[1] > PLACE.lipHeight - 0.1 && highestOf(thing.arc) > PLACE.lipHeight) {
       place[1] = PLACE.lipHeight;
       thing.sliding = true;
+      thing.landed = place[0];
       events.push({ type: 'slide', ...snapshot(thing) });
       // Faster from further back, so that no fish lies among the paws for long.
       turn(thing, step, [thing.arc.velocity[0] * 0.3, 0, -Math.max(PLACE.slideSpeed, (place[2] - PLACE.lipEdge) / PLACE.slideMost)], 0);

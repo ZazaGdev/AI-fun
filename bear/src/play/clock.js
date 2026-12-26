@@ -12,13 +12,15 @@ export function createClock(seed = 1, { hazards = true, endless = false, onStep,
   let owed = 0;
   let pressed = false;
   let pressedAt;
+  let anywhere = false;
   let stopped = 0;
   const clock = {
     day: made(1),
     paused: false,
-    press(point) {
+    press(point, wide = false) {
       pressed = true;
       pressedAt = point;
+      anywhere = wide;
     },
     steps(count, look, stopOnCatch = false) {
       const mouse = { yaw: 0, pitch: 0, ...look };
@@ -27,7 +29,7 @@ export function createClock(seed = 1, { hazards = true, endless = false, onStep,
         if (endless && clock.day.state.phase === 'card') clock.day = made(clock.day.state.day + 1);
         const before = clock.day.state;
         const { yaw, pitch } = pressed ? aim(before, mouse, pressedAt) : mouse;
-        const events = clock.day.step({ yaw, pitch, press: pressed });
+        const events = clock.day.step({ yaw, pitch, press: pressed, anywhere });
         const { state } = clock.day;
         onStep?.(events, state, clock.day, mouse);
         pressed = false;

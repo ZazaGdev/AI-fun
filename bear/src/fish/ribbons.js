@@ -38,20 +38,15 @@ function strip(along, across) {
 export function createRibbons(noise, water) {
   const vectors = () => uniformArray(Array.from({ length: RIBBON_SLOTS }, () => new Vector4()), 'vec4');
   const from = vectors();
-  const speed = vectors();
   const more = vectors();
-  const axes = vectors();
 
   const index = int(instanceIndex);
   const slot = index.div(PER_SLOT);
   const k = float(index.mod(PER_SLOT));
   const A = from.element(slot);
-  const B = speed.element(slot);
   const C = more.element(slot);
-  const [type, end, long, seed] = [C.x, C.y, C.z, C.w];
-  const axis = axes.element(slot).xyz;
-  const slap = type.lessThan(2.5);
-  const sheet = k.lessThan(slap.or(B.w.lessThan(0.9)).select(float(0.5), float(1.5)));
+  const [end, seed] = [C.x, C.y];
+  const sheet = k.lessThan(0.5);
   const h = (n) => fract(sin(k.mul(n).add(seed.mul(n * 1.7 + 11)).add(n)).mul(43758.5453));
   const [h1, h2, h3, h4] = [h(12.9898), h(78.233), h(39.425), h(93.989)];
 
@@ -59,19 +54,11 @@ export function createRibbons(noise, water) {
   const s = positionGeometry.y.add(0.5);
   const t = waterTime.sub(A.w).max(0);
 
-  const turn = seed.mul(6.283).add(sheet.select(u.sub(0.5).mul(slap.select(float(2.4), float(1.3))), k.mul(2.4).add(h1.mul(1.7))));
+  const turn = seed.mul(6.283).add(sheet.select(u.sub(0.5).mul(2.4), k.mul(2.4).add(h1.mul(1.7))));
   const flat = vec3(cos(turn), 0, sin(turn));
-  const onAxis = sheet.select(u.sub(0.5).mul(0.5), h2.sub(0.5).mul(0.8));
   const lumps = sin(u.mul(13).add(seed.mul(31))).mul(0.09).add(sin(u.mul(29).add(seed.mul(7))).mul(0.05)).add(1);
-  // Fanned out across the eye's view and begun at the skin, because water thrown from the middle of the fish
-  // stays hidden behind it.
-  const fan = sheet.select(u.sub(0.5).mul(1.2).add(k.mul(1.35).add(0.9)).add(h1.sub(0.5).mul(0.4)), k.mul(0.9).add(h1.mul(0.7)).add(seed.mul(6.283)));
-  const out = normalize(axis.mul(cos(fan)).add(vec3(0, sin(fan).add(0.25), 0)).add(B.xyz.mul(h2.mul(0.6).add(0.2))));
-  const origin = slap.select(A.xyz.add(flat.mul(0.05)), A.xyz.add(axis.mul(onAxis).mul(long)).add(out.mul(0.07)));
-  const thrown = slap.select(
-    flat.mul(h3.mul(0.8).add(0.35)).add(vec3(0, h4.mul(1.5).add(1.0), 0)),
-    out.mul(sheet.select(h3.mul(0.8).add(2.7), h3.mul(2.2).add(1.7))).add(vec3(0, sheet.select(float(0.6), h4.mul(0.6)), 0)),
-  ).mul(sheet.select(lumps, float(1))).mul(B.w);
+  const origin = A.xyz.add(flat.mul(0.05));
+  const thrown = flat.mul(h3.mul(0.8).add(0.35)).add(vec3(0, h4.mul(1.5).add(1.0), 0)).mul(sheet.select(lumps, float(1))).mul(0.65);
 
   const wobble = vec3(h2.sub(0.5), h3.sub(0.5), h1.sub(0.5));
   const at = (place) => {
@@ -92,8 +79,8 @@ export function createRibbons(noise, water) {
   const thick = h2.mul(h2).mul(0.009).add(0.0035).mul(float(1).sub(s.mul(0.45)));
   const across = sheet.select(vec3(0), side.mul(positionGeometry.x).mul(thick.mul(2)));
   const born = waterTime.greaterThanEqual(A.w).and(A.w.lessThanEqual(end)).and(t.lessThan(life));
-  // Not under every paw, because a sheet at each splash reads as a pattern.
-  const shown = born.and(sheet.not().or(slap.not().or(seed.lessThan(0.75))));
+  // Not every time, because a sheet at each splash reads as a pattern.
+  const shown = born.and(sheet.not().or(seed.lessThan(0.75)));
   const position = shown.select(centre.add(across), A.xyz);
 
   const uv = varying(vec2(u, s));
@@ -106,7 +93,7 @@ export function createRibbons(noise, water) {
   const vBeads = varying(beads);
   const far = length(eye);
   const vThick = varying(thick);
-  const vFade = varying(smoothstep(1, 0.55, t.div(life)).mul(smoothstep(0.25, 0.55, far)).mul(smoothstep(-0.03, 0.04, centre.y.sub(slap.select(float(POOL), float(-99))))));
+  const vFade = varying(smoothstep(1, 0.55, t.div(life)).mul(smoothstep(0.25, 0.55, far)).mul(smoothstep(-0.03, 0.04, centre.y.sub(POOL))));
   const vFar = varying(far);
 
   const x = uv.x.sub(0.5).mul(2);
@@ -163,10 +150,7 @@ export function createRibbons(noise, water) {
   const write = () => {
     list.forEach((one, i) => {
       from.array[i].set(...one.at, one.time);
-      // Only the fish's own burst names an axis, and what a paw throws up beside it is the lesser water.
-      speed.array[i].set(...one.velocity, one.along ? 1 : 0.65);
-      more.array[i].set(one.type, one.end, one.length, one.seed);
-      axes.array[i].set(...(one.along ?? [1, 0, 0]), 0);
+      more.array[i].set(one.end, one.seed, 0, 0);
     });
     geometry.instanceCount = list.length * PER_SLOT;
     mesh.visible = list.length > 0;
@@ -174,8 +158,8 @@ export function createRibbons(noise, water) {
 
   return {
     mesh,
-    add({ type, at: place, velocity: way, time, length: size = 0.5, seed: own = 0.5, key, along }) {
-      list.push({ type, at: place, velocity: way, time, length: size, seed: own, key, along, end: 1e6 });
+    add({ at: place, time, seed: own = 0.5 }) {
+      list.push({ at: place, time, seed: own, end: 1e6 });
       if (list.length > RIBBON_SLOTS) list.shift();
     },
     update(time) {

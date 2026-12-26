@@ -64,4 +64,3 @@ The files in `src/sound/files/` are cut, lowered and layered by `scripts/sound/l
 | `chew-1`, `chew-2` | Dog Eating Milk-bone | aunrea | https://freesound.org/people/aunrea/sounds/495657/ |
 | `chew-3` | Chewing Dog Eats Crunchy Crackers | Bon_Vivant_Pictures | https://freesound.org/people/Bon_Vivant_Pictures/sounds/456376/ |
 | `gulp` | Wet Sloppy Eating.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382673/ |
-| `shake` | DogShakesHimselfWater.wav | JKata | https://freesound.org/people/JKata/sounds/632413/ |

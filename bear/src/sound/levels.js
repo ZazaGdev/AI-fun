@@ -4,7 +4,7 @@ import { HOME, LAND_AHEAD, OUT, recentLandings, walked } from '../body/gait.js';
 import { viewDirection } from '../day/aim.js';
 import { clamp, hash2, mix, smooth } from '../place/noise.js';
 import { LENGTH } from '../place/path.js';
-import { TIMES, strikeOf } from '../play/catch.js';
+import { strikeOf } from '../play/catch.js';
 import { DRAG, PATS, STRETCH } from '../play/pose.js';
 
 export const insideOf = (s) => 1 - smooth(4.5, 6.5, s);
@@ -54,7 +54,7 @@ export const GROUPS = {
   step: numbered('step', 5), wet: numbered('wet', 4), snore: numbered('snore', 3), leap: numbered('leap', 3),
   plop: numbered('plop', 3), beat: numbered('beat', 3), bite: numbered('bite', 3), snap: numbered('snap', 2),
   chew: numbered('chew', 3), pat: numbered('pat', 2), claws: ['claws'], yawn: ['yawn'], growl: ['growl'],
-  grumble: ['grumble'], huff: ['huff'], gulp: ['gulp'], shake: ['shake'],
+  grumble: ['grumble'], huff: ['huff'], gulp: ['gulp'],
 };
 export const SINGLES = Object.values(GROUPS).flat();
 
@@ -144,9 +144,7 @@ export function createCues(seed = 7) {
       bitten = state.time;
       out.push(cue('bite', { gain: 1 }));
       later(0.12, 'beat', { gain: 0.6, pan: 0.25 });
-      later(TIMES.shake + 0.08, 'shake', { gain: 0.5 });
       later(0.3, 'beat', { gain: 0.45, pan: -0.25 });
-      later(TIMES.home, 'wet', { gain: 0.3, pan: 0.2 });
     } else if (event.type === 'swallow') {
       out.push(cue('chew', { gain: 0.6 }));
       later(0.3, 'chew', { gain: 0.5 });
