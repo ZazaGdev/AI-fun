@@ -3,7 +3,6 @@ import { cross, int, storage, vec3 } from 'three/tsl';
 import { SOD, SQUARES } from './layout.js';
 import { restOf } from '../play/motion.js';
 
-// Place and how far open, turn, bend: three rows of four a sod.
 export const POSE = 12;
 
 export function createPoses() {

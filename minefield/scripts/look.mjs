@@ -10,7 +10,6 @@ const HOME = { zoom: 0 };
 const OPENED = { clicks: [[MIDDLE, 0]], run: 3 };
 const { mines } = truthOf(SEED);
 const SAFE = Array.from({ length: 81 }, (_, i) => i).filter((i) => !mines.includes(i));
-// Flags on every mine of a half played board.
 const FLAGGED = { clicks: [[MIDDLE, 0]], run: 1.5, later: { clicks: mines.map((square) => [square, 2]), run: 2.6 } };
 const at = (square) => [(square % 9 - 4) * 0.6, (Math.floor(square / 9) - 4) * 0.6];
 const [x, z] = at(42);

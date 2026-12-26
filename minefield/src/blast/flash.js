@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh, MeshBasicNodeMaterial, PointLight, Sphere, Vector3, Vector4 } from 'three/webgpu';
-import { attribute, cameraProjectionMatrix, cameraViewMatrix, float, mix, mx_noise_float, positionGeometry, screenUV, smoothstep, step, uniform, varying, vec3, vec4 } from 'three/tsl';
+import { cameraProjectionMatrix,cameraViewMatrix, float, mix, mx_noise_float, positionGeometry, screenUV, smoothstep, step, uniform, varying, vec3, vec4 } from 'three/tsl';
 import { SOIL } from '../field/layout.js';
 import { clockNow } from '../picture/frame.js';
 

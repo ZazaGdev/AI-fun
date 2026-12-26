@@ -90,7 +90,7 @@ export function createPlume(picture) {
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.visible = false;
-  // Over the stand-in dust, which would otherwise wash the dark earth out.
+  // Over the air and the dust, which would otherwise wash the dark earth out.
   mesh.renderOrder = 1;
   picture.addAir(mesh);
 

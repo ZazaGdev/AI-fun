@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CylinderGeometry, InstancedInterleavedBuffer, Quaternion, Sphere, SphereGeometry, TorusGeometry, Vector3 } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, CylinderGeometry, Quaternion, Sphere, SphereGeometry, TorusGeometry, Vector3 } from 'three/webgpu';
 import { attribute, varying } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SQUARES, THICK } from '../field/layout.js';

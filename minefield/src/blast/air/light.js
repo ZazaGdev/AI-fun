@@ -1,4 +1,4 @@
-import { If, Loop, exp, float, int, ivec3, length, max, min, smoothstep, step, texture3D, vec2, vec3, vec4, textureStore } from 'three/tsl';
+import { If, Loop, exp, float, int, length, max, min, smoothstep, step, texture3D, vec3, vec4, textureStore } from 'three/tsl';
 import { SOIL } from '../../field/layout.js';
 import { sunWorld } from '../../picture/frame.js';
 import { LIGHT_CELLS, MOST_BLASTS, ORIGIN, PER_BLAST, SIZE } from './grid.js';

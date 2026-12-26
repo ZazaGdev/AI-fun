@@ -5,7 +5,7 @@ import {
 } from 'three/tsl';
 import { sunWorld } from '../../picture/frame.js';
 import { CELL, ORIGIN, SIZE } from './grid.js';
-import { CLEAR, sigmaOf } from './light.js';
+import { CLEAR } from './light.js';
 import { lumpNoise } from './noise.js';
 
 const STEPS = 72;

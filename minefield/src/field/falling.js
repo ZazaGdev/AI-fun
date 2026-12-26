@@ -31,7 +31,6 @@ const at = new Vector3();
 const ahead = new Vector3();
 const behind = new Vector3();
 
-// Where a crumb that leaves at p with velocity v comes to rest, and after how long: on the soil in the pit, on the turf outside it.
 function fall(p, v, size) {
   const until = (ground) => Math.max(0, (v.y + Math.sqrt(Math.max(0, v.y * v.y + 2 * GRAVITY * (p.y - ground)))) / GRAVITY);
   const outside = (time) => Math.abs(p.x + v.x * time) >= PIT || Math.abs(p.z + v.z * time) >= PIT;
