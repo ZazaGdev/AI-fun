@@ -141,8 +141,107 @@ async function smoke(page) {
   report('smoke-uncombed', comb <= COMB.allowed, `of the points of moving smoke ${said('comb', 2)} percent stand out by over ${ROUGH} of 255 against the same smoke at rest (${COMB.allowed} allowed, ${COMB.broken} when its edges were combed)${comb <= COMB.allowed ? '' : ': the jitter of the march is left over, look at resolve() in src/picture/air.js'}`);
 }
 
+// The size of the owner's screen, because the score moves with the size of a point.
+const SCREEN = { width: 1920, height: 1080 };
+const TORN = { allowed: 3, broken: 10.5 };
+const APART = { allowed: 1.25, broken: 1.69 };
+const FLIGHTS = [
+  { name: 'near', since: 12, from: [200, 34, 62], to: [150, 4, 0], move: [-7, -0.5, -6], turn: 0 },
+  { name: 'turning', since: 14, from: [200, 34, 62], to: [150, 4, 0], move: [0, 0, 0], turn: 0.6 },
+  { name: 'side', since: 34, from: [235, 60, 40], to: [120, 20, -60], move: [6, 0, -9], turn: 0.1 },
+];
+
+const flyPast = async ({ time, from, to, move, turn }) => {
+  const t = window.__meteor;
+  t.picture.setScale(1);
+  await window.__goTo(time - 0.5);
+  t.clock.play();
+  const base = Math.atan2(to[0] - from[0], to[2] - from[2]);
+  const flat = Math.hypot(to[0] - from[0], to[2] - from[2]);
+  for (let i = 1; i <= 36; i++) {
+    const gone = i / 60;
+    t.clock.tick(1 / 60);
+    const at = from.map((one, k) => one + move[k] * gone);
+    const way = base + turn * gone;
+    t.view({ from: at, to: [at[0] + Math.sin(way) * flat, at[1] + to[1] - from[1], at[2] + Math.cos(way) * flat], fov: 58 });
+    await t.byHand();
+  }
+  const moving = await window.__light();
+  for (let i = 0; i < 70; i++) await t.byHand();
+  const rest = await window.__light();
+  const { render } = t.picture;
+  t.picture.render = (...all) => {
+    t.cloud.air.shown.value = 0;
+    t.cloud.air.street.shown.value = 0;
+    t.fall.trail.smoking.value = 0;
+    render(...all);
+  };
+  for (let i = 0; i < 2; i++) await t.byHand();
+  const bare = await window.__light();
+  t.picture.render = render;
+
+  const sharp = ({ wide, high, light }, reach) => {
+    const out = new Float32Array(wide * high);
+    for (let y = reach; y < high - reach; y++) {
+      for (let x = reach; x < wide - reach; x++) {
+        const k = y * wide + x;
+        out[k] = Math.abs(light[k] - (light[k - reach] + light[k + reach] + light[k - reach * wide] + light[k + reach * wide]) / 4);
+      }
+    }
+    return out;
+  };
+  const [m, r] = [window.__blocks(moving, 2), window.__blocks(rest, 2)];
+  const [hm, hr] = [sharp(m, 2), sharp(r, 2)];
+  const { wide, high } = r;
+  let torn = 0;
+  let apart = 0;
+  let many = 0;
+  for (let y = 4; y < high - 4; y++) {
+    for (let x = 4; x < wide - 4; x++) {
+      const k = y * wide + x;
+      let most = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) most = Math.max(most, hr[k + dy * wide + dx]);
+      if (hm[k] - most > 1.5) torn++;
+      apart += Math.abs(m.light[k] - r.light[k]);
+      many++;
+    }
+  }
+  // Of the smoke alone and in blocks of 3, so that neither the town nor the film grain counts as its detail.
+  const [rest3, bare3] = [window.__blocks(rest, 3), window.__blocks(bare, 3)];
+  const fine = sharp(rest3, 1);
+  let detail = 0;
+  let smoky = 0;
+  for (let y = 1; y < rest3.high - 1; y++) {
+    for (let x = 1; x < rest3.wide - 1; x++) {
+      const k = y * rest3.wide + x;
+      if (Math.abs(rest3.light[k] - bare3.light[k]) < 12) continue;
+      detail += fine[k];
+      smoky++;
+    }
+  }
+  if (smoky < 10000) throw new Error(`Only ${smoky} blocks of smoke were seen at ${time} s, so the torn edge check would pass blind: look at the flights in scripts/checks/steady.mjs.`);
+  return { torn: (torn / many) * 1e4, apart: apart / many, detail: detail / smoky, size: [moving.wide, moving.high] };
+};
+
+async function edges(page) {
+  const before = page.viewportSize();
+  await page.setViewportSize(SCREEN);
+  await page.waitForFunction(({ width }) => document.querySelector('canvas').width === width, SCREEN);
+  const found = [];
+  for (const flight of FLIGHTS) found.push({ ...flight, ...(await page.evaluate(flyPast, { ...flight, time: HIT_AT + flight.since })) });
+  await page.setViewportSize(before);
+  await page.waitForFunction(({ width }) => document.querySelector('canvas').width <= width, before);
+  const said = (what, digits) => found.map((f) => `${f[what].toFixed(digits)} ${f.name} at ${f.since} s`).join(', ');
+  const whole = found.every((f) => f.torn <= TORN.allowed);
+  report('smoke-whole', whole, `of 10000 blocks of 2 x 2 points ${said('torn', 1)} are sharper in moving smoke than anything near them at rest (${TORN.allowed} allowed, ${TORN.broken} when its edges were torn)${whole ? '' : ': the clamp of resolve() in src/picture/air.js cuts the old picture off at one point and not at the next'}`);
+  const [near] = found;
+  const settles = near.apart <= APART.allowed;
+  report('smoke-settles', settles, `moving smoke is ${near.apart.toFixed(2)} of 255 from the same smoke at rest (${APART.allowed} allowed near at ${near.since} s, ${APART.broken} when the history lagged); fine detail at rest ${said('detail', 3)}${settles ? '' : ': the history lags or the jitter is left over, look at resolve() in src/picture/air.js'}`);
+}
+
 export async function steady(page) {
   await page.evaluate(helpers);
   await sky(page);
   await smoke(page);
+  await edges(page);
 }

@@ -1,12 +1,13 @@
 // Laid over the scene after its own smoothing over time, which knows nothing of how dust moves and smears it.
 import { HalfFloatType, LinearFilter, Node, NodeMaterial, NodeUpdateType, QuadMesh, RenderTarget, RendererUtils, Vector2, Vector3 } from 'three/webgpu';
 import {
-  Fn, If, Loop, dot, float, int, max, min, mix, outputStruct, passTexture, screenUV, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4,
+  Fn, If, Loop, cos, dot, float, int, max, min, mix, outputStruct, passTexture, screenUV, sin, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { HIT_POINT, UP } from '../event/script.js';
 import { awayAt, rayOf, upsampled } from './half.js';
 
-const SHARE = 0.1;
+// A short memory, because the smoke changes in place and a long one lags behind it.
+const SHARE = 0.25;
 // The march is jittered anew every picture, so a paused picture only rests once its history is held.
 const HELD_AFTER = 56;
 
@@ -146,10 +147,20 @@ export function createAir({ seen, cloud, trail }) {
             dot(rel, before.right).div(dot(before.right, before.right)).div(z).mul(0.5).add(0.5),
             dot(rel, before.up).div(dot(before.up, before.up)).div(z).mul(-0.5).add(0.5),
           ).toVar();
-          const mean = sum.div(9).toVar();
-          const spread = sqrt(max(squares.div(9).sub(mean.mul(mean)), vec4(0))).mul(1.6).toVar();
+          Loop(8, ({ i }) => {
+            const turn = float(i).mul(Math.PI / 4);
+            const near = present.sample(uv.add(vec2(cos(turn), sin(turn)).mul(3).div(size))).toVar();
+            sum.addAssign(near);
+            squares.addAssign(near.mul(near));
+          });
+          const mean = sum.div(17).toVar();
+          const spread = sqrt(max(squares.div(17).sub(mean.mul(mean)), vec4(0))).toVar();
+          // Turned over softly, because a hard clamp cuts the old picture off at one point and not at the next.
+          const past = history.sample(was).toVar();
+          const far = past.sub(mean).abs().div(spread.add(mean.abs().mul(0.03)).add(0.002)).toVar();
+          const lost = smoothstep(1.5, 5, max(max(far.x, far.y), max(far.z, far.w)));
           const inside = was.x.greaterThan(0).and(was.x.lessThan(1)).and(was.y.greaterThan(0)).and(was.y.lessThan(1));
-          old.assign(inside.select(max(min(history.sample(was), mean.add(spread)), mean.sub(spread)), own));
+          old.assign(inside.select(mix(past, own, lost), own));
         });
         out.assign(mix(old, own, share));
       });
