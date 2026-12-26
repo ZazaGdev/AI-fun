@@ -141,8 +141,8 @@ function geometryOf(data) {
 }
 
 export function rubbleData(buildings) {
-  const rubble = createRubble(buildings);
-  const surface = rubble.on(afterGround);
+  const rubble = createRubble(buildings, afterGround);
+  const surface = rubble;
   const paints = rubble.houses.map(paintOf);
   const skin = skins(rubble, surface, paints);
   const { big, small, count } = lumps(rubble, surface, paints);
