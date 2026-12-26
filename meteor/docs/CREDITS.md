@@ -1,6 +1,6 @@
 # Credits
 
-All pictures in `public/textures/` come from [Poly Haven](https://polyhaven.com) and are CC0 (public domain).
+All pictures in `public/textures/`, but the three of the debris below, come from [Poly Haven](https://polyhaven.com) and are CC0 (public domain).
 Every surface is a 1k set of three files: `_diff` (colour), `_nor` (relief), `_arm` (shade, roughness, metal).
 
 | File | Used for | Author | Source |
@@ -20,6 +20,12 @@ Every surface is a 1k set of three files: `_diff` (colour), `_nor` (relief), `_a
 | `weathered_planks` | timber walls, boats, benches | Dario Barresi, Dimitrios Savva | https://polyhaven.com/a/weathered_planks |
 | `damaged_plaster` | missing plaster | Amal Kumar | https://polyhaven.com/a/damaged_plaster |
 | `qwantani_sunset_puresky_2k.hdr` | sky, light | Greg Zaal, Jarod Guest | https://polyhaven.com/a/qwantani_sunset_puresky |
+
+Own work, made by `node scripts/bake-debris.mjs` (MIT like the rest of the code):
+
+| File | Used for |
+|---|---|
+| `debris_kind`, `debris_slope`, `debris_height` | the fine rubble on the heaps: what each piece is, its slopes and tone, its height and shade |
 
 Libraries, installed by `npm install` and not kept in this repo:
 
