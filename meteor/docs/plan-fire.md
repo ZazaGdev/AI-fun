@@ -92,4 +92,5 @@ Still wrong or weak:
 - 1 s after the hit only a few small red points are left.
 - At 0.5 s the fire is still a wide bright orange mass, broken by dark earth.
 - The cracks have only a few spots at 2.5 s and nothing at 3 s.
+- Lead check, 2026-12-27: passed. Whole diff read, 154 tests pass three times in a row (the one failure during the build did not come back, its cause is not known), 27 pictures of views 1, 2 and 5 from 2 s before to 3.3 s after the hit looked at. The page checks were not run again by the lead. The pieces are tuned again with the true speed, in chunk 0 of `plan-falling.md`.
 - At 3000 m/s braked over 4.5 s only about 6 pieces glow 0.5 s after the hit and none to speak of at 1 s: the rest are in the ground by then.
