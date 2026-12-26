@@ -19,7 +19,41 @@ function watch() {
   requestAnimationFrame(look);
 }
 
+const LOSE_AT = 'Loading: the grass';
+
+function loseAt(at) {
+  const ask = GPUAdapter.prototype.requestDevice;
+  let lose = () => {};
+  GPUAdapter.prototype.requestDevice = async function (...given) {
+    const device = await ask.apply(this, given);
+    // A loss of our own, because three overlooks the one that destroy() gives.
+    Object.defineProperty(device, 'lost', { value: new Promise((done) => (lose = done)) });
+    return device;
+  };
+  const mark = performance.mark.bind(performance);
+  performance.mark = (name, options) => {
+    if (name === at) lose({ reason: 'unknown', message: 'lost by the check' });
+    return mark(name, options);
+  };
+}
+
+async function cardLost(page, out) {
+  const visitor = await page.context().newPage();
+  await visitor.addInitScript(loseAt, LOSE_AT);
+  await visitor.goto(new URL('/#check', page.url()).href);
+  await visitor.waitForFunction(() => performance.getEntriesByName('Loading: the picture').length, null, { timeout: 120000 });
+  await visitor.waitForTimeout(10000);
+  const after = await visitor.evaluate(() => ({
+    said: document.getElementById('message').textContent,
+    over: !document.getElementById('cover').classList.contains('gone'),
+    plays: Boolean(window.__minefield),
+  }));
+  out.expect('a card lost while loading leaves its message up and starts no game', after.over && !after.plays && /graphics card stopped/.test(after.said), `"${after.said.slice(0, 60)}", cover ${after.over ? 'up' : 'gone'}, game ${after.plays ? 'started' : 'not started'}`, 'keep fail() of src/ui/cover.js final, and return from start() in src/main.js once the card is lost');
+  await visitor.close();
+}
+
 export async function loading(page, out) {
+  await cardLost(page, out);
   const visitor = await page.context().newPage();
   const said = [];
   visitor.on('pageerror', (error) => said.push(error.message));

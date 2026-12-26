@@ -3,6 +3,7 @@
 export function createCover() {
   const cover = document.getElementById('cover');
   const message = document.getElementById('message');
+  let failed = false;
   const show = (text) => {
     message.textContent = text;
     cover.classList.remove('gone');
@@ -10,11 +11,17 @@ export function createCover() {
   return {
     async say(text) {
       performance.mark(text);
-      show(text);
+      if (!failed) show(text);
       await new Promise((done) => setTimeout(done, 0));
     },
-    fail: show,
+    // Final, because the loading goes on after the card is lost and would write over why there is no game.
+    fail(text) {
+      if (failed) return;
+      failed = true;
+      show(text);
+    },
     lift({ atOnce = false } = {}) {
+      if (failed) return;
       performance.mark('Loading: done');
       cover.style.transition = atOnce ? 'none' : '';
       cover.classList.add('gone');

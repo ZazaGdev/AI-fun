@@ -59,7 +59,9 @@ async function start() {
   const renderer = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
   await renderer.init();
   const lost = renderer.onDeviceLost;
+  let gone = false;
   renderer.onDeviceLost = (info) => {
+    gone = true;
     lost.call(renderer, info);
     renderer.setAnimationLoop(null);
     cover.fail('The graphics card stopped working for this page: reload it, and close other programs that use the card if it happens again.');
@@ -276,6 +278,7 @@ async function start() {
     draw();
   }
   await renderer.backend.device.queue.onSubmittedWorkDone();
+  if (gone) return;
   words.show();
   sound.load();
   const checked = location.hash.includes('check');
