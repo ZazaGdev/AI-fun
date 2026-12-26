@@ -45,13 +45,13 @@ for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
 }
 
 // A convex piece laid on what is there: its top a tilted plane, broken off round the rim and creased once.
-function lay({ long, wide, corners, thick, class: stuff, sharp }) {
+function lay({ long, wide, corners, thick, class: stuff, sharp, courses = false }) {
   const [cx, cy] = [random() * SIZE, random() * SIZE];
   const angle = random() * Math.PI * 2;
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   const ring = Array.from({ length: corners }, (_, i) => {
-    const t = ((i + 0.5 + (random() - 0.5) * (sharp ? 0.8 : 0.16)) / corners) * Math.PI * 2;
-    const far = sharp ? between(0.36, 0.62) : Math.SQRT1_2 * between(0.94, 1.06);
+    const t = ((i + 0.5 + (random() - 0.5) * (sharp || courses ? 0.8 : 0.16)) / corners) * Math.PI * 2;
+    const far = sharp || courses ? between(0.36, 0.62) : Math.SQRT1_2 * between(0.94, 1.06);
     const [a, b] = [Math.cos(t) * far * long * METRE, Math.sin(t) * far * wide * METRE];
     return [a * c - b * s, a * s + b * c];
   });
@@ -90,13 +90,18 @@ function lay({ long, wide, corners, thick, class: stuff, sharp }) {
       const k = py * SIZE + px;
       const edge = clamp(1 - inside / rim, 0, 1);
       const flat = rest + (gx * x + gy * y) / METRE - (Math.max(0, kx * x + ky * y - at) / METRE) * fold - (edge * bevel * rim) / METRE;
-      const h = (sharp ? Math.min(flat, rest - thick * 0.8 + side / METRE) : flat)
+      // In the sizes of real brickwork, or a lump does not agree with the single bricks beside it.
+      const [u, v] = [(x * c + y * s) / METRE, (y * c - x * s) / METRE];
+      const course = Math.floor(v / 0.075);
+      const joint = courses && (v - course * 0.075 < 0.014 || (((u + (course & 1) * 0.125) % 0.25) + 0.25) % 0.25 < 0.014);
+      const h = (sharp ? Math.min(flat, rest - thick * 0.8 + side / METRE) : flat) - (joint ? 0.005 : 0)
         + 0.0009 * grain(px, py) + 0.003 * fine(px + 11, py + 5) * (sharp ? 1 : 0.3);
       if (h <= height[k]) continue;
       height[k] = h;
-      kind[k] = stuff;
-      lot[k] = own;
-      tone[k] = bright * (1 + 0.14 * grain(px + 101, py + 57) + 0.1 * fine(px + 3, py + 77) + (edge > 0.55 ? 0.1 : 0));
+      kind[k] = joint ? MORTAR : stuff;
+      // One number to a brick, or a lump of wall is all one colour.
+      lot[k] = courses ? hash2(course + 40, Math.floor((u + (course & 1) * 0.125) / 0.25) + 40, 11) : own;
+      tone[k] = bright * (1 + 0.14 * grain(px + 101, py + 57) + 0.1 * fine(px + 3, py + 77) + (edge > 0.55 || joint ? 0.1 : 0));
     }
   }
 }
@@ -109,7 +114,12 @@ const mixed = () => {
   const roll = random();
   return roll < 0.34 ? MASONRY : roll < 0.5 ? PLASTER : MORTAR;
 };
-const brick = (long) => lay({ long, wide: 0.112, corners: 4, thick: 0.03, class: MASONRY, sharp: false });
+const brick = (long) => lay({ long, wide: 0.112, corners: 4, thick: 0.048, class: MASONRY, sharp: false });
+// A lump of wall that held together. Without a few of these the heap reads as split slate and not as brickwork.
+const wall = () => {
+  const long = between(0.27, 0.46);
+  lay({ long, wide: long * between(0.55, 0.85), corners: 6, thick: between(0.07, 0.1), class: MASONRY, sharp: false, courses: true });
+};
 
 // Each size comes in between the others and not after them, so that no one size lies on top of all.
 const work = [];
@@ -118,8 +128,9 @@ add(4300, () => chunk(0.022, 0.05, mixed));
 add(1500, () => chunk(0.05, 0.12, mixed));
 add(420, () => chunk(0.13, 0.25, mixed));
 add(85, () => chunk(0.26, 0.44,() => (random() < 0.5 ? PLASTER : mixed())));
-add(120, () => brick(0.235));
-add(150, () => brick(between(0.09, 0.14)));
+add(300, () => brick(0.235));
+add(300, () => brick(between(0.09, 0.14)));
+add(30, wall);
 add(16, () => lay({ long: between(0.3, 0.75), wide: between(0.022, 0.045), corners: 4, thick: 0.016, class: TIMBER, sharp: false }));
 add(110, () => lay({ long: between(0.07, 0.22), wide: between(0.012, 0.028), corners: 4, thick: 0.007, class: TIMBER, sharp: false }));
 for (const [, make] of work.sort((a, b) => a[0] - b[0])) make();

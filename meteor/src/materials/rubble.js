@@ -115,7 +115,7 @@ export function createHeapMaterial(fields, debris) {
   const dust = DUST.mul(broad.mul(0.2).add(1).add(grain.r.mul(0.35))).toVar();
   color = mix(color, dust, laid.mul(0.55).add(far.mul(0.08))).toVar();
   // In patches the dust lies so deep that only the larger chunks stand out of it, or all is chunk on chunk of one size.
-  const sand = smoothstep(0.25, -0.3, patches.a.add(grain.a.mul(0.12))).mul(0.4).toVar();
+  const sand = smoothstep(0.25, -0.3, patches.a.add(grain.a.mul(0.12))).mul(0.52).toVar();
   const buried = smoothstep(sand.add(0.03), sand.sub(0.05), high).mul(smoothstep(0.5, 0.85, n.y)).toVar();
   color = mix(color, mix(dust, broken.mul(1.2), bricks.mul(0.18)).mul(0.92), buried.mul(0.92)).toVar();
   // Far off the single pieces are gone, so the patches carry what the houses were made of.
