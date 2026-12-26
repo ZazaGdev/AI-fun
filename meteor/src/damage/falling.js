@@ -12,6 +12,7 @@ export { CRACK, SETTLE, STRIDE };
 
 // Parts that lie on the walls and not in them: they wait for what carries them.
 const CARRIED = new Set(['roof', 'lid', 'tank', 'dish', 'cloth', 'furniture']);
+const SLABS = new Set(['roof', 'lid']);
 
 const easing = (u) => u * (0.35 + 0.65 * u);
 
@@ -287,7 +288,8 @@ function partOf(piece, b, random) {
       // Big parts keep their bearing, or a wall would come down as a spray of spinning cards.
       yaw: (random() - 0.5) * (long > 1.2 ? 0.8 : 2 * Math.PI),
       tip: random() * 2 * Math.PI,
-      lean: random() * Math.min(0.45, 0.6 / Math.max(1, long * long)),
+      // Broken slabs lie aslant on one another, or a fallen roof reads as a floor laid out.
+      lean: random() * (SLABS.has(piece.kind) ? 0.32 : Math.min(0.45, 0.6 / Math.max(1, long * long))),
       hop: long > 0.6 ? 0.05 + 0.2 * random() : 0.03 * random(),
       turns: (t) => (small && t > 0.8 ? Math.floor(spins * Math.min(2.5, t * 1.8)) : 0),
     },
@@ -316,15 +318,17 @@ function throwOf(b, part, side, random) {
   const { kind, mass } = part.piece;
   const [ax, az] = b.fate.away;
   const swell = clamp(0.5 + 0.45 * noise2(x / 3.4, (z + y) / 3.4, b.id * 7 + 3) + 0.3 * (random() - 0.5), 0, 1);
-  let speed = heap ? 6 + 12 * swell : 1.5 + 5.5 * swell;
+  // Slow enough that a house is seen to come down over its own ground before its parts are strewn about.
+  let speed = heap ? 2.5 + 8 * swell : 0.8 + 4 * swell;
   speed *= 1 - 0.45 * smooth(60, 1500, mass);
-  // A wall that stands on a stump goes over like a gate on its hinge: the higher a part, the faster.
-  if (!heap) speed *= 0.3 + 0.7 * smooth(0, 3.5, y - b.ground - b.fate.standsTo(clamp(x, b.x0 + 0.1, b.x1 - 0.1), clamp(z, b.z0 + 0.1, b.z1 - 0.1)));
-  if (kind === 'lid') speed *= 0.35;
+  // A wall goes over like a gate on its hinge, about its foot or the stump that stays: the higher a part, the faster.
+  const foot = heap ? 0 : b.fate.standsTo(clamp(x, b.x0 + 0.1, b.x1 - 0.1), clamp(z, b.z0 + 0.1, b.z1 - 0.1));
+  speed *= 0.3 + 0.7 * smooth(0, heap ? 5 : 3.5, y - b.ground - foot);
+  if (kind === 'lid') speed *= 0.5;
   const aside = (random() - 0.5) * 1.6;
-  const out = side ? random() * (heap ? 3 : 2) : 0;
+  const out = side ? random() * (heap ? 2.5 : 1.8) : 0;
   const [nx, nz] = side ? side.n : [0, 0];
-  const up = kind === 'roof' ? 5.5 * random() - 0.5 : kind === 'lid' ? -1 + 1.2 * random() : -1 + (heap ? 4 : 2.6) * random();
+  const up = kind === 'roof' ? -0.8 + 2.6 * random() : kind === 'lid' ? -1 + 1.2 * random() : -1 + (heap ? 2.6 : 2) * random();
   return [ax * speed + nx * out - az * aside, up, az * speed + nz * out + ax * aside];
 }
 
@@ -388,7 +392,9 @@ function house(paths, b, list, rubble, walls, houses) {
 
   // Floors and roofs after the walls under them, or after the nearest wall where none is right under.
   const carried = parts.filter((p) => !p.host && CARRIED.has(p.piece.kind));
-  for (const part of carried) {
+  const slabs = carried.filter((p) => SLABS.has(p.piece.kind));
+  const things = carried.filter((p) => !SLABS.has(p.piece.kind));
+  const afterWalls = (part) => {
     let under = -Infinity, near = Infinity, next = null;
     for (const wall of walled) {
       if (wall.piece.kind !== 'shard' || wall.centre[1] > part.centre[1] + part.half[1]) continue;
@@ -397,9 +403,25 @@ function house(paths, b, list, rubble, walls, houses) {
       if (off < near) [near, next] = [off, wall];
     }
     const held = under > -Infinity ? under : next ? next.go : part.go;
-    part.go = Math.max(part.front + CRACK, held + 0.1 + 0.2 * part.random());
+    part.go = Math.max(part.front + CRACK, held + 0.06 + 0.12 * part.random());
+  };
+  // From the side of the blast on, or a roof comes down level and reads as a platform being lowered.
+  for (const part of slabs) {
+    afterWalls(part);
+    part.go += 0.16 * behind(b, part.centre[0], part.centre[2]);
   }
-  fromBelow([...walled, ...carried]);
+  fromBelow([...walled, ...slabs]);
+  // What stands on a floor or a roof leaves with it, or it would hang where that was.
+  for (const part of things) {
+    let floor = null;
+    for (const slab of slabs) {
+      if (slab.centre[1] - slab.half[1] > part.centre[1] - part.half[1] + 0.3 || !overPlan(part, slab, 0)) continue;
+      if (!floor || slab.centre[1] > floor.centre[1]) floor = slab;
+    }
+    if (floor) part.go = floor.go + 0.04 * part.random();
+    else afterWalls(part);
+  }
+  fromBelow([...walled, ...slabs, ...things]);
 
   // Its own wall does not stop a part on its way out: it starts in the thickness of it, or in one of its openings.
   const others = sides.map((side) => walls.filter((w) => !(w.own === b.id && w.axis === (side.n[0] ? 0 : 1) && w.at === side.from[side.n[0] ? 0 : 1])));
