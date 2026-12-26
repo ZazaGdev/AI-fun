@@ -15,13 +15,17 @@ const THROWN = '#d4def0';
 const THROWN_POWER = 1.1;
 const THROWN_FROM = new Vector3(-SUN.x, -SUN.y * 1.4, -SUN.z).normalize();
 
-// What the shadow map has to hold: the platform, the track and the roof over both.
-const HELD = { min: [-15.5, -1.2, -8], max: [15.5, 4.8, 4.6] };
+// `held` is what the shadow map has to hold: here the platform, the track and the roof over both.
+export const MORNING = {
+  sun: SUN, colour: SUN_COLOUR, power: SUN_POWER, sky: SKY, bounce: BOUNCE, skyPower: SKY_POWER, thrown: THROWN, thrownPower: THROWN_POWER,
+  thrownFrom: THROWN_FROM, warm: '#ffe0ba', held: { min: [-15.5, -1.2, -8], max: [15.5, 4.8, 4.6] }, centre: [0, 1.5, -1.5],
+};
 
 // Fitted once and never moved, so that shadow edges cannot swim.
-function fit(sun) {
-  const centre = new Vector3(0, 1.5, -1.5);
-  sun.position.copy(SUN).multiplyScalar(40).add(centre);
+function fit(sun, hour) {
+  const { held } = hour;
+  const centre = new Vector3(...hour.centre);
+  sun.position.copy(hour.sun).multiplyScalar(40).add(centre);
   sun.target.position.copy(centre);
   sun.target.updateMatrixWorld();
   const view = new Matrix4().lookAt(sun.position, centre, new Vector3(0, 1, 0)).setPosition(sun.position).invert();
@@ -29,7 +33,7 @@ function fit(sun) {
   const most = new Vector3(-Infinity, -Infinity, -Infinity);
   const corner = new Vector3();
   for (let i = 0; i < 8; i++) {
-    corner.set((i & 1 ? HELD.max : HELD.min)[0], (i & 2 ? HELD.max : HELD.min)[1], (i & 4 ? HELD.max : HELD.min)[2]).applyMatrix4(view);
+    corner.set((i & 1 ? held.max : held.min)[0], (i & 2 ? held.max : held.min)[1], (i & 4 ? held.max : held.min)[2]).applyMatrix4(view);
     least.min(corner);
     most.max(corner);
   }
@@ -43,16 +47,16 @@ function fit(sun) {
   camera.updateProjectionMatrix();
 }
 
-export function createLights() {
-  const sun = new DirectionalLight(SUN_COLOUR, SUN_POWER);
+export function createLights(hour = MORNING) {
+  const sun = new DirectionalLight(hour.colour, hour.power);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
   sun.shadow.bias = -0.00015;
   sun.shadow.normalBias = 0.022;
   sun.shadow.radius = 2.2;
-  fit(sun);
-  const sky = new HemisphereLight(SKY, BOUNCE, SKY_POWER);
-  const thrown = new DirectionalLight(THROWN, THROWN_POWER);
-  thrown.position.copy(THROWN_FROM);
+  fit(sun, hour);
+  const sky = new HemisphereLight(hour.sky, hour.bounce, hour.skyPower);
+  const thrown = new DirectionalLight(hour.thrown, hour.thrownPower);
+  thrown.position.copy(hour.thrownFrom);
   return { sun, sky, thrown, all: [sun, sun.target, sky, thrown] };
 }

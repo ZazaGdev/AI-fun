@@ -5,7 +5,7 @@ import {
 import { createRandom } from '../sim/random.js';
 import { colourOf } from './build.js';
 import { PALETTE } from './colours.js';
-import { alongPath, createFlight, solidsForPieces } from './fall.js';
+import { alongPath, createFlight, groundOf, solidsForPieces } from './fall.js';
 import { hash } from './hash.js';
 import { carriedBy, onWindow, trainAt } from './station/train-layout.js';
 
@@ -103,6 +103,7 @@ export function createMarks(level, layout) {
   group.add(dents, stars, cracks, chips, puffs, lines);
 
   const boxes = solidsForPieces(level);
+  const ground = groundOf(level);
   const paths = new Map();
   let stamp = null;
   const matrix = new Matrix4();
@@ -125,7 +126,7 @@ export function createMarks(level, layout) {
           rate: 12,
           radius: 0.012,
           flat: null,
-        }, boxes);
+        }, boxes, ground);
       }));
     }
     return paths.get(hit.n);
@@ -155,6 +156,12 @@ export function createMarks(level, layout) {
         const at = [...hit.at];
         const onTrain = hit.kind === 'train' || hit.kind === 'door';
         let window = false;
+        if (hit.kind === 'stack') {
+          const stacks = (when) => level.moving(fight.turnAt === null ? 0 : when - fight.turnAt);
+          const then = stacks(hit.time);
+          const k = then.findIndex(({ min, max }) => at[0] >= min[0] - 0.01 && at[0] <= max[0] + 0.01);
+          if (k >= 0) at[0] += stacks(time)[k].min[0] - then[k].min[0];
+        }
         if (onTrain && fight.turnAt !== null) {
           const then = trainAt(level, hit.time - fight.turnAt, fight.opened);
           const now = trainAt(level, time - fight.turnAt, fight.opened);

@@ -52,14 +52,14 @@ void main() {
 }
 `;
 
-export function createSky() {
+export function createSky(sun = SUN, warm = '#ffe0ba') {
   const material = new ShaderMaterial({
     uniforms: {
       uHaze: { value: new Color(HAZE) },
       uMid: { value: new Color('#b7d2f0') },
       uTop: { value: new Color('#79a9e4') },
-      uWarm: { value: new Color('#ffe0ba') },
-      uSun: { value: SUN },
+      uWarm: { value: new Color(warm) },
+      uSun: { value: sun },
     },
     vertexShader: vertex,
     fragmentShader: fragment,

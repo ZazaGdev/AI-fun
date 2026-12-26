@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { createRandom } from '../sim/random.js';
-import { createFlight, solidsForPieces } from './fall.js';
+import { createFlight, groundOf, solidsForPieces } from './fall.js';
 import { LARGE } from './parts.js';
 import { poseOf } from './pose.js';
 
@@ -32,12 +32,13 @@ export function neighboursOf(name, steps = 3) {
 // The big round parts never fly whole: time all but stands after a hit, and they would hang there as smooth eggs.
 export const breaksAtOnce = (hit) => new Set([...neighboursOf(hit), 'head', 'chest', 'hips']);
 
-function nearby(level, x, z) {
-  return solidsForPieces(level).filter(({ min, max }) => Math.hypot(x - Math.max(min[0], Math.min(max[0], x)), z - Math.max(min[2], Math.min(max[2], z))) < REACHED);
+function nearby(level, x, z, open) {
+  return solidsForPieces(level, open).filter(({ min, max }) => Math.hypot(x - Math.max(min[0], Math.min(max[0], x)), z - Math.max(min[2], Math.min(max[2], z))) < REACHED);
 }
 
 export function piecesOf(fall, level, shards) {
-  const boxes = nearby(level, fall.x, fall.z);
+  const boxes = nearby(level, fall.x, fall.z, fall.open);
+  const ground = groundOf(level);
   const { parts } = poseOf(fall);
   const hit = new Vector3(...fall.at);
   const dir = new Vector3(...fall.dir);
@@ -63,7 +64,7 @@ export function piecesOf(fall, level, shards) {
   };
   const body = (random, from, scale, position, quaternion, velocity, spinning, more) => {
     const spin = new Vector3(random() - 0.5, random() - 0.5, random() - 0.5);
-    return { scale, from, path: createFlight({ position, quaternion, velocity, spin, rate: spinning * (0.5 + random()), ...more }, boxes) };
+    return { scale, from, path: createFlight({ position, quaternion, velocity, spin, rate: spinning * (0.5 + random()), ...more }, boxes, ground) };
   };
   const shardsOf = (random, part, from, position, quaternion, velocityFor) => shards[part.type].map((shard) => {
     const off = shard.centre.clone().multiply(part.scale).applyQuaternion(quaternion);

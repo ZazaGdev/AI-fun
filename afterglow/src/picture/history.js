@@ -44,6 +44,7 @@ export function createHistory(level) {
       history.falls.push({
         n, bot: event.bot, time: event.time, at: event.at, dir: event.dir, speed: event.speed,
         x: bot.x, z: bot.z, facing: bot.facing,
+        open: fight.openAt !== null && event.time >= fight.openAt,
         remaining: remainingOf(level, bot), raised: raisedAt(bot.state, event.time, history.aimed[event.bot], history.fired[event.bot]),
       });
     } else if (event.type === 'in') {

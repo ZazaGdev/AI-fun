@@ -6,9 +6,14 @@ const FIRST = 30;
 const GRAVITY = 9.8;
 const OPEN = new Set(['floor', 'trackbed', 'beam', 'roof', 'door', 'train']);
 
-export const solidsForPieces = (level) => level.boxes.filter((box) => !OPEN.has(box.kind));
+export function solidsForPieces(level, open = false) {
+  const standing = level.turn.there ? level.moving(open ? level.turn.glide : 0) : [];
+  return [...level.boxes, ...standing].filter((box) => !OPEN.has(box.kind));
+}
 
-function groundAt(x, z) {
+const flatGround = () => 0;
+
+function trackGround(x, z) {
   if (z > -4 && z < 4.25 && Math.abs(x) < 14.2) return 0;
   return z > -7.4 && z <= -4 ? -1.02 : -1.7;
 }
@@ -56,7 +61,9 @@ const lie = new Quaternion();
 
 // The way of one solid piece in fixed steps of world time, so that it is the same at the same world time however the
 // pictures came. Worked out only as far as asked: all of it at once is a picture that hitches at every fall.
-export function createFlight({ position, quaternion, velocity, spin, rate, radius, flat = null, rest = null, toStrike = false }, boxes) {
+export const groundOf = (level) => (level.turn.kind === 'train' ? trackGround : flatGround);
+
+export function createFlight({ position, quaternion, velocity, spin, rate, radius, flat = null, rest = null, toStrike = false }, boxes, groundAt = trackGround) {
   const p = position.clone();
   const q = quaternion.clone();
   const v = velocity.clone();

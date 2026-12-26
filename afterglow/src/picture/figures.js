@@ -1,4 +1,5 @@
 import { BatchedMesh, BufferAttribute, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { totalOf } from '../sim/arrivals.js';
 import { colourOf } from './build.js';
 import { PALETTE } from './colours.js';
 import { alongPath } from './fall.js';
@@ -10,7 +11,6 @@ import { poseOf, raisedAt, remainingOf } from './pose.js';
 import { trainAt } from './station/train-layout.js';
 
 const TURN = 9;
-const MOST_BOTS = 8;
 
 function dressed(geometry, inner = null) {
   const made = geometry.index ? geometry.toNonIndexed() : geometry.clone();
@@ -38,6 +38,7 @@ function faceted(geometry) {
 }
 
 export function createFigures(level) {
+  const most = totalOf(level);
   const shards = createShards();
   const wholes = Object.fromEntries(Object.entries(PARTS).map(([type, make]) => [type, dressed(make())]));
   const looses = Object.fromEntries(Object.entries(PARTS).map(([type, make]) => [type, faceted(make(true))]));
@@ -47,7 +48,7 @@ export function createFigures(level) {
   const material = lifted(new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 }), 0.2);
   const types = poseOf({ x: 0, z: 0, facing: 0 }).parts.map((part) => part.type);
   const perBot = types.reduce((sum, type) => sum + 2 + shards[type].length, 0);
-  const mesh = new BatchedMesh(MOST_BOTS * perBot, vertices, 0, material);
+  const mesh = new BatchedMesh(most * perBot, vertices, 0, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
@@ -58,7 +59,7 @@ export function createFigures(level) {
   const looseIds = Object.fromEntries(Object.entries(looses).map(([type, geometry]) => [type, mesh.addGeometry(geometry)]));
   const bitIds = Object.fromEntries(Object.entries(bitGeometries).map(([type, list]) => [type, list.map((geometry) => mesh.addGeometry(geometry))]));
 
-  const slots = Array.from({ length: MOST_BOTS }, () => ({
+  const slots = Array.from({ length: most }, () => ({
     whole: types.map((type) => mesh.addInstance(ids[type])),
     loose: types.map((type) => mesh.addInstance(looseIds[type])),
     bits: types.map((type) => bitIds[type].map((id) => mesh.addInstance(id))),
@@ -112,7 +113,8 @@ export function createFigures(level) {
     update(shown, history) {
       const { fight, time } = shown;
       const held = [];
-      const along = fight.turnAt !== null && time >= fight.turnAt ? trainAt(level, time - fight.turnAt).along : null;
+      const riders = level.turn.kind === 'train' && fight.turnAt !== null && time >= fight.turnAt;
+      const along = riders ? trainAt(level, time - fight.turnAt).along : null;
       slots.forEach((slot, i) => {
         // Another fight, so nothing of the last one carries over.
         if (slot.stamp !== history.stamp) Object.assign(slot, { stamp: history.stamp, facing: null, fallen: null });

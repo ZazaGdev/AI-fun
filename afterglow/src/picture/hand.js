@@ -1,10 +1,10 @@
-import { CapsuleGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
+import { CapsuleGeometry, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
 import { PLAYER, STEP } from '../sim/feel.js';
 import { clear } from '../sim/geometry.js';
 import { createKit } from './build.js';
 import { PALETTE } from './colours.js';
 import { createGunMaterial } from './guns.js';
-import { SUN, SUN_COLOUR, SUN_POWER } from './light.js';
+import { SUN_COLOUR, SUN_POWER } from './light.js';
 import { createMaterials } from './materials.js';
 
 const REST = [0.17, -0.155, -0.43];
@@ -67,11 +67,13 @@ export function createHand(gunGeometry, env) {
   const back = new Quaternion();
   const way = new Vector3();
   let lit = 1;
+  const tint = new Color();
 
   return {
     scene,
     camera,
-    update(shown, history, view, level) {
+    rounds: (player) => player.held?.rounds ?? -1,
+    update(shown, history, view, level, hour) {
       const { fight } = shown;
       const { player } = fight;
       const thrown = clamp(player.sinceThrow / 0.28);
@@ -81,11 +83,12 @@ export function createHand(gunGeometry, env) {
 
       back.copy(view.quaternion).invert();
       const eye = [shown.x, shown.eye ?? PLAYER.eye, shown.z];
-      const sunward = [eye[0] + SUN.x * 30, eye[1] + SUN.y * 30, eye[2] + SUN.z * 30];
+      const sunward = [eye[0] + hour.sun.x * 30, eye[1] + hour.sun.y * 30, eye[2] + hour.sun.z * 30];
       const open = clear(eye, sunward, level.boxes.filter((box) => box.kind !== 'glass' && box.kind !== 'floor')) ? 1 : 0.18;
       lit = open;
-      sun.position.copy(SUN).applyQuaternion(back);
-      sun.intensity = SUN_POWER * 0.72 * lit;
+      sun.position.copy(hour.sun).applyQuaternion(back);
+      sun.color.copy(hour.colour.isColor ? hour.colour : tint.set(hour.colour));
+      sun.intensity = hour.power * 0.72 * lit;
       sky.position.set(0, 1, 0).applyQuaternion(back);
 
       const kick = Math.exp(-Math.max(0, player.sinceShot) * 16);

@@ -63,7 +63,8 @@ export function createStairDoors(level, materials) {
     group,
     update(history, time) {
       for (const holder of group.children) {
-        holder.position.z = holder.userData.way * WIDE * openingOf(level, history, holder.userData.door, time);
+        const { door, way } = holder.userData;
+        holder.position.z = level.doors[door].inside[1] + way * WIDE * openingOf(level, history, door, time);
       }
     },
   };

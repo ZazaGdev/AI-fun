@@ -1,63 +1,48 @@
-import {
-  DepthTexture, HalfFloatType, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector2, WebGLRenderer, WebGLRenderTarget,
-} from 'three';
-import { PLAYER } from '../sim/feel.js';
+import { DepthTexture, HalfFloatType, NoToneMapping, PCFShadowMap, PerspectiveCamera, Vector2, WebGLRenderer, WebGLRenderTarget } from 'three';
+import { PLAYER, SEED } from '../sim/feel.js';
+import { createFight } from '../sim/fight.js';
 import { viewBasis } from '../sim/geometry.js';
 import { FIRST_TRAIN } from '../sim/levels/first-train.js';
 import { createOcclusion } from './ao.js';
-import { createCity } from './city.js';
-import { createFigures } from './figures.js';
 import { createFinish } from './finish.js';
 import { createGuns } from './guns.js';
 import { createHand } from './hand.js';
-import { createHistory } from './history.js';
-import { createLights } from './light.js';
-import { createMarks } from './marks.js';
 import { createMaterials } from './materials.js';
+import { createPlace } from './place.js';
+import { prime } from './prime.js';
 import { createScaler } from './scaler.js';
-import { createBirds, createEnvironment, createFog, createSky } from './sky.js';
-import { createStation } from './station/index.js';
-import { createStairDoors } from './station/stair-doors.js';
-import { createTrain } from './station/train.js';
+import { createEnvironment } from './sky.js';
+import { STATION } from './station/place.js';
 import { createTrails } from './trails.js';
 import { warningsOf } from './warnings.js';
 
 const FOV = 68;
+const PLACES = { train: STATION };
 
-export function createPicture(canvas, level = FIRST_TRAIN) {
+export function createPicture(canvas, first = FIRST_TRAIN) {
   const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.toneMapping = NoToneMapping;
   renderer.info.autoReset = false;
 
-  const scene = new Scene();
-  scene.fog = createFog();
   const camera = new PerspectiveCamera(FOV, 16 / 9, 0.1, 500);
   camera.rotation.order = 'YXZ';
 
   let env = createEnvironment(renderer);
   const materials = createMaterials(env);
-  const lights = createLights();
-  const station = createStation(level, materials, env);
-  const train = createTrain(level, materials);
-  const stairDoors = createStairDoors(level, materials);
-  const birds = createBirds();
-  const figures = createFigures(level);
   const guns = createGuns(env);
   const trails = createTrails();
-  const marks = createMarks(level, train.layout);
   const hand = createHand(guns.geometry, env);
-  const sky = createSky();
-  const city = createCity();
-  scene.add(sky, ...lights.all, ...city, station.group, train.group, stairDoors.group, birds.mesh, figures.mesh, guns.mesh, trails.group, marks.group);
 
   const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, depthTexture: new DepthTexture(1, 1) });
   const occlusion = createOcclusion();
   const finish = createFinish();
-  const history = createHistory(level);
   const scaler = createScaler();
   const drawn = new Vector2();
+  const places = new Map();
+  const builds = {};
+  let place = null;
   let width = 1;
   let height = 1;
 
@@ -78,9 +63,39 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
     }
   }
 
-  function render(shown, { cold = 0, armed = true, warn = false } = {}) {
+  function enter(next) {
+    if (next === place) return;
+    place = next;
+    place.scene.add(...guns.meshes, trails.group);
+  }
+
+  function build(level) {
+    let made = places.get(level);
+    if (made) return made;
+    const from = performance.now();
+    made = createPlace(level, PLACES[level.turn.kind], materials, env);
+    places.set(level, made);
+    warm(made);
+    builds[level.name] = performance.now() - from;
+    return made;
+  }
+
+  // Everything it can ever show is drawn once, unseen, or what is first seen holds a picture while its shaders are built.
+  function warm(made) {
+    const back = place;
+    const fight = createFight(made.level, SEED);
+    const start = { fight, time: fight.time, x: fight.player.x, z: fight.player.z, yaw: 0, pitch: 0, bots: [], guns: [] };
+    draw(made, start, { armed: true });
+    prime([made.scene, hand.scene], () => draw(made, start, { armed: true, still: true }));
+    renderer.getContext().readPixels(0, 0, 1, 1, renderer.getContext().RGBA, renderer.getContext().UNSIGNED_BYTE, new Uint8Array(4));
+    if (back) enter(back);
+  }
+
+  // `still`, because an update would hide again what `prime` has just shown.
+  function draw(at, shown, { cold = 0, armed = true, warn = false, still = false } = {}) {
+    enter(at);
     const { fight, time } = shown;
-    history.read(fight);
+    const { history } = at;
     const eye = [shown.x, shown.eye ?? PLAYER.eye, shown.z];
     const fov = shown.fov ?? FOV;
     if (camera.fov !== fov) {
@@ -90,22 +105,23 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
     camera.position.set(...eye);
     camera.rotation.set(shown.pitch, shown.yaw, 0);
     camera.updateMatrixWorld();
-    const point = (2 * Math.tan((fov * Math.PI) / 360)) / drawn.y;
 
-    station.tick(time);
-    birds.update(time);
-    train.update(fight, time);
-    stairDoors.update(history, time);
-    guns.update(shown, history, figures.update(shown, history));
-    trails.update(history, time, eye, point);
-    marks.update(shown, history);
-    const holding = armed && hand.update(shown, history, camera, level);
+    let holding = still;
+    if (!still) {
+      history.read(fight);
+      const point = (2 * Math.tan((fov * Math.PI) / 360)) / drawn.y;
+      at.set.update(shown, history);
+      guns.update(shown, history, at.figures.update(shown, history));
+      trails.update(history, time, eye, point);
+      at.marks.update(shown, history);
+      holding = armed && hand.update(shown, history, camera, at.level, at.hour);
+    }
 
     renderer.info.reset();
     renderer.autoClear = false;
     renderer.setRenderTarget(target);
     renderer.clear();
-    renderer.render(scene, camera);
+    renderer.render(at.scene, camera);
     occlusion.render(renderer, target, camera);
     if (holding) {
       renderer.setRenderTarget(target);
@@ -121,27 +137,23 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
     }
     finish.warn(warn && cold === 0 ? warningsOf(fight, { x: shown.x, z: shown.z, eye: eye[1], yaw: shown.yaw, pitch: shown.pitch, fov, aspect: camera.aspect }) : []);
     finish.uniforms.uCold.value = cold;
-    finish.uniforms.uRounds.value = armed && cold === 0 ? (fight.player.held?.rounds ?? -1) : -1;
+    finish.uniforms.uRounds.value = armed && cold === 0 ? hand.rounds(fight.player) : -1;
     finish.render(renderer, target.texture);
   }
 
   // What was drawn into a texture is lost with the card, and three makes only its own textures again.
   canvas.addEventListener('webglcontextrestored', () => {
     const fresh = createEnvironment(renderer);
-    for (const root of [scene, hand.scene]) {
-      root.traverse(({ material }) => { if (material?.envMap === env) material.envMap = fresh; });
-    }
+    const renew = (material) => { if (material?.envMap === env) material.envMap = fresh; };
+    Object.values(materials).forEach(renew);
+    for (const root of [...[...places.values()].map((each) => each.scene), hand.scene]) root.traverse(({ material }) => renew(material));
     env = fresh;
+    for (const each of places.values()) warm(each);
   });
 
   resize();
-  // The train and the hand are first drawn in the middle of a game, where building their shaders held a picture for 70 ms.
-  // Into the same target as the game, or the shaders built would be others than those it asks for.
-  renderer.setRenderTarget(target);
-  renderer.compile(scene, camera);
-  renderer.compile(hand.scene, hand.camera);
+  build(first);
 
-  const place = [sky, ...city, station.group, train.group, stairDoors.group, birds.mesh];
   const trianglesOf = (object) => {
     let sum = 0;
     object.traverse((each) => {
@@ -155,18 +167,20 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
   return {
     renderer,
     camera,
-    scene,
-    render,
+    builds,
+    build,
+    built: (level) => places.has(level),
+    render: (shown, view) => draw(build(shown.fight.level), shown, view),
     resize,
-    knocks: () => figures.knocks.splice(0),
+    knocks: () => place.figures.knocks.splice(0),
     // For the sound of a fight rendered offline, which needs the pieces' landings and no picture.
     follow(shown) {
-      history.read(shown.fight);
-      figures.update(shown, history);
-      return figures.knocks.splice(0);
+      const at = build(shown.fight.level);
+      at.history.read(shown.fight);
+      at.figures.update(shown, at.history);
+      return at.figures.knocks.splice(0);
     },
-    history,
-    count: () => ({ place: Math.round(place.reduce((sum, each) => sum + trianglesOf(each), 0)) }),
+    count: () => ({ place: Math.round(place.standing.reduce((sum, each) => sum + trianglesOf(each), 0)) }),
     get scale() { return scaler.scale; },
     took(seconds) {
       if (scaler.took(seconds)) resize(width, height);

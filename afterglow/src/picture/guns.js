@@ -30,7 +30,7 @@ export function createGuns(env) {
 
   return {
     geometry,
-    mesh,
+    meshes: [mesh],
     update(shown, history, held) {
       let count = 0;
       for (const hand of held) if (count < MOST) mesh.setMatrixAt(count++, matrix.multiplyMatrices(hand, grown));
