@@ -6,6 +6,7 @@ const MOST_RESTART_MS = 300;
 // Compared in squares of 8 pixels, because the film grain is new in every picture.
 const BLOCK = 8;
 const AT = 12;
+const SETTLE = 64;
 
 const FIX = 'see restart() in src/play/stage.js and the update() of everything a blast moves, called from draw() in src/main.js';
 
@@ -52,7 +53,7 @@ async function restarts(page, out) {
 async function picture(page) {
   await page.reload();
   await page.waitForFunction(() => window.__minefield?.ready);
-  return page.evaluate(async ({ seed, first, mine, at, block }) => {
+  return page.evaluate(async ({ seed, first, mine, at, block, settle }) => {
     const t = window.__minefield;
     t.hand(true);
     await t.run(at - t.state().now);
@@ -60,7 +61,9 @@ async function picture(page) {
     t.click(first);
     await t.run(1.5);
     t.click(mine);
-    const image = await createImageBitmap(await (await fetch(await t.shoot(2))).blob());
+    await t.run(2);
+    // Come to rest first, because the smoothing of edges moves on with every picture drawn, and how many were drawn before depends on how fast the page loaded.
+    const image = await createImageBitmap(await (await fetch(await t.still(settle))).blob());
     const canvas = new OffscreenCanvas(image.width, image.height);
     const context = canvas.getContext('2d', { willReadFrequently: true });
     context.drawImage(image, 0, 0);
@@ -73,14 +76,14 @@ async function picture(page) {
         for (let c = 0; c < 3; c++) means[to + c] += data[(y * image.width + x) * 4 + c] / block ** 2;
       }
     }
-    return means;
-  }, { seed: SEED, first: FIRST, mine: truthOf(SEED).mines[0], at: AT, block: BLOCK });
+    return { means, scale: t.stats().scale };
+  }, { seed: SEED, first: FIRST, mine: truthOf(SEED).mines[0], at: AT, block: BLOCK, settle: SETTLE });
 }
 
 export async function lostGame(page, out) {
   await order(page, out);
   await restarts(page, out);
   const [once, again] = [await picture(page), await picture(page)];
-  const mean = once.reduce((sum, value, i) => sum + Math.abs(value - again[i]), 0) / once.length;
-  out.expect('the same seed and second of a lost game give the same picture twice', once.length > 0 && mean < 1, `${mean.toFixed(3)} of 255 apart on average`, 'take everything that moves from the game\'s clock and the seed, never from the time of day or Math.random()');
+  const mean = once.means.reduce((sum, value, i) => sum + Math.abs(value - again.means[i]), 0) / once.means.length;
+  out.expect('the same seed and second of a lost game give the same picture twice', once.means.length > 0 && mean < 1, `${mean.toFixed(3)} of 255 apart on average, drawn at ${once.scale} and ${again.scale} of the full size`, 'take everything that moves from the game\'s clock and the seed, never from the time of day or Math.random()');
 }
