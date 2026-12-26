@@ -1,11 +1,17 @@
+import { flowAt } from './flow.js';
 import { boundsOf, stepsDue, stepsIn } from './grid.js';
+import { createLight } from './light.js';
 import { createMarch } from './march.js';
 import { createProbe } from './probe.js';
+import { dustOnTheSun } from './shade.js';
 import { createSim } from './sim.js';
 
-export function createAir(renderer, picture, trailsOf) {
+export function createAir(renderer, picture, sun, trailsOf) {
   const sim = createSim(renderer);
-  const march = createMarch(picture, sim.matter);
+  const light = createLight(renderer, sim);
+  const march = createMarch(picture, sim, light.map);
+  const shaded = dustOnTheSun(sun, light.map);
+  const flow = () => march.flow([0, 1].map((set) => flowAt(sim.steps, set)));
   let probe = null;
   let seen = null;
   // Because the checks must be able to measure one blast alone.
@@ -15,6 +21,7 @@ export function createAir(renderer, picture, trailsOf) {
     drawn: () => march.mesh.visible,
     warm() {
       sim.warm();
+      light.update();
       march.mesh.visible = true;
     },
     update({ blasts, now }) {
@@ -24,13 +31,17 @@ export function createAir(renderer, picture, trailsOf) {
         else sim.source.reset();
       }
       march.mesh.visible = false;
+      shaded.value = 0;
       if (!blasts.length || now < blasts[0].at) return;
       const list = most < blasts.length ? blasts.slice(0, most) : blasts;
       sim.source.write(list, now, trailsOf);
       for (let due = stepsDue(list, now, sim.steps); due > 0; due--) sim.step(list);
       if (!sim.steps || sim.steps >= stepsIn(list)) return;
+      light.update();
+      flow();
       march.within(boundsOf(list, now));
       march.mesh.visible = true;
+      shaded.value = 1;
     },
     only(count) {
       most = count ?? Infinity;

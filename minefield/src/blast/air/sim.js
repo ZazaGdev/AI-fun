@@ -1,9 +1,11 @@
-import { Data3DTexture, HalfFloatType, LinearFilter, RGBAFormat, RepeatWrapping, Storage3DTexture, UnsignedByteType } from 'three/webgpu';
+import { HalfFloatType, LinearFilter, RGBAFormat, Storage3DTexture } from 'three/webgpu';
 import {
   Fn, If, atomicAdd, atomicLoad, atomicStore, clamp, cross, exp, float, floor, globalId, instanceIndex, instancedArray, int, ivec3, length, max, min, mix, smoothstep, texture3D, texture3DLoad, textureStore, uint, uniform, uvec3, vec3, vec4,
 } from 'three/tsl';
 import { windNode } from '../../field/blades.js';
-import { CELL, CELLS, ORIGIN, SIZE, STEP, fadeRate, stepsIn } from './grid.js';
+import { flowAt } from './flow.js';
+import { CELL, CELLS, LIGHT_CELLS, ORIGIN, SIZE, STEP, fadeRate, stepsIn } from './grid.js';
+import { curlNoise } from './noise.js';
 import { createSource } from './source.js';
 
 const [NX, NY, NZ] = CELLS;
@@ -34,40 +36,6 @@ export function createStorage(dims) {
 }
 
 export const overCells = (dims, body) => Fn(() => body(globalId))().compute(dims.map((n, k) => Math.ceil(n / GROUP[k])), GROUP);
-
-function curlNoise(size = 32, cells = 5) {
-  const hash = (x, y, z, salt) => {
-    let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1440662683) + Math.imul(salt, 1274126177)) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1103515245);
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-  };
-  const ease = (t) => t * t * (3 - 2 * t);
-  const lerp = (a, b, t) => a + (b - a) * t;
-  const potential = (salt) => (i, j, k) => {
-    const p = [i, j, k].map((v) => (((v % size) + size) % size) * (cells / size));
-    const [x, y, z] = p.map(Math.floor);
-    const [fx, fy, fz] = p.map((v) => ease(v - Math.floor(v)));
-    const at = (a, b, c) => hash((x + a) % cells, (y + b) % cells, (z + c) % cells, salt);
-    const face = (c) => lerp(lerp(at(0, 0, c), at(1, 0, c), fx), lerp(at(0, 1, c), at(1, 1, c), fx), fy);
-    return lerp(face(0), face(1), fz);
-  };
-  const [a, b, c] = [potential(3), potential(11), potential(29)];
-  const data = new Uint8Array(size ** 3 * 4);
-  const byte = (v) => Math.round(Math.min(1, Math.max(0, v * 2 + 0.5)) * 255);
-  for (let k = 0, at = 0; k < size; k++) {
-    for (let j = 0; j < size; j++) {
-      for (let i = 0; i < size; i++) {
-        data[at++] = byte(c(i, j + 1, k) - c(i, j - 1, k) - b(i, j, k + 1) + b(i, j, k - 1));
-        data[at++] = byte(a(i, j, k + 1) - a(i, j, k - 1) - c(i + 1, j, k) + c(i - 1, j, k));
-        data[at++] = byte(b(i + 1, j, k) - b(i - 1, j, k) - a(i, j + 1, k) + a(i, j - 1, k));
-        data[at++] = 255;
-      }
-    }
-  }
-  const map = new Data3DTexture(data, size, size, size);
-  Object.assign(map, { format: RGBAFormat, type: UnsignedByteType, magFilter: LinearFilter, minFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, wrapR: RepeatWrapping, needsUpdate: true });
-  return map;
-}
 
 export function createSim(renderer) {
   const source = createSource();
@@ -253,7 +221,22 @@ export function createSim(renderer) {
     put(matA, id, m.mul(smoothstep(0, 3, float(faceGap(c)).add(0.5))));
   });
 
+  const drift = [0, 1].map(() => createStorage(LIGHT_CELLS));
+  const keep = [uniform(0), uniform(0)];
+  const carry = drift.flatMap((map, set) => {
+    const next = createStorage(LIGHT_CELLS);
+    return [
+      overCells(LIGHT_CELLS, (id) => {
+        const p = origin.add(vec3(id).add(0.5).mul(CELL * 2)).toVar();
+        const step = sample(velA, uvwOf(p)).xyz.mul(STEP).toVar();
+        put(next, id, vec4(sample(map, uvwOf(p.sub(step))).xyz.add(step).mul(keep[set]), 0));
+      }),
+      overCells(LIGHT_CELLS, (id) => { put(map, id, texture3DLoad(next, ivec3(id))); }),
+    ];
+  });
+
   const empty = [
+    ...drift.map((map) => overCells(LIGHT_CELLS, (id) => { put(map, id, vec4(0)); })),
     overCells(CELLS, (id) => { put(velA, id, vec4(0)); }),
     overCells(CELLS, (id) => { put(velB, id, vec4(0)); }),
     overCells(CELLS, (id) => { put(spin, id, vec4(0)); }),
@@ -261,16 +244,18 @@ export function createSim(renderer) {
     overCells(CELLS, (id) => { pressure.element(index(id)).assign(0); }),
   ];
 
-  const passes = [curl, move, diverge, ...Array.from({ length: ROUNDS }, () => relax).flat(), project, none, forward, correct, weigh, feed];
+  const passes = [curl, move, diverge, ...Array.from({ length: ROUNDS }, () => relax).flat(), project, ...carry, none, forward, correct, weigh, feed];
   let steps = 0;
 
   return {
     source,
     matter: matA,
     velocity: velA,
+    drift,
     get steps() { return steps; },
     step(blasts) {
       since.value = (steps + 1) * STEP;
+      keep.forEach((one, set) => (one.value = flowAt(steps + 1, set).fresh ? 0 : 1));
       fade.value = Math.exp(-fadeRate(blasts[0].at + since.value - blasts[blasts.length - 1].at) * STEP);
       renderer.compute(passes);
       steps++;

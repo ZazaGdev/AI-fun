@@ -69,6 +69,7 @@ export function createSource() {
   };
 
   return {
+    list,
     count,
     since,
     velocity(p, v) {

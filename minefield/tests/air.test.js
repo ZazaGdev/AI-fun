@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PERIOD, flowAt } from '../src/blast/air/flow.js';
 import { CELL, ENDS, MOST_A_PICTURE, ORIGIN, PER_BLAST, SIZE, STEP, THINS_FROM, boundsOf, fadeRate, stepsDue, stepsIn, writeBlast } from '../src/blast/air/grid.js';
 import { blastsOf } from '../src/blast/script.js';
 import { HALF, SOIL } from '../src/field/layout.js';
@@ -58,6 +59,16 @@ describe('the box of air', () => {
       return into;
     });
     expect(written[0]).toEqual(written[1]);
+  });
+
+  it('carries two sets of noise, and starts one anew only while it shows nothing', () => {
+    for (let steps = 1; steps < 600; steps++) {
+      const sets = [0, 1].map((set) => flowAt(steps, set));
+      expect(sets[0].weight + sets[1].weight).toBeCloseTo(1, 6);
+      for (const [k, set] of sets.entries()) if (set.fresh) expect(flowAt(steps, k).weight).toBeLessThan(2 * STEP / PERIOD + 1e-6);
+    }
+    expect(flowAt(1, 0).fresh).toBe(false);
+    expect(flowAt(1, 0).offset).toEqual(flowAt(2, 0).offset);
   });
 
   it('is drawn only where dust can be, and never outside itself', () => {

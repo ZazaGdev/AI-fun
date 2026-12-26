@@ -2,6 +2,7 @@ import { SOIL } from '../../field/layout.js';
 
 export const CELLS = [96, 48, 96];
 export const CELL = 0.1;
+export const LIGHT_CELLS = CELLS.map((n) => n / 2);
 export const SIZE = CELLS.map((n) => n * CELL);
 export const ORIGIN = [-SIZE[0] / 2, SOIL, -SIZE[2] / 2];
 export const STEP = 1 / 60;
