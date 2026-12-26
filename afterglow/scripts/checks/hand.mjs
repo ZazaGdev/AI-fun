@@ -65,7 +65,7 @@ export async function playByHand(page, where, size, out, mustLock) {
   await page.mouse.down();
   await page.waitForTimeout(120);
   state = await stateOf(frame);
-  out.expect(`${where}: the shot is heard`, state.voices > 0 && state.heard.peak > 0.2, `${state.voices} voices, peak ${state.heard.peak.toFixed(2)}`, 'see cues() in src/sound/cues.js and play() in src/sound/sound.js');
+  out.expect(`${where}: the shot is heard`, state.voices > 0 && state.heard.peak > 0.3, `${state.voices} voices, peak ${state.heard.peak.toFixed(2)}`, 'see cues() in src/sound/cues.js and play() in src/sound/sound.js');
   await page.waitForTimeout(400);
   await page.mouse.up();
   next = await stateOf(frame);

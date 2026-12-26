@@ -2,6 +2,7 @@ import { createReplay } from './play/replay.js';
 import { BOTS, SEED, STEP } from './sim/feel.js';
 import { createFight } from './sim/fight.js';
 import { FIRST_TRAIN } from './sim/levels/first-train.js';
+import { renderBed, renderCues, renderFight } from './sound/render.js';
 
 export function createCheckHook({ game, picture, sound, input, ui, restarted }) {
   let fed = null;
@@ -46,7 +47,25 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
     };
   };
 
+  // As whole numbers in one string, because an array of numbers is far too slow to hand over to the check.
+  const packed = (left, right) => new Promise((done) => {
+    const both = new Int16Array(left.length * 2);
+    for (let i = 0; i < left.length; i++) {
+      both[i * 2] = Math.round(Math.max(-1, Math.min(1, left[i])) * 32767);
+      both[i * 2 + 1] = Math.round(Math.max(-1, Math.min(1, right[i])) * 32767);
+    }
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result.slice(reader.result.indexOf(',') + 1));
+    reader.readAsDataURL(new Blob([both]));
+  });
+
   window.__afterglow = {
+    async render({ kind, ...job }) {
+      const made = kind === 'fight' ? await renderFight({ ...job, follow: (shown) => picture.follow(shown) })
+        : await (kind === 'bed' ? renderBed : renderCues)(job);
+      const { left, right, ...told } = made;
+      return { ...told, data: await packed(left, right) };
+    },
     state() {
       const { fight, first, replay } = { fight: game.fight, first: game.first, replay: game.replay };
       return {
