@@ -27,7 +27,7 @@ describe('the way', () => {
     expect(wayHeight(uAt(MOUTH))).toBeCloseTo(0, 1);
     expect(wayHeight(END_U)).toBeLessThan(-0.35);
     expect(sAt(uAt(7))).toBeCloseTo(7, 3);
-    expect(eyeAt(5)).toBeCloseTo(0.58, 5);
+    expect(eyeAt(5)).toBeCloseTo(1, 5);
     expect(eyeAt(LENGTH)).toBeCloseTo(1, 5);
   });
 

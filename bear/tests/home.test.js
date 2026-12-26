@@ -91,6 +91,25 @@ describe('the way home', () => {
     expect(Math.cos(home[0].pose.head.yaw - pointAt(home[0].pose.head.s).yaw)).toBeLessThan(-0.99);
   });
 
+  it('is walked at standing height, as the fishing is', () => {
+    for (const { phase, phaseTime, pose: { head } } of all.filter((s, i) => ['fishing', 'sunset', 'home'].includes(s.phase) && i % 6 === 0)) {
+      expect(head.y - groundHeight(head.x, head.z), `${phase} at ${phaseTime.toFixed(2)} s`).toBeGreaterThan(0.95);
+    }
+  });
+
+  it('lets itself down from standing into bed with open eyes', () => {
+    const asleep = of('asleep');
+    const up = ({ pose: { head } }) => head.y - groundHeight(head.x, head.z);
+    expect(up(asleep[0])).toBeGreaterThan(0.75);
+    expect(up(asleep.at(-1))).toBeLessThan(0.35);
+    for (const [i, after] of asleep.slice(1).entries()) {
+      const [a, b] = [asleep[i].pose.head, after.pose.head];
+      const speed = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) * STEPS_PER_SECOND;
+      expect(speed, `asleep at ${after.phaseTime.toFixed(2)} s`).toBeLessThan(1.2);
+      if (after.phaseTime > 0.6 && after.phaseTime < 2.4) expect(after.pose.lids).toBeLessThan(0.01);
+    }
+  });
+
   it('keeps the head in the middle of the way and out of the rock', () => {
     for (const { phaseTime, pose: { head } } of home.filter((_, i) => i % 6 === 0)) {
       const when = `${phaseTime.toFixed(2)} s`;

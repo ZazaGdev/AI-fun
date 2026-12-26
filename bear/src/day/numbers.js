@@ -3,7 +3,7 @@
 export const STEPS_PER_SECOND = 120;
 
 export const PHASES = ['waking', 'bed', 'stretch', 'walk', 'fishing', 'sunset', 'home', 'asleep', 'card'];
-export const LENGTHS = { waking: 5, bed: 8, stretch: 3, walk: 15, fishing: 38, sunset: 3.5, home: 10, asleep: 8, card: 0 };
+export const LENGTHS = { waking: 5, bed: 8, stretch: 4.6, walk: 15, fishing: 38, sunset: 3.5, home: 10, asleep: 9.5, card: 0 };
 
 export const PLACE = { lipHeight: -0.89, lipEdge: -1.38, pool: -3.3, slideSpeed: 0.8, slideMost: 0.65 };
 

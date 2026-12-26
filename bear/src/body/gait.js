@@ -7,12 +7,11 @@ import { SIZE, WRIST as SHAPE_WRIST } from './paw-shape.js';
 export const WRIST = SHAPE_WRIST.map((v) => v * SIZE);
 
 export const SPEED = 1.25;
-export const CYCLE = 1.1136;
-export const EYE_HEIGHT = 0.58;
-export const PITCH_DOWN = (24 * Math.PI) / 180;
+export const CYCLE = 1.22;
+export const PITCH_DOWN = (28 * Math.PI) / 180;
 export const FOV = 66;
-export const LAND_AHEAD = 0.73;
-export const STANCE = 0.62;
+export const LAND_AHEAD = 0.92;
+export const STANCE = 0.68;
 export const SIDES = [-1, 1];
 const PAW_X = 0.205;
 // Further out at the end, so that both hands show beside the muzzle. The stones of river-stones.js lie under these places.
@@ -45,7 +44,7 @@ function homeAt(time) {
 }
 
 export const OUT = { sign: 1, turn: 0, pitch: PITCH_DOWN, at: outAt };
-export const HOME = { sign: -1, turn: Math.PI, pitch: (13 * Math.PI) / 180, at: homeAt };
+export const HOME = { sign: -1, turn: Math.PI, pitch: (22 * Math.PI) / 180, at: homeAt };
 
 export const walked = (time, way = OUT) => way.at(time);
 
@@ -68,8 +67,9 @@ export function plant(paw, k, way = OUT) {
   const wide = last ? STAND.x : PAW_X;
   const at = placeBeside(s, side * (wide + (hash2(k, paw, 31) - 0.5) * 0.04));
   const toes = placeBeside(s + way.sign * 0.09, side * wide);
-  // At the ledge toes out, because straight ahead the hand hides its own claws.
-  const yaw = at.yaw + way.turn - SIDES[paw] * (last ? 0.46 : 0.04 + hash2(k, paw, 33) * 0.09);
+  // At the ledge toes out, because straight ahead the hand hides its own claws. On the way in, as a bear walks: seen
+  // from this high the turn also keeps the paw wide in the picture.
+  const yaw = at.yaw + way.turn - SIDES[paw] * (last ? 0.46 : hash2(k, paw, 33) * 0.09 - 0.25);
   return { x: at.x, z: at.z, y: footing(toes.x, toes.z, groundHeight(toes.x, toes.z)) - 0.004, yaw, spread: last ? 2.4 : 1 };
 }
 

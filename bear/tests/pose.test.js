@@ -123,6 +123,27 @@ describe('the poses of the morning', () => {
     expect(JSON.stringify(morning(1.3))).toBe(JSON.stringify(morning(1.3)));
   });
 
+  it('gets up from lying to standing, felt and not lifted', () => {
+    const steps = morning(1);
+    const up = steps.map(({ pose: { head } }) => head.y - groundHeight(head.x, head.z));
+    expect(Math.max(...up.filter((_, i) => steps[i].phase === 'bed'))).toBeLessThan(0.35);
+    let highest = 0;
+    let deepest = 0;
+    for (const [i, height] of up.entries()) {
+      if (steps[i].phase === 'walk') expect(height, `walk at ${steps[i].phaseTime.toFixed(2)} s`).toBeGreaterThan(0.95);
+      highest = Math.max(highest, height);
+      if (steps[i].phase === 'stretch' && steps[i].phaseTime > 3) deepest = Math.max(deepest, highest - height);
+      if (!i) continue;
+      const [a, b] = [steps[i - 1].pose.head, steps[i].pose.head];
+      const speed = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / STEP;
+      expect(speed, `${steps[i].phase} at ${steps[i].phaseTime.toFixed(2)} s: give riseHead in pose.js more time`).toBeLessThan(steps[i].phase === 'walk' ? 1.4 : 1.2);
+      if (steps[i].phase === 'stretch' && steps[i].phaseTime > 3) expect(steps[i].pose.lids).toBeLessThan(0.5);
+    }
+    // The dip before the heave, and the settling after it.
+    expect(deepest).toBeLessThanOrEqual(0.05);
+    expect(up.findLast((_, i) => steps[i].phase === 'stretch')).toBeGreaterThan(0.95);
+  });
+
   it('shows the claws dragging with open eyes', () => {
     const stretch = morning(1).filter(({ phase }) => phase === 'stretch');
     const at = (t) => stretch[Math.round(t / STEP)].pose;

@@ -1,6 +1,6 @@
 import { FORE_METRES, UPPER_METRES } from './paw-shape.js';
 
-const SHOULDER_AT = { side: 0.2, up: -0.34, back: 0.22 };
+const SHOULDER_AT = { side: 0.2, up: -0.44, back: 0.62 };
 // Out and well down, so that the forearm runs under the line of sight to the paw.
 const POLE = { side: 1, up: -0.7, back: 0.4 };
 export const MOST_STRETCH = 1.25;

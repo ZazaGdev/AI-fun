@@ -4,8 +4,8 @@ export const LENGTH = 18.75;
 export const MOUTH = 5.5;
 export const CLEARING_END = 15;
 
-const EYE_LOW = 0.58;
-const EYE_HIGH = 1;
+// A brown bear on all fours carries its eyes about this high.
+const EYE = 1;
 const DROP = 0.45;
 
 const bend = (u) => 0.8 * Math.sin((2 * Math.PI * (u - 4)) / 13.5) * smooth(2.5, 8.5, u) * (1 - smooth(12.5, 19, u));
@@ -64,7 +64,7 @@ export function placeBeside(s, side, ahead = 0) {
   };
 }
 
-export const eyeAt = (s) => EYE_LOW + (EYE_HIGH - EYE_LOW) * smooth(LENGTH - 1, LENGTH, s);
+export const eyeAt = () => EYE;
 
 export function offWay(x, z) {
   const u = Math.min(END_U, Math.max(0, -z));

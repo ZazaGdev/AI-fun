@@ -73,7 +73,10 @@ function bedPaws(time) {
   });
 }
 
-const STRETCH = LENGTHS.stretch;
+// The stretch's keys; what is left of the phase after them is the getting up.
+const STRETCH = 3;
+const RISE = LENGTHS.stretch - STRETCH;
+const CROUCH = { up: 0.58, pitch: -24 * DEG };
 const REACHED = 1.05;
 const DRAG = 1.6;
 const DRAGGED = 2.45;
@@ -82,7 +85,7 @@ function stretchHead(t, time) {
   const from = bedHead(time);
   const to = headAt(0);
   const rest = { ...from, y: from.y - groundHeight(from.x, from.z) };
-  const end = { ...to, y: to.y - groundHeight(to.x, to.z) };
+  const end = { ...to, y: CROUCH.up, pitch: CROUCH.pitch };
   const of = (key, ...middle) => keyed([[0, rest[key]], ...middle, [STRETCH, end[key]]], t);
   const x = of('x', [REACHED, 0]);
   const z = of('z', [REACHED, 0.12], [DRAG, 0.12], [DRAGGED, 0.08]);
@@ -99,7 +102,6 @@ function stretchHead(t, time) {
 
 function stretchPaws(t, time) {
   return bedPaws(time).map((from, i) => {
-    const end = walkPaw(i, 0);
     const far = lying(REACH[i], 0);
     if (t <= REACHED) {
       const u = smooth(0.05, REACHED, t);
@@ -109,16 +111,56 @@ function stretchPaws(t, time) {
       return made;
     }
     // Dragged before it is set down, because the furrows must be seen being cut.
-    const back = smooth(DRAG, DRAGGED, t);
-    const near = { ...far, wrist: [far.wrist[0], 0, DRAWN], pitch: -0.02, curl: 0, spread: 2 };
-    near.wrist[1] = groundHeight(near.wrist[0], near.wrist[2]) + 0.102;
-    const dragged = blend(far, near, back);
-    const home = smooth(DRAGGED, STRETCH, t);
-    if (home <= 0) return dragged;
-    const made = blend(dragged, end, home);
-    made.wrist[1] += Math.sin(Math.PI * home) * (i ? 0.07 : 0.03);
-    return home >= 1 ? end : { ...made, planted: true, since: 1 };
+    return blend(far, draggedPaw(i), smooth(DRAG, DRAGGED, t));
   });
+}
+
+function draggedPaw(i) {
+  const far = lying(REACH[i], 0);
+  const near = { ...far, wrist: [far.wrist[0], 0, DRAWN], pitch: -0.02, curl: 0, spread: 2 };
+  near.wrist[1] = groundHeight(near.wrist[0], near.wrist[2]) + 0.102;
+  return near;
+}
+
+// Lifted over on the way, and planted at both ends.
+function stepped(from, to, u, high) {
+  if (u <= 0) return from;
+  if (u >= 1) return to;
+  const made = blend(from, to, u);
+  made.wrist[1] += Math.sin(Math.PI * u) * high;
+  return { ...made, planted: true, since: 1 };
+}
+
+// Drawn in one after the other; the left one reaches out again as the bear settles, to where the walk has it.
+function risePaws(u) {
+  const under = { ...draggedPaw(0), spread: 1 };
+  under.wrist = [-0.22, groundHeight(-0.22, -0.5) + 0.095, -0.5];
+  const first = stepped(draggedPaw(0), under, smooth(0.02, 0.36, u), 0.11);
+  return [
+    stepped(first, walkPaw(0, 0), smooth(1.08, RISE, u), 0.13),
+    stepped(draggedPaw(1), walkPaw(1, 0), smooth(0.26, 0.6, u), 0.11),
+  ];
+}
+
+// Gathered, a dip as the weight comes on, one heave with the forequarters first, and a settling.
+function riseHead(u, time) {
+  const from = stretchHead(STRETCH, time);
+  const to = headAt(0);
+  const low = from.y - groundHeight(from.x, from.z);
+  const high = to.y - groundHeight(to.x, to.z);
+  const of = (start, end, ...middle) => keyed([[0, start], ...middle, [RISE, end]], u);
+  const across = smooth(0, RISE, u);
+  const x = mix(from.x, to.x, across) + of(0, 0, [0.55, 0], [0.95, 0.045], [1.35, -0.012]);
+  const z = mix(from.z, to.z, across) + of(0, 0, [0.55, 0.05]);
+  return {
+    s: 0,
+    x,
+    y: of(low, high, [0.3, low], [0.55, low - 0.028], [1.32, high + 0.035]) + groundHeight(x, z),
+    z,
+    yaw: mix(from.yaw, to.yaw, across),
+    pitch: of(from.pitch, to.pitch, [0.45, -0.52], [1.1, -0.24]),
+    roll: of(from.roll, to.roll, [0.55, -0.025], [0.95, 0.075], [1.32, -0.03]),
+  };
 }
 
 function furrowsAt(t) {
@@ -137,7 +179,7 @@ function lidsAt(phase, t) {
   if (phase === 'sunset') return keyed([[0, 0], [1, 0], [1.8, 0.42], [2.4, 0.28], [3.4, 1], [LENGTHS.sunset, 1]], t);
   if (phase === 'home') return keyed([[0, 1], [0.1, 1], [0.7, 0], [9.1, 0], [9.9, 1], [LENGTHS.home, 1]], t);
   // Shut early, so that the next morning is not seen to join on.
-  if (phase === 'asleep') return keyed([[0, 1], [0.1, 1], [0.8, 0], [3.3, 0], [3.9, 0.72], [4.6, 0.12], [5.1, 0.2], [5.9, 0.93], [6.4, 0.5], [6.8, 1], [LENGTHS.asleep, 1]], t);
+  if (phase === 'asleep') return keyed([[0, 1], [0.1, 1], [0.6, 0], [4.8, 0], [5.4, 0.72], [6.1, 0.12], [6.6, 0.2], [7.4, 0.93], [7.9, 0.5], [8.3, 1], [LENGTHS.asleep, 1]], t);
   return 0;
 }
 
@@ -145,7 +187,7 @@ function focusAt(phase, t) {
   if (phase === 'waking') return { distance: mix(0.45, 5.6, smooth(3.1, 4.7, t)), strength: 1 };
   if (phase === 'bed') return { distance: 5.6, strength: 1 };
   if (phase === 'stretch') return { distance: mix(5.6, 1.1, smooth(0, 0.8, t)), strength: 1 - smooth(0.4, 1.4, t) };
-  if (phase === 'asleep') return { distance: keyed([[0, 5.6], [0.9, 5.6], [1.5, 0.55], [3.2, 0.55], [5.6, 0.2], [LENGTHS.asleep, 0.2]], t), strength: 1 };
+  if (phase === 'asleep') return { distance: keyed([[0, 1.2], [1.2, 1.2], [2, 5.6], [2.5, 5.6], [3, 0.55], [4.7, 0.55], [7.1, 0.2], [LENGTHS.asleep, 0.2]], t), strength: 1 };
   return { distance: 5, strength: 0 };
 }
 
@@ -158,7 +200,9 @@ const dusky = (evening, s) => mix(1, DUSK_GAIN, evening) * mix(1, mix(DUSK_GAIN_
 
 const NIGHT_GAIN = 1.2;
 const SUNSET_PITCH = 4 * DEG;
-const PATS = [{ from: 1.2, to: 2, high: 0.11 }, { from: 2.1, to: 2.9, high: 0.085 }];
+const PATS = [{ from: 2.7, to: 3.5, high: 0.11 }, { from: 3.6, to: 4.4, high: 0.085 }];
+// Where the paws stand as the bear comes to its bed, before it lets itself down.
+const STOOD = [{ x: -0.27, z: -0.72, from: 0.05 }, { x: 0.27, z: -0.66, from: 0.25 }];
 
 function fishingHead(walkTime, settled, time) {
   const head = headAt(walkTime);
@@ -166,8 +210,28 @@ function fishingHead(walkTime, settled, time) {
   return { ...head, y: head.y + 0.006 * air, pitch: mix(head.pitch, FISHING.pitch, settled) + 0.004 * air, roll: head.roll + 0.003 * breath(time * 0.63) * settled };
 }
 
+function downPaws(t, time) {
+  return bedPaws(time).map((bed, i) => {
+    const { x, z, from } = STOOD[i];
+    const stood = { ...bed, wrist: [x, groundHeight(x, z) + 0.13, z], yaw: 0, pitch: 0.1, roll: 0, spread: 1, load: 0.6 };
+    return stepped(stood, bed, smooth(from, from + 0.55, t), 0.07);
+  });
+}
+
+// Let down from standing: the front first, rolled to the side, with a small bounce as the weight lands.
+function downHead(t, time) {
+  const bed = bedHead(time);
+  const of = (start, ...middle) => keyed([[0, start], ...middle, [2.2, 0]], t);
+  return {
+    ...bed,
+    y: bed.y + of(0.49, [0.45, 0.49], [1.7, -0.028], [1.95, 0.018]),
+    pitch: bed.pitch + of(-0.1, [0.45, -0.1], [1.15, -0.26]),
+    roll: bed.roll * smooth(0.7, 1.85, t),
+  };
+}
+
 function patPaws(t, time) {
-  const paws = bedPaws(time);
+  const paws = downPaws(t, time);
   const pat = PATS.find(({ from, to }) => t > from && t < to);
   if (!pat) return paws;
   const up = Math.sin((Math.PI * (t - pat.from)) / (pat.to - pat.from));
@@ -196,9 +260,9 @@ function homePose(t) {
 }
 
 function asleepPose(t, time) {
-  const night = mix(0.3, 1, smooth(0, 6, t));
-  const sinking = smooth(4, 6.8, t);
-  const bed = bedHead(time);
+  const night = mix(0.3, 1, smooth(0, 7.5, t));
+  const sinking = smooth(5.5, 8.3, t);
+  const bed = downHead(t, time);
   const head = { ...bed, y: bed.y - 0.025 * sinking, pitch: bed.pitch - 0.05 * sinking };
   return {
     head,
@@ -222,8 +286,9 @@ export function poseAt({ phase, phaseTime, time }) {
   if (phase === 'card') return asleepPose(LENGTHS.asleep, time);
   if (BEFORE_WALK.includes(phase)) {
     const stretching = phase === 'stretch';
-    const head = stretching ? stretchHead(phaseTime, time) : bedHead(time);
-    const paws = stretching ? stretchPaws(phaseTime, time) : bedPaws(time);
+    const rising = stretching && phaseTime > STRETCH;
+    const head = rising ? riseHead(phaseTime - STRETCH, time) : stretching ? stretchHead(phaseTime, time) : bedHead(time);
+    const paws = rising ? risePaws(phaseTime - STRETCH) : stretching ? stretchPaws(phaseTime, time) : bedPaws(time);
     const free = stretching ? mix(IN_BED, 1, smooth(1.6, STRETCH, phaseTime)) : phase === 'bed' ? IN_BED : IN_BED * smooth(4.4, LENGTHS.waking, phaseTime);
     return {
       head, paws: withArms(head, paws), walkTime: null, lids, focus, hint,
