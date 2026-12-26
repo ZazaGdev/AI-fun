@@ -102,6 +102,15 @@ Nothing changes on the page yet: the paths are not drawn.
 
 **For part 1b:** `createRubbleMeshes` has to give out its `rubble`. The bounding spheres of the houses' meshes must grow by 35 m. Loading (`start`, 12.7 s of 15 before) has to be measured in the page: cut and paths together may pass the 1 s of the goal. Not yet judged by eye at all: whether 35 m is too far a throw, and whether the parts that only drop read as left out.
 
+### Chunk 1, part 1b (2026-12-27), commits f4ff3bb, 36acd0c and 05e8ac9
+
+- The parts are drawn along their paths on the card (`fallNodes` in `src/city/pieces.js`), glass bursts and its frame flies on, `createFalls` only hides what has no path. The new page check `falling` reads 5,209 parts back at six times: within 0.0003 of `placeOf`.
+- Thrown less far than planned, because roofs and walls flew as sheets of cards: heaps 2.5 to 10.5 m/s, torn houses 0.8 to 4.8, and a wall goes over as on a hinge, the higher the faster. Carried from home, heap: half 3.1 m, nine in ten 8.1, most 19.6; torn 1.4, 3.7, 9.9. 1,713 torn and 383 heap parts only drop.
+- Roofs let go 0.06 to 0.18 s after their walls and up to 0.16 s later away from the blast. What stands on a roof or floor leaves with it. Spheres grow by the farthest throw of each group and not by 35 m.
+- Weak: the fronts of tall blocks come apart as flat cards of one size; roofs of heaps come down rather level; square plates lie evenly over the street beside torn houses.
+
+**Lead check after chunk 1: passed.** Code read, strips of the torn house, the heap, a street, views 3 and 5 looked at, near ones also with dust. Page checks firstHit (24 ms), pause, pace, restart, still, again, falling pass. The picture before the strike is 0.07 (view 5) and 0.13 (near a roof) of 255 from the build before. Picture time in turns, views 1, 3 and 5 at 1, 5 and 23 s: 1 s after the hit 1.1 ms more on average, later no difference. Loading in turns, four pairs: about 1 s more in three of them (13.0 to 13.5 s against 12.0 to 12.7), the fourth disturbed. `start` failed twice (16.1 and 16.7 s) while other work kept the processor at 96 %: it has to be run again on a quiet PC.
+
 ### Chunk 0 (2026-12-27), commit f81af26
 
 - 3000 m/s, braked over 4.5 s. `paceAt` in `src/event/script.js` lies on top of the pace the viewer has chosen: a quarter, eased in from 1.25 to 0.9 s before the hit and out from 0.1 to 0.7 s after it. In the running page the last second takes 4.0 s, and the first half second after the hit 1.56 s.
