@@ -50,14 +50,15 @@ function tuftAt(p, n) {
     near = Math.max(near, 1 - smooth(0.01, 0.022, d));
   }
   let furrow = 0;
-  if (p[2] < -0.085 && n[1] > 0.1) for (const x of GAPS) furrow = Math.max(furrow, 1 - smooth(0.006, 0.015, Math.abs(p[0] - x)));
+  if (p[2] < -0.066 && n[1] > 0.1) for (const x of GAPS) furrow = Math.max(furrow, 1 - smooth(0.006, 0.015, Math.abs(p[0] - x)));
   return { claw: near * (n[1] > -0.2 ? 1 : 0), between: furrow };
 }
 
-export function lengthAt(p, share, tuft) {
+export function lengthAt(p, n, share, tuft) {
   const up = alongArm(p);
   // Longest round the wrist, so that it hangs over the paw and hides where leg and paw meet.
-  const fore = mix(0.034, 0.028, smooth(0.08, 0.2, up));
+  // Short on top, where long hair would stand between the eyes and the paw.
+  const fore = mix(0.034, 0.028, smooth(0.08, 0.2, up)) * mix(1, 0.62, smooth(0.1, 0.8, n[1]) * smooth(0.02, 0.07, up));
   let length = share.fore * fore + share.hand * mix(0.022, 0.03, smooth(-0.07, 0.0, p[2])) + share.toe * 0.019;
   length = mix(mix(length, length * 0.36, tuft.between), 0.026, tuft.claw);
   return length * mix(0.55, 1, smooth(0.006, 0.03, p[1]));
@@ -175,7 +176,7 @@ export function growRoots(mesh, count, seed) {
     const tuft = tuftAt(root, n);
     const guard = random() < 0.55;
     const uneven = 1 + 0.2 * noise3(root, 0.021, 51) + 0.12 * noise3(root, 0.008, 52);
-    let length = lengthAt(root, region, tuft) * (0.62 + random() * 0.72) * uneven * 0.82;
+    let length = lengthAt(root, n, region, tuft) * (0.62 + random() * 0.72) * uneven * 0.82;
     if (!guard) length *= 0.5 + random() * 0.1;
     else if (random() < 0.05) length *= 1.45;
     length = Math.min(LONGEST, length);
@@ -192,9 +193,11 @@ export function growRoots(mesh, count, seed) {
     const stray = unit(add(T0, jitter, guard ? (region.fore > 0.5 ? 0.62 : 0.34) : 0.9));
     const bend = add(add([0, 0, 0], comb, 0.55), n, -0.25);
     const patch = clamp(0.5 + noise3(root, 0.055, 61) * 0.8 + noise3(root, 0.022, 62) * 0.4, 0, 1);
-    const grey = smooth(0.0, 0.5, noise3(root, 0.045, 77) + noise3(root, 0.016, 78) * 0.5);
+    // Faded out before the leg, because grey patches there read as a husky.
+    const grey = smooth(0.0, 0.5, noise3(root, 0.045, 77) + noise3(root, 0.016, 78) * 0.5) * (1 - smooth(-0.05, 0.01, root[2]));
     // Darkened by where it grows and not by its bone, so that leg and paw meet without a step.
-    const down = smooth(-0.07, 0.07, root[2]);
+    // About 10 cm from paw brown to leg brown, because a shorter way shows as a line.
+    const down = smooth(-0.03, 0.075, root[2] + noise3(root, 0.014, 79) * 0.03);
     const dark = mix(0.48, 1, down) * (1 - tuft.between * 0.6);
     strands.push({ root, n, comb, T0: stray, bend, length, guard, bones, weights, seed: random(), shade: 0.8 + random() * 0.4, patch, grey, dark, phase: random() * 6.283 });
   }

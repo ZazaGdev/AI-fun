@@ -1,6 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { withPage } from './chrome.mjs';
+import { restShoulder } from '../src/body/arm.js';
+import { headAt, pawAt } from '../src/body/gait.js';
 
 const SPEED = 1.25;
 // The walk eases in over its first moments, which costs it this much time.
@@ -10,7 +12,23 @@ const DEG = Math.PI / 180;
 
 const CAUGHT = { yaw: -0.03, pitch: 0.26 };
 
+// The moment of the walk where a wrist is furthest from its shoulder, which is where an arm would come apart.
+function biggestStep() {
+  let found = { far: 0 };
+  for (let time = 1; time < 13; time += 0.01) {
+    for (let paw = 0; paw < 2; paw++) {
+      const from = restShoulder(paw, headAt(time));
+      const far = Math.hypot(...pawAt(paw, time).wrist.map((v, i) => v - from[i]));
+      if (far > found.far) found = { far, time, side: paw ? -1 : 1 };
+    }
+  }
+  return found;
+}
+const BIG = biggestStep();
+
 const SHOTS = {
+  'biggest-step': { at: BIG.time, view: 'bear', look: { yaw: BIG.side * 40 * DEG, pitch: -35 * DEG } },
+  'biggest-step-out': { at: BIG.time, view: 'bear', look: { yaw: -BIG.side * 40 * DEG, pitch: -35 * DEG } },
   'wake-1': { phase: 'waking', at: 1.05, view: 'bear' },
   'wake-2': { phase: 'bed', at: 2, view: 'bear' },
   stretch: { phase: 'stretch', at: 1.2, view: 'bear' },
@@ -42,6 +60,7 @@ const SHOTS = {
   'paw-against': { at: 6.5, view: 'against' },
   'paw-claws': { at: 6.5, view: 'claws' },
   'paw-bare': { at: 6.5, view: 'bare-front', bare: true },
+  'paw-side': { at: 6.5, view: 'side-paw' },
   strip: { at: at(9), view: 'bear', frames: 6 },
   // Moments of day 1, seed 1: a throw is at its top a second after it leaves.
   'fish-side': { phase: 'fishing', at: 16.22, view: 'fish-side' },

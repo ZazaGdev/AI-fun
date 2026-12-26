@@ -120,8 +120,12 @@ export function createFur(data, pose) {
   const pale = smoothstep(0.15, 1, patch.add(normal.w.mul(1.1).sub(0.55))).mul(guard.mul(0.86).add(0.14));
   const grey = look.w;
   const middle = mix(MIDDLE, GREY_MIDDLE, grey);
-  const tip = mix(middle.mul(1.5), mix(TIP, GREY_TIP, grey), pale).mul(shade);
-  const low = mix(ROOT, middle.mul(shade), smoothstep(0.08, 0.55, t));
+  // The leg alone, not the muzzle whose look.y is above 1. Warm enough that a blue sky cannot turn it grey.
+  const leg = smoothstep(0.55, 1, look.y).mul(float(1).sub(smoothstep(1.02, 1.1, look.y)));
+  const warm = mix(vec3(1), vec3(1.14, 0.9, 0.7), leg);
+  const gold = mix(vec3(1), vec3(1.16, 0.97, 0.74), leg);
+  const tip = mix(middle.mul(1.5), mix(TIP, GREY_TIP, grey), pale).mul(shade).mul(gold);
+  const low = mix(ROOT, middle.mul(shade).mul(warm), smoothstep(0.08, 0.55, t));
   const color = mix(low, tip, smoothstep(0.45, 0.95, t)).mul(mix(float(0.72), float(1), guard)).mul(mix(float(1), float(0.45), wetted)).mul(mix(float(1), float(0.82), pose.wet));
 
   const bent = normalize(outward.add(tangent.mul(0.45)));

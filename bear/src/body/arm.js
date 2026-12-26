@@ -1,8 +1,8 @@
 import { FORE_METRES, UPPER_METRES } from './paw-shape.js';
 
 const SHOULDER_AT = { side: 0.2, up: -0.34, back: 0.22 };
-// Back and out, and a little down so that the near half of the arm does not stand in front of the paw.
-const POLE = { side: 0.85, up: -0.2, back: 0.55 };
+// Out and well down, so that the forearm runs under the line of sight to the paw.
+const POLE = { side: 1, up: -0.7, back: 0.4 };
 export const MOST_STRETCH = 1.25;
 // Never quite straight, or the elbow has no side to bend to.
 const STRAIGHT = 0.985;
@@ -13,10 +13,14 @@ function beside(yaw, side, back) {
   return [side * Math.cos(yaw) + back * Math.sin(yaw), back * Math.cos(yaw) - side * Math.sin(yaw)];
 }
 
+export function restShoulder(paw, view) {
+  const [sx, sz] = beside(view.yaw, (paw ? 1 : -1) * SHOULDER_AT.side, SHOULDER_AT.back);
+  return [view.x + sx, view.y + SHOULDER_AT.up, view.z + sz];
+}
+
 export function armed(paw, view, state) {
   const sign = paw ? 1 : -1;
-  const [sx, sz] = beside(view.yaw, sign * SHOULDER_AT.side, SHOULDER_AT.back);
-  const rest = [view.x + sx, view.y + SHOULDER_AT.up, view.z + sz];
+  const rest = restShoulder(paw, view);
   const to = state.wrist.map((v, i) => v - rest[i]);
   const wide = Math.hypot(...to);
   const along = to.map((v) => v / wide);

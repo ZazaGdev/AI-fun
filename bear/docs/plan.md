@@ -231,6 +231,25 @@ computer first, no blood, no Blender.
 - **5 and 6** as below in the plan. Speed is near its limit already: 8.4 to 10.5 ms at `way-2`, 25 million triangles over all passes. Save in the wood (shadow passes, distant strands) before adding more.
 - Still open in the wood, for chunk 6: soft scans of the big fallen trunk and stumps, the even green coat of moss on trunk feet, pale thin trunks far off, dew.
 
+### Outcome, Round 2 chunk A
+
+**Checked by the lead against the photos: paws, claws and forelegs are approved for the owner's next look.**
+
+**Built.** A broad low paw with a short toe row told apart by furrows, claws 12 cm long in the shape's own units that go ahead and turn down late, dark at the root; paw hair darker than the leg's; a thick leg with a second bone up to a
+shoulder (`src/body/arm.js`, `armed(paw, view, state)`), which replaces the hidden point of `forearm()`. New stills: `biggest-step`, `biggest-step-out` (the wrist furthest from its shoulder, looking down to either side), `paw-side`.
+
+**Tests.** The ring of the arm's far end is outside the picture over morning, walk and catches, at 16:9 and 21:9, with the mouse at its limits; no bone stretched by more than a quarter; planted claw tips within 1.5 cm of the sole's
+plane; paw wider than long; wrist at least 0.72 of the paw's width. 87 tests.
+
+**Differs from the design.** Shoulder at (+-0.2, -0.34, +0.22): nearer to the eye its end showed at 21:9. It turns with the view and slides when a wrist is out of reach. Bones 0.49 and 0.45 m, elbow out and well down. The last step to the
+ledge is rounded up, so the paws come to rest about 1.5 s into the fishing. Leg hair is warm brown with no grey: grey patches read as a husky.
+
+**Numbers.** 10.9 ms a picture at `way-2`, 11.3 at the ledge, 11.0 in a catch, 13.1 at the bed, with the card free.
+
+**Good to know.** The paw's mesh is closed only at some cell sizes (now 0.0046): after a change of the shape try others near it. Paws nearer than 1.02 m at the ledge drop off the lower edge.
+
+**Still gives the picture away.** From behind, the claws stand like short posts, because their tips point away from the eyes. In shade the leg's hair looks brushed. In a close-up a line is left at the outer side of the wrist.
+
 ### Chunk 1 (built)
 
 **Built.** The page on port 5250 (`npm run dev` in `bear/`): two paws from a distance-function solid, each on one drawn forearm (`src/body/`), 150,000 strands a paw with their own lighting model, clumps, sway

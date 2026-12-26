@@ -88,10 +88,10 @@ export function segmentDistance(p, a, b) {
 
 // Squeezed before measuring, so that the leg is wider than deep, as a bear's is.
 function limb(p) {
-  const squeezed = [p[0] * 0.58, p[1], p[2]];
-  const fore = roundCone(squeezed, ELBOW, WRIST, 0.047, 0.05);
-  const muscle = ellipsoid(squeezed, [0.002, 0.135, 0.162], [0.048, 0.05, 0.09]);
-  const upper = roundCone(squeezed, SHOULDER, ELBOW, 0.04, 0.047);
+  const squeezed = [p[0] * 0.56, p[1], p[2]];
+  const fore = roundCone(squeezed, ELBOW, [WRIST[0], 0.047, WRIST[2]], 0.044, 0.0415);
+  const muscle = ellipsoid(squeezed, [0.002, 0.128, 0.162], [0.044, 0.044, 0.09]);
+  const upper = roundCone(squeezed, SHOULDER, ELBOW, 0.038, 0.044);
   return smin(smin(fore, muscle, 0.05), upper, 0.02);
 }
 
@@ -113,7 +113,7 @@ export function pawDistance(p) {
   for (const toe of TOES) toes = smin(toes, toeDistance(p, toe), 0.009);
   hand = smin(hand, toes, 0.016);
   // Shallow furrows are all that tells a bear's toes apart from above.
-  for (const x of GAPS) hand = -smin(-hand, roundCone(p, [x * 0.9, 0.088, -0.086], [x * 1.04, 0.043, -0.166], 0.0055, 0.0095), 0.01);
+  for (const x of GAPS) hand = -smin(-hand, roundCone(p, [x * 0.86, 0.088, -0.062], [x * 1.04, 0.043, -0.166], 0.0055, 0.0095), 0.01);
   let d = smin(limb(p), hand, 0.03);
   d = smin(d, padDistance(p), 0.005);
   return Math.max(d, 0.0015 - p[1]);

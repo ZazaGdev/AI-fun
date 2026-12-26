@@ -2,7 +2,7 @@ import { CLAW, TOES, clawRoot, padDistance, pawDistance } from './paw-shape.js';
 import { surfaceNets } from './surface-nets.js';
 import { toeEnd, weightsAt } from './skeleton.js';
 
-export const CELL = 0.0047;
+export const CELL = 0.0046;
 export const BOUNDS = { lo: [-0.14, -0.014, -0.2], hi: [0.14, 0.45, 0.7] };
 
 let built = null;

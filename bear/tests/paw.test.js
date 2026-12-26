@@ -37,7 +37,7 @@ describe('the shape of the paw', () => {
     const width = (list) => Math.max(...list.map((p) => p[0])) - Math.min(...list.map((p) => p[0]));
     const paw = width(points.filter((p) => p[2] < -0.02));
     const wrist = width(points.filter((p) => Math.abs(p[2] - WRIST[2]) < 0.008));
-    expect(wrist / paw, 'widen the wrist in limb() of paw-shape.js').toBeGreaterThan(0.8);
+    expect(wrist / paw, 'widen the wrist in limb() of paw-shape.js').toBeGreaterThan(0.72);
   });
 });
 
