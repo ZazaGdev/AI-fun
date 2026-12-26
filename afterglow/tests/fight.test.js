@@ -55,19 +55,19 @@ describe('the same inputs give the same fight', () => {
 });
 
 describe('time', () => {
-  it('opens with a bot bullet hanging 2.4 m from the eye, to the left of the head and on its way past it', () => {
+  it('opens with a bot bullet hanging 2.2 m from the eye, to the left of the head and on its way past it', () => {
     const fight = fightOf();
     expect(fight.bullets).toHaveLength(1);
     const [bullet] = fight.bullets;
     const eye = eyeOf(fight.player);
     const away = minus(eye, bullet.at);
-    expect(length(away)).toBeCloseTo(2.4, 3);
+    expect(length(away)).toBeCloseTo(2.2, 3);
     expect(bullet.by).not.toBe('player');
     const ahead = dot(away, bullet.dir);
     const miss = length(minus(away, bullet.dir.map((each) => each * ahead)));
     expect(ahead).toBeGreaterThan(2);
-    expect(miss).toBeGreaterThanOrEqual(0.5);
-    expect(miss).toBeLessThanOrEqual(0.6);
+    expect(miss).toBeGreaterThanOrEqual(0.55);
+    expect(miss).toBeLessThanOrEqual(0.75);
     expect(bullet.at[0]).toBeLessThan(eye[0]);
     const [bot] = fight.bots;
     expect(bullet.by).toBe(bot.id);
