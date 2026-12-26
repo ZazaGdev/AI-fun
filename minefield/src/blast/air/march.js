@@ -11,8 +11,8 @@ import { lumpNoise } from './noise.js';
 const STEPS = 72;
 const TILE = 1;
 const FINER = 3.4;
-// Because numbers must be read through old dust: at this optical depth a line of sight loses 60 %.
-const OLD_MOST = 0.9;
+// Because numbers must be read through old dust: at this optical depth a line of sight loses a little over half.
+const OLD_MOST = 0.8;
 const YOUNG_MOST = 6;
 
 export function createMarch(picture, { matter, drift }, light) {
@@ -65,12 +65,14 @@ export function createMarch(picture, { matter, drift }, light) {
           const fine = mix(float(0.5), texture3D(noise, leading.mul(FINER).add(0.37), 0).y, smoothstep(0, 0.35, abs(wa.sub(wb)))).toVar();
           const youth = lit.w.toVar();
           const lump = n.x.mul(0.5).add(n.y.mul(0.32)).add(fine.mul(0.18)).toVar();
-          const wisp = abs(n.y.sub(0.5)).mul(2).oneMinus().mul(0.45).add(n.x.mul(0.35)).add(fine.mul(0.2)).toVar();
+          const drawn = mix(float(0.5), texture3D(noise, leading.mul(vec3(0.3, 1.5, 1.1)).add(0.71), 0).y, smoothstep(0, 0.35, abs(wa.sub(wb)))).toVar();
+          const wisp = abs(drawn.sub(0.5)).mul(2).oneMinus().mul(0.55).add(n.x.mul(0.3)).add(fine.mul(0.15)).toVar();
           const shape = mix(wisp, lump, youth.mul(0.7).add(0.15)).toVar();
-          const soft = mix(float(0.14), float(0.035), youth).toVar();
+          const soft = mix(float(0.24), float(0.035), youth).toVar();
           const bite = smoothstep(float(0.56).sub(soft), float(0.56).add(soft), shape.add(held.mul(0.42))).toVar();
           const earthBite = smoothstep(0.5, 0.58, fine.mul(0.55).add(n.y.mul(0.45)).add(m.y.mul(0.35))).toVar();
-          const dusty = max(m.x.sub(CLEAR), 0).mul(bite).mul(11).mul(mix(float(0.45), float(1.8), shape)).toVar();
+          const lumpy = youth.mul(0.6).add(0.4).toVar();
+          const dusty = max(m.x.sub(CLEAR), 0).mul(bite).mul(mix(float(6.5), float(11), youth)).mul(shape.sub(0.5).mul(lumpy).mul(1.35).add(1.1)).toVar();
           const earthy = max(m.y.sub(CLEAR), 0).mul(earthBite).mul(22).toVar();
           const smoke = smoothstep(0.3, 0.65, m.z).toVar();
           // Because around the eye itself dust is only a veil over everything.
@@ -82,7 +84,7 @@ export function createMarch(picture, { matter, drift }, light) {
             const share = clear.mul(exp(gathered.negate()).oneMinus()).toVar();
             const towards = sunWorld.mul(0.06).div(TILE);
             const there = blend(texture3D(noise, a.add(towards), 0).xy, texture3D(noise, b.add(towards), 0).xy).toVar();
-            const facing = n.x.sub(there.x).mul(1.5).add(n.y.sub(there.y)).mul(1.3).add(0.5).clamp(0, 1).toVar();
+            const facing = n.x.sub(there.x).mul(1.5).add(n.y.sub(there.y)).mul(1.3).mul(lumpy).add(0.5).clamp(0, 1).toVar();
             const sunned = exp(lit.x.mul(-0.55)).mul(mix(float(0.25), float(1.4), facing)).toVar();
             const open = lit.y.mul(0.65).add(0.35).toVar();
             const rim = against.mul(sunned).mul(bite.mul(held).clamp(0, 1).oneMinus()).toVar();

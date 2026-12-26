@@ -26,6 +26,8 @@ const FLAGS_BY_HIT = mines.filter((square) => square !== 42).sort((a, b) => Math
 const SPOTS = {
   blast: { view: HOME, ...BLAST },
   near: { view: { zoom: 0.5, target: [HIT[0], 0, HIT[1]] }, ...BLAST },
+  // Six seconds and not less, because the last mine goes off only just before that.
+  chain: { view: HOME, ...LOST, later: { clicks: [[mines[0], 0]], run: 0 }, strip: { first: 0.5, apart: 0.5, count: 12 } },
   // Twelve seconds after the last mine, which goes off before LAST_BY.
   after: { view: HOME, ...LOST, later: { clicks: [[42, 0]], run: LAST_BY + 12 } },
   crater: { view: HOME, eye: [[HIT[0] - 0.25, 1.25, HIT[1] + 0.75], [HIT[0], -0.1, HIT[1]]], ...LOST, later: { clicks: [[42, 0]], run: LAST_BY + 12 } },
@@ -90,7 +92,7 @@ async function take(spot) {
     if (spot.run) await t.run(spot.run);
     for (const [square, button] of spot.later?.clicks ?? []) t.click(square, button);
     const sheet = document.createElement('canvas');
-    Object.assign(sheet, { width: 2880, height: 1080 });
+    Object.assign(sheet, { width: 2880, height: Math.ceil(count / 3) * 540 });
     const context = sheet.getContext('2d');
     for (let i = 0; i < count; i++) {
       const image = await picture(await t.shoot(moments ? moments[i] - (moments[i - 1] ?? 0) : i ? apart : first));
