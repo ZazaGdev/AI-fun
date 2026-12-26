@@ -249,8 +249,8 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
                 const inside = min(min(p.x.sub(GRID.x0), float(GRID.x0 + SPAN).sub(p.x)), min(p.z.sub(GRID.z0), float(GRID.z0 + SPAN).sub(p.z)));
                 const tongues = large.x.sub(mean.x).mul(110).add(layers.y.sub(mean.y).mul(45));
                 const rim = smoothstep(RIM.gone, RIM.full, inside.add(tongues)).mul(smoothstep(0, RIM.seen, inside));
-                // The thin haze keeps the far wider thinning, or it lies over the lobes near the eye as a flat veil.
-                const cap = mix(mix(float(0.06), float(1), smoothstep(8, 80, t)), mix(float(0.06), float(1), smoothstep(3, 25, t)), smoothstep(0, 0.5, body));
+                // Thinned far wider than the big cloud, or whoever stands in the street sees neither road nor rubble.
+                const cap = mix(float(0.06), float(1), smoothstep(8, 80, t));
                 const sigma = min(density.mul(thickness(load)).add(haze).add(rag), cap).mul(swirls.mul(0.85).add(0.15)).mul(smoothstep(0.3, 2.5, t)).mul(rim).toVar();
                 If(t.lessThan(90).and(body.greaterThan(0.05)).and(sigma.greaterThan(0.04)), () => {
                   met.assign(1);

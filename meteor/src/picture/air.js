@@ -1,7 +1,7 @@
 // Laid over the scene after its own smoothing over time, which knows nothing of how dust moves and smears it.
 import { HalfFloatType, LinearFilter, Node, NodeMaterial, NodeUpdateType, QuadMesh, RenderTarget, RendererUtils, Vector2, Vector3 } from 'three/webgpu';
 import {
-  Fn, If, Loop, cos, dot, float, int, max, min, mix, outputStruct, passTexture, screenUV, sin, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4,
+  Fn, If, Loop, cos, dot, exp, float, int, max, min, mix, outputStruct, passTexture, screenUV, sin, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { HIT_POINT, UP } from '../event/script.js';
 import { awayAt, rayOf, upsampled } from './half.js';
@@ -117,14 +117,19 @@ export function createAir({ seen, cloud, trail }) {
       const evened = vec4(0).toVar();
       const weights = float(0).toVar();
       const told = vec4(0).toVar();
+      // At rest time alone evens the jitter out, so the neighbours count less there, or they blur the finest lobes. Not
+      // left out, because the picture would then jump from soft to sharp at each pause.
+      const narrow = rest.greaterThan(0).select(float(1.5), float(1)).toVar();
       Loop(9, ({ i }) => {
-        const at = uv.add(vec2(float(i.mod(int(3))), float(i.div(int(3)))).sub(1).div(size)).toVar();
+        const by = vec2(float(i.mod(int(3))), float(i.div(int(3)))).sub(1).toVar();
+        const at = uv.add(by.div(size)).toVar();
         const near = present.sample(at).toVar();
         sum.addAssign(near);
         squares.addAssign(near.mul(near));
         const weight = float(1).div(awayAt(seen, depth, at, rayOf(seen, at)).sub(mine).abs().div(mine).mul(40).add(1)).toVar();
-        evened.addAssign(near.mul(weight));
-        weights.addAssign(weight);
+        const counts = weight.mul(exp(dot(by, by).mul(narrow).negate())).toVar();
+        evened.addAssign(near.mul(counts));
+        weights.addAssign(counts);
         const one = facts.sample(at).toVar();
         told.addAssign(vec4(one.r, one.b, 1, 0).mul(one.g.mul(weight)));
       });
