@@ -3,6 +3,7 @@ import { styleOf } from '../city/buildings.js';
 import { surfaceAt } from '../blast/crater.js';
 import { noise2 } from '../ground/noise.js';
 import { createHeapMaterial, createPieceMaterial } from '../materials/rubble.js';
+import { CUT } from './bend.js';
 import { coreColor, lumpsOf } from './debris.js';
 import { PITCH, createRubble } from './rubble.js';
 import { ROW, UNIT_BOX, UNIT_SLAB, shapeTable } from './shapes.js';
@@ -50,7 +51,7 @@ const AROUND_X = [1, -1, 0, 0, 1, -1, 1, -1];
 const AROUND_Z = [0, 0, 1, -1, 1, -1, -1, 1];
 
 function skins(rubble, paints) {
-  const { x0, z0, nx, nz, high, owner, houses } = rubble;
+  const { x0, z0, nx, nz, high, owner, houses, moveX, moveZ, cut } = rubble;
   const blocks = new Map();
   for (let j = 0; j + 1 < nz; j++) {
     for (let i = 0; i + 1 < nx; i++) {
@@ -97,9 +98,14 @@ function skins(rubble, paints) {
     for (let id = 0; id < count; id++) {
       const k = list[id];
       const i = k % nx, j = (k - i) / nx;
-      const x = x0 + i * PITCH, z = z0 + j * PITCH;
-      const sx = (rubble.node(i < nx - 1 ? i + 1 : i, j) - rubble.node(i > 0 ? i - 1 : i, j)) / (2 * PITCH);
-      const sz = (rubble.node(i, j < nz - 1 ? j + 1 : j) - rubble.node(i, j > 0 ? j - 1 : j)) / (2 * PITCH);
+      const x = x0 + i * PITCH + moveX[k], z = z0 + j * PITCH + moveZ[k];
+      // Not across the step inside a wall, or the skin beside it would be lit as a cliff.
+      const west = i > 0 && !(cut[k] & CUT.west) ? i - 1 : i, east = i < nx - 1 && !(cut[k] & CUT.east) ? i + 1 : i;
+      const north = j > 0 && !(cut[k] & CUT.north) ? j - 1 : j, south = j < nz - 1 && !(cut[k] & CUT.south) ? j + 1 : j;
+      const wide = (east - west) * PITCH + moveX[k + east - i] - moveX[k + west - i];
+      const deep = (south - north) * PITCH + moveZ[k + (south - j) * nx] - moveZ[k + (north - j) * nx];
+      const sx = wide > 0.05 ? (rubble.node(east, j) - rubble.node(west, j)) / wide : 0;
+      const sz = deep > 0.05 ? (rubble.node(i, south) - rubble.node(i, north)) / deep : 0;
       const size = Math.sqrt(sx * sx + 1 + sz * sz);
       // Under the ground where nothing lies, so that the heap runs out into the street without an edge.
       const y = rubble.node(i, j) - (high[k] < SHOWN ? BURIED : 0);

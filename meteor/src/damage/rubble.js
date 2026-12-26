@@ -1,6 +1,7 @@
 // This file runs once, on the start, before the engine has made its loops fast, and there a short list that is made and
 // taken apart at once is really made. So the paths run for every node take none.
 import { clamp, hash2, noise2, randomFrom, smooth } from '../ground/noise.js';
+import { bendToWalls } from './bend.js';
 
 export const RUINED = ['heap', 'torn'];
 export const PITCH = 0.6;
@@ -188,6 +189,14 @@ export function rubbleOf(b, { ring, away, standsTo }) {
 
 const WAYS = [[1, 0], [0, 1], [1, 1], [-1, 1]];
 
+const wallsOf = (buildings) => buildings.flatMap((b) => {
+  const stands = isRuin(b) ? b.fate.standsTo : () => b.height;
+  return [[0, b.x0, 1], [0, b.x1, -1], [1, b.z0, 1], [1, b.z1, -1]].map(([axis, at, inward]) => ({
+    axis, at, inward, low: axis ? b.x0 : b.z0, high: axis ? b.x1 : b.z1,
+    stands: (along) => (axis ? stands(along, at + 0.1 * inward) : stands(at + 0.1 * inward, along)),
+  }));
+});
+
 // The slope is not held across a wall that stands, or the rubble would drain out of a room that still stands.
 function standingEdges(buildings, { x0, z0, nx, nz }) {
   const held = new Uint8Array(nx * nz);
@@ -297,6 +306,13 @@ export function createRubble(buildings, terrain) {
     return (known[k] = Math.max(terrain(x0 + i * PITCH, z0 + ((k - i) / nx) * PITCH), floor[k]));
   };
   holdSlope(lattice, groundAt, standingEdges(buildings, lattice));
+  // After the slope, which is held on the regular lattice. A moved node would carry the ground of its old place with it.
+  const { moveX, moveZ, cut, taken, bent, locate } = bendToWalls({ ...lattice, pitch: PITCH }, wallsOf(buildings), BARS);
+  for (let k = 0; k < taken.length; k++) {
+    if (!taken[k]) continue;
+    const i = k % nx;
+    known[k] = Math.max(terrain(x0 + i * PITCH + moveX[k], z0 + ((k - i) / nx) * PITCH + moveZ[k]), floor[k]);
+  }
   const tops = new Float32Array(nx * nz).fill(NaN);
   const topAt = (k) => {
     const got = tops[k];
@@ -313,6 +329,11 @@ export function createRubble(buildings, terrain) {
     const s = u - i;
     const t = v - j;
     const k = j * nx + i;
+    if (bent[k]) {
+      const f = locate(x, z, i, j);
+      const a = read(f.a);
+      return a + (read(f.b) - a) * f.s + (read(f.c) - a) * f.t;
+    }
     if (s + t <= 1) {
       const a = read(k);
       return a + (read(k + 1) - a) * s + (read(k + nx) - a) * t;
@@ -328,6 +349,11 @@ export function createRubble(buildings, terrain) {
     const i = u | 0, j = v | 0;
     const s = u - i, t = v - j;
     const k = j * nx + i;
+    if (bent[k]) {
+      const f = locate(x, z, i, j);
+      const a = topAt(f.a);
+      return a + (topAt(f.b) - a) * f.s + (topAt(f.c) - a) * f.t;
+    }
     if (s + t <= 1) {
       const a = topAt(k);
       return a + (topAt(k + 1) - a) * s + (topAt(k + nx) - a) * t;
@@ -337,6 +363,7 @@ export function createRubble(buildings, terrain) {
   };
 
   const readHigh = (k) => high[k];
+  const beside = (x, z) => bent[((z - z0) / PITCH | 0) * nx + ((x - x0) / PITCH | 0)] === 1;
   const heightAt = (x, z) => across(x, z, readHigh) ?? 0;
   const ownerAt = (x, z) => {
     const [i, j] = [Math.round((x - x0) / PITCH), Math.round((z - z0) / PITCH)];
@@ -344,7 +371,7 @@ export function createRubble(buildings, terrain) {
   };
   const risen = (index, since) => (index < 0 ? 0 : smooth(houses[index].fate.arrival, houses[index].fate.arrival + RISE, since));
   return {
-    houses, x0, z0, nx, nz, high, owner, heightAt, ownerAt, risen,
+    houses, x0, z0, nx, nz, high, owner, heightAt, ownerAt, risen, moveX, moveZ, cut, beside,
     node: (i, j) => topAt(j * nx + i),
     ground: (x, z) => across(x, z, groundAt) ?? terrain(x, z),
     top,

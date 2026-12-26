@@ -51,6 +51,8 @@ describe('the height of the rubble', () => {
       if (high[k] < 0.01) continue;
       const here = rubble.node(i, j);
       for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        // The nodes moved into a wall have left the regular lattice. The tests beside a standing wall look at them.
+        if (rubble.cut[k] || rubble.cut[(j + c) * nx + i + a]) continue;
         const slope = (here - rubble.node(i + a, j + c)) / (PITCH * Math.hypot(a, c));
         if (slope > 0.95 && !standsBetween(at(k), at((j + c) * nx + i + a))) wrong.push(`${slope.toFixed(2)} at ${at(k)} towards ${a}, ${c}`);
       }
@@ -127,6 +129,83 @@ describe('the pieces on the rubble', () => {
     expect(Buffer.from(second.high.buffer).equals(Buffer.from(high.buffer)), 'a random number in damage/rubble.js has no seed').toBe(true);
     const again = second.houses.flatMap((_, i) => lumpsOf(second, i, second, [0.4, 0.35, 0.3]));
     expect(again).toEqual(all);
+  });
+});
+
+describe('the rubble beside a standing wall', () => {
+  const all = houses.flatMap((_, i) => lumpsOf(rubble, i, rubble, [0.4, 0.35, 0.3]));
+  // In an alley narrower than the lattice is fine the far side of one wall is the inside of the next.
+  const inAnother = (b, x, z) => buildings.some((o) => o !== b && x > o.x0 - 1 && x < o.x1 + 1 && z > o.z0 - 1 && z < o.z1 + 1);
+  const spots = buildings.flatMap((b) => [[0, b.x0, 1], [0, b.x1, -1], [1, b.z0, 1], [1, b.z1, -1]].flatMap(([axis, line, inward]) => {
+    const [low, up] = axis ? [b.x0, b.x1] : [b.z0, b.z1];
+    const found = [];
+    for (let along = low + 0.05; along < up; along += 0.2) {
+      const stands = !isRuin(b) ? b.height : axis ? b.fate.standsTo(along, line + 0.1 * inward) : b.fate.standsTo(line + 0.1 * inward, along);
+      if (stands <= 1) continue;
+      let outside = 0;
+      const [u0, v0] = axis ? [z0, x0] : [x0, z0];
+      for (let u = Math.floor((line - u0) / PITCH) - 2; u <= Math.floor((line - u0) / PITCH) + 3; u++) {
+        if ((u0 + u * PITCH - line) * inward > 0.05 || Math.abs(u0 + u * PITCH - line) > 1.3) continue;
+        for (let v = Math.ceil((along - 1.3 - v0) / PITCH); v <= Math.floor((along + 1.3 - v0) / PITCH); v++) {
+          const i = axis ? v : u, j = axis ? u : v;
+          if (i >= 0 && j >= 0 && i < nx && j < nz) outside = Math.max(outside, high[j * nx + i]);
+        }
+      }
+      found.push({ b, axis, line, inward, along, outside });
+    }
+    return found;
+  }));
+
+  it('does not come through the face of the wall', () => {
+    const wrong = [];
+    let looked = 0;
+    for (const { b, axis, line, inward, along, outside } of spots) {
+      for (const off of [0.05, 0.3]) {
+        const [x, z] = axis ? [along, line - off * inward] : [line - off * inward, along];
+        if (inAnother(b, x, z)) continue;
+        looked++;
+        const lies = rubble.heightAt(x, z);
+        if (lies > outside + 0.02) wrong.push(`${lies.toFixed(2)} over ${outside.toFixed(2)} at ${x.toFixed(2)}, ${z.toFixed(2)}`);
+      }
+    }
+    expect(looked).toBeGreaterThan(5000);
+    expect(wrong.slice(0, 6), `${wrong.length} of ${looked} places have a bank outside a wall: see damage/bend.js`).toEqual([]);
+  });
+
+  it('has no piece standing on a bank that is not there', () => {
+    const wrong = [];
+    let looked = 0;
+    for (const { b, axis, line, inward, along, outside } of spots) {
+      for (const lump of all) {
+        const off = (line - lump.at[axis ? 2 : 0]) * inward;
+        if (off < 0 || off > 0.5 || Math.abs(lump.at[axis ? 0 : 2] - along) > 0.1 || inAnother(b, lump.at[0], lump.at[2])) continue;
+        // One that reaches back over the wall may rest on the heap behind it.
+        if (cornersOf(lump).some((p) => (line - p[axis ? 2 : 0]) * inward < 0)) continue;
+        looked++;
+        const up = lump.at[1] - rubble.ground(lump.at[0], lump.at[2]);
+        if (up > outside + Math.max(...lump.size) / 2 + 0.1) wrong.push(`${lump.shape} ${up.toFixed(2)} up over ${outside.toFixed(2)} at ${lump.at}`);
+      }
+    }
+    expect(looked).toBeGreaterThan(500);
+    expect(wrong.slice(0, 6), `${wrong.length} of ${looked} pieces stand high outside a wall: see damage/bend.js`).toEqual([]);
+  });
+
+  it('is drawn where the pieces and the eye take it to be', () => {
+    const wrong = [];
+    let turnedOver = 0;
+    for (const { position, index } of rubbleData(buildings).skin) {
+      for (let n = 0; n < index.length; n += 3) {
+        const [a, b, c] = [0, 1, 2].map((m) => position.subarray(index[n + m] * 3, index[n + m] * 3 + 3));
+        // Wound so that the face looks up, which in x and z is this sign.
+        if (!((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0)) turnedOver++;
+        const [x, y, z] = [0, 1, 2].map((m) => 0.5 * a[m] + 0.3 * b[m] + 0.2 * c[m]);
+        // Where nothing lies the skin is put under the ground.
+        const off = rubble.top(x, z) - y;
+        if (off < -0.01 || off > 0.08) wrong.push(`${off.toFixed(2)} at ${x.toFixed(2)}, ${z.toFixed(2)}`);
+      }
+    }
+    expect(turnedOver, 'a node is moved past its neighbour: see sound() in damage/bend.js').toBe(0);
+    expect(wrong.slice(0, 6), `${wrong.length} triangles are drawn off the height that top() reads`).toEqual([]);
   });
 });
 

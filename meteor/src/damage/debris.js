@@ -96,6 +96,7 @@ const CORNERS_OF = SHAPES.map(({ points }) => Float64Array.from(points.flat()));
 const [TURN, STEP, FROM] = [new Float64Array(4), new Float64Array(4), new Float64Array(4)];
 const POINTS = new Float64Array(36);
 const GAPS = new Float64Array(12);
+const SEGMENT = new Float64Array(6);
 
 function about(out, x, y, z, angle) {
   const s = Math.sin(angle / 2) / (Math.sqrt(x * x + y * y + z * z) || 1);
@@ -198,6 +199,22 @@ function through(walls, points, length, low) {
   return false;
 }
 
+// The slope on one side of a wall only, because the step inside its thickness is no slope that a piece could lie on.
+function slopeOf(walls, surface, x, z, dx, dz) {
+  // Asked of every wall round only where a wall is near, because that takes long on the start.
+  if (!surface.beside(x, z)) return (surface.top(x + dx, z + dz) - surface.top(x - dx, z - dz)) / (2 * (dx + dz));
+  SEGMENT[0] = x;
+  SEGMENT[2] = z;
+  SEGMENT[3] = x - dx;
+  SEGMENT[5] = z - dz;
+  const back = through(walls, SEGMENT, 6, -Infinity) ? 0 : 1;
+  SEGMENT[3] = x + dx;
+  SEGMENT[5] = z + dz;
+  const on = through(walls, SEGMENT, 6, -Infinity) ? 0 : 1;
+  if (!back && !on) return 0;
+  return (surface.top(x + on * dx, z + on * dz) - surface.top(x - back * dx, z - back * dz)) / ((back + on) * (dx + dz));
+}
+
 export function lumpsOf(rubble, index, surface, paint, buildings = rubble.houses) {
   const b = rubble.houses[index];
   const material = materialFor(b);
@@ -278,8 +295,8 @@ export function lumpsOf(rubble, index, surface, paint, buildings = rubble.houses
       times(TURN, FROM, TURN);
     }
     const e = 0.45;
-    const sx = (surface.top(x + e, z) - surface.top(x - e, z)) / (2 * e);
-    const sz = (surface.top(x, z + e) - surface.top(x, z - e)) / (2 * e);
+    const sx = slopeOf(walls, surface, x, z, e, 0);
+    const sz = slopeOf(walls, surface, x, z, 0, e);
     // About the level line across the slope, which leans the upright the way the ground falls.
     about(STEP, -sz, 0, sx, Math.atan(Math.sqrt(sx * sx + sz * sz)));
     times(TURN, STEP, TURN);
