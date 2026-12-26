@@ -1,28 +1,6 @@
-html, body {
-  margin: 0;
-  height: 100%;
-  overflow: hidden;
-  background: #11140d;
-}
-
 canvas {
   display: block;
   touch-action: none;
-}
-
-#message {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  height: 2em;
-  text-align: center;
-  color: #e8e4d6;
-  font: 15px/2 system-ui, sans-serif;
-  pointer-events: none;
-}
-
-#message:empty {
-  display: none;
 }
 
 #words {

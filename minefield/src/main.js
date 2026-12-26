@@ -39,14 +39,14 @@ import { createSignboard } from './things/board.js';
 import { createPlates, signTexture } from './things/plates.js';
 import { createFlags } from './things/flags.js';
 import { createMines } from './things/mines.js';
+import { createCover } from './ui/cover.js';
 import { createWords } from './ui/words.js';
 
 const EXPOSURE = 4.1;
-const message = document.getElementById('message');
-const say = async (text) => {
-  message.textContent = text;
-  await new Promise((done) => setTimeout(done, 0));
-};
+// Because the smoothing over time still holds what was drawn only to be built, and lets go of it in a few pictures.
+const SETTLING = 8;
+const cover = createCover();
+const { say } = cover;
 const freshSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 async function askCard() {
@@ -62,7 +62,7 @@ async function start() {
   renderer.onDeviceLost = (info) => {
     lost.call(renderer, info);
     renderer.setAnimationLoop(null);
-    message.textContent = 'The graphics card stopped working for this page: reload it, and close other programs that use the card if it happens again.';
+    cover.fail('The graphics card stopped working for this page: reload it, and close other programs that use the card if it happens again.');
   };
   // Counted over one whole picture, because the animation loop would zero the counts before a script reads them.
   renderer.info.autoReset = false;
@@ -247,26 +247,40 @@ async function start() {
   await say('Loading: the picture');
   // Two pictures, each in its own animation frame: three draws the scene once a frame.
   const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
-  draw();
-  await nextFrame();
-  flags.warm();
-  plates.warm();
-  mines.warm();
-  falling.warm(flightOf(1, 40, 0, slots[0], 0));
-  plume.warm();
-  flash.warm();
-  dust.warm();
-  earth.warm();
-  air.warm();
-  twins.warm();
-  picture.render(pictures++);
-  await nextFrame();
+  const showAll = () => {
+    flags.warm();
+    plates.warm();
+    mines.warm();
+    falling.warm(flightOf(1, 40, 0, slots[0], 0));
+    plume.warm();
+    flash.warm();
+    dust.warm();
+    earth.warm();
+    air.warm();
+    twins.warm();
+  };
+  showAll();
+  await picture.compile();
+  performance.mark('Loading: compiled');
   draw();
   await renderer.backend.device.queue.onSubmittedWorkDone();
-  message.textContent = '';
+  performance.mark('Loading: first picture');
+  await nextFrame();
+  showAll();
+  picture.render(pictures++);
+  await renderer.backend.device.queue.onSubmittedWorkDone();
+  performance.mark('Loading: warm picture');
+  for (let i = 0; i < SETTLING; i++) {
+    await nextFrame();
+    draw();
+  }
+  await renderer.backend.device.queue.onSubmittedWorkDone();
   words.show();
   sound.load();
-  if (location.hash.includes('check')) {
+  const checked = location.hash.includes('check');
+  // Without the fade for the scripts, because they photograph the page as soon as it is ready.
+  cover.lift({ atOnce: checked });
+  if (checked) {
     window.__minefield = createHooks({
       renderer, scene, sun, camera, view, stage, plates, sound, scale, draw, restart, centreOf, squareUnder, air,
       hand: (on) => (byHand = on),
@@ -279,5 +293,5 @@ async function start() {
 
 start().catch((error) => {
   console.error(error);
-  message.textContent = error.message;
+  cover.fail(error.message);
 });

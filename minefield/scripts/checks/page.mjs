@@ -1,3 +1,4 @@
+import { loading } from './loading.mjs';
 import { FIRST, SEED, click, frames, newBoard, state, truthOf } from './shared.mjs';
 
 const MOST_RESTART_MS = 300;
@@ -84,4 +85,7 @@ export async function pageRules(page, out) {
   await afterABlast(page, out, 3);
 
   await theBell(page, out);
+
+  await page.evaluate(() => window.__minefield.hand(true));
+  await loading(page, out);
 }

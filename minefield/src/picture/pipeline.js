@@ -80,6 +80,11 @@ export function createPicture(renderer, scene, camera, exposure) {
     exposed, focus,
     addAir: (child) => airScene.add(child),
     viewDepth: (uv) => perspectiveDepthToViewZ(depth.sample(uv).r, near, far).negate(),
+    // Because a first render builds one pipeline after another, and these are built side by side.
+    async compile() {
+      await main.compileAsync(renderer);
+      await air.compileAsync(renderer);
+    },
     render(tick) {
       time.value = tick % 97;
       pipeline.render();
