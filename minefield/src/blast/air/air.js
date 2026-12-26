@@ -6,11 +6,11 @@ import { createProbe } from './probe.js';
 import { dustOnTheSun } from './shade.js';
 import { createSim } from './sim.js';
 
-export function createAir(renderer, picture, sun, trailsOf) {
+export function createAir(renderer, picture, trailsOf) {
   const sim = createSim(renderer);
   const light = createLight(renderer, sim);
   const march = createMarch(picture, sim, light.map);
-  const shaded = dustOnTheSun(sun, light.map);
+  const shadow = dustOnTheSun(light.map);
   const flow = () => march.flow([0, 1].map((set) => flowAt(sim.steps, set)));
   let probe = null;
   let seen = null;
@@ -19,6 +19,7 @@ export function createAir(renderer, picture, sun, trailsOf) {
 
   return {
     drawn: () => march.mesh.visible,
+    shade: shadow.shade,
     warm() {
       sim.warm();
       light.update();
@@ -31,7 +32,7 @@ export function createAir(renderer, picture, sun, trailsOf) {
         else sim.source.reset();
       }
       march.mesh.visible = false;
-      shaded.value = 0;
+      shadow.on.value = 0;
       if (!blasts.length || now < blasts[0].at) return;
       const list = most < blasts.length ? blasts.slice(0, most) : blasts;
       sim.source.write(list, now, trailsOf);
@@ -41,7 +42,7 @@ export function createAir(renderer, picture, sun, trailsOf) {
       flow();
       march.within(boundsOf(list, now));
       march.mesh.visible = true;
-      shaded.value = 1;
+      shadow.on.value = 1;
     },
     only(count) {
       most = count ?? Infinity;

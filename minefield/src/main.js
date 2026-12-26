@@ -111,12 +111,12 @@ async function start() {
   scene.add(falling.mesh);
   const earth = createEarth(library, soil.heightAt);
   scene.add(...earth.meshes);
-  const air = createAir(renderer, picture, sun.light, (slot) => earth.bigClods(slot, TRAILS));
+  const air = createAir(renderer, picture, (slot) => earth.bigClods(slot, TRAILS));
   const plume = createPlume(picture);
   const flash = createFlash(picture);
   scene.add(...flash.lights);
   const dust = createDust(picture);
-  const twins = createTwins(scene);
+  const twins = createTwins(scene, air.shade);
   const scale = createScale(renderer, camera, picture);
   scale.fit();
   addEventListener('resize', scale.fit);

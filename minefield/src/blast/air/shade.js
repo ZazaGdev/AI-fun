@@ -1,4 +1,3 @@
-import { Color } from 'three/webgpu';
 import { Fn, If, exp, float, max, positionWorld, texture3D, uniform, vec3 } from 'three/tsl';
 import { ORIGIN, SIZE } from './grid.js';
 
@@ -6,8 +5,8 @@ const DEPTH = 0.75;
 // Because light scattered in the dust still reaches the ground under the thickest of it.
 const LEAST = 0.3;
 
-// On the sun's own colour and not in any material, so that everything lit takes it and nothing is built anew at a blast.
-export function dustOnTheSun(light, map) {
+// Only for the struck materials, because on the sun's own colour every material paid 1 ms while nothing had gone off.
+export function dustOnTheSun(map) {
   const on = uniform(0);
   const through = Fn(() => {
     const share = float(1).toVar();
@@ -20,7 +19,11 @@ export function dustOnTheSun(light, map) {
     });
     return share;
   });
-  // Its strength too, because three leaves that out of a light that brings its own colour.
-  light.colorNode = uniform(new Color().copy(light.color).multiplyScalar(light.intensity)).mul(through());
-  return on;
+  const shaded = Fn(([shadow]) => shadow.mul(through()));
+  return {
+    on,
+    shade(material) {
+      material.receivedShadowNode = shaded;
+    },
+  };
 }

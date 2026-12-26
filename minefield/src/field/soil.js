@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Mesh, MeshPhysicalNodeMaterial, Vector4 } from 'three/webgpu';
 import { Fn, If, Loop, attribute, cameraViewMatrix, cross, dFdx, dFdy, float, fwidth, int, luminance, max, mix, mx_noise_float, normalWorldGeometry, normalize, positionGeometry, positionWorld, sign, smoothstep, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { CRATER, FAR, craterNodes, phaseNodes } from '../blast/crater.js';
+import { twinned } from '../blast/twin.js';
 import { CRUMB, MUD } from '../materials/library.js';
 import { clockNow, ownSpeed } from '../picture/frame.js';
 import { CELL, COLUMNS, HALF, PIT, ROWS } from './layout.js';
@@ -279,7 +280,8 @@ export async function createSoil(library, poses, tick) {
   // Because three takes a mesh's speed from its unmoved points, and a hole of 14 cm would be smeared by the smoothing.
   material.mrtNode = ownSpeed(position, position);
 
-  const mesh = new Mesh(geometry, material);
+  // A twin that looks the same, because only the struck one takes the dust's shadow and playing must not pay for it.
+  const mesh = new Mesh(geometry, twinned(material, material.clone()));
   Object.assign(mesh, { castShadow: true, receiveShadow: true });
   return { mesh, heightAt };
 }

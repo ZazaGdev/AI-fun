@@ -8,7 +8,7 @@ export function twinned(quiet, struck) {
 
 // Two meshes and not one whose material is swapped, because three drops what it built for the other material and builds it
 // anew at the first blast, which stops the game for more than a second.
-export function createTwins(scene) {
+export function createTwins(scene, prepare) {
   let groups = null;
   const pairs = [];
 
@@ -17,6 +17,7 @@ export function createTwins(scene) {
     const found = [];
     scene.traverse((object) => object.material?.userData.twin && found.push(object));
     for (const mesh of found) {
+      prepare?.(mesh.material.userData.twin);
       const other = new Mesh(mesh.geometry, mesh.material.userData.twin);
       const { castShadow, receiveShadow, frustumCulled } = mesh;
       Object.assign(other, { castShadow, receiveShadow, frustumCulled });
