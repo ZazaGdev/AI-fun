@@ -34,7 +34,8 @@ function glove(kit) {
   [0.0086, 0.0083, 0.0074].forEach((radius, i) => {
     const y = -0.029 - i * 0.0176;
     const front = gripFront(y) - radius * 0.7;
-    finger([[0.022, y + 0.004, front + 0.04], [0.0225, y + 0.001, front + 0.007], [0.012, y, front - 0.001], [-0.012, y - 0.001, front], [-0.0205, y - 0.001, front + 0.015]], radius, i % 2 ? shade : cloth);
+    // Far back along the other side of the grip, or only the tips show from the eye and read as three beads.
+    finger([[0.022, y + 0.004, front + 0.04], [0.0225, y + 0.001, front + 0.007], [0.012, y, front - 0.001], [-0.012, y - 0.001, front], [-0.0205, y - 0.001, front + 0.015], [-0.0212, y - 0.003, front + 0.034]], radius, i % 2 ? shade : cloth);
   });
   finger([[0.024, -0.006, 0.052], [0.0235, 0.008, 0.022], [0.0222, 0.013, -0.008], [0.0214, 0.0145, -0.036]], 0.0084, shade);
   finger([[0.002, -0.012, 0.07], [-0.015, 0.003, 0.054], [-0.0215, 0.01, 0.028], [-0.0208, 0.012, 0.004]], 0.0095, cloth);
@@ -56,7 +57,7 @@ export function createHand(gunGeometry, env) {
   const kit = createKit();
   glove(kit);
   const hand = new Group();
-  hand.add(...kit.meshes(createMaterials(env), { casts: false, receives: false }));
+  hand.add(...kit.meshes(createMaterials(env, { walls: false }), { casts: false, receives: false }));
   for (const mesh of hand.children) mesh.matrixAutoUpdate = false;
   rig.add(gun, hand);
   rig.scale.setScalar(1.05);
