@@ -7,7 +7,7 @@ import { colourOf } from './build.js';
 import { PALETTE } from './colours.js';
 import { alongPath, createFlight, solidsForPieces } from './fall.js';
 import { hash } from './hash.js';
-import { onWindow, trainAt } from './station/train-layout.js';
+import { carriedBy, onWindow, trainAt } from './station/train-layout.js';
 
 const MOST_HITS = 80;
 const CHIPS = 5;
@@ -156,9 +156,12 @@ export function createMarks(level, layout) {
         const onTrain = hit.kind === 'train' || hit.kind === 'door';
         let window = false;
         if (onTrain && fight.trainAt !== null) {
-          const then = trainAt(level, hit.time - fight.trainAt).along;
-          window = onWindow(layout, at[0] - then, at[1]);
-          at[0] += trainAt(level, time - fight.trainAt).along - then;
+          const then = trainAt(level, hit.time - fight.trainAt, fight.opened);
+          const now = trainAt(level, time - fight.trainAt, fight.opened);
+          const x = at[0] - then.along;
+          window = onWindow(layout, x, at[1]);
+          at[0] += now.along - then.along;
+          if (hit.kind === 'door') at[0] += carriedBy(layout, now.open, x) - carriedBy(layout, then.open, x);
         }
         const glass = hit.kind === 'glass' || window;
         way.set(...hit.normal);

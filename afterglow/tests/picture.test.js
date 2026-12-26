@@ -9,7 +9,7 @@ import { createTrain } from '../src/picture/station/train.js';
 import { PARTS } from '../src/picture/parts.js';
 import { breaksAtOnce, neighboursOf, piecesOf } from '../src/picture/pieces.js';
 import { poseOf } from '../src/picture/pose.js';
-import { trainAt, trainLayout } from '../src/picture/station/train-layout.js';
+import { carriedBy, trainAt, trainLayout } from '../src/picture/station/train-layout.js';
 import { edgePull, EDGE } from '../src/play/input.js';
 import { BOTS } from '../src/sim/feel.js';
 import { createFight } from '../src/sim/fight.js';
@@ -244,7 +244,7 @@ describe('the train', () => {
     expect(trainAt(FIRST_TRAIN, 0).along).toBeCloseTo(-FIRST_TRAIN.train.comesFrom, 6);
     const rest = trainAt(FIRST_TRAIN, glide + opens + slide + 1);
     expect(rest.along).toBeCloseTo(0, 6);
-    expect(rest.open).toBeCloseTo(layout.half, 6);
+    expect(rest.open).toEqual(doors.map(() => expect.closeTo(layout.half, 6)));
     expect(layout.doors).toEqual(doors.map((name) => FIRST_TRAIN.doors[name].inside[0]));
   });
 
@@ -252,13 +252,21 @@ describe('the train', () => {
     const { glide, opens, slide } = FIRST_TRAIN.train;
     const train = createTrain(FIRST_TRAIN, createMaterials(null));
     const leaves = train.group.children.filter((each) => !each.isMesh);
-    expect(leaves).toHaveLength(2);
+    expect(leaves).toHaveLength(8);
     train.update({ trainAt: 0 }, glide + opens + slide + 1);
     train.group.updateMatrixWorld(true);
     for (const leaf of leaves) {
       const [mesh] = leaf.children;
       expect(mesh.matrixWorld.elements[12], 'a door leaf did not move: its holder must keep matrixAutoUpdate (src/picture/station/train.js)').toBeCloseTo(leaf.userData.way * layout.half, 6);
     }
+  });
+
+  it('carries a dent in a door along with its leaf', () => {
+    const [door] = layout.doors;
+    const open = [0.7, 0, 0, 0];
+    expect(carriedBy(layout, open, door - 0.3)).toBeCloseTo(-0.7, 6);
+    expect(carriedBy(layout, open, door + 0.3)).toBeCloseTo(0.7, 6);
+    expect(carriedBy(layout, open, layout.doors[1] + 0.3)).toBe(0);
   });
 
   it('has three carriages with windows between their doors', () => {

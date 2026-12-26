@@ -127,14 +127,14 @@ export const FIRST_TRAIN = {
   arrivals: [{ at: 1.8, door: 'west' }, { at: 3.6, door: 'east' }],
   train: { at: 7, fallen: 3, glide: 2.6, opens: 0.4, slide: 0.6, apart: 0.35, comesFrom: 34, doors: ['train1', 'train2', 'train3', 'train4'] },
 
-  moving(since) {
+  moving(since, opened = null) {
     const { glide, opens, slide, comesFrom } = this.train;
     const left = Math.max(0, 1 - since / glide);
     const along = -comesFrom * left * left;
-    const open = Math.max(0, Math.min(1, (since - glide - opens) / slide));
+    const openOf = (from) => (from === null ? 0 : Math.max(0, Math.min(1, (since - from) / slide)));
     return [
       ...AT_REST.still.map((each) => shifted(each, along)),
-      ...AT_REST.doors.map((door) => shifted(door.box, along + door.side * open * DOOR_HALF)),
+      ...AT_REST.doors.map((door, i) => shifted(door.box, along + door.side * openOf(opened ? opened[Math.floor(i / 2)] : glide + opens) * DOOR_HALF)),
     ];
   },
 };

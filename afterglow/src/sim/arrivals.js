@@ -15,12 +15,11 @@ function enter(fight, name) {
 
 function moveTrain(fight) {
   const { level } = fight;
-  const { glide, opens, slide } = level.train;
   const since = fight.time - fight.trainAt;
   // A little longer than it moves, so that its last shift comes back to nothing.
-  if (fight.train && since > glide + opens + slide + 0.1) return;
+  if (fight.train && !fight.opened.includes(null) && since > Math.max(...fight.opened) + level.train.slide + 0.1) return;
   const before = fight.train;
-  fight.train = level.moving(since);
+  fight.train = level.moving(since, fight.opened);
   fight.train.forEach((each, i) => {
     each.shift = [before ? each.min[0] - before[i].min[0] : 0, 0, 0];
   });
@@ -49,6 +48,11 @@ export function arrive(fight) {
       bot.state = 'door';
       bot.timer = train.slide + train.apart * k;
     }
+    // Shut before one who has to wait, because he is seen but not yet in the fight, and a shot would go through him.
+    fight.opened = fight.opened.map((from, i) => {
+      if (from !== null || fight.aboard.includes(train.doors[i])) return from;
+      return fight.doorsAt === fight.time ? train.glide + train.opens : fight.time - fight.trainAt;
+    });
   }
   const next = arrivals[fight.arrived];
   if (next && alive < BOTS.mostAlive && (fight.time >= next.at || alive < BOTS.fewest)) {

@@ -196,15 +196,15 @@ export function createTrain(level, materials) {
   }
   group.add(...body.meshes(materials));
 
-  const leaves = [-1, 1].map((way) => {
+  const leaves = layout.doors.flatMap((x, door) => [-1, 1].map((way) => {
     const kit = createKit();
-    for (const x of layout.doors) leaf(kit, x, way, layout);
+    leaf(kit, x, way, layout);
     const holder = new Group();
     holder.add(...kit.meshes(materials));
-    holder.userData.way = way;
+    Object.assign(holder.userData, { way, door });
     group.add(holder);
     return holder;
-  });
+  }));
   // Only the meshes: a leaf's holder has to go on taking its place as the doors slide.
   for (const each of [group, ...leaves].flatMap((holder) => holder.children)) if (each.isMesh) each.matrixAutoUpdate = false;
   group.visible = false;
@@ -215,9 +215,9 @@ export function createTrain(level, materials) {
     update(fight, time) {
       group.visible = fight.trainAt !== null && time >= fight.trainAt;
       if (!group.visible) return;
-      const { along, open } = trainAt(level, time - fight.trainAt);
+      const { along, open } = trainAt(level, time - fight.trainAt, fight.opened);
       group.position.x = along;
-      for (const holder of leaves) holder.position.x = holder.userData.way * open;
+      for (const holder of leaves) holder.position.x = holder.userData.way * open[holder.userData.door];
     },
   };
 }

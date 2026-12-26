@@ -41,12 +41,18 @@ export function trainLayout(level) {
   return { cars, doors, front, far, high, doorHigh, half };
 }
 
-export function trainAt(level, since) {
+export function trainAt(level, since, opened) {
   const closed = level.moving(level.train.glide);
-  const now = level.moving(Math.max(0, since));
+  const now = level.moving(Math.max(0, since), opened);
   const door = closed.findIndex((box) => box.kind === 'door');
   const along = now[0].min[0] - closed[0].min[0];
-  return { along, open: Math.abs(now[door].min[0] - closed[door].min[0] - along) };
+  return { along, open: level.train.doors.map((_, i) => Math.abs(now[door + i * 2].min[0] - closed[door + i * 2].min[0] - along)) };
+}
+
+// A dent goes along with its leaf, or it would hang in the open doorway.
+export function carriedBy(layout, open, x) {
+  const i = layout.doors.findIndex((door) => Math.abs(x - door) <= layout.half);
+  return i < 0 ? 0 : Math.sign(x - layout.doors[i]) * open[i];
 }
 
 export function onWindow(layout, x, y) {

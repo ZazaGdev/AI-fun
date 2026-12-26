@@ -59,7 +59,7 @@ export function createFight(level, seed = SEED) {
     Object.assign(fight, {
       random: createRandom(fight.seed), steps: 0, time: 0, rate: rateOf(createPlayer(level.start)), shots: 0,
       player: createPlayer(level.start), bullets: [], events: [], arrived: 0, aboard: [...level.train.doors],
-      trainAt: null, doorsAt: null, train: null, boxes: level.boxes, over: null, wonAt: null,
+      trainAt: null, doorsAt: null, opened: level.train.doors.map(() => null), train: null, boxes: level.boxes, over: null, wonAt: null,
       guns: level.guns.map((gun, id) => createGun(id, gun.rounds, gun.at)), gunIds: level.guns.length,
     });
     fight.bots = level.openers.map((place, id) => createBot(id, level.places[place], place));

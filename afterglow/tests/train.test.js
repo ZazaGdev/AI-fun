@@ -70,6 +70,36 @@ describe('the train', () => {
     times.slice(1).forEach((time, k) => expect(time - times[k]).toBeCloseTo(train.apart, 1));
   });
 
+  it('keeps a door shut, also for a bullet, before a bot that has to wait, and opens it when he comes', () => {
+    const fight = createFight(FIRST_TRAIN, 1);
+    let steps = 0;
+    const step = () => {
+      for (const bot of fight.bots) if (bot.state !== 'door') Object.assign(bot, { state: 'wait', timer: 1e9 });
+      fight.bullets = [];
+      fight.step({ yaw: 0, pitch: 0, strafe: Math.floor(steps++ / 60) % 2 ? 1 : -1 });
+    };
+    const kindMetAt = (x) => {
+      const bullet = createBullet(99, 'player', [x, 1.2, -3.9], [0, 0, -1], PLAYER.bulletSpeed, 0);
+      for (let i = 0; i < 60; i++) {
+        const met = advanceBullet(bullet, STEP, [], fight.boxes);
+        if (met) return met.box.max[2] > -4.5 ? met.box.kind : 'far wall';
+      }
+      return null;
+    };
+    while (fight.doorsAt === null) step();
+    while (fight.time < fight.doorsAt + 2) step();
+    expect(fight.aboard.length, 'with four alive at the stop, all in the train have to wait').toBe(4);
+    expect(DOORS.map((x) => kindMetAt(x + 0.2)), 'see fight.opened in src/sim/arrivals.js').toEqual(Array(4).fill('door'));
+
+    const gone = fight.bots.find((bot) => bot.alive);
+    fight.fell(gone, { by: 'bullet', at: [gone.x, 1.2, gone.z], dir: [0, 0, -1], speed: 26 });
+    const from = fight.time;
+    while (fight.time < from + train.slide + 0.05) step();
+    expect(DOORS.map((x) => kindMetAt(x + 0.2))).toEqual(['far wall', 'door', 'door', 'door']);
+    while (fight.time < from + train.slide + 1) step();
+    expect(fight.train.every((box) => box.shift[0] === 0)).toBe(true);
+  });
+
   it('never moves through a bot or the player', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const fight = createFight(FIRST_TRAIN, seed);
