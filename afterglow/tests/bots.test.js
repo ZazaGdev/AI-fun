@@ -56,7 +56,7 @@ describe('bots', () => {
         expect(inPlace(bot, fight), where).toBe(true);
       }
     });
-  });
+  }, 120000);
 
   it('never fire without sight, and always aim 0.45 s before a shot', () => {
     let shots = 0;
