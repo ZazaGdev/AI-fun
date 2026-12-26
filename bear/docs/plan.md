@@ -265,6 +265,26 @@ The look of paws and catch is accepted: nothing about them changes. Ten fish end
   - *Tests.* Eye at least 0.95 m above the ground over the whole of `walk`, `fishing` and `home` (dips of the step allowed, 0.05); lying in `bed` under 0.35; it rises between them without going down more than 0.05 on the way, and comes down in `asleep`; speeds as above; the arm tests over the new parts; the lids are not shut while it gets up
     or lies down. `path.test.js` and `gait.test.js` change only where they name the height of the eye or the place of the step. New stills: `up-1` to `up-4` over the getting up, `down-1` to `down-3` over the lying down.
 
+## Round 5, the simple catch (beats anything above that says otherwise; designed, not built)
+
+The owner's words: "bear catching the fish still doesn't look so good. Maybe we can make the pointer of the mouse look a bit different, and if user clicks correctly, it just catches the fish instead of like a smoothed out scope that is currently there. Let's just make it simple." And of
+the paws: "paws of bear looks better now". The paws are settled and stay as they are.
+
+**Seen in a row of pictures of the old catch:** the whole view is thrown round and smeared, the fish is suddenly huge and lies above the nose instead of in the mouth, the snout rears up as a brown cone, a paw comes up twisted from below, glassy sheets of water hang in the air.
+
+- **Pointer.** The ring goes (`#ring` in `index.html`, `hud.js`). In its place a real CSS cursor while fishing, a small cream paw print with a dark edge, 32 px, as an SVG in a data address with its hot spot in the pad: the system draws it, so it cannot lag. A still does not show it.
+- **View.** Still while fishing: `look.js` brings the head to 0 there and in the sunset and no longer follows the pointer. `WINDOW` in `numbers.js` narrower for it (yaw to about 34 degrees, aside 0.9, height -0.4 to 0.35), so that every fish is in the picture.
+- **Rule** (`chosenOf` in `day.js`). Every fish in sight can be caught: nearer than 3.6 m and not hidden by the ledge (above the line from the eye over the lip, `lipHeight / lipEdge`). On the fish means within 6 degrees plus the angle of 0.3 m at its distance, measured to where it is now and 0.08 s before
+  and after. The nearest wins. Chosen is caught, always: the thing is kept, flies on without lip or pool until the bite, and is taken at the end of the lunge, 0.14 s for a near one to 0.3 s for a far one. `wait`, `waitCone`, `cone*` and `coneOf` go. `covers` in `throws.js` keeps 1.9 m as a number of its own.
+- **Keyboard.** Space takes the fish in sight that is nearest to the pointer, however far off it is (`anywhere` with the press). The arrows no longer move a pointer.
+- **Catch** (`catch.js`, `catch-shapes.js`). The salmon leaps into the mouth: from its own flight it is blended to the jaws, with its true length. The head turns only part of the way (about 0.6 of the yaw, 0.4 of the pitch, at most 22 and 9 degrees, 0.28 m forward) in one move and comes back in one. The
+  jaws are low in the picture, about [0, -0.24, -0.5] from the eye, so that the snout covers the middle of the fish and head and tail stand out on both sides. The snout lifts less than half as far as before. One nod as the jaws shut, the tail beats for 0.3 s, the fish goes down under the snout, all over after 0.6 s.
+  Both paws stay on their stones: `under`, `paw`, `between`, the shake, the rush blur, the snort and `fill` of the chomp go. One burst of fine drops (`drops: true`, no ribbons), a few drops on the eye.
+- **Miss.** A click beside every fish: the same small move, the jaws snap, a splash where the click met the water, on the ledge or on the pool below. Nothing for a click into the sky but the snap.
+- **Sound.** `shake` and the `wet` step after the catch go from `levels.js`; the file, its line in the credits and in `loops.py` go with `shake`, the tests hold the three together.
+- **Checks.** Over many seeds: a click within 5 degrees of any fish in sight, at any moment of its flight, gives `caught` with its id within 0.35 s; a click 40 degrees off gives `missed`; the view does not move with the pointer; the drawn fish never jumps; the paws never leave their stones; Space with a fish in sight
+  catches. `aim`, `catch`, `day`, `player(s)`, `throws` and `sound` tests change with the rule. In `play.mjs` the made-up player clicks any fish in sight, early ones too. `catch-strip` and `miss-left` in `look.mjs` stay as the row of pictures, judged by the lead before the owner sees it.
+
 ## Outcome
 
 Started 2026-12-25, 19:13. Hours, tokens, cost and lines are counted from the session's own log at the end.
