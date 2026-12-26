@@ -14,13 +14,17 @@ The owner on 2026-12-27: "Once the meteor strikes, the houses just basically dis
 1. No house changes in one step. As the front reaches it, it jolts, cracks open, gives way and falls, and each part comes to rest where it is seen afterwards.
 2. No rubble rises out of the ground. Each lump starts inside the house and falls or is thrown, lands and settles.
 3. All of it is a formula of the exact time since the hit (`strike.since`), so that pause, slow pace, restart and `runTo` give the same picture.
-4. It works at either speed of the meteor (the owner is being asked) and costs at most 1.5 ms more a picture and 1 s more loading (`start` stays under 15 s, it is at about 13.3).
+4. The meteor comes at its true speed and the last second before the hit plays in slow motion by itself (the owner's answer c, 2026-12-27); the falling houses are judged at that speed. All of it costs at most 1.5 ms more a picture and 1 s more loading (`start` stays under 15 s, it is at about 13.3).
 
 ## Out of scope
 
 The rings `stripped` and `cracked` (34 and 2 houses, still untouched: 3c of `plan.md`), the one `torn` house that is written without detail (198 m from the hit; first look whether it swaps too, and if so it belongs in chunk 1), cars, the church and the things of the square (they vanish inside the flash), break lines, the shape and look of the finished heap, sound, fires. Nothing before the hit may look different.
 
 ## Files
+
+### Chunk 0: the true speed, with the last second slowed
+
+`src/event/script.js`: `FINAL_SPEED` 3000 and `BRAKING` 4.5 (565 and 1.1 now). The last second before the hit runs slower by itself, then returns to the pace the viewer has chosen. Only the clock's pace changes, never the times of the event, so that pause, a chosen pace, restart and `runTo` give the same pictures. Bring `docs/physics.md` in line. How slow, and how it eases back after the hit, is judged by eye.
 
 ### Chunk 1: the parts of the houses fall
 
@@ -66,6 +70,6 @@ Lead check after chunk 2
 
 ## Chunks
 
-1 and 2 above, with a check by the lead after each, because both are judged by eye.
+0, 1 and 2 above, 0 and 1 built together, with a check by the lead after 1 and after 2, because both are judged by eye.
 
 ## Outcome
