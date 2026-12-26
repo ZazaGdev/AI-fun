@@ -104,7 +104,8 @@ export function pawAt(paw, time, way = OUT) {
   let since = Math.max(0, (phase - k) * CYCLE);
   if (k === lastStep(paw, way)) since = Math.min(since, STANDS);
   const at = plant(paw, k, way);
-  if (since <= STANCE) return { ...stand(at, since), step: k };
+  const { turn } = way;
+  if (since <= STANCE) return { ...stand(at, since), step: k, turn };
   const u = (since - STANCE) / (CYCLE - STANCE);
   const next = plant(paw, k + 1, way);
   const from = stand(at, STANCE);
@@ -117,7 +118,7 @@ export function pawAt(paw, time, way = OUT) {
   const pitch = mix(hang, LAND_PITCH, smooth(0.75, 0.96, u));
   const curl = 0.5 * Math.sin(Math.PI * clamp(u * 2.2, 0, 1)) - 0.45 * Math.sin(Math.PI * clamp((u - 0.4) / 0.6, 0, 1));
   const spread = mix(0.2, 1, smooth(0.3, 0.7, u));
-  return { wrist, pitch, yaw: mix(at.yaw, next.yaw, gone), load: 0, spread, curl, lift: Math.sin(Math.PI * u), planted: false, since, step: k };
+  return { wrist, pitch, yaw: mix(at.yaw, next.yaw, gone), load: 0, spread, curl, lift: Math.sin(Math.PI * u), planted: false, since, step: k, turn };
 }
 
 export function recentLandings(time, within = 0.8, way = OUT) {

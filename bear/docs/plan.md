@@ -283,6 +283,17 @@ computer first, no blood, no Blender.
 - **5 and 6** as below in the plan. Speed is near its limit already: 8.4 to 10.5 ms at `way-2`, 25 million triangles over all passes. Save in the wood (shadow passes, distant strands) before adding more.
 - Still open in the wood, for chunk 6: soft scans of the big fallen trunk and stumps, the even green coat of moss on trunk feet, pale thin trunks far off, dew.
 
+### Outcome, round 4: the paws on the way home
+
+The owner, dictating: "I feel like the pause when the bear comes back to the cave looks much worse than when it gets out of the cave at the start." Read as **paws**: side by side, the way home showed dark boots with a hard cuff and a thin arm on top.
+
+- **Cause.** `armMatrices` aimed the forearm by the shortest turn from the way it was built. For a bear that faces the other way that turn rolls the arm on its back, while the hand stays upright, so the skin was wrung at the wrist. The arm is now
+  faced the bear's way first (`turn` in the states of `pawAt`). The morning is as it was, to the last digit. Test: the way home has the arms of the morning, turned round.
+- The print in the moss, the shade under a paw and the ground its hair rests on lay behind the paw on the way home, now under it.
+- The fur gets a little warm light on the way home (`fill` in `homePose`), or it is lost on the dark ground. The moss, of the same strands, gets it too.
+- `?from=sunset` in the address starts the page there (any phase but `card`).
+- The halt, the cut behind the shut lids and the camera were compared too and left as they are.
+
 ### Outcome, the review of rounds 2 and 3
 
 One fresh review of the whole range, no critical finding, all six findings mended by the lead:

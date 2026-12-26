@@ -54,6 +54,8 @@ const work = new Matrix4();
 const foreTurn = new Quaternion();
 const foreWay = new Vector3();
 const bent = new Quaternion();
+const faced = new Quaternion();
+const UP = new Vector3(0, 1, 0);
 
 function stretched(out, a, b, from, to, rotation) {
   bindAlong.set(...b).sub(new Vector3(...a));
@@ -71,10 +73,13 @@ function stretched(out, a, b, from, to, rotation) {
 }
 
 // The upper arm is turned on from the forearm and not from its own rest, so that the skin does not twist at the elbow.
+// Faced the bear's way before it is aimed: the shortest turn from the morning's way to the way home rolls the arm on
+// its back, and the skin is wrung at the wrist.
 function armMatrices(out, bind, pose) {
+  faced.setFromAxisAngle(UP, pose.turn ?? 0);
   foreWay.copy(pose.wrist).sub(pose.elbow).normalize();
-  bindAlong.set(...bind(WRIST)).sub(new Vector3(...bind(ELBOW))).normalize();
-  foreTurn.setFromUnitVectors(bindAlong, foreWay);
+  bindAlong.set(...bind(WRIST)).sub(new Vector3(...bind(ELBOW))).normalize().applyQuaternion(faced);
+  foreTurn.setFromUnitVectors(bindAlong, foreWay).multiply(faced);
   stretched(out[FORE], bind(ELBOW), bind(WRIST), pose.elbow, pose.wrist, foreTurn);
   along.copy(pose.elbow).sub(pose.shoulder).normalize();
   turn.copy(bent.setFromUnitVectors(foreWay, along)).multiply(foreTurn);

@@ -252,6 +252,8 @@ function homePose(t) {
     paws: withArms(head, [walkPaw(0, t, HOME), walkPaw(1, t, HOME)]),
     walkTime: t, way: HOME, homeward: true,
     lids: lidsAt('home', t), focus: focusAt('home', t), hint: false,
+    // With the light behind it the fur would be as dark as the ground of the cave, and the paws be lost on it.
+    fill: mix(0.42, 0.22, smooth(2.5, 7, head.s)),
     exposure: exposureAt(head.s) * dusky(evening, head.s) * HOMEWARD_GAIN,
     breath: 0, breathAge: 0, evening, night: 0,
     look: { yaw: Infinity, pitch: Infinity },

@@ -51,13 +51,14 @@ export async function createPaws(say, growing = growPaws(STRANDS)) {
         let swing = 0;
         for (const l of landings) if (l.paw === i) swing += Math.exp(-l.ago / 0.13) * Math.sin(l.ago * 31);
         paw.pose.sway.value.set(Math.sin(clock * 1.7 + i * 2) * 0.0012, -swing * 0.006, swing * 0.007 + (state.planted ? 0 : 0.004));
-        const under = groundHeight(wrist.x, wrist.z - 0.08);
+        const turn = state.turn ?? 0;
+        const under = groundHeight(wrist.x, wrist.z - 0.08 * Math.cos(turn));
         paw.pose.ground.value = under - 0.004;
         const height = Math.max(0, state.wrist[1] - under - WRIST[1]);
         const weight = state.planted ? Math.min(1, 0.5 + state.since / 0.1) : Math.max(0, 1 - height / 0.07);
         const origin = new Vector3(0, 0.055, 0.01).applyMatrix4(paw.pose.now[HAND]);
-        // A paw turned far inwards presses the moss beside its wrist and not ahead of it.
-        const turned = state.roll ? state.yaw : 0;
+        // The print lies where the paw points: beside the wrist for one turned far inwards, up the path on the way home.
+        const turned = state.roll ? state.yaw : turn;
         pawPrints[i].value.set(origin.x - Math.sin(turned) * 0.09, origin.z - 0.01 + (1 - Math.cos(turned)) * 0.09, under, weight);
         paw.state = { ...state, at: [wrist.x, wrist.y, wrist.z] };
       });

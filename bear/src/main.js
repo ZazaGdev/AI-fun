@@ -150,7 +150,7 @@ async function start() {
     paws.update(made.paws, pose.walkTime, state.time, pose.way);
     evening.set(pose.evening, pose.night, pose.homeward);
     paws.wet(made.wet);
-    fillFur(made.fill ?? 0);
+    fillFur(Math.max(made.fill ?? 0, pose.fill ?? 0));
     muzzle.wet(made.wet);
     shadow.group.visible = pose.shadowBear;
     shadow.update(head, pose.walkTime ?? 0);
@@ -295,6 +295,12 @@ async function start() {
     },
     stats: () => ({ size: [canvas.width, canvas.height], scale: scale.value, calls: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles, strands: paws.list.map((p) => p.fur.count()) }),
   };
+  // So that a later part of the day can be looked at without fishing for it first: ?from=sunset.
+  const from = new URLSearchParams(location.search).get('from');
+  if (from) {
+    window.__bear.runTo(from);
+    clock.paused = false;
+  }
   message.textContent = '';
   renderer.setAnimationLoop(loop);
   sound.load();

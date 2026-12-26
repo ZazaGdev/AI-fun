@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3 } from 'three/webgpu';
+import { Matrix4, PerspectiveCamera, Vector3 } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { MOST_STRETCH, armed } from '../src/body/arm.js';
 import { FOV, HOME, STANCE, CYCLE, headAt, pawAt } from '../src/body/gait.js';
@@ -132,6 +132,20 @@ describe('the way home', () => {
         const side = (first[0] - head.x) * Math.cos(head.yaw) - (first[2] - head.z) * Math.sin(head.yaw);
         expect(Math.sign(side), `paw ${paw}`).toBe(paw ? 1 : -1);
       }
+    }
+  });
+
+  it('has the same arms as in the morning, only turned round', () => {
+    const round = new Matrix4().makeRotationY(Math.PI);
+    const back = ([x, y, z]) => [-x, y, -z];
+    for (const { phaseTime, pose } of home.filter((_, i) => i % 5 === 0)) {
+      pose.paws.forEach((state, paw) => {
+        const out = { ...state, turn: 0, yaw: state.yaw - Math.PI, wrist: back(state.wrist), elbow: back(state.elbow), shoulder: back(state.shoulder) };
+        const morning = bonesOf(paw, out).map((bone) => bone.premultiply(round));
+        bonesOf(paw, state).forEach((bone, b) => bone.elements.forEach((v, i) => {
+          expect(Math.abs(v - morning[b].elements[i]), `bone ${b} of paw ${paw} at ${phaseTime.toFixed(2)} s is rolled: see faced in skeleton.js`).toBeLessThan(1e-6);
+        }));
+      });
     }
   });
 
