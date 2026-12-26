@@ -98,14 +98,22 @@ export function createSkirt({ billows, sunLight, shade, landAt }) {
               // The round lobes of the noise, so that single puffs stand out of the sheet. Only near the eye and among the houses,
               // because seen from far off or over the open shore their cells show as a grid of balls.
               const lobed = smoothstep(150, 70, t).mul(smoothstep(SHORE_ROAD.from - 20, SHORE_ROAD.to, p.x)).toVar();
-              const puff = smoothstep(0.76, 0.96, n.y).mul(lobed).toVar();
+              // Torn by finer noise and drawn out along the way of the blast, because the cells alone are smooth ovals close by.
+              const fine = vec4(0.68, 0.68, 0.68, 0.5).toVar();
+              const wisp = float(0.5).toVar();
+              If(lobed.greaterThan(0), () => {
+                fine.assign(texture3D(billows, vec3(q.x.add(soft.mul(9)), y.mul(2.2).sub(after.mul(7)), q.y.add(streak.mul(9))).div(13), 0));
+                wisp.assign(texture3D(billows, vec3(outward.x.mul(14), off.sub(drift).sub(since.mul(14)).div(70), outward.y.mul(14)).add(y.mul(0.06)), 0).w);
+              });
+              const torn = fine.y.sub(0.68).mul(0.55).add(fine.w.sub(0.5).mul(0.5)).add(wisp.sub(0.5).mul(0.9)).toVar();
+              const puff = smoothstep(0.7, 1.02, n.y.add(torn)).mul(lobed).toVar();
               // Up and down over metres and tens of metres, because otherwise the top along a street is as level as water.
               const swell = soft.sub(0.5).mul(3).add(broad.sub(0.5).mul(2)).add(0.75).clamp(0.3, 1.8);
               const top = heightOf(came.g).mul(swell.add(puff.mul(1.2)).add(edge.mul(0.4))).mul(mix(float(1), float(0.6), roof))
                 .mul(exp(after.div(-0.08)).oneMinus()).max(0.05).toVar();
               // Thinner between the puffs where they show, because otherwise they drown in the sheet close by and nothing is seen to pass.
               const amount = broad.sub(0.5).mul(1.6).add(soft.sub(0.5).mul(1.6)).add(streak.sub(0.5).mul(3.2)).add(n.z.sub(0.68).mul(lobed.mul(0.8))).add(0.8)
-                .clamp(0.2, 2.2).mul(lobed.mul(-0.3).add(1)).add(puff.mul(2.6));
+                .clamp(0.2, 2.2).mul(lobed.mul(-0.3).add(1)).add(puff.mul(1.7)).mul(mix(float(1), smoothstep(-0.3, 0.32, torn).mul(1.5).add(0.2), lobed));
               // Thickest just behind the front, because otherwise no line is seen to run outward.
               const fresh = exp(after.div(-0.2)).mul(1.6).add(0.7);
               const fades = smoothstep(SKIRT.hangs, SKIRT.lasts, after).oneMinus();
@@ -122,7 +130,7 @@ export function createSkirt({ billows, sunLight, shade, landAt }) {
                 const sunlit = sunLight.mul(phase.mul(0.45).add(0.12).add(pow(mu.max(0), 4).mul(0.3))).mul(lit).mul(mix(float(0.55), float(1.2), up));
                 const sky = vec3(...SKYLIT).mul(mix(float(0.72), float(1.05), up));
                 const albedo = mix(vec3(...ROAD_DUST), vec3(...SAND_DUST), smoothstep(SHORE_ROAD.from, SHORE_ROAD.from - 20, p.x));
-                const light = albedo.mul(sunlit.add(sky).add(fire.div(max(off.div(120), 0.6)))).mul(n.y.sub(0.68).mul(lobed.mul(1.1)).add(soft.sub(0.5).mul(0.6)).add(1));
+                const light = albedo.mul(sunlit.add(sky).add(fire.div(max(off.div(120), 0.6)))).mul(n.y.sub(0.68).mul(lobed.mul(0.6)).add(torn.mul(lobed.mul(0.7))).add(soft.sub(0.5).mul(0.6)).add(1));
                 sum.addAssign(light.mul(share));
                 deep.addAssign(t.mul(share));
                 clear.mulAssign(share.div(clear).oneMinus());
