@@ -4,12 +4,14 @@ import { LOOKS, PAINTED } from '../damage/debris.js';
 import { RISE } from '../damage/rubble.js';
 import { CORNERS } from '../damage/shapes.js';
 import { dusted } from './dusted.js';
-import { DEBRIS_WIDE } from './debris-map.js';
+import { DEBRIS_WIDE, HEIGHTS, KINDS, SLOPES } from './debris-map.js';
 import { lampLight } from './lamplight.js';
 import { BRICK, PLANKS, PLASTER, ROCKS } from './library.js';
 
 const PALE = vec3(0.34, 0.29, 0.225);
-const TIMBER = vec3(0.2, 0.125, 0.065);
+const TIMBER = vec3(0.22, 0.14, 0.07);
+const GREY = vec3(0.29, 0.275, 0.245);
+const CHALK = vec3(0.47, 0.43, 0.35);
 
 // Out of the ground by the exact time, so that pause, pace, restart and jumps need nothing of their own.
 function rising(material, { strike }) {
@@ -35,47 +37,74 @@ function lit(material, fields, { p, color, normal, ao, rough }) {
   material.emissiveNode = got.color.mul(lampLight(fields, p, normal).irradiance).mul(ao);
 }
 
+// The picture of fine rubble laid on from above and from both sides, because laid on from above alone a steep side draws
+// its pieces out into long fibres.
 export function createHeapMaterial(fields, debris) {
   const material = new MeshStandardNodeMaterial();
   const { chop } = fields;
   rising(material, fields);
   const p = varying(positionGeometry);
-  const smooth = normalize(varying(attribute('normal', 'vec3'))).toVar();
+  const n = normalize(varying(attribute('normal', 'vec3'))).toVar();
   const core = varying(attribute('core', 'vec3'));
   const paint = varying(attribute('paint', 'vec3'));
 
-  const uv = p.xz.div(DEBRIS_WIDE).toVar();
-  // Again, turned and finer, so that the eye finds no repeat.
-  const other = vec2(uv.x.mul(0.8).sub(uv.y.mul(0.6)), uv.x.mul(0.6).add(uv.y.mul(0.8))).mul(2.7).add(0.37).toVar();
-  const big = texture(debris.colors, uv).toVar();
-  const small = texture(debris.colors, other).toVar();
-  const patches = texture(chop, p.xz.div(5.3)).toVar();
-  const fineOnTop = smoothstep(-0.12, 0.12, small.a.mul(0.9).sub(big.a).add(patches.r.mul(0.35))).toVar();
-  const piece = mix(big, small, fineOnTop).toVar();
-  const shapeBig = texture(debris.shapes, uv).toVar();
-  const shapeSmall = texture(debris.shapes, other).toVar();
-  const shape = mix(shapeBig, shapeSmall, fineOnTop).toVar();
-  const tilt = mix(shapeBig.xy.sub(0.5), vec2(shapeSmall.x.sub(0.5).mul(0.8).add(shapeSmall.y.sub(0.5).mul(0.6)), shapeSmall.y.sub(0.5).mul(0.8).sub(shapeSmall.x.sub(0.5).mul(0.6))), fineOnTop).mul(-2.4).toVar();
+  const read = (uv) => {
+    const at = (layer) => texture(debris, uv).depth(int(layer));
+    return { kinds: at(KINDS).toVar(), slopes: at(SLOPES).toVar(), heights: at(HEIGHTS).toVar() };
+  };
+  const top = read(p.xz.div(DEBRIS_WIDE));
+  // Once more, turned and larger, so that the eye finds no repeat and the big pieces lie over the small.
+  const turned = read(vec2(p.x.mul(0.8).sub(p.z.mul(0.6)), p.x.mul(0.6).add(p.z.mul(0.8))).div(DEBRIS_WIDE * 1.73).add(0.37));
+  const sideX = read(p.zy.div(DEBRIS_WIDE));
+  const sideZ = read(p.xy.div(DEBRIS_WIDE).add(0.5));
 
-  const dustHue = PALE.mul(patches.a.mul(0.25).add(1)).toVar();
-  const rest = float(1).sub(piece.r).sub(piece.g).sub(piece.b).max(0);
-  // Paint and brick lie in patches as the walls came down, not evenly mixed.
-  const painted = smoothstep(-0.1, 0.45, texture(chop, p.xz.div(3.1).add(0.63)).r).toVar();
-  const brickish = mix(core, paint.mul(0.9), painted.mul(0.45));
-  let color = brickish.mul(piece.r).add(paint.mul(1.1).mul(piece.g)).add(TIMBER.mul(piece.b)).add(dustHue.mul(0.85).mul(rest));
-  // Further apart than the picture has them, because dust and a low sun take most of the contrast again.
-  color = color.mul(shape.z.mul(1.4).pow(1.7));
-  const up = smoothstep(0.55, 1, smooth.y);
-  const laid = smoothstep(0.4, 1, patches.a.mul(0.5).add(0.5).add(texture(chop, p.xz.div(1.3)).a.mul(0.3)).sub(piece.a.sub(0.45).mul(1.1))).mul(up.mul(0.7).add(0.3)).toVar();
-  color = mix(color, dustHue, laid.mul(0.7).add(0.04)).toVar();
+  const patches = texture(chop, p.xz.div(7.3)).toVar();
+  const over = smoothstep(-0.05, 0.05, turned.heights.x.sub(top.heights.x).add(patches.a.mul(0.12)).sub(0.04)).toVar();
+  const larger = (name) => mix(top[name], turned[name], over);
+  const upper = { kinds: larger('kinds').toVar(), slopes: larger('slopes').toVar(), heights: larger('heights').toVar() };
+  // Sharp, so that there is no broad band where two sides show through each other.
+  const share = abs(n).pow(vec3(7)).toVar();
+  const weighed = vec3(share.y, share.x, share.z).mul(vec3(upper.heights.x, sideX.heights.x, sideZ.heights.x).add(0.3));
+  const w = weighed.div(weighed.x.add(weighed.y).add(weighed.z)).toVar();
+  const blended = (name) => upper[name].mul(w.x).add(sideX[name].mul(w.y)).add(sideZ[name].mul(w.z));
+  const kinds = blended('kinds').toVar();
+  const lot = select(w.x.greaterThan(w.y.max(w.z)), upper.heights.z, select(w.y.greaterThan(w.z), sideX.heights.z, sideZ.heights.z)).toVar();
+  const high = blended('heights').x.toVar();
+  const open = blended('heights').y.toVar();
 
-  const grain = texture(chop, p.xz.div(0.47)).toVar();
+  // From further off less between one piece and the next and more between the patches, or far mounds are pale speckle.
   const away = p.sub(cameraPosition).length();
-  const close = smoothstep(120, 25, away);
-  const relief = mix(float(1), float(0.45), laid).mul(close.mul(0.7).add(0.3));
-  const bent = normalize(smooth.add(vec3(tilt.x, 0, tilt.y).mul(relief)).add(vec3(grain.r, 0, grain.a).mul(0.16).mul(close))).toVar();
-  const ao = mix(float(1), shape.a, float(1).sub(laid.mul(0.5))).mul(mix(float(0.8), float(1), piece.a)).toVar();
-  lit(material, fields, { p, color: color.mul(mix(float(1), ao, 0.55)), normal: bent, ao: mix(float(1), ao, 0.8), rough: float(0.95) });
+  const far = smoothstep(35, 110, away).toVar();
+  const tone = mix(blended('slopes').z.mul(1.6).pow(1.5), float(0.92), far.mul(0.7));
+  const own = mix(lot, float(0.5), far);
+
+  const bricks = smoothstep(-0.12, 0.12, patches.r).toVar();
+  const timbers = smoothstep(0.22, 0.34, patches.a).toVar();
+  const mortar = mix(mix(GREY, PALE, own), CHALK.mul(0.85), smoothstep(0.75, 0.9, own));
+  const masonry = mix(mix(GREY.mul(0.8), PALE, own), core.mul(own.mul(0.9).add(0.62)), bricks);
+  const plaster = mix(paint.mul(own.mul(0.5).add(0.85)), CHALK, smoothstep(0.55, 0.65, own).mul(float(1).sub(bricks.mul(0.6))));
+  const timber = TIMBER.mul(own.mul(0.9).add(0.55));
+  const rest = float(1).sub(kinds.r).sub(kinds.g).sub(kinds.b).max(0);
+  let color = masonry.mul(kinds.r).add(plaster.mul(kinds.g)).add(timber.mul(kinds.b)).add(mortar.mul(rest));
+  color = mix(color, timber, timbers.mul(smoothstep(0.55, 0.3, own)).mul(0.85));
+  color = mix(color, color.mul(core.mul(1.6).add(0.45)), bricks.mul(rest).mul(0.45));
+  const broad = texture(chop, p.xz.div(29).add(0.2)).a;
+  color = color.mul(tone).mul(broad.mul(0.2).add(1).add(patches.r.mul(far).mul(0.3))).toVar();
+
+  // Flat tops and hollows hold the dust, the edges of pieces that stand up do not.
+  const grain = texture(chop, p.xz.add(p.y.mul(0.7)).div(0.53)).toVar();
+  const up = smoothstep(0.7, 1, n.y);
+  const laid = smoothstep(0.35, 0.9, patches.g.mul(0.01).add(grain.a.mul(0.35)).add(patches.a.mul(0.3)).add(float(0.85).sub(high))).mul(up.mul(0.7).add(0.3)).toVar();
+  color = mix(color, PALE.mul(broad.mul(0.2).add(1)), laid.mul(0.55).add(0.06)).toVar();
+
+  const slope = (slopes) => slopes.xy.sub(0.5).mul(3);
+  const [a, b, c] = [slope(upper.slopes).toVar(), slope(sideX.slopes).toVar(), slope(sideZ.slopes).toVar()];
+  const rise = vec3(a.x, 0, a.y).mul(w.x).add(vec3(0, b.y, b.x).mul(w.y)).add(vec3(c.x, c.y, 0).mul(w.z));
+  const close = smoothstep(130, 25, away);
+  const relief = mix(float(1), float(0.5), laid).mul(close.mul(0.65).add(0.35));
+  const bent = normalize(n.sub(rise.mul(relief)).add(vec3(grain.r, 0, grain.a).mul(0.14).mul(close))).toVar();
+  const deep = mix(float(1), open, float(1).sub(laid.mul(0.4)).mul(far.mul(-0.4).add(1)));
+  lit(material, fields, { p, color: color.mul(mix(float(1), deep, 0.6)), normal: bent, ao: mix(float(1), deep, 0.75), rough: float(0.95) });
   return material;
 }
 
@@ -91,10 +120,8 @@ export function createPieceMaterial(fields, library, table) {
   // Divided by the size before it is turned, or a face of a stretched piece would be lit as if it lay otherwise.
   const own = normalize(shapes.element(row.add(int(positionGeometry.y)).add(CORNERS)).xyz.div(size.xyz));
   const world = place.xyz.add(turned(local));
-  const at = (since) => {
-    const k = smoothstep(tint.w, tint.w.add(RISE), since);
-    return select(since.greaterThanEqual(tint.w), world.sub(vec3(0, float(1).sub(k).mul(coat.w), 0)), vec3(0, -900, 0));
-  };
+  const sunk = (since) => vec3(0, float(1).sub(smoothstep(tint.w, tint.w.add(RISE), since)).mul(coat.w), 0);
+  const at = (since) => select(since.greaterThanEqual(tint.w), world.sub(sunk(since)), vec3(0, -900, 0));
   material.positionNode = Fn((_, builder) => {
     if (builder.needsPreviousData()) positionPrevious.assign(at(strike.was));
     normalLocal.assign(turned(own));
@@ -117,7 +144,7 @@ export function createPieceMaterial(fields, library, table) {
   const high = varying(local.y.div(size.y));
   const color = varying(tint.xyz);
   const paint = varying(coat.xyz);
-  const p = varying(world.sub(vec3(0, float(1).sub(smoothstep(tint.w, tint.w.add(RISE), strike.since)).mul(coat.w), 0)));
+  const p = varying(world.sub(sunk(strike.since)));
   const n = normalize(varying(turned(own))).toVar();
 
   const kind = int(look.add(0.5)).toVar();
@@ -133,7 +160,7 @@ export function createPieceMaterial(fields, library, table) {
   const tex = library.layer(layer, uv, metres);
   const grain = tex.color.div(means.element(layer).xyz).toVar();
   // Brick keeps the colours of its picture, everything else takes its own colour and only the grain of one.
-  const brick = select(masonry, tex.color.mul(select(bare.greaterThan(0.5), vec3(1), color)).mul(1.15), color.mul(mix(vec3(1), grain, select(stuff.equal(LOOKS.grain), float(0.5), float(0.8)))));
+  const brick = select(masonry, tex.color.mul(select(bare.greaterThan(0.5), vec3(1), color)).mul(1.15), color.mul(mix(vec3(1), grain, select(stuff.equal(LOOKS.grain), float(0.45), float(0.8)))));
   // Fresh breaks are paler than what the weather had.
   const surface = mix(brick, paint.mul(mix(vec3(1), grain, 0.8)), plastered).mul(float(1).add(float(1).sub(outer).mul(0.08))).toVar();
   const dirt = texture(chop, p.xz.div(1.7).add(p.y.mul(0.31))).toVar();

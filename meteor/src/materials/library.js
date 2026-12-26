@@ -7,7 +7,7 @@ export const LAYERS = ['coast_sand_01', 'damp_beach_sand', 'low_tide_rocks', 'wo
 export const [SAND, DAMP, ROCKS, ASPHALT, PAVING, PLASTER, CONCRETE, MUD, TILES, SHEET, RUST, BRICK, PLANKS, WORN] = LAYERS.map((_, i) => i);
 const SIZE = 1024;
 
-async function pixels(url) {
+export async function pixels(url) {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`The texture ${url} is missing (${answer.status}): it belongs in public/textures, docs/CREDITS.md names its source.`);
   const image = await createImageBitmap(await answer.blob(), { colorSpaceConversion: 'none' });

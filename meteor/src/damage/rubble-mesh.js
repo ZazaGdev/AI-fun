@@ -2,7 +2,6 @@ import { BufferAttribute, BufferGeometry, InstancedBufferGeometry, InstancedInte
 import { styleOf } from '../city/buildings.js';
 import { surfaceAt } from '../blast/crater.js';
 import { noise2 } from '../ground/noise.js';
-import { createDebrisMap } from '../materials/debris-map.js';
 import { createHeapMaterial, createPieceMaterial } from '../materials/rubble.js';
 import { coreColor, lumpsOf } from './debris.js';
 import { PITCH, createRubble } from './rubble.js';
@@ -26,13 +25,20 @@ function paintOf(b) {
 
 export const afterGround = (x, z) => surfaceAt(x, z, 60);
 
-const keyOf = (x, z) => `${Math.floor((x + SHIFT) / BLOCK)} ${Math.floor((z + SHIFT) / BLOCK)}`;
+// This file runs once, on the start, before the engine has made its loops fast. So no short lists are made and taken
+// apart for every corner or piece, and the arrays of the skin have their size from the start.
+const columnOf = (x) => Math.floor((x + SHIFT) / BLOCK);
+const blockOf = (x, z) => columnOf(x) * 4096 + columnOf(z);
 
-const widened = (bounds, x, y, z) => {
-  const { low, high } = bounds;
-  [low[0], low[1], low[2]] = [Math.min(low[0], x), Math.min(low[1], y), Math.min(low[2], z)];
-  [high[0], high[1], high[2]] = [Math.max(high[0], x), Math.max(high[1], y), Math.max(high[2], z)];
-};
+function widened(bounds, x, y, z) {
+  const low = bounds.low, high = bounds.high;
+  if (x < low[0]) low[0] = x;
+  if (y < low[1]) low[1] = y;
+  if (z < low[2]) low[2] = z;
+  if (x > high[0]) high[0] = x;
+  if (y > high[1]) high[1] = y;
+  if (z > high[2]) high[2] = z;
+}
 const unbounded = () => ({ low: [Infinity, Infinity, Infinity], high: [-Infinity, -Infinity, -Infinity] });
 
 function sphereOf({ low, high }, room) {
@@ -40,58 +46,77 @@ function sphereOf({ low, high }, room) {
   return new Sphere(middle, middle.distanceTo(new Vector3(...high)) + room);
 }
 
+const AROUND_X = [1, -1, 0, 0, 1, -1, 1, -1];
+const AROUND_Z = [0, 0, 1, -1, 1, -1, -1, 1];
+
 function skins(rubble, paints) {
-  const blocks = new Map();
   const { x0, z0, nx, nz, high, owner, houses } = rubble;
-  const block = (x, z) => {
-    const key = keyOf(x, z);
-    if (!blocks.has(key)) blocks.set(key, { number: blocks.size + 1, position: [], normal: [], core: [], paint: [], rise: [], index: [], ...unbounded() });
-    return blocks.get(key);
-  };
-  const nearest = (i, j) => {
-    for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
-      const k = (j + c) * nx + i + a;
-      if (owner[k] >= 0) return owner[k];
-    }
-    return 0;
-  };
-  // Which block a corner was last made for and its number there; on a seam it may be made twice, to the same values.
-  const [madeFor, numbers] = [new Uint8Array(nx * nz), new Int32Array(nx * nz)];
-  const corner = (into, i, j) => {
-    const k = j * nx + i;
-    if (madeFor[k] === into.number) return numbers[k];
-    const [x, z] = [x0 + i * PITCH, z0 + j * PITCH];
-    const top = (a, c) => rubble.node(Math.max(0, Math.min(nx - 1, a)), Math.max(0, Math.min(nz - 1, c)));
-    const [sx, sz] = [(top(i + 1, j) - top(i - 1, j)) / (2 * PITCH), (top(i, j + 1) - top(i, j - 1)) / (2 * PITCH)];
-    const size = Math.sqrt(sx * sx + 1 + sz * sz);
-    // Under the ground where nothing lies, so that the heap runs out into the street without an edge.
-    const y = rubble.node(i, j) - (high[k] < SHOWN ? BURIED : 0);
-    const index = owner[k] >= 0 ? owner[k] : nearest(i, j);
-    const b = houses[index];
-    const tone = 1 + 0.2 * noise2(x / 1.9, z / 1.9, 71);
-    const core = coreColor(b);
-    const paint = paints[index];
-    const id = into.position.length / 3;
-    into.position.push(x, y, z);
-    into.normal.push(-sx / size, 1 / size, -sz / size);
-    into.core.push(core[0] * tone, core[1] * tone, core[2] * tone);
-    into.paint.push(paint[0], paint[1], paint[2]);
-    into.rise.push(b.fate.arrival + 0.12 * (1 + noise2(x / 3, z / 3, 72)), high[k] + 0.8);
-    widened(into, x, y, z);
-    madeFor[k] = into.number;
-    numbers[k] = id;
-    return id;
-  };
+  const blocks = new Map();
   for (let j = 0; j + 1 < nz; j++) {
     for (let i = 0; i + 1 < nx; i++) {
       const k = j * nx + i;
-      if (Math.max(high[k], high[k + 1], high[k + nx], high[k + nx + 1]) < SHOWN) continue;
-      const into = block(x0 + i * PITCH, z0 + j * PITCH);
-      const [a, c, d, e] = [corner(into, i, j), corner(into, i + 1, j), corner(into, i, j + 1), corner(into, i + 1, j + 1)];
-      into.index.push(a, d, c, c, d, e);
+      if (high[k] < SHOWN && high[k + 1] < SHOWN && high[k + nx] < SHOWN && high[k + nx + 1] < SHOWN) continue;
+      const key = blockOf(x0 + i * PITCH, z0 + j * PITCH);
+      let cells = blocks.get(key);
+      if (!cells) blocks.set(key, (cells = []));
+      cells.push(k);
     }
   }
-  return [...blocks.values()];
+  const nearest = (k) => {
+    for (let n = 0; n < 8; n++) {
+      const to = k + AROUND_Z[n] * nx + AROUND_X[n];
+      if (owner[to] >= 0) return owner[to];
+    }
+    return 0;
+  };
+  const cores = houses.map(coreColor);
+  // Which block a corner was last numbered for, and its number there.
+  const madeFor = new Uint8Array(nx * nz), numbers = new Int32Array(nx * nz), list = new Int32Array(nx * nz);
+  let block = 0;
+  return [...blocks.values()].map((cells) => {
+    block++;
+    const index = new Uint32Array(cells.length * 6);
+    let count = 0;
+    const numberOf = (k) => {
+      if (madeFor[k] !== block) {
+        madeFor[k] = block;
+        numbers[k] = count;
+        list[count++] = k;
+      }
+      return numbers[k];
+    };
+    for (let n = 0; n < cells.length; n++) {
+      const k = cells[n];
+      const a = numberOf(k), c = numberOf(k + 1), d = numberOf(k + nx), e = numberOf(k + nx + 1);
+      const at = n * 6;
+      index[at] = a; index[at + 1] = d; index[at + 2] = c; index[at + 3] = c; index[at + 4] = d; index[at + 5] = e;
+    }
+    const position = new Float32Array(count * 3), normal = new Float32Array(count * 3);
+    const core = new Float32Array(count * 3), paint = new Float32Array(count * 3), rise = new Float32Array(count * 2);
+    const made = { position, normal, core, paint, rise, index, ...unbounded() };
+    for (let id = 0; id < count; id++) {
+      const k = list[id];
+      const i = k % nx, j = (k - i) / nx;
+      const x = x0 + i * PITCH, z = z0 + j * PITCH;
+      const sx = (rubble.node(i < nx - 1 ? i + 1 : i, j) - rubble.node(i > 0 ? i - 1 : i, j)) / (2 * PITCH);
+      const sz = (rubble.node(i, j < nz - 1 ? j + 1 : j) - rubble.node(i, j > 0 ? j - 1 : j)) / (2 * PITCH);
+      const size = Math.sqrt(sx * sx + 1 + sz * sz);
+      // Under the ground where nothing lies, so that the heap runs out into the street without an edge.
+      const y = rubble.node(i, j) - (high[k] < SHOWN ? BURIED : 0);
+      const house = owner[k] >= 0 ? owner[k] : nearest(k);
+      const tone = 1 + 0.2 * noise2(x / 1.9, z / 1.9, 71);
+      const inside = cores[house], outside = paints[house];
+      const three = id * 3;
+      position[three] = x; position[three + 1] = y; position[three + 2] = z;
+      normal[three] = -sx / size; normal[three + 1] = 1 / size; normal[three + 2] = -sz / size;
+      core[three] = inside[0] * tone; core[three + 1] = inside[1] * tone; core[three + 2] = inside[2] * tone;
+      paint[three] = outside[0]; paint[three + 1] = outside[1]; paint[three + 2] = outside[2];
+      rise[id * 2] = houses[house].fate.arrival + 0.12 * (1 + noise2(x / 3, z / 3, 72));
+      rise[id * 2 + 1] = high[k] + 0.8;
+      widened(made, x, y, z);
+    }
+    return made;
+  });
 }
 
 const NONE = [0, 0, 0];
@@ -100,20 +125,24 @@ const NONE = [0, 0, 0];
 function pieces(rubble, paints, buildings) {
   const blocks = new Map();
   let count = 0;
-  rubble.houses.forEach((b, index) => {
-    for (const lump of lumpsOf(rubble, index, rubble, paints[index], buildings)) {
-      count++;
-      const [x, y, z] = lump.at;
-      const key = `${keyOf(x, z)} ${lump.shape === 'slab' ? 'slab' : 'box'}`;
+  for (let index = 0; index < rubble.houses.length; index++) {
+    const b = rubble.houses[index];
+    const lumps = lumpsOf(rubble, index, rubble, paints[index], buildings);
+    count += lumps.length;
+    for (let n = 0; n < lumps.length; n++) {
+      const lump = lumps[n];
+      const x = lump.at[0], z = lump.at[2];
+      const slab = lump.shape === 'slab';
+      const key = blockOf(x, z) * 2 + (slab ? 1 : 0);
       let into = blocks.get(key);
-      if (!into) blocks.set(key, (into = { slab: lump.shape === 'slab', big: [], small: [] }));
+      if (!into) blocks.set(key, (into = { slab, big: [], small: [] }));
       (lump.big ? into.big : into.small).push(lump);
       lump.sink = lump.top - rubble.ground(x, z) + 0.4;
       lump.arrival = b.fate.arrival + 0.3 * (0.5 + 0.5 * noise2(x, z, 73));
     }
-  });
+  }
   const made = [...blocks.values()].map(({ slab, big, small }) => {
-    const all = [...big, ...small];
+    const all = big.concat(small);
     const data = new Float32Array(all.length * STRIDE);
     const bounds = unbounded();
     let room = 0;
@@ -165,7 +194,7 @@ export function rubbleData(buildings) {
   return { rubble, skin, blocks, count, corners };
 }
 
-export function createRubbleMeshes(buildings, fields, library, debris = createDebrisMap()) {
+export function createRubbleMeshes(buildings, fields, library, debris) {
   const { rubble, skin, blocks, count, corners } = rubbleData(buildings);
   const heap = createHeapMaterial(fields, debris);
   const lumpy = createPieceMaterial(fields, library, shapeTable());

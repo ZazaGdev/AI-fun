@@ -18,6 +18,7 @@ import { HIT_AT } from './event/script.js';
 import { createFall } from './fall/fall.js';
 import { createCraterPatch } from './ground/crater-mesh.js';
 import { createGround } from './ground/mesh.js';
+import { loadDebris } from './materials/debris-map.js';
 import { createDustMap } from './materials/dusted.js';
 import { createEjectaMaterial } from './materials/earth.js';
 import { createGroundMaterial } from './materials/ground-material.js';
@@ -87,7 +88,7 @@ async function start() {
   const marks = {};
   const mark = (name) => { marks[name] = Math.round(performance.now()); };
   await say('Loading: sky and surfaces');
-  const [sky, library] = await Promise.all([createSky('./textures/qwantani_sunset_puresky_2k.hdr'), loadLibrary()]);
+  const [sky, library, debris] = await Promise.all([createSky('./textures/qwantani_sunset_puresky_2k.hdr'), loadLibrary(), loadDebris()]);
   mark('files');
   await say('Loading: laying out the town');
   const buildings = createLayout();
@@ -117,7 +118,7 @@ async function start() {
   const cloud = createCloud({ renderer, noise: fall.noise, sky, seen: fall.trail.seen, trail: fall.trail, shade, buildings, dust });
   // Before the town, because the card builds the cloud's programs while this thread writes the houses.
   cloud.warm();
-  const city = await createCity({ scene, buildings, library, fields, sky, say });
+  const city = await createCity({ scene, buildings, library, debris, fields, sky, say });
   mark('town');
   const sea = createSea({ tiles: createSeaTiles(renderer), chop, sky, strike, boats: afloat(city.places) });
   scene.add(sea.mesh);

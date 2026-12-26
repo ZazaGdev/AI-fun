@@ -56,7 +56,7 @@ function seaWall(pieces) {
   return writer;
 }
 
-export async function createCity({ scene, buildings, library, fields, sky, say }) {
+export async function createCity({ scene, buildings, library, debris, fields, sky, say }) {
   const pieces = createPieces();
   const signs = createSigns();
   const materials = {
@@ -86,7 +86,7 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
     if (detailed) for (let id = from; id < to; id++) pieces.list[id].group = meshes;
   }
   await say('Loading: heaping the rubble');
-  const rubble = createRubbleMeshes(buildings, fields, library);
+  const rubble = createRubbleMeshes(buildings, fields, library, debris);
   for (const mesh of rubble.meshes) scene.add(mesh);
   show(seaWall(pieces), materials.solid);
   const [lights, blocks, walls] = [[], [], []];
