@@ -6,8 +6,8 @@ The owner on 2026-12-26, from a camera some 30 to 60 m from the dust: "I think w
 
 What the code shows. The first is a hypothesis until a run proves it; the others are read from the code.
 
-1. **Torn edges while the camera moves** (reproduced, clean at rest). `compose` in `src/picture/air.js` joins cloud, street dust and trail into one layer before the smoothing over time, and `resolve` looks the history up with one distance per point (`told`).
-   At an edge between layers that distance jumps, so neighbours read their history in different places.
+1. **Torn edges while the smoke moves** (proven 2026-12-26, see Outcome). The camera has no part in it. The smoke changes in place (lobes give way to others, the light goes on), so a memory of ten pictures (`SHARE` 0.1 in
+   `src/picture/air.js`) lags behind, and the clamp of `resolve` on nine jittered points cuts that old picture off at one point and not at the next.
 2. **Soft**: the march is half size, `resolve` always gives the mean of nine half size points, the history is half size too and read bilinearly.
 3. **No fine detail**: `src/cloud/march.js` steps by `max(cell * 1.05, way / 100)`, 1.5 to 5 m, while the noise has sizes down to about 1 m. The dust is opaque within 3 to 8 m, so only its skin needs short steps.
 4. **Thinned near the eye on purpose**: `mix(0.1, 1, smoothstep(3, 75, t))` and `nearby = smoothstep(170, 35, t)` in `march.js`, `mix(0.06, 1, smoothstep(8, 80, t))` in `street-march.js`. That is the blur in the owner's picture.
@@ -22,19 +22,19 @@ The fluid itself, the shape and colour of the cloud as a whole, its times, the f
 
 ## Files
 
-1. `src/picture/layers.js` (new) and `air.js`: each layer gets its own history (cloud, street dust, trail before and behind the box) with its own distance and speed, and they are joined afterwards, at full size. The nearer dust leads in the distance (weight alpha / z^2), so that its edge moves as one.
-   Two passes of two layers each, because all targets of a pass together may hold 32 bytes a point. The half size `join` pass stays, because `picture/shock.js` reads `air.dust`.
-2. `src/picture/half.js` and the marches: rays moved by part of a point from picture to picture (16 places after Halton, `seen.nudge`), gathered into a full size history by how near each sample falls. History read with a bicubic lookup and clamped to mean +- 1.5 spread of nine neighbours; what the clamp
-   moved far loses its memory, and only there the wide mean shows. At rest a running mean without a clamp, held after about 56 pictures as now.
+1. `air.js`, `resolve`, the cure: `SHARE` 0.25, and a soft clamp. Mean and spread come from 17 points: the nine of now and eight more in a ring 3 half size points away. How far the old picture lies from that mean, as
+   `d = |old - mean| / (spread + 0.03 * |mean| + 0.002)`, the largest of the four channels, turns it over softly to the present one: `mix(old, own, smoothstep(1.5, 5, d))`. One history for all layers stays. A history for each layer was built and did not help: do not build it again.
+2. After 3 and 4, `src/picture/half.js` and the marches: rays moved by part of a point from picture to picture (16 places after Halton, `seen.nudge`), gathered into a full size history by how near each sample falls, read with a bicubic lookup, with the soft clamp of 1. The full detail is for the picture at rest,
+   where a running mean without a clamp is held after about 56 pictures as now; with a memory of four pictures a moving one can only get part of it. The half size `join` pass stays, because `picture/shock.js` reads `air.dust`.
 3. `src/cloud/march.js`: coarse steps until dust is met, one coarse step back, then short ones, `clamp(t * 0.01, 0.3, coarse * 0.34)`, until it is opaque; at most about 160. The light is worked out anew only when some thickness has been passed.
    One finer size of lobes, about 0.15 to 0.4 m, coming in from 90 to 25 m, that erodes the edge. Erode, never shift: noise in a shift combed the cloud into hair before.
 4. `march.js` and `street-march.js`: thinned near the eye only within about 3 to 25 m.
 
 ## Verification
 
-- First the proof: step 1 alone, moving camera, against 3f64e79. If the torn edges stay, stop and say so before building the rest.
-- `scripts/checks/steady.mjs`: a new check with a moving camera (moving against rest, torn edges, fine detail at rest) that fails on 3f64e79. Measured there, moving against rest and fine detail at rest: near at 12 s after the hit 1.72 and 0.533, turning at 14 s 1.86 and 0.462, low at 20 s 1.24 and 0.832,
-  from the side at 34 s 1.17 and 0.485.
+- `scripts/checks/steady.mjs`: a new check on the torn edge, seen to fail before item 1 is built. In blocks of 2 x 2 points, the share that is sharper moving than anything within 2 blocks at rest, by over 1.5 of 255, in 10000 (`measure` in the lead's `torn2.mjs`, 1920 x 1080).
+  Before and after item 1: near at 12 s after the hit 8.5 to 10.5 and 0.6, from the side at 34 s 6.5 and 1.4, turning at 14 s 3.8 and 1.1. Allowed: 3. And fine detail at rest, which was 0.533 near at 12 s, 0.462 turning, 0.832 low at 20 s, 0.485 from the side: it has to grow clearly with items 2 to 4.
+- The mean distance between moving and rest does not grow over 1.25 near at 12 s (1.69 before item 1, 1.23 after it).
 - `npx vitest run` and `npm run check` in full, the checks `steady` and `flicker` above all, in parts side by side with `METEOR_PORT` 5211 to 5214. Never 5210.
 - Picture time old and new in turns, 1920 x 1080, views 1 to 5 at 12, 23 and 52 s after the hit and once inside the dust.
 - Stills and strips of six pictures from the owner's place, at rest and moving, looked at in full size and in crops. Before and after side by side.
@@ -89,4 +89,18 @@ Find it first, by turning one off at a time.
 - **Cause 1 at the top of this plan is wrong.** With a history for each layer the torn edge stays: 3.6 against 2.8 to 4.1 before (blocks of 2 x 2 pixels in 10000 that are sharper moving than at rest), and it is there with the street dust off. With the history off it is 0.6, with the clamp off 0.4, and the rim is gone in both;
   without the clamp the moving picture differs more from the one at rest (2.85 against 1.75). So the rim comes from the clamp (mean +- 1.6 spread of nine) at work on the moving history of the cloud alone. Files item 2 keeps a clamp of +- 1.5: it has to be rethought before it is built.
 - three 0.188: in a pass with several outputs, statements that feed only the second output are dropped without an error.
-- Not done: the check with a moving camera, the page checks and the picture time after 0647389, Files items 2 to 4, all of chunk 2 but its first file.
+- Not done: the check, the page checks and the picture time after 0647389, Files items 2 to 4, all of chunk 2 but its first file.
+
+**2026-12-26, the torn edge again (lead).** Measured in one page with switches, near at 12 s after the hit, points over 1.5 in 10000 and mean distance from the picture at rest:
+
+| | torn | distance |
+|---|---|---|
+| as it is | 10.5 | 1.69 |
+| only the camera moves | 0.3 | 0.96 |
+| only the smoke moves | 9.2 | 1.63 |
+| memory of 4 pictures, old clamp | 2.3 | 1.09 |
+| memory of 4 pictures, soft clamp on 17 points | 0.6 | 1.23 |
+| no memory (grain everywhere) | 19 | 0.40 |
+
+- Looking the history up at another speed does not help: seven were tried (none, the even motion, the whole flow, with the roll of the head, mixes), and the present one is the best near by, with the clamp off.
+- So the first cause was wrong twice: neither the layers nor the camera. The history for each layer is dropped, and Files items 1 and 2 are written anew. Shorter steps at the skin (item 3) also leave less grain for the memory to hide, so they come before the full size history.
