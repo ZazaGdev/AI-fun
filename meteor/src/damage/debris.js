@@ -6,6 +6,9 @@ import { SHAPE, SHAPES } from './shapes.js';
 
 const NESTS_PER_M2 = { heap: 0.22, torn: 0.156 };
 const ALONE_PER_M2 = { heap: 0.022, torn: 0.014 };
+// Heaps of concrete houses are all one grey: without their big floors and walls they read as gravel.
+const CONCRETE_ALONE = 2.5;
+const BARRED = 0.4;
 const LEAST_DEEP = 0.012;
 const LEAST_HIGH = 0.06;
 // Many small and few large, or lumps of one shape look like equal cubes.
@@ -40,7 +43,8 @@ export const PIECE = {
   half: { shape: 'brick', size: [[0.1, 0.15], [0.07, 0.078], [0.11, 0.12]], colors: RED, look: LOOKS.grain },
   slab: { shape: 'slab', size: [[0.9, 2.3], [0.2, 0.25], [0.7, 1.6]], colors: AS_BRICK, look: LOOKS.masonry, lies: 'flat', painted: 1 },
   leaf: { shape: 'slab', size: [[0.4, 0.95], [0.11, 0.22], [0.3, 0.75]], colors: AS_BRICK, look: LOOKS.masonry, lies: 'flat', painted: 1 },
-  deck: { shape: 'slab', size: [[1.4, 3], [0.17, 0.22], [1, 2.1]], colors: GREY, look: LOOKS.grain, lies: 'flat', painted: 0.2 },
+  wall: { shape: 'slab', size: [[1.4, 2.8], [0.18, 0.24], [1.1, 1.9]], colors: GREY, look: LOOKS.grain, lies: 'flat', painted: 0.7, reaches: 0.8 },
+  deck: { shape: 'slab', size: [[1.4, 3], [0.17, 0.22], [1, 2.1]], colors: GREY, look: LOOKS.grain, lies: 'flat', painted: 0.2, reaches: 0.8 },
   panel: { shape: 'slab', size: [[0.5, 1.4], [0.18, 0.24], [0.4, 1]], colors: GREY, look: LOOKS.grain, lies: 'flat', painted: 0.6 },
   plate: { shape: 'slab', size: [[0.3, 0.85], [0.022, 0.045], [0.25, 0.65]], colors: PALE, look: LOOKS.plaster, lies: 'flat', painted: 0.5 },
   tile: { shape: 'tile', size: [[0.24, 0.4], [0.018, 0.028], [0.16, 0.27]], colors: CLAY, look: LOOKS.grain, lies: 'flat' },
@@ -85,7 +89,7 @@ const NESTS = {
 const TABLES = Object.fromEntries(Object.entries(NESTS).map(([material, list]) => [material, byWeight(list.map((entry) => [entry, entry.share]))]));
 const BIG = {
   brick: byWeight(Object.entries({ slab: 4, leaf: 3, beam: 2, course: 3 })),
-  concrete: byWeight(Object.entries({ deck: 4, panel: 3, girder: 2 })),
+  concrete: byWeight(Object.entries({ deck: 4, wall: 4, girder: 1 })),
   timber: byWeight(Object.entries({ beam: 5, slab: 1, leaf: 1, board: 3 })),
 };
 
@@ -267,6 +271,8 @@ export function lumpsOf(rubble, index, surface, paint, buildings = rubble.houses
     // A flat piece that only touched with one corner would hang over the slope.
     if (kind.lies === 'flat') y = Math.min(y, surface.top(x, z) + extent * 0.12);
     y = Math.max(Math.min(y, -GAPS[low] - margin), -most + margin);
+    // A wide slab on a steep flank would stick out into the air with its far end.
+    if (kind.reaches) y = Math.min(y, Math.max(kind.reaches, margin) - most);
     if (through(walls, POINTS, length, y + lowY)) return false;
     const big = Math.max(size[0], size[1], size[2]) > 0.5;
     const painted = lumpPaint && kind.painted && random() < kind.painted;
@@ -341,9 +347,22 @@ export function lumpsOf(rubble, index, surface, paint, buildings = rubble.houses
     }
   }
   const alone = BIG[material];
-  for (let n = Math.round(area * ALONE_PER_M2[b.fate.ring]); n > 0; n--) {
+  const concrete = material === 'concrete';
+  for (let n = Math.round(area * ALONE_PER_M2[b.fate.ring] * (concrete ? CONCRETE_ALONE : 1)); n > 0; n--) {
     const found = spot();
-    lay(weighted(alone), found.x, found.z, null, random() * Math.PI * 2, one(AS_BRICK), 1);
+    const x = found.x, z = found.z;
+    let lean = null;
+    if (concrete) {
+      const way = random() * Math.PI * 2;
+      lean = { x: x + Math.cos(way), z: z + Math.sin(way) };
+    }
+    if (!lay(weighted(alone), x, z, lean, random() * Math.PI * 2, one(AS_BRICK), 1) || !concrete || random() > BARRED) continue;
+    middle.x = x;
+    middle.z = z;
+    for (let bars = 2 + Math.floor(random() * 3); bars > 0; bars--) {
+      const way = random() * Math.PI * 2, far = 0.5 + random() * 0.7;
+      lay('bar', x + Math.cos(way) * far, z + Math.sin(way) * far, middle, random() * Math.PI * 2, one(AS_BRICK), 1);
+    }
   }
   return out;
 }

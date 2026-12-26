@@ -215,6 +215,10 @@ describe('what the rubble costs', () => {
     expect(skin.length + blocks.length, 'make BLOCK in damage/rubble-mesh.js wider').toBeLessThanOrEqual(40);
   });
 
+  it('is at most 40000 pieces', () => {
+    expect(rubbleData(buildings).count, 'fewer nests or pieces alone in damage/debris.js').toBeLessThanOrEqual(40000);
+  });
+
   it('loads at most 700 KB of pictures', () => {
     const bytes = ['kind', 'slope', 'height'].reduce((sum, name) => sum + statSync(new URL(`../public/textures/debris_${name}.avif`, import.meta.url)).size, 0);
     expect(bytes, 'raise the crf numbers in scripts/bake-debris.mjs and run it again').toBeLessThanOrEqual(700 * 1024);
