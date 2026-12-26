@@ -102,14 +102,15 @@ Nothing changes on the page yet: the paths are not drawn.
 
 **For part 1b:** `createRubbleMeshes` has to give out its `rubble`. The bounding spheres of the houses' meshes must grow by 35 m. Loading (`start`, 12.7 s of 15 before) has to be measured in the page: cut and paths together may pass the 1 s of the goal. Not yet judged by eye at all: whether 35 m is too far a throw, and whether the parts that only drop read as left out.
 
-### Chunk 2 (2026-12-27), commits 019bf9a and e8d0ac1, not finished
+### Chunk 2 (2026-12-27), commits 019bf9a, e8d0ac1, 775d0f9 and 35a033a
 
 - `src/damage/pouring.js`: each of the 37,920 lumps breaks out of a falling wall, floor or roof of its house, flies, lands and settles (`lumpAt`; card copy `lumpPath` in `src/materials/rubble.js`, held together by the page check `falling`, line `pouring`: within 0.00015). The skin grows at each place by when the first heavy part lands near it, from 0.08 s (inside) or 0.28 s (outside) after the front, over about 0.7 s. `rising`, `sunk` and `RISE` are gone, `COLLAPSE` is 2.2 s.
 - 71 lumps only drop. 427 of 35,960 large parts are more than 0.4 m up 0.3 s after landing. At the foot of a torn house the skin still reads a little as a patch of gravel that grows.
 - Lead, looked at with and without dust: nothing comes up out of the ground any more. 168 unit tests passed at e8d0ac1. Picture time as before the chunk (views 1, 3, 5 at 1, 5, 23 s, in turns). Loading 13.6 s against 13.0 with the processor at 65 %; to be measured again on a quiet PC. The picture before the strike: 0.51 to 0.69 of 255 apart, only at edges, which looks like the jitter of the smoothing; not proven.
 - Point 3, dust of the collapse: not needed in the pictures looked at. But the low dust behind the front was smooth round ovals near the eye; torn by finer noise now (`src/cloud/skirt.js`).
-- Two slabs appeared on a roof in one step while it had only cracked. The fix (slabs start inside the house, each lump reaches its size in 0.12 s) works in the pictures and is not committed, because the test "breaks out of a falling wall or floor of its house" counts 14 % of the starts as away from any part (3 % allowed): slabs over 0.8 m now start inside on purpose, so the test has to ask of them that they start within the house and under its roof.
-- Still to run: page checks firstHit, pause, pace, restart, still, again, falling, cloud; then the whole of `scripts/check.mjs`.
+- Two slabs appeared on a roof in one step while it had only cracked. Fixed (35a033a): slabs over 0.8 m start inside the house and under its roof, each lump reaches its size in 0.12 s. The test asks that of them: 1 of 249 starts in the open, 167 without the fix.
+- `flicker` failed 1 s after the hit (roof 11.0 %, above 2.7 %, 2 % allowed). Not the smoke: falling walls and the last glowing pieces passed the points. The check now takes the same moment once more without smoke while the town moves, and leaves out points that go up and down there too: 1.87 % at most (roof). Seen to fail with the cloud left out of every fourth picture (48 %). Consecutive pictures of falling houses looked at close by: no flicker.
+- **Lead check after chunk 2: passed.** 168 unit tests and all of `scripts/check.mjs`, in parts. `start` 13.6 s with the processor at 100 %, first hit 28 ms. The fresh review comes after the fires.
 
 ### Chunk 1, part 1b (2026-12-27), commits f4ff3bb, 36acd0c and 05e8ac9
 
