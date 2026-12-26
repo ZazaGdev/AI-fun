@@ -3,6 +3,7 @@ import { air } from './checks/air.mjs';
 import { counters } from './checks/counters.mjs';
 import { flags } from './checks/flags.mjs';
 import { games } from './checks/games.mjs';
+import { lostGame } from './checks/lost.mjs';
 import { numbers } from './checks/numbers.mjs';
 import { pageRules } from './checks/page.mjs';
 import { report } from './checks/shared.mjs';
@@ -10,7 +11,7 @@ import { sound } from './checks/sound.mjs';
 import { speed } from './checks/speed.mjs';
 import { squares } from './checks/squares.mjs';
 
-const RULES = { squares, games, page: pageRules, numbers, flags, counters, air, sound };
+const RULES = { squares, games, page: pageRules, numbers, flags, counters, air, sound, lost: lostGame };
 // The card and the processor are shared with other work on this PC.
 const AT_ONCE = 3;
 const PARTS = [...Object.keys(RULES), 'speed'];
