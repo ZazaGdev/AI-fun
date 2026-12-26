@@ -39,6 +39,32 @@ Walls, break lines, fates, furniture (all of that is part B). Smoke, sky, fall, 
 
 Look up three.js 0.188 in `node_modules/three` and in Context7 (`/mrdoob/three.js`), not from memory. How the town's other herds of equal things are drawn: `src/city/plants.js`, `src/city/ejecta.js`.
 
+## Chunks
+
+State on 2026-12-26: files 1 to 3 are built (119be5d, 9ff2912, 9df923c, tests cd27788). File 4 and the loading of the baked pictures are written and not committed, in `src/city/city.js`, `src/damage/rubble-mesh.js`, `src/main.js`, `src/materials/debris-map.js`, `library.js` and `rubble.js`;
+no browser has run them. What is left is split by whether it needs the graphics card. `P` is the scratch folder named in the hand-off.
+
+### Chunk 1: speed, and how the pieces lie (Node only, no browser, no graphics card)
+
+Measured by the lead: `rubbleData` takes 600 to 720 ms cold in Node, of it `createRubble` 297 and `lumpsOf` 291, for 45317 pieces. The largest shares by the profile: garbage collection 112, `corner` in `skins` 77, `settle` 75, `noise2` 58, `lay` 52.
+
+1. **Writing time under 400 ms** cold, the middle one of five runs of `node P/bench.mjs` (its number `rubble ms`). Ways, best first: a `top` in `createRubble` that reads the lattice itself, without `across` and a function handed in; no short lists made and taken apart in the hot paths of
+   `settle`, `turnOf`, `times`, `through` and `lay`; typed arrays of a known size in `skins`, and the slope read from the lattice; fewer nests, down to about 36000 pieces, the thin edges first. The heap keeps its shape: `high` may not change by one bit.
+2. **Boards lie, they do not stand.** In timber houses many boards of 1 to 3 m stand almost upright (`out` in `turnOf`, then `lean` and `toward` on top of it). Of all pieces of shape `board` with a longest side over 1 m at most one in ten may be steeper than 30 degrees against the level,
+   and none steeper than 50, measured on the final turn. Most lie within some 12 degrees of the slope and across each other. That takes a limit on the final turn, not only smaller random numbers.
+3. **Sizes like real rubble.** `between` spreads sizes evenly, so lumps look like equal cubes. For `chunk`, `block`, `stone`, `grit`, `shard` and `redShard`: many small and few large (a power of about 2.2 on the random number, the upper end of the range up by a fifth), and the three sides less alike.
+   In timber houses fewer nests led by boards and beams (0.38 and 0.12 down to about 0.27 and 0.08), the rest to tiles, plates and broken masonry of the base.
+
+Tests, in `tests/rubble.test.js`: the two limits on boards; for `grit` and `block` the middle size lies under 0.45 of the way through the range. Each is seen to fail once on the old code. No time limit as a test, because it would fail on a busy PC. The tests that are there now stay as they are.
+Commit `debris.js`, `rubble.js` and the tests. `rubble-mesh.js` also holds a part of the change that no browser has run: leave it uncommitted with the other five files, whatever this chunk changed in it.
+
+Lead check after chunk 1
+
+### Chunk 2: the look, then all checks (needs the graphics card)
+
+Starts only after the lead says that the card is free. Get the new material to run, commit the six files, then at most three rounds at full size against the four faults at the top and these: grit like equal golden cubes (texture and colour of `LOOKS.grain`), skin like flat confetti,
+skin behind a doorway drawn out into upright strips. Then everything under Verification, and the Outcome with what departs from this plan: blocks 96 m instead of 80, lattice 0.6 m, small pieces hidden past 110 m.
+
 ## Verification
 
 - `tests/rubble.test.js`, new: height never negative nor above `mostFor`; slope of the top at most 0.95 between neighbours where no standing wall lies between; volume of each house 0.5 to 1.3 of the share that `rubbleOf` aims at; zero more
