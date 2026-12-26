@@ -25,6 +25,7 @@ const keep = (on) => guarded(() => localStorage.setItem(KEY, on ? 'on' : 'off'))
 export function createSound({ camera, landings }) {
   const cues = createCues({ landings });
   let asked = [];
+  let landed = 0;
   let on = soundWanted();
   let buffers = null;
   let context = null;
@@ -123,15 +124,19 @@ export function createSound({ camera, landings }) {
       if (!mixer || !playing) return;
       const listener = listenerOf(camera);
       const when = context.currentTime;
-      if (hush) mixer.hush(when);
+      if (hush) {
+        mixer.hush(when);
+        [asked, landed] = [[], 0];
+      }
       for (const cue of due.sort((a, b) => b.gain - a.gain)) {
         const made = mixer.play(cue, when + Math.max(0, cue.at - stage.now), listener);
         if (cue.kind === 'blast') asked = [...asked.slice(-19), askedOf(cue, made, stage.now, when)];
+        if (cue.kind === 'rain') landed += cue.bin.count;
       }
       mixer.meadow(stage.now, stage.board.state === 'lost' ? [] : [...stage.flags.keys()].filter((square) => stage.board.isFlagged(square)), listener, when, meadowShares(stage.blasts, stage.now));
     },
     get buffers() { return buffers; },
-    report: () => ({ on, failed, ready: buffers !== null, context: context?.state ?? null, playing, voices: mixer?.voices() ?? 0, sounding: mixer?.sounding() ?? 0, blasts: asked }),
+    report: () => ({ on, failed, ready: buffers !== null, context: context?.state ?? null, playing, voices: mixer?.voices() ?? 0, sounding: mixer?.sounding() ?? 0, blasts: asked, landed }),
     tap() {
       if (!mixer) return null;
       const analyser = context.createAnalyser();

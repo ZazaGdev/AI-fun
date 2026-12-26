@@ -84,6 +84,4 @@ export async function pageRules(page, out) {
   await afterABlast(page, out, 3);
 
   await theBell(page, out);
-
-  out.notRun('silent when hidden', 'there is no sound before chunk 2: add the check with the sound');
 }

@@ -123,6 +123,14 @@ export function createHooks({ renderer, scene, sun, camera, view, stage, plates,
     },
     squareUnder,
     sound: () => sound.report(),
+    eye: () => camera.position.toArray(),
+    // As the page decodes it, because a decoder that kept the silence mp3 puts in front would make every blast late.
+    onset(name) {
+      const samples = sound.buffers.get(name).getChannelData(0);
+      let top = 0;
+      for (const v of samples) top = Math.max(top, Math.abs(v));
+      return samples.findIndex((v) => Math.abs(v) > top / 10) / sound.buffers.get(name).sampleRate;
+    },
     // From a tap on the way to the loudspeaker, because no script can hear the page; null before there is any sound.
     async loudness(milliseconds) {
       const tap = sound.tap();
