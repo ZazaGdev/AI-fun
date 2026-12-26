@@ -160,6 +160,21 @@ describe('the button', () => {
     expect(game.fight.events.map((event) => event.type)).toContain('throw');
   });
 
+  // Whoever is still clicking when the last bot falls would else never see the replay or the score.
+  it('leaves a replay running for its first 0.6 s, and R skips it at once', () => {
+    const early = played();
+    early.frame(0.2, STILL);
+    expect(early.click()).toBe(true);
+    expect(early.mode, 'a click must count only after 0.6 s of the replay: see click() in src/play/loop.js').toBe('replay');
+    early.frame(0.45, STILL);
+    expect(early.click()).toBe(true);
+    expect([early.mode, early.fight.steps]).toEqual(['playing', 0]);
+
+    const skipped = played();
+    skipped.restart();
+    expect([skipped.mode, skipped.fight.steps]).toEqual(['playing', 0]);
+  });
+
   it('begins a new try after a hit, and R does at once', () => {
     const game = start();
     for (let i = 0; i < 4000 && game.mode === 'playing'; i++) game.frame(1 / 60, { ...STILL, strafe: Math.floor(i / 30) % 2 ? -1 : 1 });

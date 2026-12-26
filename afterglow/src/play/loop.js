@@ -8,6 +8,7 @@ export const PRESS_KEPT = 0.15;
 export const REPLAY_AFTER = 0.7;
 const MOST_FRAME = 0.25;
 const DEAF_AFTER_HIT = 0.35;
+const DEAF_IN_REPLAY = 0.6;
 
 export function createGame(seed = SEED, level = FIRST_TRAIN) {
   const fight = createFight(level, seed);
@@ -109,8 +110,10 @@ export function createGame(seed = SEED, level = FIRST_TRAIN) {
     click() {
       if (mode === 'start') this.begin();
       else if (mode === 'paused') this.resume();
-      else if (mode === 'replay' || mode === 'after') again();
-      else if (mode === 'dead') {
+      else if (mode === 'after') again();
+      else if (mode === 'replay') {
+        if (replay.clock > DEAF_IN_REPLAY) again();
+      } else if (mode === 'dead') {
         if (deadFor > DEAF_AFTER_HIT) again();
       } else return false;
       return true;
