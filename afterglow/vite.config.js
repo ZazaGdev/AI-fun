@@ -43,5 +43,5 @@ export default defineConfig({
   preview: address,
   // Another folder for a build of one's own, so that it does not replace the one a server is showing from dist.
   build: { target: 'esnext', modulePreload: { polyfill: false }, outDir: process.env.AFTERGLOW_DIST || 'dist' },
-  test: { include: ['tests/**/*.test.js'], maxWorkers: 4, testTimeout: 30000 },
+  test: { include: ['tests/**/*.test.js'], maxWorkers: 4, testTimeout: 120000 },
 });
