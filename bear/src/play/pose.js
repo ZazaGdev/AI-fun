@@ -74,11 +74,11 @@ function bedPaws(time) {
 }
 
 // The stretch's keys; what is left of the phase after them is the getting up.
-const STRETCH = 3;
+export const STRETCH = 3;
 const RISE = LENGTHS.stretch - STRETCH;
 const CROUCH = { up: 0.58, pitch: -24 * DEG };
 const REACHED = 1.05;
-const DRAG = 1.6;
+export const DRAG = 1.6;
 const DRAGGED = 2.45;
 
 function stretchHead(t, time) {
@@ -201,7 +201,7 @@ const dusky = (evening, s) => mix(1, DUSK_GAIN, evening) * mix(1, mix(DUSK_GAIN_
 const NIGHT_GAIN = 1.2;
 const HOMEWARD_GAIN = 1.25;
 const SUNSET_PITCH = 4 * DEG;
-const PATS = [{ from: 2.7, to: 3.5, high: 0.11 }, { from: 3.6, to: 4.4, high: 0.085 }];
+export const PATS = [{ from: 2.7, to: 3.5, high: 0.11 }, { from: 3.6, to: 4.4, high: 0.085 }];
 // Where the paws stand as the bear comes to its bed, before it lets itself down.
 const STOOD = [{ x: -0.27, z: -0.72, from: 0.05 }, { x: 0.27, z: -0.66, from: 0.25 }];
 

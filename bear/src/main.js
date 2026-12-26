@@ -29,6 +29,7 @@ import { createHud } from './ui/hud.js';
 import { EXPOSURE, poseAt } from './play/pose.js';
 import { createKeys } from './ui/keys.js';
 import { createLook } from './ui/look.js';
+import { createSound } from './sound/sound.js';
 import { closeView } from './ui/views.js';
 
 const message = document.getElementById('message');
@@ -124,12 +125,14 @@ async function start() {
     onStep(events, state, day, look) {
       school.note(events, state, day);
       chomp.note(events, state, day, look);
+      sound.step(events, state, look);
     },
   });
+  const sound = createSound({ clock });
   const hud = createHud();
   let view = 'bear';
   const mouse = createLook();
-  const keys = createKeys(clock, mouse);
+  const keys = createKeys(clock, mouse, sound);
   const { look } = mouse;
   let seen = null;
   let drawn = false;
@@ -183,6 +186,7 @@ async function start() {
     mist.value = pose.breath;
     mistAge.value = pose.breathAge;
     keys.hint(pose.hint);
+    sound.update(state, pose);
     place.update(camera.position, head.s, own && pose.walkTime !== null ? 1 : 0, state.time, { ...pose, paws: made.paws });
     shafts.update(camera, pictures);
     sun.renew(pictures, !drawn);
@@ -243,7 +247,7 @@ async function start() {
     draw();
   };
   window.__bear = {
-    ready: true, renderer, scene, camera, picture, paws, place, shafts, school, furLook, insideTune, marks, loaded: Math.round(performance.now()),
+    ready: true, sound, renderer, scene, camera, picture, paws, place, shafts, school, furLook, insideTune, marks, loaded: Math.round(performance.now()),
     state: () => ({ ...clock.day.state, look: { ...look }, aim: rayOf(seen ?? viewOf(poseAt(clock.day.state), look), mouse.pointer, innerWidth / innerHeight), walked: walked(poseAt(clock.day.state).walkTime ?? 0, poseAt(clock.day.state).way), paused: clock.paused, view }),
     pause: () => { clock.paused = true; },
     play: () => { clock.paused = false; byHand = false; },
@@ -292,6 +296,7 @@ async function start() {
   };
   message.textContent = '';
   renderer.setAnimationLoop(loop);
+  sound.load();
 }
 
 start().catch((error) => {

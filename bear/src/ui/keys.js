@@ -1,9 +1,10 @@
 import { pointFrom } from './look.js';
 
-export function createKeys(clock, mouse) {
+export function createKeys(clock, mouse, sound) {
   const line = document.getElementById('hint');
   addEventListener('keydown', (event) => {
     if (event.code === 'KeyP') clock.paused = !clock.paused;
+    if (event.code === 'KeyM' && !event.repeat) sound.toggle();
     if (event.code === 'Space') {
       event.preventDefault();
       if (!event.repeat) clock.press({ ...mouse.pointer });
