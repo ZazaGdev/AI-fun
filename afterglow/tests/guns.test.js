@@ -18,7 +18,7 @@ function alone(seed = 1) {
   fight.bots.forEach((bot) => (bot.alive = false));
   fight.bullets = [];
   fight.arrived = FIRST_TRAIN.arrivals.length;
-  fight.aboard = [];
+  fight.waiting = [];
   fight.over = 'test';
   return fight;
 }
@@ -197,7 +197,7 @@ describe('the gun a fallen bot lets go', () => {
   function launch({ bot, player }, stand = player) {
     const fight = alone();
     if (bot[1] < -4) {
-      fight.trainAt = -100;
+      fight.turnAt = -100;
       fight.boxes = FIRST_TRAIN.boxes.concat(FIRST_TRAIN.moving(100));
     }
     Object.assign(fight.player, { x: player[0], z: player[1], held: null });

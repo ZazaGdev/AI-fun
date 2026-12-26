@@ -5,7 +5,7 @@ import { createFight } from '../src/sim/fight.js';
 import { FIRST_TRAIN } from '../src/sim/levels/first-train.js';
 import { createAutopilot, playOut } from './autopilot.js';
 
-const { train } = FIRST_TRAIN;
+const { turn: train } = FIRST_TRAIN;
 const STOPS = train.glide;
 const OPEN = train.glide + train.opens + train.slide;
 const DOORS = train.doors.map((name) => FIRST_TRAIN.doors[name].inside[0]);
@@ -35,22 +35,22 @@ describe('the train', () => {
   it('sets off when three have fallen or at 7 s, and the doors open 0.4 s after it stops', () => {
     const late = createFight(FIRST_TRAIN, 1);
     late.bots.forEach((bot) => Object.assign(bot, { state: 'wait', timer: 1e9 }));
-    while (late.trainAt === null) {
+    while (late.turnAt === null) {
       late.bullets = [];
       late.step({ strafe: 0, yaw: 0, pitch: 0, trigger: true });
       late.bots.forEach((bot) => Object.assign(bot, { alive: true, state: 'wait', timer: 1e9 }));
       late.player.held = { rounds: 4 };
     }
-    expect(late.trainAt).toBeCloseTo(train.at, 1);
+    expect(late.turnAt).toBeCloseTo(train.at, 1);
 
     const early = createFight(FIRST_TRAIN, 1);
     early.bots.push({ ...early.bots[1], id: 2 });
     early.bots.forEach((bot) => (bot.alive = false));
     early.arrived = 2;
     early.step({ yaw: 0, pitch: 0 });
-    expect(early.trainAt).not.toBeNull();
-    while (early.doorsAt === null) early.step({ yaw: 0, pitch: 0, forward: early.steps % 2 });
-    expect(early.doorsAt - early.trainAt).toBeCloseTo(train.glide + train.opens, 1);
+    expect(early.turnAt).not.toBeNull();
+    while (early.openAt === null) early.step({ yaw: 0, pitch: 0, forward: early.steps % 2 });
+    expect(early.openAt - early.turnAt).toBeCloseTo(train.glide + train.opens, 1);
     expect(early.bots.slice(3).map((bot) => bot.x)).toEqual(DOORS);
   });
 
@@ -58,12 +58,12 @@ describe('the train', () => {
     const fight = createFight(FIRST_TRAIN, 1);
     fight.bots.forEach((bot) => (bot.alive = false));
     fight.arrived = 2;
-    fight.trainAt = 0;
+    fight.turnAt = 0;
     const out = new Map();
     while (out.size < 4 && fight.time < 10) {
       fight.bullets = [];
       fight.step({ yaw: 0, pitch: 0, forward: 0, strafe: Math.floor(fight.steps / 60) % 2 ? 1 : -1 });
-      for (const bot of fight.bots.slice(2)) if (bot.state !== 'door' && !out.has(bot.id)) out.set(bot.id, fight.time);
+      for (const bot of fight.bots.slice(2)) if (bot.state !== 'stand' && !out.has(bot.id)) out.set(bot.id, fight.time);
     }
     const times = [...out.values()];
     expect(times).toHaveLength(4);
@@ -74,7 +74,7 @@ describe('the train', () => {
     const fight = createFight(FIRST_TRAIN, 1);
     let steps = 0;
     const step = () => {
-      for (const bot of fight.bots) if (bot.state !== 'door') Object.assign(bot, { state: 'wait', timer: 1e9 });
+      for (const bot of fight.bots) if (bot.state !== 'stand') Object.assign(bot, { state: 'wait', timer: 1e9 });
       fight.bullets = [];
       fight.step({ yaw: 0, pitch: 0, strafe: Math.floor(steps++ / 60) % 2 ? 1 : -1 });
     };
@@ -86,9 +86,9 @@ describe('the train', () => {
       }
       return null;
     };
-    while (fight.doorsAt === null) step();
-    while (fight.time < fight.doorsAt + 2) step();
-    expect(fight.aboard.length, 'with four alive at the stop, all in the train have to wait').toBe(4);
+    while (fight.openAt === null) step();
+    while (fight.time < fight.openAt + 2) step();
+    expect(fight.waiting.length, 'with four alive at the stop, all in the train have to wait').toBe(4);
     expect(DOORS.map((x) => kindMetAt(x + 0.2)), 'see fight.opened in src/sim/arrivals.js').toEqual(Array(4).fill('door'));
 
     const gone = fight.bots.find((bot) => bot.alive);
@@ -97,7 +97,7 @@ describe('the train', () => {
     while (fight.time < from + train.slide + 0.05) step();
     expect(DOORS.map((x) => kindMetAt(x + 0.2))).toEqual(['far wall', 'door', 'door', 'door']);
     while (fight.time < from + train.slide + 1) step();
-    expect(fight.train.every((box) => box.shift[0] === 0)).toBe(true);
+    expect(fight.turning.every((box) => box.shift[0] === 0)).toBe(true);
   });
 
   it('never moves through a bot or the player', () => {
@@ -106,7 +106,7 @@ describe('the train', () => {
       const autopilot = createAutopilot(seed);
       let through = null;
       playOut(fight, (now) => {
-        for (const box of now.train ?? []) {
+        for (const box of now.turning ?? []) {
           for (const bot of now.bots) if (bot.alive && overlaps(box, bot.x, bot.z, BOTS.radius - 0.01, BOTS.height)) through ??= `bot ${bot.id} at ${now.time}`;
           if (overlaps(box, now.player.x, now.player.z, PLAYER.wallRadius, PLAYER.height)) through ??= `player at ${now.time}`;
         }

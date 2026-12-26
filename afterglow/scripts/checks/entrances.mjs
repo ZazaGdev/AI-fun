@@ -19,13 +19,13 @@ function arriving() {
       events.push(...fight.step(input));
       return { time: fight.time, bots: fight.bots.map(({ x, z, alive }) => ({ x, z, alive })) };
     });
-    const doors = events.find((event) => event.type === 'doors');
+    const doors = events.find((event) => event.type === 'open');
     const inside = events.find((event) => event.type === 'in' && event.door === DOOR && event.step === doors?.step);
     const west = events.find((event) => event.type === 'in' && event.door === 'west');
     if (!inside || !west) continue;
     const after = rows.findIndex((row) => row.time >= west.time + 0.4);
     if (!rows[after]?.bots[west.bot].alive) continue;
-    const rest = events.find((event) => event.type === 'train').time + FIRST_TRAIN.train.glide + 0.2;
+    const rest = events.find((event) => event.type === 'turn').time + FIRST_TRAIN.turn.glide + 0.2;
     return { inputs: run.inputs, doors: doors.step, riding: rows.findIndex((row) => row.time >= rest) + 1, west: { before: west.step - 1, after: after + 1, bot: rows[after].bots[west.bot] } };
   }
   throw new Error(`No made-up player of ${PILOTS} won a fight in which a bot steps into ${DOOR} as the doors open. Run npm test, then choose another DOOR in scripts/checks/entrances.mjs.`);
@@ -67,7 +67,7 @@ export async function entrances({ open, size }, out) {
   const told = (seen) => `${seen.orange} orange points of ${PATCH.width * PATCH.height}, mean ${seen.mean.join(' ')}`;
 
   const rider = await middleOf(page, size, inputs, riding, atDoor);
-  out.expect('the bots ride in: one stands behind the shut door before it opens', rider.orange > 300, told(rider), 'figures.update in src/picture/figures.js draws who is still in fight.aboard, from fight.trainAt on');
+  out.expect('the bots ride in: one stands behind the shut door before it opens', rider.orange > 300, told(rider), 'figures.update in src/picture/figures.js draws who is still in fight.waiting, from fight.turnAt on');
   const behind = await middleOf(page, size, inputs, doors, atDoor);
   out.expect('a bot behind the glass of the train stays orange', behind.orange > 300, told(behind), 'the material "pane" in src/picture/materials.js must be nearly clear, and the front windows of src/picture/station/train.js must use it');
 

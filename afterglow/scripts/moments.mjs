@@ -50,7 +50,7 @@ export function findMoments() {
     const run = record(pilot);
     if (run.over !== 'won') continue;
     const full = traced(run);
-    const doors = full.events.find((event) => event.type === 'doors');
+    const doors = full.events.find((event) => event.type === 'open');
     if (!doors) continue;
     const row = full.rows.find((each) => each.time >= doors.time + 0.9);
     const inDoors = row ? row.bots.filter((bot) => bot.alive && bot.z < -4).length : 0;
@@ -116,8 +116,8 @@ function momentsOf(run, others) {
   stills.above = { inputs, step: 0, view: { camera: lookingAt([-9, 19, 17], [0, 0, -1]), ...bare } };
   stills.wide = { inputs, step: 0, view: { camera: lookingAt([-17, 3.4, 9], [0, 1.6, -2]), ...bare } };
 
-  const train = events.find((event) => event.type === 'train');
-  const doors = events.find((event) => event.type === 'doors');
+  const train = events.find((event) => event.type === 'turn');
+  const doors = events.find((event) => event.type === 'open');
   const coming = lookingAt([8.2, 1.62, -3.1], [-8, 1.35, -4.7]);
   stills.train = at(rowAt(train.time + 1.35), { camera: coming });
   stills.doors = at(rowAt(doors.time + 0.9), { camera: { x: 0.2, z: 3.6, eye: 1.7, yaw: 0, pitch: -0.03 } });

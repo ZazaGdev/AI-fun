@@ -30,7 +30,7 @@ export function choosePlace(bot, fight) {
   const { player, links, level } = fight;
   const me = [player.x, player.z];
   const bearing = ([x, z]) => Math.atan2(x - player.x, z - player.z);
-  const others = fight.bots.filter((other) => other !== bot && other.alive && other.state !== 'door').map((other) => level.places[other.place]);
+  const others = fight.bots.filter((other) => other !== bot && other.alive && other.state !== 'stand').map((other) => level.places[other.place]);
   const sight = new Map();
   const seesFrom = (name) => {
     if (!sight.has(name)) sight.set(name, sees(...level.places[name], player, fight.boxes));
@@ -109,7 +109,7 @@ export function updateBot(bot, fight, dt) {
   if (bot.state === 'aim') bot.facing = towards();
   bot.timer -= dt;
   if (bot.timer > 0) return;
-  if (bot.state === 'door') {
+  if (bot.state === 'stand') {
     bot.state = 'walk';
   } else if (bot.state === 'aim') {
     if (sees(bot.x, bot.z, fight.player, fight.boxes)) tryShot(bot, fight);

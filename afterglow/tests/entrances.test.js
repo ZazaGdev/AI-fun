@@ -15,7 +15,7 @@ function quiet() {
   const fight = createFight(FIRST_TRAIN);
   let steps = 0;
   const step = () => {
-    for (const bot of fight.bots) if (bot.state !== 'door') Object.assign(bot, { state: 'wait', timer: 1e9 });
+    for (const bot of fight.bots) if (bot.state !== 'stand') Object.assign(bot, { state: 'wait', timer: 1e9 });
     fight.bullets = [];
     fight.step({ yaw: 0, pitch: 0, strafe: Math.floor(steps++ / 60) % 2 ? 1 : -1 });
   };
@@ -51,21 +51,21 @@ function sameFigures(before, after) {
 }
 
 describe('the bots of the train', () => {
-  const fill = 'draw who is still in fight.aboard in figures.update, src/picture/figures.js';
+  const fill = 'draw who is still in fight.waiting in figures.update, src/picture/figures.js';
 
   it('ride in: four figures are inside from the moment it sets off, and move with it', () => {
     const { fight, step } = quiet();
     const look = looker();
-    while (fight.trainAt === null) {
+    while (fight.turnAt === null) {
       expect(look(fight).figures).toBe(0);
       step();
     }
     const first = look(fight);
     expect(first.figures, fill).toBe(4);
-    const set = trainAt(FIRST_TRAIN, fight.time - fight.trainAt).along;
-    while (fight.time < fight.trainAt + 1.2) step();
+    const set = trainAt(FIRST_TRAIN, fight.time - fight.turnAt).along;
+    while (fight.time < fight.turnAt + 1.2) step();
     const later = look(fight);
-    const moved = trainAt(FIRST_TRAIN, fight.time - fight.trainAt).along - set;
+    const moved = trainAt(FIRST_TRAIN, fight.time - fight.turnAt).along - set;
     expect(moved).toBeGreaterThan(5);
     expect(later.guns.map((gun, i) => gun.x - first.guns[i].x)).toEqual(Array(4).fill(expect.closeTo(moved, 4)));
   });
@@ -73,16 +73,16 @@ describe('the bots of the train', () => {
   it('are handed over where they stand, at the opening of the doors and when one had to wait', () => {
     const { fight, step } = quiet();
     const look = looker();
-    while (fight.trainAt === null) step();
+    while (fight.turnAt === null) step();
     fell(fight, fight.bots[0]);
     fell(fight, fight.bots[1]);
     let before = look(fight);
-    while (fight.doorsAt === null) {
+    while (fight.openAt === null) {
       before = look(fight);
       step();
     }
     expect(before.figures, `one step before the doors open: ${fill}`).toBe(4);
-    expect([fight.bots.length, fight.aboard.length]).toEqual([6, 2]);
+    expect([fight.bots.length, fight.waiting.length]).toEqual([6, 2]);
     const opened = look(fight);
     expect(opened.figures, 'the two that wait stay in sight').toBe(4);
     sameFigures(before, opened);
@@ -90,7 +90,7 @@ describe('the bots of the train', () => {
     fell(fight, fight.bots.find((bot) => bot.alive && bot.z > -4));
     before = look(fight);
     step();
-    expect(fight.aboard.length).toBe(1);
+    expect(fight.waiting.length).toBe(1);
     sameFigures(before, look(fight));
   });
 });

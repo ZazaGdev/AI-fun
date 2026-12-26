@@ -11,7 +11,7 @@ const BACK = 0.1;
 const FRONT = 0.055;
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
-const stairsOf = (level) => Object.keys(level.doors).filter((name) => !level.train.doors.includes(name));
+const stairsOf = (level) => Object.keys(level.doors).filter((name) => !level.turn.doors.includes(name));
 
 // Worked out from the events and world time alone, so that a replay moves the leaves the same way.
 export function openingOf(level, history, name, time) {

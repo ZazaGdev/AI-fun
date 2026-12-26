@@ -112,13 +112,13 @@ export function createFigures(level) {
     update(shown, history) {
       const { fight, time } = shown;
       const held = [];
-      const along = fight.trainAt !== null && time >= fight.trainAt ? trainAt(level, time - fight.trainAt).along : null;
+      const along = fight.turnAt !== null && time >= fight.turnAt ? trainAt(level, time - fight.turnAt).along : null;
       slots.forEach((slot, i) => {
         // Another fight, so nothing of the last one carries over.
         if (slot.stamp !== history.stamp) Object.assign(slot, { stamp: history.stamp, facing: null, fallen: null });
         const bot = fight.bots[i];
         const fall = history.falls.find((each) => each.bot === i);
-        const waiting = !bot && along !== null ? fight.aboard[i - fight.bots.length] : undefined;
+        const waiting = !bot && along !== null ? fight.waiting[i - fight.bots.length] : undefined;
         if (waiting) {
           slot.facing = null;
           return held.push(stand(slot, riding(waiting, along)));

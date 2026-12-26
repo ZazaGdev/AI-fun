@@ -240,8 +240,8 @@ describe('the train', () => {
   const layout = trainLayout(FIRST_TRAIN);
 
   it('comes from far off and ends at rest with its doors open at the bots', () => {
-    const { glide, opens, slide, doors } = FIRST_TRAIN.train;
-    expect(trainAt(FIRST_TRAIN, 0).along).toBeCloseTo(-FIRST_TRAIN.train.comesFrom, 6);
+    const { glide, opens, slide, doors } = FIRST_TRAIN.turn;
+    expect(trainAt(FIRST_TRAIN, 0).along).toBeCloseTo(-FIRST_TRAIN.turn.comesFrom, 6);
     const rest = trainAt(FIRST_TRAIN, glide + opens + slide + 1);
     expect(rest.along).toBeCloseTo(0, 6);
     expect(rest.open).toEqual(doors.map(() => expect.closeTo(layout.half, 6)));
@@ -249,11 +249,11 @@ describe('the train', () => {
   });
 
   it('slides its doors open in the picture', () => {
-    const { glide, opens, slide } = FIRST_TRAIN.train;
+    const { glide, opens, slide } = FIRST_TRAIN.turn;
     const train = createTrain(FIRST_TRAIN, createMaterials(null));
     const leaves = train.group.children.filter((each) => !each.isMesh);
     expect(leaves).toHaveLength(8);
-    train.update({ trainAt: 0 }, glide + opens + slide + 1);
+    train.update({ turnAt: 0 }, glide + opens + slide + 1);
     train.group.updateMatrixWorld(true);
     for (const leaf of leaves) {
       const [mesh] = leaf.children;

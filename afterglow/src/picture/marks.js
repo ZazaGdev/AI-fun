@@ -155,9 +155,9 @@ export function createMarks(level, layout) {
         const at = [...hit.at];
         const onTrain = hit.kind === 'train' || hit.kind === 'door';
         let window = false;
-        if (onTrain && fight.trainAt !== null) {
-          const then = trainAt(level, hit.time - fight.trainAt, fight.opened);
-          const now = trainAt(level, time - fight.trainAt, fight.opened);
+        if (onTrain && fight.turnAt !== null) {
+          const then = trainAt(level, hit.time - fight.turnAt, fight.opened);
+          const now = trainAt(level, time - fight.turnAt, fight.opened);
           const x = at[0] - then.along;
           window = onWindow(layout, x, at[1]);
           at[0] += now.along - then.along;

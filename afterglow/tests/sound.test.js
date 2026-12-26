@@ -28,7 +28,7 @@ function played(pilot) {
     inputs.push(input);
     fight.step(input);
     heard.push(...cues(shownOf(fight)));
-    trains.push({ since: fight.trainAt === null ? -1 : fight.time - fight.trainAt, ...trainVoices(shownOf(fight)) });
+    trains.push({ since: fight.turnAt === null ? -1 : fight.time - fight.turnAt, ...trainVoices(shownOf(fight)) });
   }
   return { fight, inputs, heard, trains };
 }
@@ -185,7 +185,7 @@ describe('the replay', () => {
 describe('the train', () => {
   it('rolls as it comes in, brakes at the end and then stands silent', () => {
     const { trains } = won;
-    const { glide } = FIRST_TRAIN.train;
+    const { glide } = FIRST_TRAIN.turn;
     const at = (since) => trains.find((each) => each.since >= since);
     expect(trains.filter((each) => each.since < 0).every((each) => !each.roll.gain && !each.brake.gain)).toBe(true);
     expect(at(1).roll.gain).toBeGreaterThan(at(0.05).roll.gain);
@@ -199,7 +199,7 @@ describe('the train', () => {
     const fight = createFight(FIRST_TRAIN, SEED);
     fight.bots.forEach((bot) => Object.assign(bot, { state: 'wait', timer: 1e9 }));
     fight.bullets = [];
-    fight.trainAt = fight.time;
+    fight.turnAt = fight.time;
     for (let i = 0; i < 120; i++) fight.step({ forward: 0, strafe: i % 80 < 40 ? 1 : -1, yaw: 0, pitch: 0, trigger: false });
     expect(trainVoices(shownOf(fight)).roll.gain).toBeGreaterThan(0);
     fight.over = 'dead';

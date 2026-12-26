@@ -6,7 +6,7 @@ import { linksOf } from '../src/sim/level.js';
 import { FIRST_TRAIN } from '../src/sim/levels/first-train.js';
 import { createAutopilot } from './autopilot.js';
 
-const { boxes, doors, places, train } = FIRST_TRAIN;
+const { boxes, doors, places, turn: train } = FIRST_TRAIN;
 const standing = (box) => box.min[1] < 2 && box.max[1] > 0.01;
 const WALLS = boxes.filter(standing);
 
@@ -15,7 +15,7 @@ const inBoxes = (list, { x, z }) => list.some(({ min, max }) => Math.hypot(x - M
 function inPlace({ x, z }, fight) {
   if (Math.abs(x) <= 13 && Math.abs(z) <= 4) return true;
   if (Math.abs(x) <= 14.6 && Math.abs(z) <= 0.9) return true;
-  return fight.doorsAt !== null && z > -7 && train.doors.some((name) => Math.abs(x - doors[name].inside[0]) < 0.7);
+  return fight.openAt !== null && z > -7 && train.doors.some((name) => Math.abs(x - doors[name].inside[0]) < 0.7);
 }
 
 const inSight = (from, player, all) => [PLAYER.head, PLAYER.chest].some((y) => clear(from, [player.x, y, player.z], all));
@@ -52,7 +52,7 @@ describe('bots', () => {
         if (!bot.alive) continue;
         const where = `seed ${seed}, bot ${bot.id} at ${bot.x}, ${bot.z}`;
         expect(inBoxes(WALLS, bot), where).toBe(false);
-        expect(inBoxes((fight.train ?? []).filter(standing), bot), where).toBe(false);
+        expect(inBoxes((fight.turning ?? []).filter(standing), bot), where).toBe(false);
         expect(inPlace(bot, fight), where).toBe(true);
       }
     });
@@ -127,7 +127,7 @@ describe('bots', () => {
   it('are all down when the fight is won, and can no longer hit', () => {
     const fight = createFight(FIRST_TRAIN, 1);
     fight.arrived = FIRST_TRAIN.arrivals.length;
-    fight.aboard = [];
+    fight.waiting = [];
     fight.bots.push(...[2, 3, 4, 5, 6, 7].map((id) => ({ ...fight.bots[1], id, alive: false })));
     fight.bots.forEach((bot) => (bot.alive = false));
     fight.step({ yaw: 0, pitch: 0 });

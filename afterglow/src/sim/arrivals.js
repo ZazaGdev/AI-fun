@@ -1,7 +1,7 @@
 import { createBot } from './bots.js';
 import { BOTS } from './feel.js';
 
-export const totalOf = (level) => level.openers.length + level.arrivals.length + level.train.doors.length;
+export const totalOf = (level) => level.openers.length + level.arrivals.length + level.turn.doors.length;
 
 function enter(fight, name) {
   const door = fight.level.doors[name];
@@ -13,45 +13,45 @@ function enter(fight, name) {
   return bot;
 }
 
-function moveTrain(fight) {
+function moveTurn(fight) {
   const { level } = fight;
-  const since = fight.time - fight.trainAt;
+  const since = fight.time - fight.turnAt;
   // A little longer than it moves, so that its last shift comes back to nothing.
-  if (fight.train && !fight.opened.includes(null) && since > Math.max(...fight.opened) + level.train.slide + 0.1) return;
-  const before = fight.train;
-  fight.train = level.moving(since, fight.opened);
-  fight.train.forEach((each, i) => {
+  if (fight.turning && !fight.opened.includes(null) && since > Math.max(...fight.opened) + level.turn.slide + 0.1) return;
+  const before = fight.turning;
+  fight.turning = level.moving(since, fight.opened);
+  fight.turning.forEach((each, i) => {
     each.shift = [before ? each.min[0] - before[i].min[0] : 0, 0, 0];
   });
-  fight.boxes = level.boxes.concat(fight.train);
+  fight.boxes = level.boxes.concat(fight.turning);
 }
 
 export function arrive(fight) {
   const { level } = fight;
-  const { train, arrivals } = level;
+  const { turn, arrivals } = level;
   const fallen = fight.bots.filter((bot) => !bot.alive).length;
-  if (fight.trainAt === null && (fallen >= train.fallen || fight.time >= train.at)) {
-    fight.trainAt = fight.time;
-    fight.emit('train');
+  if (fight.turnAt === null && (fallen >= turn.fallen || fight.time >= turn.at)) {
+    fight.turnAt = fight.time;
+    fight.emit('turn');
   }
-  if (fight.trainAt !== null) {
-    moveTrain(fight);
-    if (fight.doorsAt === null && fight.time >= fight.trainAt + train.glide + train.opens) {
-      fight.doorsAt = fight.time;
-      fight.emit('doors');
+  if (fight.turnAt !== null) {
+    moveTurn(fight);
+    if (fight.openAt === null && fight.time >= fight.turnAt + turn.glide + turn.opens) {
+      fight.openAt = fight.time;
+      fight.emit('open');
     }
   }
   let alive = fight.bots.length - fallen;
-  if (fight.doorsAt !== null) {
-    for (let k = 0; fight.aboard.length && alive < BOTS.mostAlive; k++, alive++) {
-      const bot = enter(fight, fight.aboard.shift());
-      bot.state = 'door';
-      bot.timer = train.slide + train.apart * k;
+  if (fight.openAt !== null) {
+    for (let k = 0; fight.waiting.length && alive < BOTS.mostAlive; k++, alive++) {
+      const bot = enter(fight, fight.waiting.shift());
+      bot.state = 'stand';
+      bot.timer = turn.slide + turn.apart * k;
     }
     // Shut before one who has to wait, because he is seen but not yet in the fight, and a shot would go through him.
     fight.opened = fight.opened.map((from, i) => {
-      if (from !== null || fight.aboard.includes(train.doors[i])) return from;
-      return fight.doorsAt === fight.time ? train.glide + train.opens : fight.time - fight.trainAt;
+      if (from !== null || fight.waiting.includes(turn.doors[i])) return from;
+      return fight.openAt === fight.time ? turn.glide + turn.opens : fight.time - fight.turnAt;
     });
   }
   const next = arrivals[fight.arrived];

@@ -93,7 +93,7 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
     calm() {
       const fight = game.first;
       for (const bot of fight.bots) Object.assign(bot, { state: 'wait', timer: 1e9 });
-      Object.assign(fight, { arrived: FIRST_TRAIN.arrivals.length, aboard: [], bullets: [] });
+      Object.assign(fight, { arrived: FIRST_TRAIN.arrivals.length, waiting: [], bullets: [] });
     },
     emptyHanded() { game.first.player.held = { rounds: 0 }; },
     shootFrom(from) {

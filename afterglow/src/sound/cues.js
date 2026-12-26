@@ -9,7 +9,7 @@ export const SILENT = {
   aim: 'the raised arm is the warning',
   won: 'the replay begins and says it',
 };
-export const HELD = { train: 'the train rolls and brakes while it moves' };
+export const HELD = { turn: 'the train rolls and brakes while it moves' };
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
 
@@ -51,7 +51,7 @@ export const BY_EVENT = {
   throw: () => ({ name: 'throw' }),
   take: () => ({ name: 'take' }),
   land: (event, shown) => sound('land', shown, event.at),
-  doors: (event, shown) => sound('doors', shown, [shown.x, 1, -4.25]),
+  open: (event, shown) => sound('doors', shown, [shown.x, 1, -4.25]),
   dead: () => ({ name: 'hit' }),
 };
 
@@ -116,12 +116,12 @@ export function trainVoices(shown) {
   const { fight } = shown;
   const still = { roll: { gain: 0, pan: 0 }, brake: { gain: 0, pan: 0 } };
   // A death freezes the world, and the train would drone on for ever in it.
-  if (fight.trainAt === null || !fight.train || fight.over === 'dead') return still;
-  const { glide } = fight.level.train;
-  const since = shown.time - fight.trainAt;
+  if (fight.turnAt === null || !fight.turning || fight.over === 'dead') return still;
+  const { glide } = fight.level.turn;
+  const since = shown.time - fight.turnAt;
   if (since < 0 || since > glide + 0.3) return still;
-  const from = Math.min(...fight.train.map((box) => box.min[0]));
-  const to = Math.max(...fight.train.map((box) => box.max[0]));
+  const from = Math.min(...fight.turning.map((box) => box.min[0]));
+  const to = Math.max(...fight.turning.map((box) => box.max[0]));
   const { gain, pan } = placed(shown, [Math.max(from, Math.min(to, shown.x)), 1, -5.6]);
   const left = clamp(1 - since / glide);
   return {

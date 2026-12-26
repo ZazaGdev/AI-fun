@@ -14,7 +14,7 @@ function windowsBetween(a, b) {
 }
 
 export function trainLayout(level) {
-  const rest = level.moving(level.train.glide);
+  const rest = level.moving(level.turn.glide);
   const roofs = rest.filter((box) => box.kind === 'train' && box.min[1] > 2.5);
   const front = roofs[0].max[2];
   const far = roofs[0].min[2];
@@ -42,11 +42,11 @@ export function trainLayout(level) {
 }
 
 export function trainAt(level, since, opened) {
-  const closed = level.moving(level.train.glide);
+  const closed = level.moving(level.turn.glide);
   const now = level.moving(Math.max(0, since), opened);
   const door = closed.findIndex((box) => box.kind === 'door');
   const along = now[0].min[0] - closed[0].min[0];
-  return { along, open: level.train.doors.map((_, i) => Math.abs(now[door + i * 2].min[0] - closed[door + i * 2].min[0] - along)) };
+  return { along, open: level.turn.doors.map((_, i) => Math.abs(now[door + i * 2].min[0] - closed[door + i * 2].min[0] - along)) };
 }
 
 // A dent goes along with its leaf, or it would hang in the open doorway.

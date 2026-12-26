@@ -213,9 +213,9 @@ export function createTrain(level, materials) {
     group,
     layout,
     update(fight, time) {
-      group.visible = fight.trainAt !== null && time >= fight.trainAt;
+      group.visible = fight.turnAt !== null && time >= fight.turnAt;
       if (!group.visible) return;
-      const { along, open } = trainAt(level, time - fight.trainAt, fight.opened);
+      const { along, open } = trainAt(level, time - fight.turnAt, fight.opened);
       group.position.x = along;
       for (const holder of leaves) holder.position.x = holder.userData.way * open[holder.userData.door];
     },

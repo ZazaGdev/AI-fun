@@ -125,10 +125,10 @@ export const FIRST_TRAIN = {
     { at: [0.6, 0.49, -1.15], rounds: 4 },
   ],
   arrivals: [{ at: 1.8, door: 'west' }, { at: 3.6, door: 'east' }],
-  train: { at: 7, fallen: 3, glide: 2.6, opens: 0.4, slide: 0.6, apart: 0.35, comesFrom: 34, doors: ['train1', 'train2', 'train3', 'train4'] },
+  turn: { kind: 'train', at: 7, fallen: 3, glide: 2.6, opens: 0.4, slide: 0.6, apart: 0.35, comesFrom: 34, doors: ['train1', 'train2', 'train3', 'train4'] },
 
   moving(since, opened = null) {
-    const { glide, opens, slide, comesFrom } = this.train;
+    const { glide, opens, slide, comesFrom } = this.turn;
     const left = Math.max(0, 1 - since / glide);
     const along = -comesFrom * left * left;
     const openOf = (from) => (from === null ? 0 : Math.max(0, Math.min(1, (since - from) / slide)));

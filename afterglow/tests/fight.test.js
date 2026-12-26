@@ -37,7 +37,7 @@ describe('the same inputs give the same fight', () => {
     for (const seed of [SEED, 4]) {
       const { inputs, end, types } = recorded(seed);
       expect(inputs.length).toBeGreaterThan(200);
-      for (const type of ['throw', 'drop', 'take', 'train', 'doors']) expect(types, `seed ${seed} has no ${type}`).toContain(type);
+      for (const type of ['throw', 'drop', 'take', 'turn', 'open']) expect(types, `seed ${seed} has no ${type}`).toContain(type);
       const again = fightOf(seed);
       expect(run(again, inputs)).toBe(end);
       again.restart();
