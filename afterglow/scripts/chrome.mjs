@@ -16,15 +16,22 @@ export function cardLoad() {
   }
 }
 
-export async function withBrowser(work) {
-  // Left out for parts that run side by side, because they would write the same build at the same time.
+export async function buildAndServe() {
+  // Left out for runs side by side, because they would write the same build at the same time.
   if (!process.argv.includes('--built')) await build({ root: fileURLToPath(new URL('..', import.meta.url)), logLevel: 'error' });
   const server = await serve();
+  return () => {
+    server.closeAllConnections();
+    server.close();
+  };
+}
+
+export async function openBrowser(size = SIZE) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: FLAGS });
   const problems = [];
   const strangers = [];
   async function open(path) {
-    const context = await browser.newContext({ viewport: SIZE, deviceScaleFactor: 1 });
+    const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1 });
     const page = await context.newPage();
     page.setDefaultTimeout(PATIENCE);
     page.on('pageerror', (error) => problems.push(error.message));
@@ -38,12 +45,17 @@ export async function withBrowser(work) {
     await page.goto(`${ORIGIN}${path}`);
     return page;
   }
+  return { open, problems, strangers, size, close: () => browser.close() };
+}
+
+export async function withBrowser(work) {
+  const stop = await buildAndServe();
+  const browser = await openBrowser();
   try {
-    await work({ open, problems, strangers });
+    await work(browser);
   } finally {
     await browser.close();
-    server.closeAllConnections();
-    server.close();
+    stop();
   }
 }
 

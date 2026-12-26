@@ -1,5 +1,5 @@
 import { createReplay } from './play/replay.js';
-import { SEED, STEP } from './sim/feel.js';
+import { BOTS, SEED, STEP } from './sim/feel.js';
 import { createFight } from './sim/fight.js';
 import { FIRST_TRAIN } from './sim/levels/first-train.js';
 
@@ -54,6 +54,7 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
         steps: fight.steps,
         time: fight.time,
         player: { x: first.player.x, z: first.player.z, yaw: first.player.yaw },
+        held: fight.player.held?.rounds ?? null,
         shots: fight.events.filter((event) => event.type === 'shot' && event.by === 'player').length,
         locked: input.locked,
         audio: sound.context?.state ?? 'none',
@@ -65,9 +66,27 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
         replayClock: replay?.clock ?? null,
         recorded: game.record.length,
         scale: picture.scale,
+        programs: picture.renderer.info.programs.length,
       };
     },
     events: (which) => JSON.stringify(which === 'first' ? game.first.events : game.replay?.fight.events),
+    // So that a check that walks about by real keys is not shot on its way, which would depend on its timing.
+    calm() {
+      const fight = game.first;
+      for (const bot of fight.bots) Object.assign(bot, { state: 'wait', timer: 1e9 });
+      Object.assign(fight, { arrived: FIRST_TRAIN.arrivals.length, aboard: [], bullets: [] });
+    },
+    emptyHanded() { game.first.player.held = { rounds: 0 }; },
+    shootFrom(from) {
+      const { x, z } = game.first.player;
+      const far = Math.hypot(x - from[0], z - from[2]);
+      game.first.shoot(game.first.bots[0].id, from, [(x - from[0]) / far, 0, (z - from[2]) / far], BOTS.bulletSpeed);
+    },
+    unlikeNew() {
+      const of = (fight) => ['time', 'steps', 'player', 'bots', 'bullets', 'guns', 'boxes', 'events', 'over'].map((key) => [key, JSON.stringify(fight[key])]);
+      const fresh = new Map(of(createFight(FIRST_TRAIN, SEED)));
+      return of(game.first).filter(([key, value]) => fresh.get(key) !== value).map(([key]) => key);
+    },
     play(inputs) {
       fed = inputs;
       game.restart();
@@ -101,6 +120,20 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
       }
       const { calls, triangles } = picture.renderer.info.render;
       return { times, calls, triangles, ...picture.count() };
+    },
+    // The warm-up is drawn before the fall, or the picture that makes the pieces would be among those thrown away.
+    benchHit(inputs, step, view, from, frames) {
+      const gl = picture.renderer.getContext();
+      const point = new Uint8Array(4);
+      const shown = fightAt(inputs, step);
+      const timed = (time) => {
+        const start = performance.now();
+        draw(shown, { ...view, time });
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, point);
+        return performance.now() - start;
+      };
+      for (let i = 30; i > 0; i--) timed(from - i / 60);
+      return Array.from({ length: frames }, (_, i) => timed(from + i / 60));
     },
   };
 

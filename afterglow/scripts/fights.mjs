@@ -15,13 +15,17 @@ export function record(pilot, mostSteps = 120 * 240) {
   return { inputs, over: fight.over, time: fight.time, real: inputs.length * STEP, fight };
 }
 
+let shortest = null;
+
 export function shortestWin(pilots = 24) {
+  if (shortest) return shortest;
   let best = null;
   for (let pilot = 1; pilot <= pilots; pilot++) {
     const run = record(pilot);
     if (run.over === 'won' && (!best || run.real < best.real)) best = run;
   }
   if (!best) throw new Error(`The made-up player won none of ${pilots} fights of the game's seed. Run npm test: the fight itself is off.`);
+  shortest = best;
   return best;
 }
 
