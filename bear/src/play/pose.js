@@ -199,6 +199,7 @@ const DUSK_GAIN_INSIDE = 1.65;
 const dusky = (evening, s) => mix(1, DUSK_GAIN, evening) * mix(1, mix(DUSK_GAIN_INSIDE, 1, smooth(2.8, 6, s)), evening);
 
 const NIGHT_GAIN = 1.2;
+const HOMEWARD_GAIN = 1.25;
 const SUNSET_PITCH = 4 * DEG;
 const PATS = [{ from: 2.7, to: 3.5, high: 0.11 }, { from: 3.6, to: 4.4, high: 0.085 }];
 // Where the paws stand as the bear comes to its bed, before it lets itself down.
@@ -251,7 +252,7 @@ function homePose(t) {
     paws: withArms(head, [walkPaw(0, t, HOME), walkPaw(1, t, HOME)]),
     walkTime: t, way: HOME, homeward: true,
     lids: lidsAt('home', t), focus: focusAt('home', t), hint: false,
-    exposure: exposureAt(head.s) * dusky(evening, head.s),
+    exposure: exposureAt(head.s) * dusky(evening, head.s) * HOMEWARD_GAIN,
     breath: 0, breathAge: 0, evening, night: 0,
     look: { yaw: Infinity, pitch: Infinity },
     furrows: furrowsAt(STRETCH),

@@ -144,7 +144,7 @@ async function start() {
     pose.furrows.forEach((f, i) => furrows[i].value.set(f.x, f.far, f.near, f.strength));
     const made = chomp.frame(state, pose, look);
     paws.update(made.paws, pose.walkTime, state.time, pose.way);
-    evening.set(pose.evening, pose.night);
+    evening.set(pose.evening, pose.night, pose.homeward);
     paws.wet(made.wet);
     fillFur(made.fill ?? 0);
     muzzle.wet(made.wet);

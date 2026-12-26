@@ -27,6 +27,19 @@ const SKY_LIGHT = {
 };
 const HEMI = [null, { sky: [0.24, 0.2, 0.5], ground: [0.14, 0.075, 0.05] }, { sky: [0.12, 0.2, 0.55], ground: [0.05, 0.065, 0.13] }];
 
+// The walk home has a light of its own, set over dusk: in the dusk's red, path and fur are one colour and the green is
+// lost. It comes and goes behind shut lids.
+const HOMEWARD = {
+  sun: [1, 0.68, 0.33],
+  sunShare: 0.5,
+  ambient: 0.8,
+  ambientTint: [0.72, 0.8, 1.15],
+  hemiShare: 0.95,
+  far: [0.55, 0.45, 0.55],
+  mouth: [1, 0.7, 0.48],
+  hemi: { sky: [0.2, 0.3, 0.7], ground: [0.09, 0.085, 0.065] },
+};
+
 export function createEvening({ sky, scene, sun, lamp, hemisphere, shafts }) {
   const haze = sky.tune.haze.value.toArray();
   const hemi = { sky: hemisphere.color.toArray(), ground: hemisphere.groundColor.toArray(), intensity: hemisphere.intensity };
@@ -41,8 +54,9 @@ export function createEvening({ sky, scene, sun, lamp, hemisphere, shafts }) {
 
   return {
     light: made,
-    set(evening, night) {
+    set(evening, night, homeward) {
       const of = (key) => {
+        if (homeward && key in HOMEWARD) return HOMEWARD[key];
         const [a, b, c] = morning[key];
         const blend = (from, to, t) => (Array.isArray(from) ? from.map((v, i) => mix(v, to[i], t)) : mix(from, to, t));
         return blend(blend(a, b, evening), c, night);
@@ -58,7 +72,7 @@ export function createEvening({ sky, scene, sun, lamp, hemisphere, shafts }) {
       for (const part of ['sky', 'ground']) {
         const [a, b, c] = hemiAt.map((one) => one[part]);
         const colour = a.map((v, i) => mix(mix(v, b[i], evening), c[i], night));
-        (part === 'sky' ? hemisphere.color : hemisphere.groundColor).setRGB(...colour);
+        (part === 'sky' ? hemisphere.color : hemisphere.groundColor).setRGB(...(homeward ? HOMEWARD.hemi[part] : colour));
       }
       hemisphere.intensity = hemi.intensity * of('hemiShare');
       sky.tune.haze.value.setRGB(...of('haze'));

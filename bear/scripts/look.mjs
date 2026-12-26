@@ -33,6 +33,10 @@ const SHOTS = {
   stretch: { phase: 'stretch', at: 1.2, view: 'bear' },
   'stretch-peak': { phase: 'stretch', at: 1.55, view: 'bear' },
   'stretch-drag': { phase: 'stretch', at: 2.3, view: 'bear' },
+  'up-1': { phase: 'stretch', at: 3.25, view: 'bear' },
+  'up-2': { phase: 'stretch', at: 3.7, view: 'bear' },
+  'up-3': { phase: 'stretch', at: 4.05, view: 'bear' },
+  'up-4': { phase: 'stretch', at: 4.45, view: 'bear' },
   'cave-out': { at: at(3), view: 'bear' },
   'cave-back': { at: at(3), view: 'cave-back' },
   'cave-outside': { at: at(8), view: 'cave-outside' },
@@ -87,9 +91,12 @@ const SHOTS = {
   'home-2': { phase: 'home', at: 4.2, view: 'bear' },
   'home-3': { phase: 'home', at: 7.2, view: 'bear' },
   'home-step': { phase: 'home', at: BIG_HOME.time, view: 'bear', look: { yaw: BIG_HOME.side * 40 * DEG, pitch: -35 * DEG } },
-  'asleep-1': { phase: 'asleep', at: 1, view: 'bear' },
-  'asleep-pat': { phase: 'asleep', at: 1.6, view: 'bear' },
-  'asleep-2': { phase: 'asleep', at: 5.1, view: 'bear' },
+  'down-1': { phase: 'asleep', at: 0.45, view: 'bear' },
+  'down-2': { phase: 'asleep', at: 1.1, view: 'bear' },
+  'down-3': { phase: 'asleep', at: 2.2, view: 'bear' },
+  'asleep-1': { phase: 'asleep', at: 2.5, view: 'bear' },
+  'asleep-pat': { phase: 'asleep', at: 3.1, view: 'bear' },
+  'asleep-2': { phase: 'asleep', at: 6.6, view: 'bear' },
 };
 
 const words = process.argv.slice(2);
