@@ -173,12 +173,12 @@ function momentsOf(run, others) {
   const strips = {};
   strips.striphit = [0, 0.03, 0.08, 0.15, 0.28, 0.5, 0.9, 2.5].map(hitAt);
   for (const source of [run, ...others]) {
-    const thrown = source.events.find((event) => event.type === 'throw');
+    const throws = source.events.filter((event) => event.type === 'throw');
+    const thrown = throws.find((event) => clear(event.from, event.from.map((v, k) => v + event.dir[k] * 5), solids)
+      && !throws.some((other) => other !== event && Math.abs(other.step - event.step) < 60));
     if (!thrown) continue;
-    strips.stripthrow = [0.01, 0.04, 0.09, 0.16, 0.22, 0.27].map((later) => {
-      const row = source.rows.find((each) => each.time >= thrown.time + later);
-      return { inputs: source.inputs, step: row.step, view: {} };
-    });
+    // By steps and not by world time, because the hand moves by the player's own time.
+    strips.stripthrow = [1, 4, 8, 13, 19, 25, 30, 33].map((later) => ({ inputs: source.inputs, step: thrown.step + later, view: {} }));
     break;
   }
   strips.striptrain = [0.2, 0.7, 1.2, 1.7, 2.2, 2.7, 3.2, 4].map((since) => at(rowAt(train.time + since), { camera: coming }));
