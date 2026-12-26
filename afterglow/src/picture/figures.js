@@ -10,7 +10,7 @@ import { poseOf, raisedAt, remainingOf } from './pose.js';
 
 const TURN = 9;
 const MOST_BOTS = 8;
-const WHOLE = 25;
+const WHOLE = 27;
 const BITS = 10;
 
 function dressed(geometry, inner = null) {

@@ -76,7 +76,7 @@ const puffMaterial = () => new ShaderMaterial({
     void main() {
       float r = length(vUv - 0.5) * 2.0;
       float soft = smoothstep(1.0, 0.25, r);
-      gl_FragColor = vec4(vec3(0.66, 0.66, 0.65) + (vUv.y - 0.5) * 0.14, soft * vShade);
+      gl_FragColor = vec4(vec3(0.66, 0.62, 0.56) + (vUv.y - 0.5) * 0.2, soft * vShade);
     }
   `,
 });
@@ -97,7 +97,7 @@ export function createMarks(level, layout) {
   const plane = new PlaneGeometry(1, 1);
   plane.setAttribute('shade', shade);
   const puffs = instanced(plane, puffMaterial(), 160);
-  const lines = instanced(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: PALETTE.dark }), 60);
+  const lines = instanced(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: PALETTE.orange }), 60);
   chips.castShadow = true;
   const group = new Group();
   group.add(dents, stars, cracks, chips, puffs, lines);
@@ -189,7 +189,7 @@ export function createMarks(level, layout) {
         for (let i = 0; i < 6; i++) {
           const around = hash(fall.n, i) * Math.PI * 2;
           const out = [Math.cos(around) * 0.8 + fall.dir[0], hash(fall.n, i + 9) - 0.3, Math.sin(around) * 0.8 + fall.dir[2]];
-          puff([fall.at[0] + out[0] * 0.1, fall.at[1] + out[1] * 0.1, fall.at[2] + out[2] * 0.1], out, age, 0.26 + hash(fall.n, i + 18) * 0.2, 0.55);
+          puff([fall.at[0] + out[0] * 0.1, fall.at[1] + out[1] * 0.1, fall.at[2] + out[2] * 0.1], out, age, 0.34 + hash(fall.n, i + 18) * 0.3, 0.8);
         }
         if (age > LINE_LIFE) continue;
         const k = age / LINE_LIFE;
@@ -197,11 +197,11 @@ export function createMarks(level, layout) {
           const around = (i / 5) * Math.PI * 2 + hash(fall.n, i + 30);
           const across = new Vector3(-fall.dir[2], 0, fall.dir[0]).normalize();
           way.copy(across).multiplyScalar(Math.cos(around)).add(new Vector3(0, Math.sin(around), 0)).addScaledVector(new Vector3(...fall.dir), -0.25).normalize();
-          const from = 0.16 + k * 0.42;
-          const long = (0.18 + hash(fall.n, i + 50) * 0.2) * (1 - k * 0.8);
+          const from = 0.2 + k * 0.5;
+          const long = (0.26 + hash(fall.n, i + 50) * 0.3) * (1 - k * 0.8);
           position.set(...fall.at).addScaledVector(way, from + long / 2);
           quaternion.setFromUnitVectors(Z, way);
-          const thin = 0.011 * (1 - k * 0.6);
+          const thin = 0.017 * (1 - k * 0.6);
           lines.setMatrixAt(count.lines++, matrix.compose(position, quaternion, size.set(thin, thin, long)));
         }
       }

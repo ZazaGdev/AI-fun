@@ -12,8 +12,10 @@ const clamp = (x) => Math.min(1, Math.max(0, x));
 const soft = (x) => x * x * (3 - 2 * x);
 const UP = new Vector3(0, 1, 0);
 
+// Greyer than the place, or in full sun the fingers run together into one white lump.
 function glove(kit) {
-  const cloth = '#d6d9dd';
+  const cloth = '#aeb5bf';
+  const pad = '#8b93a0';
   const limb = (from, to, radius, hex = cloth) => {
     const a = new Vector3(...from);
     const b = new Vector3(...to);
@@ -24,22 +26,27 @@ function glove(kit) {
     geometry.translate(...a.add(b).multiplyScalar(0.5).toArray());
     kit.put('paint', geometry, hex);
   };
-  const lump = (position, scale) => kit.put('paint', new SphereGeometry(1, 20, 14), cloth, { position, scale });
+  const knuckle = (position, radius, hex = pad) => kit.put('paint', new SphereGeometry(radius, 12, 10), hex, { position });
 
-  lump([0.012, -0.04, 0.066], [0.03, 0.05, 0.034]);
-  lump([0.016, -0.062, 0.084], [0.028, 0.035, 0.035]);
+  kit.slab('paint', [0.016, -0.036, 0.066], [0.036, 0.082, 0.05], cloth, [-0.3, 0.1, 0], 0.016);
+  kit.slab('paint', [0.033, -0.034, 0.066], [0.01, 0.056, 0.036], pad, [-0.3, 0.1, 0], 0.004);
   for (let i = 0; i < 3; i++) {
-    const y = -0.018 - i * 0.024;
-    limb([0.028, y, 0.05 + i * 0.008], [0.018, y - 0.002, 0.004 + i * 0.008], 0.0118);
-    limb([0.018, y - 0.002, 0.004 + i * 0.008], [-0.016, y - 0.004, 0.008 + i * 0.008], 0.0108);
+    const y = -0.016 - i * 0.026;
+    const back = i * 0.008;
+    limb([0.028, y, 0.048 + back], [0.02, y - 0.002, 0.008 + back], 0.0102);
+    limb([0.016, y - 0.002, 0.003 + back], [-0.016, y - 0.004, 0.008 + back], 0.0095);
+    knuckle([0.022, y - 0.001, 0.005 + back], 0.0112);
   }
-  limb([0.024, 0.014, 0.046], [0.022, 0.01, -0.006], 0.0105);
-  limb([0.022, 0.01, -0.006], [0.012, 0.008, -0.046], 0.0095);
-  limb([-0.006, -0.01, 0.075], [-0.026, 0.006, 0.042], 0.0135);
-  limb([-0.026, 0.006, 0.042], [-0.024, 0.01, 0.008], 0.0115);
-  limb([0.016, -0.06, 0.09], [0.05, -0.105, 0.17], 0.031);
-  kit.put('paint', new CylinderGeometry(0.042, 0.043, 0.034, 24), PALETTE.dark, { position: [0.054, -0.11, 0.178], rotation: [2.2, 0, -0.36] });
-  limb([0.064, -0.124, 0.2], [0.15, -0.23, 0.42], 0.046, PALETTE.cool);
+  limb([0.024, 0.016, 0.046], [0.022, 0.012, -0.004], 0.0095);
+  limb([0.022, 0.011, -0.01], [0.012, 0.008, -0.046], 0.0086);
+  knuckle([0.022, 0.012, -0.007], 0.0102);
+  limb([-0.004, -0.012, 0.077], [-0.026, 0.006, 0.044], 0.0128);
+  limb([-0.026, 0.007, 0.038], [-0.024, 0.01, 0.008], 0.0106);
+  knuckle([-0.027, 0.007, 0.041], 0.0124);
+  limb([0.018, -0.062, 0.088], [0.05, -0.105, 0.17], 0.028);
+  kit.put('paint', new CylinderGeometry(0.04, 0.041, 0.038, 24), PALETTE.dark, { position: [0.053, -0.109, 0.177], rotation: [2.2, 0, -0.36] });
+  kit.put('paint', new CylinderGeometry(0.0435, 0.0435, 0.008, 24), PALETTE.tintDeep, { position: [0.058, -0.116, 0.188], rotation: [2.2, 0, -0.36] });
+  limb([0.064, -0.124, 0.2], [0.2, -0.29, 0.54], 0.043, '#e4e2dc');
 }
 
 export function createHand(gunGeometry, env) {
@@ -78,7 +85,7 @@ export function createHand(gunGeometry, env) {
       const open = clear(eye, sunward, level.boxes.filter((box) => box.kind !== 'glass' && box.kind !== 'floor')) ? 1 : 0.18;
       lit = open;
       sun.position.copy(SUN).applyQuaternion(back);
-      sun.intensity = SUN_POWER * lit;
+      sun.intensity = SUN_POWER * 0.72 * lit;
       sky.position.set(0, 1, 0).applyQuaternion(back);
 
       const kick = Math.exp(-Math.max(0, player.sinceShot) * 16);
@@ -88,10 +95,12 @@ export function createHand(gunGeometry, env) {
       let pitch = kick * 0.24 - (1 - raised) * 0.7;
       let roll = 0;
       if (!held) {
-        const swing = Math.sin(thrown * Math.PI * 0.75);
-        way.set(REST[0] - swing * 0.07, REST[1] + swing * 0.09 - soft(clamp((thrown - 0.5) * 2)) * 0.3, REST[2] - swing * 0.15);
-        pitch = -thrown * 1.1;
-        roll = thrown * 0.5;
+        // A push forward and then down out of the picture: turning the rig far would swing the forearm across the whole view.
+        const push = Math.sin(clamp(thrown * 2) * Math.PI * 0.5);
+        const gone = soft(clamp((thrown - 0.4) / 0.6));
+        way.set(REST[0] - push * 0.05, REST[1] + push * 0.035 - gone * 0.3, REST[2] - push * 0.09);
+        pitch = -push * 0.22 - gone * 0.2;
+        roll = push * 0.25;
       }
       gun.visible = held;
       rig.position.copy(way);

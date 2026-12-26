@@ -5,10 +5,10 @@ const ELEVATION = (24 * Math.PI) / 180;
 export const SUN = new Vector3(-Math.cos(ELEVATION) * Math.SQRT1_2, Math.sin(ELEVATION), Math.cos(ELEVATION) * Math.SQRT1_2);
 
 export const SUN_COLOUR = new Color('#ffeccc');
-export const SUN_POWER = 4.3;
-const SKY = '#b4d0fa';
-const BOUNCE = '#d8cdbd';
-const SKY_POWER = 2.0;
+export const SUN_POWER = 4.25;
+const SKY = '#bdd5fa';
+const BOUNCE = '#e2d8c9';
+const SKY_POWER = 2.55;
 
 // What the shadow map has to hold: the platform, the track and the roof over both.
 const HELD = { min: [-15.5, -1.2, -8], max: [15.5, 4.8, 4.6] };

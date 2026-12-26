@@ -62,6 +62,28 @@ export function findMoments() {
   return momentsOf(chosen.full, runs.map((each) => each.full));
 }
 
+const falls = (run) => run.events.filter((event) => event.type === 'fall' && event.by === 'bullet');
+
+function openHit(runs) {
+  let best = null;
+  for (const run of runs) {
+    for (const fall of falls(run)) {
+      if (!onPlatform(fall.at[0], fall.at[2])) continue;
+      const target = [fall.at[0] + fall.dir[0] * 0.6, 0.85, fall.at[2] + fall.dir[2] * 0.6];
+      const sideWay = Math.atan2(-fall.dir[2], fall.dir[0]);
+      const place = standAt(target, 2.9, sideWay, 1.62, [0, 0.3, -0.3, Math.PI, Math.PI + 0.3, Math.PI - 0.3]);
+      if (!place) continue;
+      const around = [];
+      for (const along of [-1, 0, 1.4]) for (const y of [0.15, 1.6]) around.push([fall.at[0] + fall.dir[0] * along, y, fall.at[2] + fall.dir[2] * along]);
+      const free = around.filter((point) => !inBox(...point) && clear(place, point, solids)).length;
+      const score = free * 10 - Math.abs(fall.at[2]) - Math.abs(fall.at[0]) / 20;
+      if (!best || score > best.score) best = { score, inputs: run.inputs, row: run.rows.find((each) => each.time >= fall.time), fall, camera: lookingAt(place, target) };
+    }
+  }
+  if (!best) throw new Error('No bot fell to a bullet on the platform. Run npm test: the fight itself is off.');
+  return best;
+}
+
 function momentsOf(run, others) {
   const { inputs, events, rows } = run;
   const rowAt = (time) => rows.find((row) => row.time >= time) ?? rows[rows.length - 1];
@@ -71,7 +93,7 @@ function momentsOf(run, others) {
 
   stills.start = { inputs, step: 0, view: { camera: titleView(0), ...bare } };
   stills.first = { inputs, step: 0, view: {} };
-  stills.west = { inputs, step: 0, view: { camera: { x: 11.5, z: -2.95, eye: 1.62, yaw: Math.PI / 2, pitch: -0.04 } } };
+  stills.west = { inputs, step: 0, view: { camera: lookingAt([8.4, 1.62, -3], [-12, 1.2, -3.1]) } };
   stills.east = { inputs, step: 0, view: { camera: { x: -11.8, z: 3, eye: 1.62, yaw: -Math.PI / 2, pitch: -0.04 } } };
   stills.kiosk = { inputs, step: 0, view: { camera: lookingAt([-4.3, 1.62, 3.1], [-5.6, 1.35, 1.1]) } };
   stills.above = { inputs, step: 0, view: { camera: lookingAt([-9, 19, 17], [0, 0, -1]), ...bare } };
@@ -79,7 +101,7 @@ function momentsOf(run, others) {
 
   const train = events.find((event) => event.type === 'train');
   const doors = events.find((event) => event.type === 'doors');
-  const coming = lookingAt([5.5, 1.62, 1.8], [-6, 1.4, -5]);
+  const coming = lookingAt([8.2, 1.62, -3.1], [-8, 1.35, -4.7]);
   stills.train = at(rowAt(train.time + 1.35), { camera: coming });
   stills.doors = at(rowAt(doors.time + 0.9), { camera: { x: 0.2, z: 3.6, eye: 1.7, yaw: 0, pitch: -0.03 } });
   stills.door = at(rowAt(doors.time + 0.9), { camera: lookingAt([-4.6, 1.62, -1.2], [-2.3, 1.2, -5]) });
@@ -93,24 +115,24 @@ function momentsOf(run, others) {
     const side = standAt(target, 2.5, toPlayer, 1.55, [0.6, -0.6, 0.9, -0.9]);
     const front = standAt(target, 2.5, toPlayer, 1.55, [0.12, -0.12]);
     if (!side || !front) continue;
-    stills.aim = at(row, { camera: lookingAt(side, target) });
-    stills.aimfront = at(row, { camera: lookingAt(front, target) });
+    stills.aim = at(row, { camera: lookingAt(side, target), armed: false });
+    stills.aimfront = at(row, { camera: lookingAt(front, target), armed: false });
     break;
   }
 
-  const falls = events.filter((event) => event.type === 'fall' && event.by === 'bullet');
-  const open = falls.map((fall) => {
-    const row = rowAt(fall.time);
-    const target = [fall.at[0] + fall.dir[0] * 0.6, 0.85, fall.at[2] + fall.dir[2] * 0.6];
-    const sideWay = Math.atan2(-fall.dir[2], fall.dir[0]);
-    const place = onPlatform(fall.at[0], fall.at[2]) ? standAt(target, 3, sideWay, 1.62) : null;
-    return place && { fall, row, camera: lookingAt(place, target), room: 4 - Math.abs(fall.at[2]) };
-  }).filter(Boolean).sort((a, b) => b.room - a.room)[0];
-  const hitAt = (later) => at(open.row, { camera: open.camera, time: open.fall.time + later });
+  const open = openHit([run, ...others]);
+  const hitAt = (later) => ({ inputs: open.inputs, step: open.row.step, view: { camera: open.camera, time: open.fall.time + later, armed: false } });
   stills.hit005 = hitAt(0.05);
   stills.hit030 = hitAt(0.3);
   stills.hitrest = hitAt(3.5);
-  stills.hitplayer = at(open.row, { time: open.fall.time + 0.1 });
+  const seen = falls(run).find((fall) => {
+    const row = rowAt(fall.time);
+    const far = Math.hypot(fall.at[0] - row.player.x, fall.at[2] - row.player.z);
+    const turn = lookingAt([row.player.x, 1.62, row.player.z], fall.at).yaw - inputs[row.step - 1].yaw;
+    return far > 2.5 && far < 9 && Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < 0.35
+      && clear([row.player.x, 1.62, row.player.z], fall.at, solids) && clear([row.player.x, 1.62, row.player.z], [fall.at[0], 0.6, fall.at[2]], solids);
+  }) ?? open.fall;
+  stills.hitplayer = at(rowAt(seen.time), { time: seen.time + 0.12 });
 
   for (const source of [run, ...others]) {
     const take = source.events.find((event) => event.type === 'take' && event.air);
@@ -130,7 +152,7 @@ function momentsOf(run, others) {
     if (place) stills.gunfloor = at(lying, { camera: lookingAt(place, gun.at) });
   }
 
-  stills.replay = { replay: true, inputs, clock: open.fall.time + 0.12 };
+  stills.replay = { replay: true, inputs, clock: seen.time + 0.2 };
 
   const loss = quickLoss();
   stills.washed = { inputs: loss.inputs, step: loss.inputs.length, view: { cold: 0.3, mode: 'dead' } };
@@ -138,7 +160,15 @@ function momentsOf(run, others) {
 
   const strips = {};
   strips.striphit = [0, 0.03, 0.08, 0.15, 0.28, 0.5, 0.9, 2.5].map(hitAt);
-  strips.stripthrown = [0.02, 0.06, 0.12, 0.2].map((later) => at(open.row, { time: open.fall.time + later }));
+  for (const source of [run, ...others]) {
+    const thrown = source.events.find((event) => event.type === 'throw');
+    if (!thrown) continue;
+    strips.stripthrow = [0.01, 0.04, 0.09, 0.16, 0.22, 0.27].map((later) => {
+      const row = source.rows.find((each) => each.time >= thrown.time + later);
+      return { inputs: source.inputs, step: row.step, view: {} };
+    });
+    break;
+  }
   strips.striptrain = [0.2, 0.7, 1.2, 1.7, 2.2, 2.7, 3.2, 4].map((since) => at(rowAt(train.time + since), { camera: coming }));
 
   walking: for (let from = 0; from < rows[rows.length - 1].time; from += 0.25) {

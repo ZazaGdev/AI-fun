@@ -1,4 +1,5 @@
 import { DynamicDrawUsage, Euler, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { PLAYER } from '../sim/feel.js';
 import { hash } from './hash.js';
 import { gunGeometry } from './gun-model.js';
 
@@ -41,13 +42,17 @@ export function createGuns(env) {
         const flat = euler.set(0, hash(gun.id, 5) * Math.PI * 2, Math.PI / 2, 'YXZ');
         quaternion.setFromEuler(flat);
         position.set(...at);
+        let grow = SIZE;
         if (gun.state === 'lie') position.y = at[1] - 0.05 + 0.024 * SIZE;
         else {
           const age = time - (from?.since ?? 0);
           axis.set(0.3 + hash(gun.id, 1), hash(gun.id, 2) - 0.5, hash(gun.id, 3) - 0.5).normalize();
           quaternion.premultiply(tumble.setFromAxisAngle(axis, age * (8 + hash(gun.id, 4) * 4)));
+          // Just out of the hand or about to be caught it would cover the picture.
+          const near = Math.hypot(at[0] - shown.x, at[1] - (shown.eye ?? PLAYER.eye), at[2] - shown.z);
+          grow *= Math.min(1, Math.max(0.3, (near - 0.2) / 2));
         }
-        mesh.setMatrixAt(count++, matrix.compose(position, quaternion, size));
+        mesh.setMatrixAt(count++, matrix.compose(position, quaternion, size.setScalar(grow)));
       }
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;

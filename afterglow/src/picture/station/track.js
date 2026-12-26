@@ -37,8 +37,8 @@ export function buildTrack(kit) {
     kit.rod('metal', [x, 3.8, -7.92], [x, 4.45, -6.6], 0.02, PALETTE.grey, 6);
     for (const z of [-5.62, -6.9]) kit.box('paint', x - 0.04, x + 0.04, 4.3, 4.45, z - 0.04, z + 0.04, PALETTE.white, 0.02);
   }
-  for (const z of [-5.62, -6.9]) kit.rod('paint', [-80, 4.3, z], [84, 4.3, z], 0.011, PALETTE.dark, 4);
-  kit.rod('paint', [-80, 3.95, -7.92], [84, 3.95, -7.92], 0.014, PALETTE.dark, 4);
+  for (const z of [-5.62, -6.9]) kit.rod('paint', [-80, 4.3, z], [84, 4.3, z], 0.006, PALETTE.grey, 4);
+  kit.rod('paint', [-80, 3.95, -7.92], [84, 3.95, -7.92], 0.007, PALETTE.grey, 4);
 
   for (const [x, top] of [[11.6, 2.5], [-15.5, 2.2]]) {
     kit.rod('metal', [x, -1.1, -7.2], [x, top, -7.2], 0.05, PALETTE.dark, 10);

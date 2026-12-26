@@ -83,6 +83,7 @@ export function poseOf({ x, z, facing, remaining = 0, raised = 0 }) {
     between(`thigh${leg}`, 'thigh', hip, mid);
     ball(`knee${leg}`, mid, 0.046);
     between(`shin${leg}`, 'shin', mid, end);
+    ball(`ankle${leg}`, v(end.x, end.y - 0.006, end.z - 0.004), 0.034);
     put(`foot${leg}`, 'foot', v(end.x, end.y - 0.046, end.z - 0.045), turned(-s * 0.08, foot.lift * 2.2));
   }
 

@@ -104,15 +104,44 @@ function shell(kit, car, layout, index, count) {
   for (let x = car.from + 0.9; x + 1.6 < car.to; x += 2.5) kit.box('paint', x, x + 1.6, high - 0.01, high + 0.07, far + 0.55, front - 0.55, PALETTE.cool, 0.04);
   for (const [a, b, outer] of [[car.from, car.from + 0.1, index === 0 ? -1 : 0], [car.to - 0.1, car.to, index === count - 1 ? 1 : 0]]) {
     kit.box('satin', a, b, 0, high - 0.1, far + 0.016, front - 0.016, PAINT, 0.02);
-    const [x0, x1] = a < (car.from + car.to) / 2 ? [a - 0.006, b + 0.004] : [a - 0.004, b + 0.006];
-    if (outer) {
-      kit.box('screen', x0, x1, 1.05, 2.3, far + 0.3, front - 0.3, '#35505c', 0.004);
-      for (const z of [far + 0.55, front - 0.55]) kit.box('lamp', x0 - 0.002, x1 + 0.002, 0.5, 0.62, z - 0.12, z + 0.12, '#fff6df', 0.004);
-      kit.box('satin', x0 - 0.001, x1 + 0.001, BAND[0], BAND[1] + 0.06, far + 1.0, front - 1.0, PALETTE.tintDeep, 0.004);
-    } else {
+    if (outer) cab(kit, outer < 0 ? a : b, outer, layout);
+    else {
+      const [x0, x1] = a < (car.from + car.to) / 2 ? [a - 0.006, b + 0.004] : [a - 0.004, b + 0.006];
       kit.box('screen', x0, x1, 0.02, 2.12, far + 0.85, front - 0.85, '#4a5966', 0.004);
     }
   }
+}
+
+// The driver's end. Everything on it stays within 4 cm of the fight's box, except the coupler under the floor.
+function cab(kit, face, way, layout) {
+  const { front, far, high } = layout;
+  const middle = (front + far) / 2;
+  const half = (front - far) / 2;
+  const on = (key, out0, out1, y0, y1, z0, z1, hex, bevel = 0.006) => kit.box(key, Math.min(face + way * out0, face + way * out1), Math.max(face + way * out0, face + way * out1), y0, y1, z0, z1, hex, bevel);
+
+  on('paint', -0.01, 0.012, 1.0, 2.42, middle - half + 0.1, middle + half - 0.1, PALETTE.dark, 0.008);
+  for (const s of [-1, 1]) {
+    const [z0, z1] = [middle + s * 0.05, middle + s * (half - 0.2)].sort((a, b) => a - b);
+    on('screen', 0, 0.022, 1.12, 2.3, z0, z1, '#3d6173', 0.01);
+    on('metal', 0.022, 0.028, 1.18, 1.21, z0 + 0.12, z1 - 0.3, PALETTE.black, 0.002);
+    kit.rod('metal', [face + way * 0.03, 1.2, middle + s * 0.42], [face + way * 0.03, 1.66, middle + s * 0.82], 0.011, PALETTE.black, 5);
+    on('satin', 0, 0.02, 0.24, 0.5, middle + s * (half - 0.62) - 0.24, middle + s * (half - 0.62) + 0.24, PALETTE.dark, 0.05);
+    for (const dz of [-0.1, 0.1]) {
+      const z = middle + s * (half - 0.62) + dz;
+      kit.put('lamp', new CylinderGeometry(0.068, 0.068, 0.012, 18), '#fff6df', { position: [face + way * 0.026, 0.37, z], rotation: [0, 0, Math.PI / 2] });
+      kit.put('metal', new CylinderGeometry(0.085, 0.085, 0.01, 18), '#aab1ba', { position: [face + way * 0.02, 0.37, z], rotation: [0, 0, Math.PI / 2] });
+    }
+    kit.rod('metal', [face + way * 0.035, 0.95, middle + s * (half - 0.08)], [face + way * 0.035, 2.2, middle + s * (half - 0.08)], 0.018, '#dfe3e6', 8);
+  }
+  on('satin', -0.01, 0.01, BAND[0], BAND[1], far + 0.02, front - 0.02, PALETTE.tint, 0.004);
+  on('satin', -0.01, 0.009, BAND[0] - 0.07, BAND[0] - 0.045, far + 0.02, front - 0.02, PALETTE.tintDeep, 0.002);
+  on('paint', -0.01, 0.022, 2.47, 2.66, middle - 0.55, middle + 0.55, PALETTE.black, 0.012);
+  on('lamp', 0.022, 0.026, 2.54, 2.59, middle - 0.42, middle + 0.14, '#d9f6f1', 0.001);
+  for (let k = 0; k < 3; k++) on('lamp', 0.022, 0.026, 2.515 + k * 0.035, 2.55 + k * 0.035, middle + 0.24 + k * 0.05, middle + 0.29 + k * 0.05, '#d9f6f1', 0.001);
+  on('satin', -0.06, 0.035, high - 0.18, high - 0.02, far - 0.004, front + 0.004, PALETTE.cool, 0.07);
+  on('metal', -0.02, 0.035, -0.14, 0.14, far + 0.05, front - 0.05, '#565d67', 0.03);
+  on('metal', 0, 0.3, -0.5, -0.32, middle - 0.14, middle + 0.14, PALETTE.dark, 0.04);
+  on('metal', 0.28, 0.38, -0.56, -0.26, middle - 0.22, middle + 0.22, '#565d67', 0.03);
 }
 
 function running(kit, car, layout) {
@@ -176,7 +205,8 @@ export function createTrain(level, materials) {
     group.add(holder);
     return holder;
   });
-  for (const mesh of [group, ...leaves].flatMap((each) => each.children)) mesh.matrixAutoUpdate = false;
+  // Only the meshes: a leaf's holder has to go on taking its place as the doors slide.
+  for (const each of [group, ...leaves].flatMap((holder) => holder.children)) if (each.isMesh) each.matrixAutoUpdate = false;
   group.visible = false;
 
   return {

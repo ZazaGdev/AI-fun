@@ -20,8 +20,10 @@ export function buildLift(kit) {
     for (const z of [z0 + 0.07, z1 - 0.07]) kit.box('satin', x - 0.07, x + 0.07, 0.14, 4.2, z - 0.07, z + 0.07, PALETTE.white, 0.022);
   }
   for (const [y0, y1, hex] of [[2.34, 2.58, PALETTE.white], [3.98, 4.2, PALETTE.white]]) kit.box('paint', x0 + 0.005, x1 - 0.005, y0, y1, z0 + 0.005, z1 - 0.005, hex, 0.015);
-  kit.box('paint', x0 + 0.22, x1 - 0.22, 0.14, 2.34, z0 + 0.22, z1 - 0.22, PALETTE.wall, 0.008);
-  kit.box('paint', x0 + 0.3, x1 - 0.3, 2.58, 3.98, z0 + 0.3, z1 - 0.3, PALETTE.cool, 0.008);
+  kit.box('paint', x0 + 0.22, x1 - 0.22, 0.14, 2.34, z0 + 0.22, z1 - 0.22, '#69727e', 0.008);
+  kit.box('paint', x0 + 0.34, x1 - 0.34, 2.58, 3.98, z0 + 0.34, z1 - 0.34, '#59626e', 0.008);
+  for (let y = 0.5; y < 2.2; y += 0.56) kit.box('metal', x0 + 0.2, x1 - 0.2, y, y + 0.025, z0 + 0.2, z1 - 0.2, PALETTE.grey, 0.006);
+  kit.box('lamp', x0 + 0.3, x1 - 0.3, 2.22, 2.25, z0 + 0.205, z1 - 0.205, '#eef7f4', 0.004);
 
   sides.forEach((side, n) => {
     const [from, to] = side.alongX ? [x0 + 0.14, x1 - 0.14] : [z0 + 0.14, z1 - 0.14];

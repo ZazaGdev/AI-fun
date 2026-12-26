@@ -4,6 +4,8 @@ import { alongPath, solidsForPieces } from '../src/picture/fall.js';
 import { createShards } from '../src/picture/figures.js';
 import { fracture } from '../src/picture/fracture.js';
 import { createHistory, TRAIL, trailAt } from '../src/picture/history.js';
+import { createMaterials } from '../src/picture/materials.js';
+import { createTrain } from '../src/picture/station/train.js';
 import { PARTS } from '../src/picture/parts.js';
 import { piecesOf } from '../src/picture/pieces.js';
 import { poseOf } from '../src/picture/pose.js';
@@ -194,6 +196,19 @@ describe('the train', () => {
     expect(rest.along).toBeCloseTo(0, 6);
     expect(rest.open).toBeCloseTo(layout.half, 6);
     expect(layout.doors).toEqual(doors.map((name) => FIRST_TRAIN.doors[name].inside[0]));
+  });
+
+  it('slides its doors open in the picture', () => {
+    const { glide, opens, slide } = FIRST_TRAIN.train;
+    const train = createTrain(FIRST_TRAIN, createMaterials(null));
+    const leaves = train.group.children.filter((each) => !each.isMesh);
+    expect(leaves).toHaveLength(2);
+    train.update({ trainAt: 0 }, glide + opens + slide + 1);
+    train.group.updateMatrixWorld(true);
+    for (const leaf of leaves) {
+      const [mesh] = leaf.children;
+      expect(mesh.matrixWorld.elements[12], 'a door leaf did not move: its holder must keep matrixAutoUpdate (src/picture/station/train.js)').toBeCloseTo(leaf.userData.way * layout.half, 6);
+    }
   });
 
   it('has three carriages with windows between their doors', () => {

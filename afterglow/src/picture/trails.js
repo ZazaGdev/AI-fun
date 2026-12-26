@@ -36,12 +36,14 @@ export function createTrails() {
   const theirs = new InstancedMesh(shape, lifted(new MeshStandardMaterial({ color: PALETTE.orange, roughness: 0.3 }), 0.5), MOST);
   const ours = new InstancedMesh(shape, new MeshStandardMaterial({ color: PALETTE.black, roughness: 0.25, metalness: 0.4 }), MOST);
   const edge = new InstancedMesh(shape, new MeshBasicMaterial({ color: PALETTE.tealEdge, side: BackSide }), MOST);
-  for (const mesh of [theirs, ours, edge]) {
+  // Orange before an orange figure is lost, so theirs wear a pale rim.
+  const halo = new InstancedMesh(shape, new MeshBasicMaterial({ color: '#fff4e6', side: BackSide }), MOST);
+  for (const mesh of [theirs, ours, edge, halo]) {
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   }
   const group = new Group();
-  group.add(ribbons, theirs, ours, edge);
+  group.add(ribbons, theirs, ours, edge, halo);
 
   const tint = { bot: colourOf(PALETTE.orange), player: colourOf(PALETTE.teal) };
   const matrix = new Matrix4();
@@ -76,7 +78,7 @@ export function createTrails() {
           let sz = dx * to[1] - dy * to[0];
           const long = Math.hypot(sx, sy, sz) || 1;
           const far = Math.hypot(...to);
-          const taper = Math.max(0, 1 - (head - s) / TRAIL.long) ** 0.85;
+          const taper = Math.max(0, 1 - (head - s) / TRAIL.long) ** 1.4;
           // Near the eye a trail is narrowed, or one passing by would cover the picture.
           const wide = Math.max(HALF_WIDE[trail.by], far * point * 1.4) * taper * fade * Math.min(1, 0.3 + far / 4);
           [sx, sy, sz] = [(sx / long) * wide, (sy / long) * wide, (sz / long) * wide];
@@ -94,12 +96,10 @@ export function createTrails() {
         turn.setFromUnitVectors(FORWARD, way.set(dx, dy, dz));
         at.set(...p).addScaledVector(way, -long * 0.3);
         matrix.compose(at, turn, size.set(radius, radius, long));
-        if (trail.by === 'bot') theirs.setMatrixAt(count.bot++, matrix);
-        else {
-          ours.setMatrixAt(count.player, matrix);
-          const rim = radius + Math.max(0.005, far * point * 0.9);
-          edge.setMatrixAt(count.player++, matrix.compose(at, turn, size.set(rim, rim, long * 1.12)));
-        }
+        const rim = radius + Math.max(0.005, far * point * (trail.by === 'bot' ? 1.3 : 0.9));
+        const [body, outline] = trail.by === 'bot' ? [theirs, halo] : [ours, edge];
+        body.setMatrixAt(count[trail.by], matrix);
+        outline.setMatrixAt(count[trail.by]++, matrix.compose(at, turn, size.set(rim, rim, long * 1.12)));
       }
       geometry.setDrawRange(0, shown * CUTS * 6);
       for (const attribute of [position, colour]) {
@@ -110,7 +110,8 @@ export function createTrails() {
       theirs.count = count.bot;
       ours.count = count.player;
       edge.count = count.player;
-      for (const mesh of [theirs, ours, edge]) mesh.instanceMatrix.needsUpdate = true;
+      halo.count = count.bot;
+      for (const mesh of [theirs, ours, edge, halo]) mesh.instanceMatrix.needsUpdate = true;
     },
   };
 }
