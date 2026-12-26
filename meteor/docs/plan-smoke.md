@@ -22,13 +22,14 @@ The fluid itself, the shape and colour of the cloud as a whole, its times, the f
 
 ## Files
 
-1. `air.js`, `resolve`, the cure: `SHARE` 0.25, and a soft clamp. Mean and spread come from 17 points: the nine of now and eight more in a ring 3 half size points away. How far the old picture lies from that mean, as
+1. `air.js`, `resolve`, the cure: `SHARE` 0.25 (0.3 from item 3 on, because denser dust near the eye shows more of the lag), and a soft clamp. Mean and spread come from 17 points: the nine of now and eight more in a ring 3 half size points away. How far the old picture lies from that mean, as
    `d = |old - mean| / (spread + 0.03 * |mean| + 0.002)`, the largest of the four channels, turns it over softly to the present one: `mix(old, own, smoothstep(1.5, 5, d))`. One history for all layers stays. A history for each layer was built and did not help: do not build it again.
 2. After 3 and 4, `src/picture/half.js` and the marches: rays moved by part of a point from picture to picture (16 places after Halton, `seen.nudge`), gathered into a full size history by how near each sample falls, read with a bicubic lookup, with the soft clamp of 1. The full detail is for the picture at rest,
    where a running mean without a clamp is held after about 56 pictures as now; with a memory of four pictures a moving one can only get part of it. The half size `join` pass stays, because `picture/shock.js` reads `air.dust`.
 3. `src/cloud/march.js`: coarse steps until dust is met, one coarse step back, then short ones, `clamp(t * 0.01, 0.3, coarse * 0.34)`, until it is opaque; at most about 160. The light is worked out anew only when some thickness has been passed.
    One finer size of lobes, about 0.15 to 0.4 m, coming in from 90 to 25 m, that erodes the edge. Erode, never shift: noise in a shift combed the cloud into hair before.
-4. `march.js` and `street-march.js`: thinned near the eye only within about 3 to 25 m.
+4. `march.js` and `street-march.js`: firm dust (lobes, `d.z` over 0 in `march.js`) is thinned near the eye only within about 3 to 25 m. The thin rest between the lobes keeps the old thinning (3 to 75 m, and the patches of `n.w` from 35 to 170 m), or it lies over everything as a flat grey veil.
+5. `street-march.js`: the street dust in front is the softest part of the picture from the owner's place. It gets the same finest lobes and their light and shade as `march.js` (`fineOf` of `surface.js`, carried by the street dust's own two sets), from 90 to 25 m, and short steps at its skin there.
 
 ## Verification
 
@@ -104,3 +105,10 @@ Find it first, by turning one off at a time.
 
 - Looking the history up at another speed does not help: seven were tried (none, the even motion, the whole flow, with the roll of the head, mixes), and the present one is the best near by, with the clamp off.
 - So the first cause was wrong twice: neither the layers nor the camera. The history for each layer is dropped, and Files items 1 and 2 are written anew. Shorter steps at the skin (item 3) also leave less grain for the memory to hide, so they come before the full size history.
+
+**2026-12-26, items 1, 3 and 4 (sonnet high, looked at by the lead).** Item 1 is in (9557b9a): torn 0.6 / 1.1 / 1.3, distance 1.23. Items 3 and 4 are built and not committed yet. Near at 12 s the great cloud has lobes on lobes now. To put right before the commit:
+
+- A flat grey-blue veil over the middle from the side at 34 s, and a paler, flatter cloud near at 12 s: thin dust near the eye is as dense as the lobes (item 4 as written above).
+- The street dust in front is as soft as before (item 5).
+- Distance 1.41: `SHARE` 0.3 (1.17 near in a trial).
+- Terrace at 23 s costs about 4 ms more, where 2.5 are allowed: beyond about 120 m short steps show nothing, so there the old four steps of a third are enough.
