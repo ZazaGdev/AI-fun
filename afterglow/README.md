@@ -60,11 +60,12 @@ frame refuses would write an error into the console.
 
 | Part | What it checks |
 |---|---|
-| `page` | real keys and clicks, pause, restart, when the sound is silent |
+| `page` | real keys and clicks, pause, restart, when the sound is silent, the build opened from the disk, the picture after a lost card |
 | `frame` | the same inside a locked frame, and the right button under the mouse lock |
 | `fight` | a lost fight, a won one and its replay |
 | `throwing` | four shots, the throw, a gun taken by walking over it, a whole restart |
 | `marks` | the mark at the edge for a bullet from outside the picture |
+| `entrances` | bots ride in behind the shut doors of the train, and the leaves at the west end part for a bot |
 | `sound` | every sound and a whole won fight, rendered offline and measured: levels, lengths, left and right |
 | `speed` | the time a picture takes, draw calls and triangles |
 
@@ -76,7 +77,8 @@ Nobody hears a headless browser: the sounds are measured, and how they sound is 
 
 `check` and `look` need Chrome; `speed` and `look` need an NVIDIA card, and the speed limit is set for an RTX 5070 Ti.
 `check` ends with a line per check, and a failed line names what went wrong. `look` takes `--only=first,doors` for some of
-its pictures.
+its pictures; `ride` and `glass` show the bots in the train, `leavesbefore`, `leavesat` and `leaves` the west end as one
+comes. All names are in `scripts/moments.mjs`.
 
 `AFTERGLOW_PORT` changes the port from 5220.
 
