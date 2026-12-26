@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { buildAndServe, openBrowser, SIZE } from './chrome.mjs';
+import { entrances } from './checks/entrances.mjs';
 import { fight } from './checks/fight.mjs';
 import { frame } from './checks/frame.mjs';
 import { marks } from './checks/marks.mjs';
@@ -12,7 +13,7 @@ import { throwing } from './checks/throwing.mjs';
 import { shortestWin } from './fights.mjs';
 
 const MOST_BYTES = 2 * 1024 * 1024;
-const RULES = { page, frame, fight, throwing, marks, sound };
+const RULES = { page, frame, fight, throwing, marks, entrances, sound };
 // The card and the processor are shared with other work on this PC.
 const AT_ONCE = 3;
 const PARTS = [...Object.keys(RULES), 'speed'];

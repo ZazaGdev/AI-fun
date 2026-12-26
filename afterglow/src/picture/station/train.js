@@ -42,7 +42,7 @@ function side(kit, car, layout) {
 
   for (const [a, b] of car.windows) {
     for (const [z, out] of [[front - 0.03, front + 0.008], [far + 0.03, far - 0.008]]) {
-      kit.box('glass', a, b, SILL, HEAD, z - 0.003, z + 0.003, GLASS, 0);
+      kit.box(out > z ? 'pane' : 'glass', a, b, SILL, HEAD, z - 0.003, z + 0.003, GLASS, 0);
       const [z0, z1] = [Math.min(z, out), Math.max(z, out)];
       kit.box('metal', a - 0.035, b + 0.035, SILL - 0.045, SILL, z0, z1, PALETTE.dark, 0.008);
       kit.box('metal', a - 0.035, b + 0.035, HEAD, HEAD + 0.045, z0, z1, PALETTE.dark, 0.008);
@@ -172,7 +172,7 @@ function leaf(kit, x, side_, layout) {
   kit.box('satin', a, b, 0.02, SILL, z0, z1, PAINT, 0.012);
   kit.box('satin', a, b, HEAD - 0.02, doorHigh, z0, z1, PAINT, 0.012);
   for (const edge of [a, b - 0.085]) kit.box('satin', edge, edge + 0.085, SILL, HEAD - 0.02, z0, z1, PAINT, 0.012);
-  kit.box('glass', a + 0.085, b - 0.085, SILL, HEAD - 0.02, z0 + 0.022, z0 + 0.028, GLASS, 0);
+  kit.box('pane', a + 0.085, b - 0.085, SILL, HEAD - 0.02, z0 + 0.022, z0 + 0.028, GLASS, 0);
   kit.box('satin', a + 0.01, b - 0.01, BAND[0], BAND[1], z1 - 0.004, z1 + 0.004, PALETTE.tint, 0.003);
   const meet = side_ < 0 ? b : a;
   kit.box('paint', meet - 0.018, meet + 0.018, 0.02, doorHigh, z0 - 0.004, z1 + 0.006, PALETTE.dark, 0.008);

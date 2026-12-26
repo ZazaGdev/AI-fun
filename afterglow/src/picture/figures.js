@@ -7,6 +7,7 @@ import { lifted } from './materials.js';
 import { BREAKS, PARTS } from './parts.js';
 import { piecesOf } from './pieces.js';
 import { poseOf, raisedAt, remainingOf } from './pose.js';
+import { trainAt } from './station/train-layout.js';
 
 const TURN = 9;
 const MOST_BOTS = 8;
@@ -84,6 +85,24 @@ export function createFigures(level) {
     for (const list of slot.bits) for (const id of list) show(id, false);
   };
 
+  const stand = (slot, pose) => {
+    const { parts, gun } = poseOf(pose);
+    parts.forEach((part, k) => {
+      mesh.setMatrixAt(slot.whole[k], part.matrix);
+      show(slot.whole[k], true);
+    });
+    for (const id of slot.loose) show(id, false);
+    for (const list of slot.bits) for (const id of list) show(id, false);
+    return gun;
+  };
+
+  // As `enter` in src/sim/arrivals.js will make the bot when its turn comes, or it would jump then.
+  const riding = (name, along) => {
+    const { inside: [x, z], place } = level.doors[name];
+    const [tx, tz] = level.places[place];
+    return { x: x + along, z, facing: Math.atan2(-(tx - x), -(tz - z)) };
+  };
+
   const knocks = [];
 
   return {
@@ -93,11 +112,17 @@ export function createFigures(level) {
     update(shown, history) {
       const { fight, time } = shown;
       const held = [];
+      const along = fight.trainAt !== null && time >= fight.trainAt ? trainAt(level, time - fight.trainAt).along : null;
       slots.forEach((slot, i) => {
         // Another fight, so nothing of the last one carries over.
         if (slot.stamp !== history.stamp) Object.assign(slot, { stamp: history.stamp, facing: null, fallen: null });
         const bot = fight.bots[i];
         const fall = history.falls.find((each) => each.bot === i);
+        const waiting = !bot && along !== null ? fight.aboard[i - fight.bots.length] : undefined;
+        if (waiting) {
+          slot.facing = null;
+          return held.push(stand(slot, riding(waiting, along)));
+        }
         if (!bot || (!bot.alive && !fall)) {
           slot.facing = null;
           return hide(slot);
@@ -123,18 +148,11 @@ export function createFigures(level) {
           slot.facing += Math.max(-most, Math.min(most, gap));
         }
         slot.at = time;
-        const { parts, gun } = poseOf({
+        held.push(stand(slot, {
           x: at.x, z: at.z, facing: slot.facing,
           remaining: remainingOf(level, { ...bot, x: at.x, z: at.z }),
           raised: raisedAt(bot.state, time, history.aimed[i], history.fired[i]),
-        });
-        parts.forEach((part, k) => {
-          mesh.setMatrixAt(slot.whole[k], part.matrix);
-          show(slot.whole[k], true);
-        });
-        for (const id of slot.loose) show(id, false);
-        for (const list of slot.bits) for (const id of list) show(id, false);
-        held.push(gun);
+        }));
       });
       return held;
     },

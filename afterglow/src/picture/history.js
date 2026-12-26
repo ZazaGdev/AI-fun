@@ -24,7 +24,7 @@ export function createHistory(level) {
 
   function clear() {
     read = 0;
-    Object.assign(history, { trails: new Map(), hits: [], falls: [], aimed: [], fired: [], guns: new Map(), took: null, dead: null, stamp: (history.stamp ?? 0) + 1 });
+    Object.assign(history, { trails: new Map(), hits: [], falls: [], comings: [], aimed: [], fired: [], guns: new Map(), took: null, dead: null, stamp: (history.stamp ?? 0) + 1 });
   }
 
   function take(event, n, fight) {
@@ -46,6 +46,8 @@ export function createHistory(level) {
         x: bot.x, z: bot.z, facing: bot.facing,
         remaining: remainingOf(level, bot), raised: raisedAt(bot.state, event.time, history.aimed[event.bot], history.fired[event.bot]),
       });
+    } else if (event.type === 'in') {
+      if (event.door) history.comings.push({ bot: event.bot, door: event.door, time: event.time });
     } else if (event.type === 'aim') history.aimed[event.bot] = event.time;
     else if (event.type === 'drop' || event.type === 'throw') history.guns.set(event.gun, { since: event.time, how: event.type });
     else if (event.type === 'take') history.took = { step: event.step, time: event.time };

@@ -17,6 +17,7 @@ import { createMaterials } from './materials.js';
 import { createScaler } from './scaler.js';
 import { createBirds, createEnvironment, createFog, createSky } from './sky.js';
 import { createStation } from './station/index.js';
+import { createStairDoors } from './station/stair-doors.js';
 import { createTrain } from './station/train.js';
 import { createTrails } from './trails.js';
 import { warningsOf } from './warnings.js';
@@ -40,6 +41,7 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
   const lights = createLights();
   const station = createStation(level, materials, env);
   const train = createTrain(level, materials);
+  const stairDoors = createStairDoors(level, materials);
   const birds = createBirds();
   const figures = createFigures(level);
   const guns = createGuns(env);
@@ -48,7 +50,7 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
   const hand = createHand(guns.geometry, env);
   const sky = createSky();
   const city = createCity();
-  scene.add(sky, ...lights.all, ...city, station.group, train.group, birds.mesh, figures.mesh, guns.mesh, trails.group, marks.group);
+  scene.add(sky, ...lights.all, ...city, station.group, train.group, stairDoors.group, birds.mesh, figures.mesh, guns.mesh, trails.group, marks.group);
 
   const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, depthTexture: new DepthTexture(1, 1) });
   const occlusion = createOcclusion();
@@ -93,6 +95,7 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
     station.tick(time);
     birds.update(time);
     train.update(fight, time);
+    stairDoors.update(history, time);
     guns.update(shown, history, figures.update(shown, history));
     trails.update(history, time, eye, point);
     marks.update(shown, history);
@@ -129,7 +132,7 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
   renderer.compile(scene, camera);
   renderer.compile(hand.scene, hand.camera);
 
-  const place = [sky, ...city, station.group, train.group, birds.mesh];
+  const place = [sky, ...city, station.group, train.group, stairDoors.group, birds.mesh];
   const trianglesOf = (object) => {
     let sum = 0;
     object.traverse((each) => {

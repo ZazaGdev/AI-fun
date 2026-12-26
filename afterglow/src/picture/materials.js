@@ -39,6 +39,8 @@ export function createMaterials(env, { walls = true } = {}) {
     satin: shaded(shiny({ roughness: 0.42, envMapIntensity: 0.35 })),
     metal: shiny({ roughness: 0.34, metalness: 0.75, envMapIntensity: 1.1 }),
     glass: shiny({ roughness: 0.03, metalness: 0.2, envMapIntensity: 1.25, transparent: true, opacity: 0.14, depthWrite: false, side: DoubleSide }),
+    // The train's near windows: over an orange bot the bluish sheen of `glass` turns it red-pink.
+    pane: shiny({ roughness: 0.03, metalness: 0.2, envMapIntensity: 1.25, transparent: true, opacity: 0.04, depthWrite: false }),
     screen: shaded(shiny({ roughness: 0.12, envMapIntensity: 0.8 })),
     inner: shaded(lifted(standard(), 0.34)),
     leaf: shaded(standard({ roughness: 0.8, side: DoubleSide })),

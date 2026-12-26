@@ -122,6 +122,18 @@ function momentsOf(run, others) {
   stills.train = at(rowAt(train.time + 1.35), { camera: coming });
   stills.doors = at(rowAt(doors.time + 0.9), { camera: { x: 0.2, z: 3.6, eye: 1.7, yaw: 0, pitch: -0.03 } });
   stills.door = at(rowAt(doors.time + 0.9), { camera: lookingAt([-4.6, 1.62, -1.2], [-2.3, 1.2, -5]) });
+  stills.ride = at(rowAt(train.time + 2.4), { camera: lookingAt([-1.8, 2.3, 1.7], [-1.3, 0.9, -6.3]), armed: false });
+  const inside = events.find((event) => event.type === 'in' && event.step === doors.step);
+  if (inside) {
+    const [x, z] = FIRST_TRAIN.doors[inside.door].inside;
+    stills.glass = at(rowAt(doors.time), { camera: lookingAt([x + 0.9, 1.45, -2.6], [x, 1.3, z]), armed: false });
+  }
+  const west = events.find((event) => event.type === 'in' && event.door === 'west');
+  if (west) {
+    const end = lookingAt([-9.6, 1.62, 0.8], [-13.1, 1.2, 0]);
+    const rows3 = { leavesbefore: rows[west.step - 2], leavesat: rows[west.step - 1], leaves: rowAt(west.time + 0.3) };
+    for (const [name, row] of Object.entries(rows3)) stills[name] = at(row, { camera: end, armed: false });
+  }
 
   for (const event of events.filter((each) => each.type === 'aim')) {
     const row = rowAt(event.time + 0.33);
