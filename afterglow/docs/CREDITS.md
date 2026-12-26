@@ -16,5 +16,5 @@ The built page, `dist/index.html`, holds three and carries its licence text.
 
 ## Everything else
 
-The station, the train, the city and the sky, the figures, the guns and the glove, the textures, the light and the shading
-of corners, and every sound are made by the code in this folder. The page loads no image, model, font or sound file.
+The station, the train, the city and the sky, the reading room and its books, the figures, the guns and the glove, the
+textures, the light and the shading of corners, and every sound are made by the code in this folder. The page loads no image, model, font or sound file.
