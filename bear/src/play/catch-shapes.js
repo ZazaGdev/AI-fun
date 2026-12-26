@@ -1,10 +1,12 @@
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { clamp, mix, smooth } from '../place/noise.js';
 
-// In the eye's own space (x right, y up, -z forward), so that paws and fish follow the head together.
-export const HELD = [0, -0.02, -0.58];
-export const MOUTH = [0, -0.2, -0.46];
-export const GONE = [0, -0.55, -0.34];
+// In the eye's own space (x right, y up, -z forward), so that jaws, paw and fish follow the head together.
+export const JAW_DIP = (5.5 * Math.PI) / 180;
+const JAW_AWAY = 0.55;
+export const JAWS = [0, -Math.sin(JAW_DIP) * JAW_AWAY, -Math.cos(JAW_DIP) * JAW_AWAY];
+export const THROAT = [0, -0.2, -0.45];
+export const GONE = [0, -0.6, -0.33];
 
 export const SIDE = [-1, 1];
 
@@ -30,24 +32,11 @@ function paw(camera, side, place, [pitch, yaw, roll, lean = 0], { spread = 2.4, 
   };
 }
 
-// Under and before the two ends of the fish, so that its flank stays in sight and the claws come over it. Lower at the
-// head (`head` is its side), because otherwise the paw hides the eye and the jaws.
-// `bite` turns the toes up past the flank and lets the claws come back over it, which is what the hit stop has to show.
-export function grip(camera, fish, beat = 0, head = 1, bite = 0) {
-  return SIDE.map((side) => {
-    const give = Math.sin(beat + (side > 0 ? 2.2 : 0));
-    const atHead = side === head;
-    const place = add(fish, [
-      side * mix(atHead ? 0.35 : 0.39, atHead ? 0.41 : 0.33, bite) + 0.008 * give,
-      mix(atHead ? -0.21 : -0.14, atHead ? -0.22 : -0.21, bite) + 0.016 * give,
-      mix(0.11, 0.13, bite) + 0.008 * Math.cos(beat),
-    ]);
-    const turned = [mix(1.24, 1.75, bite) + 0.07 * give, 0, mix(0.45, 0.1, bite), mix(atHead ? 0.54 : 0.82, atHead ? 0.76 : 0.86, bite) + 0.04 * give];
-    return paw(camera, side, place, turned, { curl: mix(0.42, 0.6, bite) + 0.1 * give });
-  });
+// Under the fish and a little behind it, toes up past the flank, so that the claws come over it towards the eye.
+export function under(camera, side, fish, give = 0) {
+  const place = add(fish, [side * 0.21 + 0.008 * give, -0.238 + 0.012 * give, 0.03]);
+  return paw(camera, side, place, [1.65 + 0.07 * give, 0, 0.12, 0.8 + 0.04 * give], { curl: 0.55 + 0.08 * give });
 }
-
-export const clap = (camera, apart = 0) => SIDE.map((side) => paw(camera, side, [side * (0.11 + apart), -0.17, -0.62], [0.45, 0.2, 1.15], { curl: 0.25 }));
 
 export function standing(state) {
   return { ...state, q: turnOf(state.pitch, state.yaw, state.roll ?? 0), roll: 0, yaw: 0, pitch: 0 };

@@ -10,7 +10,8 @@
 //   throw     thing                    it leaves the pool
 //   splash    thing, into              into false as it leaves the water, true as it goes back in
 //   slide     thing                    it lands on the lip and slides off
-//   press     { yaw, pitch, id }       a chomp starts at that ray, id is the chosen thing or null; {} wakes the bear
+//   press     { yaw, pitch, id, seconds }  a chomp starts at that ray, id is the chosen thing or null, seconds is
+//                                      how long until the jaws shut; {} wakes the bear
 //   caught    thing, belly, combo      a salmon or golden salmon is in the jaws
 //   swallow   { id, kind }             the held fish goes down
 //   missed    { yaw, pitch }           jaws shut on nothing
@@ -114,7 +115,7 @@ export function createDay({ seed = 1, day = 1, hazards = true } = {}) {
     queued = null;
     const chosen = chosenOf(state.things, now, yaw, pitch, cone);
     bitten = { yaw, pitch, thing: chosen?.thing ?? null, until: chosen ? now + chosen.wait : 0 };
-    events.push({ type: 'press', yaw, pitch, id: chosen?.thing.id ?? null });
+    events.push({ type: 'press', yaw, pitch, id: chosen?.thing.id ?? null, seconds: (chosen?.wait ?? steps(CHOMP.lunge)) / STEPS_PER_SECOND });
     become('lunging', CHOMP.lunge);
   }
 

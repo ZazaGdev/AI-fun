@@ -10,8 +10,6 @@ const LATE = 0.4;
 const at = (metres) => metres / SPEED;
 const DEG = Math.PI / 180;
 
-const CAUGHT = { yaw: -0.03, pitch: 0.26 };
-
 // The moment of the walk where a wrist is furthest from its shoulder, which is where an arm would come apart.
 function biggestStep() {
   let found = { far: 0 };
@@ -73,14 +71,15 @@ const SHOTS = {
   'leap-strip': { phase: 'fishing', at: 15.85, view: 'bear', frames: 6, step: 12 },
   'fish-slide': { phase: 'fishing', at: 33.42, view: 'bear', look: { pitch: -18 * DEG } },
   slide: { phase: 'fishing', at: 33.42, view: 'bear', look: { pitch: -18 * DEG } },
-  // Day 1, seed 1, because the stills need a fish in reach (16.1 s) and a moment with none (8 s).
-  'catch-1': { phase: 'fishing', at: 16.1, view: 'bear', press: CAUGHT, steps: 7 },
-  'catch-2': { phase: 'fishing', at: 16.1, view: 'bear', press: CAUGHT, steps: 13 },
-  'catch-3': { phase: 'fishing', at: 16.1, view: 'bear', press: CAUGHT, steps: 37 },
-  'catch-4': { phase: 'fishing', at: 16.1, view: 'bear', press: CAUGHT, steps: 56 },
-  'catch-drops': { phase: 'fishing', at: 16.1, view: 'bear', press: CAUGHT, steps: 75 },
-  miss: { phase: 'fishing', at: 8, view: 'bear', press: {}, steps: 41 },
-  'catch-strip': { phase: 'fishing', at: 16.1, view: 'bear', press: CAUGHT, steps: [4, 9, 13, 30, 45, 56, 75, 100] },
+  // Moments of day 1, seed 1, when a fish is at that side of the picture: `click` is its number.
+  ...Object.fromEntries(Object.entries({ 'catch-left': [11.93, 8], 'catch-right': [23.98, 16], 'catch-high': [10.39, 7], 'catch-low': [18.02, 12], catch: [16.1, null] })
+    .flatMap(([name, [time, click]]) => [['open', 13], ['bite', 24], ['shake', 52]]
+      .map(([moment, steps]) => [`${name}-${moment}`, { phase: 'fishing', at: time, view: 'bear', click: click ?? { x: 0, y: 0.1 }, steps }]))),
+  'catch-drops': { phase: 'fishing', at: 16.1, view: 'bear', click: { x: 0, y: 0.1 }, steps: 80 },
+  'miss-left': { phase: 'fishing', at: 8, view: 'bear', click: { x: -0.65, y: -0.45 }, steps: 25 },
+  'miss-right': { phase: 'fishing', at: 8, view: 'bear', click: { x: 0.65, y: -0.45 }, steps: 25 },
+  'miss-high': { phase: 'fishing', at: 8, view: 'bear', click: { x: 0.3, y: 0.5 }, steps: 25 },
+  'catch-strip': { phase: 'fishing', at: 11.93, view: 'bear', click: 8, steps: [7, 14, 22, 34, 48, 62, 76, 100] },
 };
 
 const words = process.argv.slice(2);
@@ -109,11 +108,19 @@ try {
         await b.byHand();
         b.runTo(want.phase ?? 'walk', want.phase ? want.at : want.at + want.late);
         b.view(want.view);
-        b.input(want.press ?? want.look ?? {});
+        const pointer = () => {
+          if (typeof want.click !== 'number') return want.click;
+          const thing = b.state().things.find((one) => one.id === want.click);
+          return b.onScreen(thing.place);
+        };
+        const clicking = want.click !== undefined;
+        b.input(clicking ? { point: pointer() } : want.look ?? {});
         b.bare(Boolean(want.bare));
         for (let i = 0; i < gather; i++) await b.byHand();
-        if (want.press) {
-          b.input({ ...want.press, chomp: true });
+        if (clicking) {
+          b.input({ point: pointer() });
+          await b.byHand();
+          b.input({ point: pointer(), chomp: true });
           return [];
         }
         const taken = [];
@@ -128,7 +135,7 @@ try {
         writeFileSync(path, Buffer.from(data.split(',')[1], 'base64'));
         console.log(`  ${path}`);
       }
-      if (!shot.press) continue;
+      if (shot.click === undefined) continue;
       // The whole page and not the canvas alone, because ring, words and belly bar are HTML.
       const steps = [shot.steps].flat();
       let done = 0;
@@ -159,15 +166,16 @@ try {
         }, [phase, from]);
         console.log(`one picture at ${name}: ${ms.toFixed(2)} ms without a limit`);
       }
-      const caught = await page.evaluate(async (press) => {
+      const caught = await page.evaluate(async () => {
         const b = window.__bear;
+        const press = { point: { x: 0, y: 0.1 } };
         b.runTo('fishing', 16.1);
         b.input(press);
         await b.speed(10);
         b.runTo('fishing', 16.1);
         b.input({ ...press, chomp: true });
         return { ms: await b.speed(60), fish: b.state().caught };
-      }, CAUGHT);
+      });
       console.log(`one picture during a catch: ${caught.ms.toFixed(2)} ms without a limit (${caught.fish} fish caught)`);
       console.log(JSON.stringify(await page.evaluate(() => {
         window.__bear.renderer.info.reset();

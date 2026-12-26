@@ -7,6 +7,9 @@ import { surfaceNets } from './surface-nets.js';
 import { ellipsoid, roundCone, smin } from './paw-shape.js';
 import { randomFrom } from '../place/noise.js';
 import { geometryOf } from './materials.js';
+import { chinShape, createJaws, lowerMove, upperMove } from './jaws.js';
+
+const CLOSED = { lift: 0, open: 0 };
 
 const NOSE = [0, -0.155, -0.248];
 // Wider than round, because the muzzle has to fill its share of the lower edge without coming closer to the eye.
@@ -85,19 +88,44 @@ export function createMuzzle() {
   fur.mesh.material.receivedShadowPositionNode = null;
   fur.mesh.receiveShadow = false;
 
+  const jaws = createJaws();
+  const chinPose = createPose();
+  chinPose.ground.value = -100;
+  const shape = chinShape();
+  const chinSkin = new MeshStandardNodeMaterial();
+  chinSkin.colorNode = vec3(0.07, 0.042, 0.022).mul(float(1).sub(chinPose.wet.mul(0.4)));
+  chinSkin.roughnessNode = float(0.85);
+  const chin = new Mesh(shape, chinSkin);
+  chin.matrixAutoUpdate = false;
+  chin.frustumCulled = false;
+  const beard = createFur(fuzz({ positions: shape.attributes.position.array, normals: shape.attributes.normal.array, indices: shape.index.array }, 9000), chinPose);
+  beard.mesh.material.mrtNode = null;
+  beard.mesh.material.receivedShadowPositionNode = null;
+  beard.mesh.receiveShadow = false;
+
   const move = new Matrix4();
+  const place = (camera, mesh, local) => {
+    mesh.matrix.multiplyMatrices(camera.matrixWorld, local);
+    mesh.matrixWorldNeedsUpdate = true;
+  };
   return {
-    meshes: [skin, fur.mesh],
+    meshes: [skin, fur.mesh, jaws.upper, chin, beard.mesh, jaws.lip, jaws.lower],
     wet(amount) {
       pose.wet.value = amount;
+      chinPose.wet.value = amount;
     },
-    update(camera, nod) {
+    update(camera, nod, open = CLOSED) {
       camera.updateMatrixWorld();
-      move.makeTranslation(0, nod, 0).premultiply(camera.matrixWorld);
-      skin.matrix.copy(move);
-      skin.matrixWorldNeedsUpdate = true;
-      pose.now[0].copy(move);
-      pose.before[0].copy(move);
+      const upper = upperMove(nod, open);
+      const lower = lowerMove(nod, open);
+      place(camera, skin, upper);
+      place(camera, jaws.upper, upper);
+      for (const part of [chin, jaws.lip, jaws.lower]) place(camera, part, lower);
+      for (const [one, local] of [[pose, upper], [chinPose, lower]]) {
+        move.multiplyMatrices(camera.matrixWorld, local);
+        one.now[0].copy(move);
+        one.before[0].copy(move);
+      }
     },
   };
 }

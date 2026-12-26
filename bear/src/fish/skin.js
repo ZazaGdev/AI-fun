@@ -54,7 +54,7 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const gillEdge = sin(phi.mul(1.06).min(Math.PI)).mul(0.042).add(0.198);
   const behindGill = x.sub(gillEdge);
   const ragged = mx_noise_float(vec3(x.mul(70), arc.mul(70), seed.mul(5)));
-  const head = smoothstep(0.016, -0.012, behindGill.add(ragged.mul(0.014)));
+  const head = smoothstep(0.045, -0.028, behindGill.add(ragged.mul(0.014)));
 
   const grid = vec2(x.div(0.0086), arc.div(0.0071)).add(mx_noise_float(vec3(x.mul(55), arc.mul(55), seed)).mul(0.3));
   // Bent by the height within the row, so that each scale has a round free edge and no square one.
@@ -117,7 +117,7 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
     .mul(float(1).sub(rimOfScale.mul(0.24)))
     .mul(float(1).sub(spotted.mul(0.9)))
     .mul(float(1).sub(lateral.mul(mix(float(0.35), float(0.18), fine.mul(step(0.5, fract(x.div(0.0095))))))))
-    .mul(float(1).sub(gillLine.mul(0.62))).mul(float(1).sub(preLine.mul(0.25)))
+    .mul(float(1).sub(gillLine.mul(0.4))).mul(float(1).sub(preLine.mul(0.25)))
     .mul(plates.mul(0.42).add(pores.mul(0.36)).add(1))
     .mul(float(1).sub(exp(length(at.sub(vec2(0.5 - 0.082, 0.031)).mul(vec2(0.6, 1.8))).div(0.018).pow(2).negate()).mul(0.45)))
     .mul(float(1).sub(exp(length(at.sub(vec2(0.5 - 0.135, -0.022)).mul(vec2(0.55, 1.1))).div(0.022).pow(2).negate()).mul(head).mul(0.28)))
@@ -155,11 +155,11 @@ export function bodyMaterial({ world, normal, along, skin, local, look }, sunCol
   const tilted = normalize(normal
     .add(T.mul(f.x.mul(0.34).add(one.sub(0.5).mul(0.55)).mul(scaly)))
     .add(B.mul(f.y.mul(0.16).add(two.sub(0.5).mul(0.55)).mul(scaly)))
-    .add(T.mul(gillLine.mul(0.8).add(preLine.mul(0.4))))
+    .add(T.mul(gillLine.mul(0.35).add(preLine.mul(0.4))))
     .add(T.mul(pores.mul(0.22).add(plates.mul(0.3)))).add(B.mul(plates.mul(-0.25))));
   material.normalNode = inView(tilted.mul(faceDirection));
   // Broken by the scales, because otherwise the wet highlight is one smooth stripe.
-  const smooth = normalize(normal.add(T.mul(mottle.mul(0.05).add(plates.mul(0.3)).add(pores.mul(0.12)).add(gillLine.mul(0.5)).add(one.sub(0.5).mul(0.16).mul(fine)))).add(B.mul(blotch.mul(0.06).add(plates.mul(-0.22)).add(two.sub(0.5).mul(0.16).mul(fine)))));
+  const smooth = normalize(normal.add(T.mul(mottle.mul(0.05).add(plates.mul(0.3)).add(pores.mul(0.12)).add(gillLine.mul(0.22)).add(one.sub(0.5).mul(0.16).mul(fine)))).add(B.mul(blotch.mul(0.06).add(plates.mul(-0.22)).add(two.sub(0.5).mul(0.16).mul(fine)))));
   material.clearcoatNormalNode = inView(smooth.mul(faceDirection));
 
   const V = normalize(cameraPosition.sub(world));
