@@ -15,7 +15,7 @@ export function lifted(material, amount) {
 // the sunny parts and the stripes on the floor must not change, so it is added only where little light arrives directly.
 const THROWN_ON_WALLS = 'vec3(0.14, 0.19, 0.26)';
 
-function thrownOnWalls(material) {
+export function thrownOnWalls(material) {
   const before = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {

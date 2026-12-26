@@ -33,8 +33,27 @@ body[data-mode="start"] .start,
 body[data-mode="paused"] .paused,
 body[data-mode="dead"] .dead,
 body[data-mode="replay"] .told,
-body[data-mode="after"] .told {
+body[data-mode="after"] .told,
+body[data-mode="page"] .page {
   display: flex;
+}
+
+.page {
+  z-index: 1;
+  background: #fff;
+}
+
+.page .card {
+  background: none;
+}
+
+.page h2 {
+  font-size: clamp(30px, 3.6vw, 66px);
+}
+
+.page .line {
+  margin-top: 1em;
+  font-size: clamp(17px, 1.6vw, 28px);
 }
 
 .card {

@@ -13,7 +13,7 @@ const soft = (x) => x * x * (3 - 2 * x);
 
 const HOLDS = {
   gun: { glove: gunGlove, at: [0, 0, 0], turn: [0, 0, 0] },
-  book: { glove: bookGlove, at: [-0.005, -0.012, -0.02], turn: [0.22, 0.12, -0.16] },
+  book: { glove: bookGlove, at: [0.03, -0.028, -0.03], turn: [0.24, 0.2, -0.22], size: 0.74 },
 };
 
 export function createHand(shapes, env) {
@@ -22,7 +22,7 @@ export function createHand(shapes, env) {
   const rig = new Group();
   const material = createGunMaterial(env);
   const materials = createMaterials(env, { walls: false });
-  const holds = Object.fromEntries(Object.entries(HOLDS).map(([kind, { glove, at, turn }]) => {
+  const holds = Object.fromEntries(Object.entries(HOLDS).map(([kind, { glove, at, turn, size = 1 }]) => {
     const kit = createKit();
     glove(kit);
     const fingers = new Group();
@@ -32,6 +32,7 @@ export function createHand(shapes, env) {
     const hold = new Group();
     hold.position.set(...at);
     hold.rotation.set(...turn);
+    hold.scale.setScalar(size);
     hold.add(thing, fingers);
     rig.add(hold);
     return [kind, { hold, thing }];
@@ -44,7 +45,6 @@ export function createHand(shapes, env) {
   const way = new Vector3();
   const tint = new Color();
   let lit = 1;
-  // The hand that has just thrown is shaped as for what it threw.
   let kind = 'gun';
 
   return {
@@ -58,7 +58,8 @@ export function createHand(shapes, env) {
       const held = !!player.held;
       rig.visible = held || thrown < 1;
       if (!rig.visible) return false;
-      if (held) kind = player.held.kind;
+      // An empty book glove is a fan of bent tubes, so the hand that has thrown closes to the other one.
+      kind = held ? player.held.kind : 'gun';
 
       back.copy(view.quaternion).invert();
       const eye = [shown.x, shown.eye ?? PLAYER.eye, shown.z];

@@ -8,7 +8,7 @@ import { quickLoss, record } from './fights.mjs';
 
 const PILOTS = 30;
 
-function traced(run, level) {
+export function traced(run, level) {
   const fight = createFight(level, SEED);
   const events = [...fight.events];
   const rows = [];

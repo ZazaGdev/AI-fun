@@ -12,12 +12,12 @@ const smooth = (a, b, x) => {
   return k * k * (3 - 2 * k);
 };
 
-function paint(width, height, shade) {
+export function paint(width, height, shade, area = AREA) {
   const data = new Uint8Array(width * height * 4);
   for (let row = 0; row < height; row++) {
-    const z = AREA.z0 + ((row + 0.5) / height) * (AREA.z1 - AREA.z0);
+    const z = area.z0 + ((row + 0.5) / height) * (area.z1 - area.z0);
     for (let column = 0; column < width; column++) {
-      const x = AREA.x0 + ((column + 0.5) / width) * (AREA.x1 - AREA.x0);
+      const x = area.x0 + ((column + 0.5) / width) * (area.x1 - area.x0);
       const i = (row * width + column) * 4;
       const [r, g, b] = shade(x, z, column, row);
       data[i] = r;

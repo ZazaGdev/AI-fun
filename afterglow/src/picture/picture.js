@@ -8,6 +8,7 @@ import { createFinish } from './finish.js';
 import { createGuns } from './guns.js';
 import { createHand } from './hand.js';
 import { createMaterials } from './materials.js';
+import { LIBRARY } from './library/place.js';
 import { createPlace } from './place.js';
 import { prime } from './prime.js';
 import { createScaler } from './scaler.js';
@@ -17,7 +18,7 @@ import { createTrails } from './trails.js';
 import { warningsOf } from './warnings.js';
 
 const FOV = 68;
-const PLACES = { train: STATION };
+const PLACES = { train: STATION, stacks: LIBRARY };
 
 export function createPicture(canvas, first = FIRST_TRAIN) {
   const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });

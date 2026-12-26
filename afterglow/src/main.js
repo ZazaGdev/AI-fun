@@ -1,7 +1,7 @@
 import { createInput } from './play/input.js';
-import { createGame } from './play/loop.js';
+import { createGame, PAGE } from './play/loop.js';
 import { SEED } from './sim/feel.js';
-import { FIRST_TRAIN } from './sim/levels/first-train.js';
+import { LEVELS } from './sim/levels/index.js';
 import { createPicture } from './picture/picture.js';
 import { titleView } from './picture/title.js';
 import { createCues, paceOf, trainVoices } from './sound/cues.js';
@@ -16,15 +16,16 @@ const root = document.getElementById('ui');
 
 function start() {
   if (!matchMedia('(any-pointer: fine)').matches) return showOnly(root, NEEDS_MOUSE);
+  // For trying out: #2 begins in the second place.
+  const from = /(^#|&)2($|&)/.test(location.hash) ? 1 : 0;
   let picture;
   try {
-    picture = createPicture(canvas);
+    picture = createPicture(canvas, LEVELS[from]);
   } catch {
     return showOnly(root, NO_GRAPHICS);
   }
 
-  // The picture can draw only the first train so far; the second place goes in with its look.
-  const game = createGame(SEED, [FIRST_TRAIN]);
+  const game = createGame(SEED, LEVELS, { from });
   const sound = createSound();
   const ui = createUi(root);
   const cues = createCues();
@@ -50,11 +51,11 @@ function start() {
       sound.click();
       const was = game.mode;
       const used = game.click();
-      if (used && (was === 'replay' || was === 'after' || was === 'dead') && game.mode === 'playing') again();
+      if (used && (was === 'replay' || was === 'after' || was === 'dead') && game.mode !== was) again();
       return used;
     },
     onAgain() {
-      if (game.mode === 'start') return false;
+      if (game.mode === 'start' || game.mode === 'page') return false;
       game.restart();
       again();
       return true;
@@ -77,16 +78,20 @@ function start() {
     game.frame(dt, read.input, read.press, hook?.script());
 
     const shown = game.shown();
-    if (game.mode === 'start') Object.assign(shown, titleView(now / 1000));
+    if (game.mode === 'start') Object.assign(shown, titleView(now / 1000, game.level));
+    // Built only once the page is all white, and till then the canvas keeps the picture it had.
+    const covered = game.mode === 'page' && game.paged < PAGE.up + 0.05;
+    if (game.mode === 'page' && !covered) picture.build(game.level);
     cold = game.mode === 'dead' ? Math.min(1, cold + dt * 1.6) : 0;
     const aiming = game.mode === 'playing' || game.mode === 'paused';
-    picture.render(shown, { cold, armed: aiming || game.mode === 'replay', warn: aiming });
+    if (!covered) picture.render(shown, { cold, armed: aiming || game.mode === 'replay' || game.mode === 'page', warn: aiming });
     if (restarted && restarted.pictured === null) restarted.pictured = performance.now() - restarted.at;
 
-    sound.frame(paceOf(game.mode, shown.fight), game.mode !== 'paused' && game.mode !== 'start');
-    for (const cue of cues(shown, picture.knocks())) sound.play(cue);
+    sound.frame(paceOf(game.mode, shown.fight), game.mode !== 'paused' && game.mode !== 'start' && game.mode !== 'page');
+    if (!covered) for (const cue of cues(shown, picture.knocks())) sound.play(cue);
     sound.train(trainVoices(shown));
-    ui.show(game.mode, game.score, sound.on);
+    ui.show(game.mode, game.score, sound.on, game.level, game.following);
+    if (game.mode === 'page') ui.page(game.paged);
     ui.hand(game.mode === 'playing', shown.fight.player.held);
     if (!hook) picture.took(dt);
   }

@@ -9,9 +9,11 @@ export const REPLAY_AFTER = 0.7;
 const MOST_FRAME = 0.25;
 const DEAF_AFTER_HIT = 0.35;
 const DEAF_IN_REPLAY = 0.6;
+// The white page between two places: seconds to come up, to stay at least and to give way.
+export const PAGE = { up: 0.25, stays: 1.1, gives: 0.35 };
 
-export function createGame(seed = SEED, levels = LEVELS) {
-  let place = 0;
+export function createGame(seed = SEED, levels = LEVELS, { from = 0 } = {}) {
+  let place = from;
   let fight = createFight(levels[place], seed);
   let mode = 'start';
   let record = [];
@@ -24,6 +26,8 @@ export function createGame(seed = SEED, levels = LEVELS) {
   let ahead = 0;
   let deadFor = 0;
   let aim = { yaw: 0, pitch: 0 };
+  let paged = 0;
+  let halted = false;
 
   function again() {
     fight.restart();
@@ -42,6 +46,9 @@ export function createGame(seed = SEED, levels = LEVELS) {
     place = (place + 1) % levels.length;
     if (fight.level !== levels[place]) fight = createFight(levels[place], seed);
     again();
+    mode = 'page';
+    paged = 0;
+    halted = false;
   }
 
   function step(input) {
@@ -101,22 +108,27 @@ export function createGame(seed = SEED, levels = LEVELS) {
     get record() { return record; },
     get replay() { return replay; },
     get score() { return score; },
+    get paged() { return paged; },
+    get following() { return levels[(place + 1) % levels.length]; },
     begin() {
       if (mode === 'start') mode = 'playing';
     },
     pause() {
       if (mode === 'playing') mode = 'paused';
+      // Or an Esc on the page would leave the fight running with a loose pointer behind it.
+      if (mode === 'page') halted = true;
       pending = null;
     },
     resume() {
       if (mode === 'paused') mode = 'playing';
     },
     restart() {
-      if (mode !== 'start') again();
+      if (mode !== 'start' && mode !== 'page') again();
     },
     // True when the click was a command and so must not fire.
     click() {
       if (mode === 'start') this.begin();
+      else if (mode === 'page') return true;
       else if (mode === 'paused') this.resume();
       else if (mode === 'after') onward();
       else if (mode === 'replay') {
@@ -131,6 +143,11 @@ export function createGame(seed = SEED, levels = LEVELS) {
       aim = { yaw: input.yaw, pitch: input.pitch };
       if (press && mode === 'playing' && !fight.over) pending = { at: press, waited: 0 };
       if (mode === 'dead') deadFor += real;
+      if (mode === 'page') {
+        paged += real;
+        if (paged >= PAGE.up + PAGE.stays + PAGE.gives) mode = halted ? 'paused' : 'playing';
+        return;
+      }
       if (mode === 'replay') {
         replay.advance(real);
         if (replay.done) mode = 'after';

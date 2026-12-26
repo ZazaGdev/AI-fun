@@ -1,3 +1,4 @@
+import { PAGE } from './play/loop.js';
 import { createReplay } from './play/replay.js';
 import { BOTS, SEED, STEP } from './sim/feel.js';
 import { createFight } from './sim/fight.js';
@@ -30,7 +31,8 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
   const draw = (shown, view = {}) => {
     held = true;
     const mode = view.mode ?? 'playing';
-    ui.show(mode, view.score, sound.on);
+    ui.show(mode, view.score, sound.on, game.level, game.following);
+    if (mode === 'page') ui.page(PAGE.up + PAGE.stays / 2);
     ui.hand(mode === 'playing', shown.fight.player.held);
     document.body.dataset.mode = mode;
     picture.render({ ...shown, ...view.camera, time: view.time ?? shown.time }, { cold: view.cold ?? 0, armed: view.armed ?? true, warn: view.warn ?? !view.camera });
@@ -85,6 +87,8 @@ export function createCheckHook({ game, picture, sound, input, ui, restarted }) 
         recorded: game.record.length,
         scale: picture.scale,
         programs: picture.renderer.info.programs.length,
+        level: game.level.name,
+        builds: picture.builds,
       };
     },
     events: (which) => JSON.stringify(which === 'first' ? game.first.events : game.replay?.fight.events),

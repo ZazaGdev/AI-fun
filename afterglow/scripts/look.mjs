@@ -1,24 +1,26 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { cardLoad, requireCard, SIZE, withBrowser } from './chrome.mjs';
+import { findLibraryMoments } from './moments-library.mjs';
 import { findMoments } from './moments.mjs';
 import { GAME } from './serve-frame.mjs';
 
-const usage = 'npm run look -- <folder outside the project> [--only=name,name]';
+const usage = 'npm run look -- <folder outside the project> [--level=2] [--only=name,name]';
+const second = process.argv.includes('--level=2');
 const folder = process.argv.slice(2).find((word) => !word.startsWith('--'));
 if (!folder) throw new Error(`Say where the pictures go: ${usage}.`);
 const only = process.argv.find((word) => word.startsWith('--only='))?.slice(7).split(',');
 const out = resolve(folder);
 await mkdir(out, { recursive: true });
 
-const { stills, strips, bench } = findMoments();
+const { stills, strips, bench } = second ? findLibraryMoments() : findMoments();
 const known = [...Object.keys(stills), ...Object.keys(strips), 'bench'];
 const unknown = only?.filter((name) => !known.includes(name)) ?? [];
 if (unknown.length) throw new Error(`No picture called ${unknown.join(', ')}. The names are ${known.join(', ')}.`);
 const wanted = (name) => !only || only.includes(name);
 
 await withBrowser(async ({ open, problems }) => {
-  const page = await open(`${GAME}#check`);
+  const page = await open(`${GAME}#check${second ? '&2' : ''}`);
   await page.waitForFunction(() => window.__afterglow);
   console.log(`card: ${await requireCard(page)}, load: ${cardLoad()}`);
   const sheets = await page.context().newPage();
@@ -64,5 +66,6 @@ await withBrowser(async ({ open, problems }) => {
     }
   }
 
+  console.log(`built behind the page or at the start, ms: ${JSON.stringify(await page.evaluate(() => window.__afterglow.state().builds))}`);
   console.log(problems.length ? `console said:\n${[...new Set(problems)].join('\n')}` : 'console: clean');
 });

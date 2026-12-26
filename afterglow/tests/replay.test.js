@@ -169,7 +169,7 @@ describe('the button', () => {
     early.frame(0.25, STILL);
     early.frame(0.2, STILL);
     expect(early.click()).toBe(true);
-    expect([early.mode, early.fight.steps]).toEqual(['playing', 0]);
+    expect([early.mode, early.fight.steps]).toEqual(['page', 0]);
 
     const skipped = played();
     skipped.restart();
