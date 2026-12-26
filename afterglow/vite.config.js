@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
 const address = { host: 'localhost', port: Number(process.env.AFTERGLOW_PORT ?? 5220), strictPort: true };
+
+const threeLicence = () => readFileSync(new URL('./node_modules/three/LICENSE', import.meta.url), 'utf8').trim();
 
 // A sandboxed frame has no origin of its own, and a browser refuses it a script file unless the server sends CORS headers. With everything in the page, any server does.
 const onePage = {
@@ -24,6 +27,11 @@ const onePage = {
       page.source = page.source.replace('</body>', () => `${inline}\n</body>`);
       delete bundle[name];
     }
+    const charset = /<meta charset="utf-8"\s*\/?>/i;
+    if (!charset.test(page.source)) this.error('index.html has no <meta charset="utf-8">, behind which three\'s licence goes. Put it back into index.html.');
+    // The build drops every notice and three's licence asks for it in each copy. Behind the charset, which a browser
+    // looks for only in the first 1024 bytes.
+    page.source = page.source.replace(charset, (meta) => `${meta}\n<!--\nThis page holds three.js, https://threejs.org\n\n${threeLicence()}\n-->`);
   },
 };
 

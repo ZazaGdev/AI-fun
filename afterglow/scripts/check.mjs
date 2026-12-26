@@ -1,4 +1,4 @@
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { buildAndServe, openBrowser, SIZE } from './chrome.mjs';
 import { fight } from './checks/fight.mjs';
@@ -54,6 +54,9 @@ async function oneFile() {
   const files = await readdir(folder, { recursive: true });
   const bytes = (await stat(`${folder}index.html`)).size;
   out.expect('the build is one file under 2 MB', files.length === 1 && bytes < MOST_BYTES, `${files.join(', ')}, ${(bytes / 1024).toFixed(0)} KB`, 'the one-page plugin in vite.config.js puts everything into index.html; make what is large by code');
+  const flat = async (path) => (await readFile(path, 'utf8')).replace(/\r/g, '').trim();
+  const licence = await flat(new URL('../node_modules/three/LICENSE', import.meta.url));
+  out.expect('the licence of three is in the built page', (await flat(`${folder}index.html`)).includes(licence), '', 'the one-page plugin in vite.config.js writes it in behind the charset');
   tell(out);
 }
 
