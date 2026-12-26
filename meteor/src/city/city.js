@@ -136,7 +136,7 @@ export async function createCity({ scene, buildings, library, fields, sky, say }
     update(camera, time) {
       fields.strike.update(time);
       falls.update(time - HIT_AT);
-      rubble.update(time - HIT_AT);
+      rubble.update(time - HIT_AT, camera);
       camera.updateMatrixWorld();
       camera.getWorldDirection(forward);
       for (const [mesh, reach] of nearOnly) {

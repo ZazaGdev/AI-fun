@@ -1,10 +1,12 @@
-import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, int, mix, normalize, positionGeometry, positionPrevious, select, smoothstep, step, texture, transformNormalToView, varying, vec2, vec3 } from 'three/tsl';
+import { MeshStandardNodeMaterial, Vector4 } from 'three/webgpu';
+import { Fn, abs, attribute, cameraPosition, cross, float, fract, int, max, mix, normalLocal, normalize, positionGeometry, positionPrevious, select, smoothstep, step, texture, transformNormalToView, uniformArray, varying, vec2, vec3 } from 'three/tsl';
+import { LOOKS, PAINTED } from '../damage/debris.js';
 import { RISE } from '../damage/rubble.js';
+import { CORNERS } from '../damage/shapes.js';
 import { dusted } from './dusted.js';
 import { DEBRIS_WIDE } from './debris-map.js';
 import { lampLight } from './lamplight.js';
-import { BRICK, CONCRETE, PLANKS, PLASTER } from './library.js';
+import { BRICK, PLANKS, PLASTER, ROCKS } from './library.js';
 
 const PALE = vec3(0.34, 0.29, 0.225);
 const TIMBER = vec3(0.2, 0.125, 0.065);
@@ -22,8 +24,7 @@ function rising(material, { strike }) {
   })();
 }
 
-function lit(material, fields, { color, normal, ao, rough }) {
-  const p = varying(positionGeometry);
+function lit(material, fields, { p, color, normal, ao, rough }) {
   // Less dust than the street takes, or the heap is one grey blanket and no rubble.
   const got = dusted(fields, { p, n: normal, color, rough, hold: 0.3 });
   material.colorNode = got.color;
@@ -74,33 +75,75 @@ export function createHeapMaterial(fields, debris) {
   const relief = mix(float(1), float(0.45), laid).mul(close.mul(0.7).add(0.3));
   const bent = normalize(smooth.add(vec3(tilt.x, 0, tilt.y).mul(relief)).add(vec3(grain.r, 0, grain.a).mul(0.16).mul(close))).toVar();
   const ao = mix(float(1), shape.a, float(1).sub(laid.mul(0.5))).mul(mix(float(0.8), float(1), piece.a)).toVar();
-  lit(material, fields, { color: color.mul(mix(float(1), ao, 0.55)), normal: bent, ao: mix(float(1), ao, 0.8), rough: float(0.95) });
+  lit(material, fields, { p, color: color.mul(mix(float(1), ao, 0.55)), normal: bent, ao: mix(float(1), ao, 0.8), rough: float(0.95) });
   return material;
 }
 
-export function createLumpMaterial(fields, library) {
+export function createPieceMaterial(fields, library, table) {
   const material = new MeshStandardNodeMaterial();
-  const { chop } = fields;
-  rising(material, fields);
-  const p = varying(positionGeometry);
-  const n = normalize(varying(attribute('normal', 'vec3'))).toVar();
-  const core = varying(attribute('core', 'vec3'));
-  const paint = varying(attribute('paint', 'vec3'));
-  const local = varying(attribute('local', 'vec3'));
-  const code = int(local.z.add(0.5)).toVar();
-  const face = step(3.5, local.z).toVar();
-  const stuff = code.sub(int(face).mul(4)).toVar();
-  const layer = select(face.greaterThan(0.5), int(PLASTER), select(stuff.equal(1), int(CONCRETE), select(stuff.equal(2), int(PLANKS), int(BRICK)))).toVar();
-  const mean = (i) => vec3(...library.means[i]);
-  const tex = library.layer(layer, local.xy.add(p.xz.mul(0.13)), 1.3);
-  const base = select(face.greaterThan(0.5), mean(PLASTER), select(stuff.equal(1), mean(CONCRETE), select(stuff.equal(2), mean(PLANKS), mean(BRICK))));
-  const grain = mix(vec3(1), tex.color.div(base), 0.85);
-  const patches = texture(chop, p.xz.div(1.7).add(p.y.mul(0.31))).toVar();
-  let color = select(face.greaterThan(0.5), paint, core).mul(grain).toVar();
-  const laid = smoothstep(0.35, 0.95, n.y).mul(smoothstep(-0.55, 0.35, patches.r.add(patches.a.mul(0.4)))).mul(0.62).add(0.28).toVar();
-  color = mix(color, PALE.mul(patches.a.mul(0.3).add(1)), laid).toVar();
-  const slope = tex.slope.mul(float(1).sub(laid)).mul(0.9);
-  const bent = normalize(n.add(vec3(slope.x, slope.y.mul(0.5), slope.y)).add(vec3(patches.a, patches.r, patches.g).mul(0.08))).toVar();
-  lit(material, fields, { color, normal: bent, ao: mix(float(0.75), float(1), smoothstep(-0.4, 0.6, n.y)), rough: float(0.93) });
+  const { chop, strike } = fields;
+  const shapes = uniformArray(Array.from({ length: table.length / 4 }, (_, i) => new Vector4().fromArray(table, i * 4)), 'vec4');
+  const means = uniformArray(library.means.map(([r, g, b]) => new Vector4(r, g, b, 0)), 'vec4');
+  const [place, turn, size, tint, coat] = [0, 1, 2, 3, 4].map((i) => attribute(`row${i}`, 'vec4'));
+  const turned = (v) => v.add(cross(turn.xyz, cross(turn.xyz, v).add(v.mul(turn.w))).mul(2));
+  const row = int(place.w.add(0.5));
+  const local = shapes.element(row.add(int(positionGeometry.x))).xyz.mul(size.xyz);
+  // Divided by the size before it is turned, or a face of a stretched piece would be lit as if it lay otherwise.
+  const own = normalize(shapes.element(row.add(int(positionGeometry.y)).add(CORNERS)).xyz.div(size.xyz));
+  const world = place.xyz.add(turned(local));
+  const at = (since) => {
+    const k = smoothstep(tint.w, tint.w.add(RISE), since);
+    return select(since.greaterThanEqual(tint.w), world.sub(vec3(0, float(1).sub(k).mul(coat.w), 0)), vec3(0, -900, 0));
+  };
+  material.positionNode = Fn((_, builder) => {
+    if (builder.needsPreviousData()) positionPrevious.assign(at(strike.was));
+    normalLocal.assign(turned(own));
+    return at(strike.since);
+  })();
+
+  const up = abs(own.y).greaterThanEqual(max(abs(own.x), abs(own.z)));
+  const side = abs(own.x).greaterThan(abs(own.z));
+  const flat = select(up, local.xz, select(side, local.zy, local.xy));
+  const along = select(up, vec3(1, 0, 0), select(side, vec3(0, 0, 1), vec3(1, 0, 0)));
+  const across = select(up, vec3(0, 0, 1), vec3(0, 1, 0));
+  const code = int(size.w.add(0.5));
+  const wood = code.mod(PAINTED).equal(LOOKS.wood);
+  // The boards of the picture stand upright, so their length has to be laid along v.
+  const uv = varying(select(wood, flat.yx, flat).add(fract(turn.xz.mul(37.1).add(size.xz.mul(11.3))).mul(3)));
+  const tangent = normalize(varying(turned(select(wood, across, along))));
+  const bitangent = normalize(varying(turned(select(wood, along, across))));
+  const look = varying(float(code));
+  const outer = varying(positionGeometry.z);
+  const high = varying(local.y.div(size.y));
+  const color = varying(tint.xyz);
+  const paint = varying(coat.xyz);
+  const p = varying(world.sub(vec3(0, float(1).sub(smoothstep(tint.w, tint.w.add(RISE), strike.since)).mul(coat.w), 0)));
+  const n = normalize(varying(turned(own))).toVar();
+
+  const kind = int(look.add(0.5)).toVar();
+  const stuff = kind.mod(PAINTED).toVar();
+  const face = step(float(PAINTED).sub(0.5), look).mul(step(0.5, outer)).toVar();
+  const patches = texture(chop, uv.div(1.9)).toVar();
+  // Plaster came off in patches and shows the brick under it.
+  const bare = smoothstep(0.12, 0.2, patches.r.add(patches.a.mul(0.4)).sub(0.25)).mul(face).toVar();
+  const plastered = face.mul(float(1).sub(bare)).toVar();
+  const masonry = stuff.equal(LOOKS.masonry).or(bare.greaterThan(0.5));
+  const layer = select(plastered.greaterThan(0.5), int(PLASTER), select(masonry, int(BRICK), select(stuff.equal(LOOKS.grain), int(ROCKS), select(stuff.equal(LOOKS.wood), int(PLANKS), int(PLASTER))))).toVar();
+  const metres = select(masonry.and(plastered.lessThan(0.5)), float(1.9), select(stuff.equal(LOOKS.wood), float(1.8), float(1.4)));
+  const tex = library.layer(layer, uv, metres);
+  const grain = tex.color.div(means.element(layer).xyz).toVar();
+  // Brick keeps the colours of its picture, everything else takes its own colour and only the grain of one.
+  const brick = select(masonry, tex.color.mul(select(bare.greaterThan(0.5), vec3(1), color)).mul(1.15), color.mul(mix(vec3(1), grain, select(stuff.equal(LOOKS.grain), float(0.5), float(0.8)))));
+  // Fresh breaks are paler than what the weather had.
+  const surface = mix(brick, paint.mul(mix(vec3(1), grain, 0.8)), plastered).mul(float(1).add(float(1).sub(outer).mul(0.08))).toVar();
+  const dirt = texture(chop, p.xz.div(1.7).add(p.y.mul(0.31))).toVar();
+  const laid = smoothstep(0.45, 1, n.y).mul(smoothstep(-0.35, 0.45, dirt.r.add(dirt.a.mul(0.4)))).mul(0.6).add(0.14).toVar();
+  const dusty = mix(surface, PALE.mul(dirt.a.mul(0.3).add(1)), laid);
+  const weak = float(1).sub(laid).mul(select(plastered.greaterThan(0.5), float(0.5), float(0.9)));
+  const away = p.sub(cameraPosition).length();
+  const bent = normalize(n.add(tangent.mul(tex.slope.x).add(bitangent.mul(tex.slope.y)).mul(weak).mul(smoothstep(90, 25, away)))).toVar();
+  // Dark where a piece meets the heap, or it looks set on top of it.
+  const ao = mix(float(0.6), float(1), smoothstep(-0.45, 0.25, high)).mul(mix(float(0.75), float(1), smoothstep(-0.4, 0.6, n.y))).mul(mix(float(1), tex.ao, 0.6));
+  lit(material, fields, { p, color: dusty, normal: bent, ao, rough: float(0.93) });
   return material;
 }
