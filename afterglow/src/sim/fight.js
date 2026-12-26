@@ -1,8 +1,8 @@
 import { arrive, totalOf } from './arrivals.js';
-import { choosePlace, createBot, restFor, updateBot } from './bots.js';
+import { choosePlace, createBot, muzzleOf, restFor, updateBot } from './bots.js';
 import { advanceBullet, createBullet } from './bullets.js';
 import { BOTS, PLAYER, SEED, STEP } from './feel.js';
-import { add, clear, length, minus, unit } from './geometry.js';
+import { add, anglesTo, clear, length, minus, unit } from './geometry.js';
 import { createGun, dropFromBot, stepGuns, takeGun, throwGun } from './guns.js';
 import { linksOf, solidsOf } from './level.js';
 import { aimShot, createPlayer, eyeOf, movePlayer, rateOf } from './player.js';
@@ -36,8 +36,11 @@ export function createFight(level, seed = SEED) {
   }
 
   function openingShot(bot) {
-    const beside = [fight.player.x + BOTS.openingMiss, PLAYER.eye, fight.player.z];
-    const from = [bot.x, BOTS.hand, bot.z];
+    const { x, z } = fight.player;
+    const beside = [x + BOTS.openingMiss, PLAYER.eye + BOTS.openingRise, z];
+    // It has just fired, so it has to face the player, or its raised arm would point away.
+    bot.facing = anglesTo([bot.x, 0, bot.z], [x, 0, z]).yaw;
+    const from = muzzleOf(bot, beside, fight.boxes);
     const dir = unit(minus(beside, from));
     const bullet = fight.shoot(bot.id, from, dir, BOTS.bulletSpeed);
     const eye = eyeOf(fight.player);

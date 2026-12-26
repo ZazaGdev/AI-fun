@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PLAYER, SEED, STEP, TIME } from '../src/sim/feel.js';
+import { createBullet } from '../src/sim/bullets.js';
+import { BOTS, PLAYER, SEED, STEP, TIME } from '../src/sim/feel.js';
 import { createFight } from '../src/sim/fight.js';
-import { length, minus } from '../src/sim/geometry.js';
+import { anglesTo, length, minus } from '../src/sim/geometry.js';
 import { isFree } from '../src/sim/level.js';
 import { FIRST_TRAIN } from '../src/sim/levels/first-train.js';
 import { eyeOf } from '../src/sim/player.js';
@@ -10,6 +11,7 @@ import { createAutopilot, paceOf, playOut } from './autopilot.js';
 
 const STILL = { forward: 0, strafe: 0, yaw: 0, pitch: 0, trigger: false };
 const fightOf = (seed) => createFight(FIRST_TRAIN, seed);
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 const snapshot = (fight) => JSON.stringify([fight.time, fight.steps, fight.rate, fight.player, fight.bots, fight.bullets, fight.guns, fight.boxes, fight.events, fight.over]);
 
@@ -53,18 +55,32 @@ describe('the same inputs give the same fight', () => {
 });
 
 describe('time', () => {
-  it('opens with a bot bullet hanging 5 m from the eye', () => {
+  it('opens with a bot bullet hanging 2.4 m from the eye, to the left of the head and on its way past it', () => {
     const fight = fightOf();
     expect(fight.bullets).toHaveLength(1);
-    expect(length(minus(fight.bullets[0].at, eyeOf(fight.player)))).toBeCloseTo(5, 3);
-    expect(fight.bullets[0].by).not.toBe('player');
+    const [bullet] = fight.bullets;
+    const eye = eyeOf(fight.player);
+    const away = minus(eye, bullet.at);
+    expect(length(away)).toBeCloseTo(2.4, 3);
+    expect(bullet.by).not.toBe('player');
+    const ahead = dot(away, bullet.dir);
+    const miss = length(minus(away, bullet.dir.map((each) => each * ahead)));
+    expect(ahead).toBeGreaterThan(2);
+    expect(miss).toBeGreaterThanOrEqual(0.5);
+    expect(miss).toBeLessThanOrEqual(0.6);
+    expect(bullet.at[0]).toBeLessThan(eye[0]);
+    const [bot] = fight.bots;
+    expect(bullet.by).toBe(bot.id);
+    expect(Math.cos(bot.facing - anglesTo([bot.x, 0, bot.z], [eye[0], 0, eye[2]]).yaw), 'the bot that has just fired faces the player').toBeCloseTo(1, 6);
+    expect(Math.hypot(bullet.from[0] - bot.x, bullet.from[2] - bot.z), 'it starts at the gun, not in the chest').toBeGreaterThan(0.3);
   });
 
   it('lets the opening bullet pass a player who stands and looks around', () => {
     const fight = fightOf();
     while (fight.bullets.some((bullet) => bullet.id === 0)) fight.step(STILL);
     expect(fight.events.find((event) => event.type === 'end' && event.id === 0).on).toBe('wall');
-    expect(fight.steps * STEP).toBeGreaterThan(10);
+    expect(fight.steps * STEP).toBeGreaterThan(5);
+    expect(fight.over).toBeNull();
   });
 
   it('crawls while you stand: in one real second a bot bullet moves 0.45 m', () => {
@@ -80,6 +96,8 @@ describe('time', () => {
     const run = { ...STILL, strafe: -1 };
     fight.arrived = FIRST_TRAIN.arrivals.length;
     fight.bots.forEach((bot) => Object.assign(bot, { state: 'wait', timer: 1e9 }));
+    // One with a long way ahead of it, high over the platform: the opening bullet is in the wall before the measure is taken.
+    fight.bullets = [createBullet(0, 0, [-12, 3.5, -1.5], [1, 0, 0], BOTS.bulletSpeed, 0)];
     for (let k = 0; k < 30; k++) fight.step(run);
     const [time, at] = [fight.time, [...fight.bullets[0].at]];
     fight.step(run);

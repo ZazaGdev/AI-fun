@@ -57,7 +57,7 @@ export function choosePlace(bot, fight) {
   bot.state = 'walk';
 }
 
-function muzzleOf(bot, towards, boxes) {
+export function muzzleOf(bot, towards, boxes) {
   const centre = [bot.x, BOTS.hand, bot.z];
   const { yaw } = anglesTo(centre, towards);
   const { forward, right } = viewBasis(yaw, 0);

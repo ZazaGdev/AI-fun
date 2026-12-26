@@ -133,6 +133,33 @@ describe('the button', () => {
     expect(game.fight.events.map((event) => event.type)).toContain('throw');
   });
 
+  it('throws on a press of the right button, records it where it was pressed and plays it again', () => {
+    const game = start();
+    game.frame(STEP, walking, { yaw: 0.2, pitch: -0.1, throw: true });
+    for (let i = 0; i < 200; i++) game.frame(STEP, walking);
+    const thrown = game.record.filter((input) => input.throw);
+    expect(thrown).toHaveLength(1);
+    expect([thrown[0].yaw, thrown[0].pitch, thrown[0].trigger]).toEqual([0.2, -0.1, false]);
+    expect(game.fight.events.filter((event) => event.type === 'throw')).toHaveLength(1);
+    expect(shots(game)).toBe(0);
+
+    const replay = createReplay(game.record, SEED);
+    toEnd(replay);
+    expect(replay.fight.events).toEqual(game.first.events);
+    const at = game.first.events.find((event) => event.type === 'throw').time;
+    const seen = directionAt(replay.track, at);
+    expect([seen.yaw, seen.pitch]).toEqual([expect.closeTo(0.2, 9), expect.closeTo(-0.1, 9)]);
+  });
+
+  it('does not wait for the gun to be ready before it leaves the hand', () => {
+    const game = start();
+    game.frame(STEP, walking, AHEAD);
+    game.frame(STEP, walking);
+    expect(game.fight.player.cooldown).toBeGreaterThan(0);
+    game.frame(STEP, walking, { ...AHEAD, throw: true });
+    expect(game.fight.events.map((event) => event.type)).toContain('throw');
+  });
+
   it('begins a new try after a hit, and R does at once', () => {
     const game = start();
     for (let i = 0; i < 4000 && game.mode === 'playing'; i++) game.frame(1 / 60, { ...STILL, strafe: Math.floor(i / 30) % 2 ? -1 : 1 });

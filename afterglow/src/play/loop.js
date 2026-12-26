@@ -50,15 +50,20 @@ export function createGame(seed = SEED, level = FIRST_TRAIN) {
     const { forward = 0, strafe = 0 } = input;
     let { yaw, pitch } = input;
     let trigger = false;
+    let toss = false;
     if (pending) {
-      if (fight.player.cooldown <= 0 || fight.player.held?.rounds === 0) {
+      if (pending.at.throw) {
+        toss = true;
+        ({ yaw, pitch } = pending.at);
+        pending = null;
+      } else if (fight.player.cooldown <= 0 || fight.player.held?.rounds === 0) {
         trigger = true;
         // A press that had to wait for the weapon goes where the player looks by then.
         if (!pending.waited) ({ yaw, pitch } = pending.at);
         pending = null;
       } else if ((pending.waited += STEP) > PRESS_KEPT) pending = null;
     }
-    finish(step({ forward, strafe, yaw, pitch, trigger }));
+    finish(step({ forward, strafe, yaw, pitch, trigger, throw: toss }));
   }
 
   function finish() {

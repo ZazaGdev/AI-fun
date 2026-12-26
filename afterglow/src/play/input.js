@@ -51,14 +51,18 @@ export function createInput(surface, { onClick, onAgain, onSound, onPause, turns
   });
   window.addEventListener('keyup', (event) => held.delete(event.code));
   window.addEventListener('mousedown', (event) => {
-    if (event.button !== 0) return;
+    const throws = event.button === 2;
+    if (event.button !== 0 && !throws) return;
     event.preventDefault();
     // In a frame the keys go elsewhere until the frame is focused, and the line above stops the browser from doing it.
     window.focus();
     mouse = { x: event.clientX, y: event.clientY };
-    lock();
     // With its direction, because the mouse moves on before the next picture asks for the press.
-    if (!onClick()) pressed = { yaw, pitch };
+    if (throws) pressed = { yaw, pitch, throw: true };
+    else {
+      lock();
+      if (!onClick()) pressed = { yaw, pitch };
+    }
   });
   window.addEventListener('mousemove', (event) => {
     mouse = { x: event.clientX, y: event.clientY };

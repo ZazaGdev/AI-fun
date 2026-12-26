@@ -55,9 +55,12 @@ export const BOTS = {
   mostAlive: 4,
   fewest: 2,
   shove: 0.9,
-  openingDistance: 5,
-  // Close by and not at the player, because whoever stands and looks around for the first time must not be hit after ten seconds.
-  openingMiss: 0.5,
+  // Near enough to be the first thing one sees, to the left of the head (the gun in the hand is on the right) and not at
+  // the player, because whoever stands and looks around for the first time must not be hit.
+  openingDistance: 2.4,
+  openingMiss: -0.52,
+  // Above the eye, or the trail would lie level with the horizon instead of running slanting back to the gun that fired it.
+  openingRise: 0.2,
 };
 
 export const BULLET_RANGE = 60;
