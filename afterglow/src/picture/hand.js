@@ -1,4 +1,4 @@
-import { CapsuleGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, SphereGeometry, Vector3 } from 'three';
+import { CapsuleGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
 import { PLAYER, STEP } from '../sim/feel.js';
 import { clear } from '../sim/geometry.js';
 import { createKit } from './build.js';
@@ -12,10 +12,13 @@ const clamp = (x) => Math.min(1, Math.max(0, x));
 const soft = (x) => x * x * (3 - 2 * x);
 const UP = new Vector3(0, 1, 0);
 
+// Must follow the rake of the grip in gun-model.js, or the fingers float off it or sink in.
+const gripFront = (y) => 0.012 - 0.266 * (y + 0.042);
+
 // Greyer than the place, or in full sun the fingers run together into one white lump.
 function glove(kit) {
   const cloth = '#9fa7b3';
-  const pad = '#79818f';
+  const shade = '#8b93a1';
   const limb = (from, to, radius, hex = cloth) => {
     const a = new Vector3(...from);
     const b = new Vector3(...to);
@@ -26,27 +29,23 @@ function glove(kit) {
     geometry.translate(...a.add(b).multiplyScalar(0.5).toArray());
     kit.put('paint', geometry, hex);
   };
-  const knuckle = (position, radius, hex = pad) => kit.put('paint', new SphereGeometry(radius, 12, 10), hex, { position });
+  const finger = (points, radius, hex) => points.slice(1).forEach((to, i) => limb(points[i], to, radius * (1 - i * 0.06), hex));
 
-  kit.slab('paint', [0.016, -0.036, 0.066], [0.036, 0.082, 0.05], cloth, [-0.3, 0.1, 0], 0.016);
-  kit.slab('paint', [0.033, -0.034, 0.066], [0.01, 0.056, 0.036], pad, [-0.3, 0.1, 0], 0.004);
-  for (let i = 0; i < 3; i++) {
-    const y = -0.016 - i * 0.026;
-    const back = i * 0.008;
-    limb([0.028, y, 0.048 + back], [0.02, y - 0.002, 0.008 + back], 0.0102);
-    limb([0.016, y - 0.002, 0.003 + back], [-0.016, y - 0.004, 0.008 + back], 0.0095);
-    knuckle([0.022, y - 0.001, 0.005 + back], 0.0112);
-  }
-  limb([0.024, 0.016, 0.046], [0.022, 0.012, -0.004], 0.0095);
-  limb([0.022, 0.011, -0.01], [0.012, 0.008, -0.046], 0.0086);
-  knuckle([0.022, 0.012, -0.007], 0.0102);
-  limb([-0.004, -0.012, 0.077], [-0.026, 0.006, 0.044], 0.0128);
-  limb([-0.026, 0.007, 0.038], [-0.024, 0.01, 0.008], 0.0106);
-  knuckle([-0.027, 0.007, 0.041], 0.0124);
-  limb([0.018, -0.062, 0.088], [0.05, -0.105, 0.17], 0.028);
-  kit.put('paint', new CylinderGeometry(0.04, 0.041, 0.038, 24), PALETTE.dark, { position: [0.053, -0.109, 0.177], rotation: [2.2, 0, -0.36] });
-  kit.put('paint', new CylinderGeometry(0.0435, 0.0435, 0.008, 24), PALETTE.tintDeep, { position: [0.058, -0.116, 0.188], rotation: [2.2, 0, -0.36] });
-  limb([0.064, -0.124, 0.2], [0.2, -0.29, 0.54], 0.043, '#c3cbd4');
+  [0.0086, 0.0083, 0.0074].forEach((radius, i) => {
+    const y = -0.029 - i * 0.0176;
+    const front = gripFront(y) - radius * 0.7;
+    finger([[0.022, y + 0.004, front + 0.04], [0.0225, y + 0.001, front + 0.007], [0.012, y, front - 0.001], [-0.012, y - 0.001, front], [-0.0205, y - 0.001, front + 0.015]], radius, i % 2 ? shade : cloth);
+  });
+  finger([[0.024, -0.006, 0.052], [0.0235, 0.008, 0.022], [0.0222, 0.013, -0.008], [0.0214, 0.0145, -0.036]], 0.0084, shade);
+  finger([[0.002, -0.012, 0.07], [-0.015, 0.003, 0.054], [-0.0215, 0.01, 0.028], [-0.0208, 0.012, 0.004]], 0.0095, cloth);
+
+  kit.slab('paint', [0.02, -0.04, 0.054], [0.019, 0.072, 0.042], cloth, [-0.27, 0.06, 0], 0.009);
+  limb([0.015, -0.01, 0.056], [0.001, -0.014, 0.064], 0.0095);
+  limb([0.01, -0.052, 0.068], [0.022, -0.068, 0.09], 0.016);
+  limb([0.02, -0.064, 0.088], [0.05, -0.108, 0.172], 0.0215);
+  kit.put('paint', new CylinderGeometry(0.0305, 0.0315, 0.036, 24), PALETTE.dark, { position: [0.053, -0.11, 0.177], rotation: [2.2, 0, -0.36] });
+  kit.put('paint', new CylinderGeometry(0.0335, 0.0335, 0.007, 24), PALETTE.tintDeep, { position: [0.058, -0.117, 0.188], rotation: [2.2, 0, -0.36] });
+  limb([0.064, -0.124, 0.2], [0.2, -0.29, 0.54], 0.033, '#c3cbd4');
 }
 
 export function createHand(gunGeometry, env) {

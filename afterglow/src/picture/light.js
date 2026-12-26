@@ -9,6 +9,11 @@ export const SUN_POWER = 4.25;
 const SKY = '#bdd5fa';
 const BOUNCE = '#e2d8c9';
 const SKY_POWER = 2.55;
+// What the sunny floor throws back. It comes from below and from the side away from the sun, so that it reaches the walls in
+// shade and nothing the sun or the sky already lights from above: the sunny parts stay as they were.
+const THROWN = '#d4def0';
+const THROWN_POWER = 1.1;
+const THROWN_FROM = new Vector3(-SUN.x, -SUN.y * 1.4, -SUN.z).normalize();
 
 // What the shadow map has to hold: the platform, the track and the roof over both.
 const HELD = { min: [-15.5, -1.2, -8], max: [15.5, 4.8, 4.6] };
@@ -47,5 +52,7 @@ export function createLights() {
   sun.shadow.radius = 2.2;
   fit(sun);
   const sky = new HemisphereLight(SKY, BOUNCE, SKY_POWER);
-  return { sun, sky, all: [sun, sun.target, sky] };
+  const thrown = new DirectionalLight(THROWN, THROWN_POWER);
+  thrown.position.copy(THROWN_FROM);
+  return { sun, sky, thrown, all: [sun, sun.target, sky, thrown] };
 }

@@ -1,7 +1,7 @@
 import { LatheGeometry, SphereGeometry, Vector2 } from 'three';
 
-// The parts of a wooden artist's figure. Each is convex, which is what lets it be cut into solid pieces. The coarse form of
-// a part is the one that is cut, so that what comes off it has corners and flat faces.
+// The parts of a wooden artist's figure. Each is convex, which is what lets it be cut into solid pieces. It is the coarse
+// form of a part that is cut, because pieces off the smooth one read as round and soft.
 const lathe = (profile, sides) => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), sides);
 
 function capsule(long, top, bottom, coarse) {
