@@ -180,6 +180,39 @@ Headless only (`channel: 'chrome'`, the flags of `../meteor/scripts/chrome.mjs`,
 - **Loading** over 12 s: build in parts, one line of progress.
 - Other sessions work in the same repo on the same branch and use the same graphics card: commit by path, short runs.
 
+## Round 2 (after the owner's first look; beats anything above that says otherwise)
+
+The owner's words: "let's look up references on the bear paws because it looks pretty weird right now. And we also need to add some sounds. And also when the bear takes a bigger step, you can see that
+the hands are not attached to anything. After catching, let's say, 5 fish, the bear should go back to the cave. We should have that view as well. And also the catching of the fish does not look so
+natural or good. Wherever I click the mouse, it still tries to catch fish in front of him with his paws, which is not UX friendly."
+
+Out of scope in this round: boot, driftwood, crab, title, end card. Reference photos are only looked at, never put into the repo.
+
+### What the photos show, and ours does not
+
+- **Leg.** A thick column, nearly as wide as the paw, with no narrow wrist; long coarse hair hangs over the wrist. Ours is a tube with a round mitten on its end.
+- **Paw.** Broad and low, wider than long, a flat dome. The toes are one short row that the hair nearly hides, told apart by shallow furrows only. Ours are five separate balls.
+- **Claws.** They leave the front of the toes from under the hair, lie close together and nearly parallel, first go ahead and then curve **down** until the tips touch the ground. Thick at the root,
+  flattened from the sides, about as long as the toes are visible. Colour from dark at the root to pale horn, or pale all along. Ours stand up like needles and fan out (`CLAW.lift` 0.36, thin root).
+- **Hair.** Longer on the paw than ours (it falls over the roots of the claws), darker on the paw than on the leg, combed from the leg to the claws, with stray hairs at the outline.
+- **Catching at falls.** The bear stands still on the lip, neck stretched out, and takes the fish with its **jaws** as it comes; the paws stay on the stone, at most one lifts and comes under the fish.
+  The fish hangs across the mouth, both ends to be seen beside the muzzle. Then it is held down with a paw or eaten.
+
+### Design
+
+- **5 (chunk A). Paws and forelegs.** `paw-shape.js`, `paw-mesh.js` (claws), `skeleton.js`, `gait.js`, `pose.js`, `fur/roots.js`. Paw and claws as above. The leg goes on past the elbow: an upper arm with its own bone up to a shoulder
+  at about (+-0.2, -0.28, +0.15) from the eye, behind and below it, two bones by reach with the elbow back and out, lengths stretched by at most a quarter where a pose needs it. The far end is then behind the eye in every
+  pose, which replaces the cheat of `forearm()`. Test: over the whole day, biggest step, stretch and widest lunge included, no point of the far end lies in the picture. Each new still is judged beside a photo.
+- **6 (chunk B). Aim and catch.** The place clicked is the aim: a ray through the pointer, not the middle of the picture. The ring follows the pointer; A/D and arrows move the same ring, Space bites there. The head turns only a little
+  with the pointer (about 22 degrees to a side), so that a fish does not run away from the pointer. The fish is chosen at the press (nearest to the ray, now or at the end of the lunge, within the cone), the lunge takes
+  about 0.2 s. The head goes to that place, the muzzle opens, the fish is taken across the jaws and beats there, the head shakes, one paw (the side of the click) may come up under it, the other stays on its stone. No fish
+  there: the jaws snap shut at that place, with a splash there if it is water. Tests: clicks left, right, high and low move head and jaws to within a few degrees of the click, hit and miss alike; `players.test.js` still holds.
+- **7 (chunk C). Sounds and the way home.** CC0 only, in `docs/CREDITS.md`: river and falls (louder towards the ledge), birds, heavy steps, breath and yawn, splash, snap, chewing, shake, crickets, snoring; started by the first key or click.
+  The fishing ends after 5 fish (a number in `numbers.js`) or when the time is up. Then the walk back along the same way in the evening light, the cave seen from outside and inside, lying down, lids shut, next day.
+  Test: the 5th fish starts the way home, and `npm run play` sees `home`, `asleep` and day 2.
+
+After A and B the owner looks again (the page and stills); C needs no answer and goes on meanwhile.
+
 ## Outcome
 
 Started 2026-12-25, 19:13. Hours, tokens, cost and lines are counted from the session's own log at the end.
