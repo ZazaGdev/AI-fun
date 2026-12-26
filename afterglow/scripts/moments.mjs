@@ -145,6 +145,18 @@ function momentsOf(run, others) {
     break;
   }
 
+  farthest: for (const row of rows.filter((each, i) => i % 30 === 0)) {
+    for (const bot of row.bots) {
+      if (!bot.alive || !onPlatform(bot.x, bot.z) || Math.abs(bot.x) < 6) continue;
+      for (const z of [-3, -3.4, 3.3, 3.6, 0]) {
+        const place = [-Math.sign(bot.x) * 12.2, 1.62, z];
+        if (inBox(...place) || Math.abs(place[0] - bot.x) < 17.5 || !clear(place, [bot.x, 1.3, bot.z], solids)) continue;
+        stills.far = at(row, { camera: lookingAt(place, [bot.x, 1.3, bot.z]), armed: false });
+        break farthest;
+      }
+    }
+  }
+
   const lying = [...rows].reverse().find((row) => row.guns.some((gun) => gun.state === 'lie' && onPlatform(gun.at[0], gun.at[2]) && gun.at[1] < 0.2));
   if (lying) {
     const gun = lying.guns.find((each) => each.state === 'lie' && onPlatform(each.at[0], each.at[2]) && each.at[1] < 0.2);

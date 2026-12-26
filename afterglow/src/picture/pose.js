@@ -93,7 +93,7 @@ export function poseOf({ x, z, facing, remaining = 0, raised = 0 }) {
     const shoulder = v(s * SHOULDER.x + sway * 0.3, SHOULDER.y + bob, lean * 0.6).applyAxisAngle(UP, twist * 0.5);
     const swing = Math.sin(beat + arm * Math.PI) * stride;
     const loose = v(s * 0.265 + sway * 0.3, 0.915 + bob + Math.abs(swing) * 0.04, -0.03 - swing * 0.2);
-    const held = arm ? v(0.172, 1.27, -0.27) : v(-0.25, 1.02 + bob, -0.06);
+    const held = arm ? v(0.172, 1.27, -0.27) : v(-0.27, 0.93 + bob, 0.07);
     const target = loose.lerp(held, raised);
     const pole = v(s * (0.45 + 0.2 * raised), -0.35 * raised, 1);
     const { mid, end } = joint(shoulder, target, LENGTHS.upper, LENGTHS.fore, pole);

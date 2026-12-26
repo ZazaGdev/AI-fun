@@ -18,7 +18,7 @@ export function createMaterials(env) {
     paint: standard(),
     satin: shiny({ roughness: 0.42, envMapIntensity: 0.35 }),
     metal: shiny({ roughness: 0.34, metalness: 0.75, envMapIntensity: 1.1 }),
-    glass: shiny({ roughness: 0.03, metalness: 0.2, envMapIntensity: 1.5, transparent: true, opacity: 0.2, depthWrite: false, side: DoubleSide }),
+    glass: shiny({ roughness: 0.03, metalness: 0.2, envMapIntensity: 1.25, transparent: true, opacity: 0.14, depthWrite: false, side: DoubleSide }),
     screen: shiny({ roughness: 0.12, envMapIntensity: 0.8 }),
     inner: lifted(standard(), 0.34),
     leaf: standard({ roughness: 0.8, side: DoubleSide }),

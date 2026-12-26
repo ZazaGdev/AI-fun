@@ -14,8 +14,8 @@ const UP = new Vector3(0, 1, 0);
 
 // Greyer than the place, or in full sun the fingers run together into one white lump.
 function glove(kit) {
-  const cloth = '#aeb5bf';
-  const pad = '#8b93a0';
+  const cloth = '#9fa7b3';
+  const pad = '#79818f';
   const limb = (from, to, radius, hex = cloth) => {
     const a = new Vector3(...from);
     const b = new Vector3(...to);
@@ -46,7 +46,7 @@ function glove(kit) {
   limb([0.018, -0.062, 0.088], [0.05, -0.105, 0.17], 0.028);
   kit.put('paint', new CylinderGeometry(0.04, 0.041, 0.038, 24), PALETTE.dark, { position: [0.053, -0.109, 0.177], rotation: [2.2, 0, -0.36] });
   kit.put('paint', new CylinderGeometry(0.0435, 0.0435, 0.008, 24), PALETTE.tintDeep, { position: [0.058, -0.116, 0.188], rotation: [2.2, 0, -0.36] });
-  limb([0.064, -0.124, 0.2], [0.2, -0.29, 0.54], 0.043, '#e4e2dc');
+  limb([0.064, -0.124, 0.2], [0.2, -0.29, 0.54], 0.043, '#c3cbd4');
 }
 
 export function createHand(gunGeometry, env) {
