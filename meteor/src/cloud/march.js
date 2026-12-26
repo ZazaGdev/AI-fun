@@ -154,7 +154,9 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                   heat.mulAssign(veil.mul(smoothstep(0.08, 0.45, since).mul(0.85)).oneMinus());
                   const cracks = smoothstep(0.82, 0.3, d.w).mul(swirl).mul(1.7).add(0.05);
                   heat.mulAssign(mix(float(1), cracks, smoothstep(0.15, 0.55, since)));
-                  heat.assign(max(heat, blast.mul(depthIn.mul(1.4).add(1.4))));
+                  // The dome of the flash has to tear too, or it fades as one orange ball.
+                  const torn = mix(float(1), cracks.mul(veil.mul(0.85).oneMinus()), smoothstep(0.27, 0.5, since));
+                  heat.assign(max(heat, blast.mul(depthIn.mul(1.4).add(1.4)).mul(torn)));
                   const gap = smoothstep(0.35, 0.8, since).mul(smoothstep(3, 1.8, since)).toVar();
                   heat.mulAssign(gap.mul(0.25).add(1).mul(dies));
                   fire.assign(clamp(heat.sub(0.12).mul(0.5), 0, 0.3).mul(clamp(g.mul(5), 0, 1)));
