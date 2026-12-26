@@ -1,7 +1,9 @@
 import { MeshStandardNodeMaterial, Vector4 } from 'three/webgpu';
-import { Fn, abs, attribute, cameraPosition, cross, dFdx, dFdy, dot, float, fract, int, max, mix, normalLocal, normalize, positionGeometry, positionPrevious, select, smoothstep, step, texture, transformNormalToView, uniformArray, varying, vec2, vec3 } from 'three/tsl';
+import { Fn, abs, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, exp, float, fract, instanceIndex, instancedArray, int, max, mix, normalLocal, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, step, texture, transformNormalToView, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { GRAVITY } from '../blast/jets.js';
+import { SETTLE } from '../city/pieces.js';
 import { LOOKS, PAINTED } from '../damage/debris.js';
-import { RISE } from '../damage/rubble.js';
+import { LUMP_STRIDE } from '../damage/pouring.js';
 import { CORNERS } from '../damage/shapes.js';
 import { dusted } from './dusted.js';
 import { DEBRIS_WIDE, HEIGHTS, KINDS, SLOPES } from './debris-map.js';
@@ -17,17 +19,55 @@ const DUST = vec3(0.45, 0.4, 0.32);
 const DULL_BRICK = vec3(0.2, 0.15, 0.115);
 const THIRD = vec3(1 / 3);
 
-// Out of the ground by the exact time, so that pause, pace, restart and jumps need nothing of their own.
-function rising(material, { strike }) {
-  const rise = attribute('rise', 'vec2');
-  const at = (since) => {
-    const k = smoothstep(rise.x, rise.x.add(RISE), since);
-    return select(since.greaterThanEqual(rise.x), positionGeometry.sub(vec3(0, float(1).sub(k).mul(rise.y), 0)), vec3(0, -900, 0));
-  };
+// By the exact time, so that pause, pace, restart and jumps need nothing of their own. Returns how much has grown.
+function growing(material, { strike }) {
+  const grow = attribute('grow', 'vec3');
+  const share = (since) => smoothstep(grow.x, grow.x.add(grow.y), since);
+  const at = (since) => vec3(positionGeometry.x, mix(grow.z, positionGeometry.y, share(since)), positionGeometry.z);
   material.positionNode = Fn((_, builder) => {
     if (builder.needsPreviousData()) positionPrevious.assign(at(strike.was));
     return at(strike.since);
   })();
+  return share(strike.since);
+}
+
+const spun = (q, v) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2));
+
+// The card's copy of lumpAt in damage/pouring.js, as a way from where the lump comes to rest and a turn about its
+// middle: a change to either has to be made in both, and the page check `falling` reads the one against the other.
+function lumpPath(drag, hop, speed, spin, since) {
+  const go = speed.w, land = spin.w;
+  const long = max(1e-3, land.sub(go));
+  const tau = clamp(since.sub(go), 0, long);
+  const r = clamp(since.sub(land).div(SETTLE), 0, 1);
+  const rest = float(1).sub(r);
+  const wayOf = (t) => float(1).sub(exp(drag.mul(t).negate())).div(drag);
+  const short = wayOf(tau).sub(wayOf(long));
+  const flat = short.sub(exp(drag.mul(long).negate()).mul(SETTLE / 3).mul(rest.mul(rest).mul(rest)));
+  const fall = float(GRAVITY).div(drag);
+  const up = speed.y.add(fall).mul(short).sub(fall.mul(tau.sub(long))).add(hop.mul(4).mul(r).mul(rest));
+  const u = tau.div(long);
+  const total = spin.xyz.length();
+  const angle = total.mul(float(1).sub(u.mul(u.mul(0.65).add(0.35)).mul(0.85))).mul(float(1).sub(smoothstep(0, 1, r)));
+  return {
+    offset: vec3(speed.x.mul(flat), up, speed.z.mul(flat)),
+    turn: vec4(spin.xyz.mul(sin(angle.div(2)).div(max(1e-6, total))), cos(angle.div(2))),
+  };
+}
+
+/** Only for the page check: where the card puts the lumps of `rows` at `since`, eight numbers a lump as lumpAt gives seven. */
+export async function cardLumps(renderer, rows, since) {
+  const count = rows.length / LUMP_STRIDE;
+  const given = instancedArray(rows, 'vec4');
+  const got = instancedArray(count * 2, 'vec4');
+  renderer.compute(Fn(() => {
+    const k = instanceIndex.mul(LUMP_STRIDE / 4);
+    const [place, tint, coat, speed, spin] = [0, 3, 4, 5, 6].map((n) => given.element(k.add(n)));
+    const way = lumpPath(tint.w, coat.w, speed, spin, float(since));
+    got.element(instanceIndex.mul(2)).assign(vec4(place.xyz.add(way.offset), select(float(since).greaterThanEqual(speed.w), 1, 0)));
+    got.element(instanceIndex.mul(2).add(1)).assign(way.turn);
+  })().compute(count));
+  return new Float32Array(await renderer.getArrayBufferAsync(got.value));
 }
 
 function lit(material, fields, { p, color, normal, ao, rough }) {
@@ -46,9 +86,10 @@ function lit(material, fields, { p, color, normal, ao, rough }) {
 export function createHeapMaterial(fields, debris) {
   const material = new MeshStandardNodeMaterial();
   const { chop } = fields;
-  rising(material, fields);
+  const grown = growing(material, fields);
   const p = varying(positionGeometry);
-  const n = normalize(varying(attribute('normal', 'vec3'))).toVar();
+  // Flat as long as it has not grown, or a slope that is not there yet would catch the light.
+  const n = normalize(varying(attribute('normal', 'vec3').mul(vec3(grown, 1, grown)))).toVar();
   const core = varying(attribute('core', 'vec3'));
   const paint = varying(attribute('paint', 'vec3'));
 
@@ -137,19 +178,24 @@ export function createPieceMaterial(fields, library, table) {
   const { chop, strike } = fields;
   const shapes = uniformArray(Array.from({ length: table.length / 4 }, (_, i) => new Vector4().fromArray(table, i * 4)), 'vec4');
   const means = uniformArray(library.means.map(([r, g, b]) => new Vector4(r, g, b, 0)), 'vec4');
-  const [place, turn, size, tint, coat] = [0, 1, 2, 3, 4].map((i) => attribute(`row${i}`, 'vec4'));
-  const turned = (v) => v.add(cross(turn.xyz, cross(turn.xyz, v).add(v.mul(turn.w))).mul(2));
+  const [place, turn, size, tint, coat, speed, spin] = [0, 1, 2, 3, 4, 5, 6].map((i) => attribute(`row${i}`, 'vec4'));
+  const turned = (v) => spun(turn, v);
   const row = int(place.w.add(0.5));
   const local = shapes.element(row.add(int(positionGeometry.x))).xyz.mul(size.xyz);
   // Divided by the size before it is turned, or a face of a stretched piece would be lit as if it lay otherwise.
   const own = normalize(shapes.element(row.add(int(positionGeometry.y)).add(CORNERS)).xyz.div(size.xyz));
-  const world = place.xyz.add(turned(local));
-  const sunk = (since) => vec3(0, float(1).sub(smoothstep(tint.w, tint.w.add(RISE), since)).mul(coat.w), 0);
-  const at = (since) => select(since.greaterThanEqual(tint.w), world.sub(sunk(since)), vec3(0, -900, 0));
+  const lies = turned(local);
+  const path = (since) => lumpPath(tint.w, coat.w, speed, spin, since);
+  const now = path(strike.since);
+  const thrown = (v) => spun(now.turn, v);
+  const world = place.xyz.add(thrown(lies)).add(now.offset);
   material.positionNode = Fn((_, builder) => {
-    if (builder.needsPreviousData()) positionPrevious.assign(at(strike.was));
-    normalLocal.assign(turned(own));
-    return at(strike.since);
+    if (builder.needsPreviousData()) {
+      const was = path(strike.was);
+      positionPrevious.assign(select(strike.was.greaterThanEqual(speed.w), place.xyz.add(spun(was.turn, lies)).add(was.offset), vec3(0, -900, 0)));
+    }
+    normalLocal.assign(thrown(turned(own)));
+    return select(strike.since.greaterThanEqual(speed.w), world, vec3(0, -900, 0));
   })();
 
   const up = abs(own.y).greaterThanEqual(max(abs(own.x), abs(own.z)));
@@ -161,15 +207,17 @@ export function createPieceMaterial(fields, library, table) {
   const wood = code.mod(PAINTED).equal(LOOKS.wood);
   // The boards of the picture stand upright, so their length has to be laid along v.
   const uv = varying(select(wood, flat.yx, flat).add(fract(turn.xz.mul(37.1).add(size.xz.mul(11.3))).mul(3)));
-  const tangent = normalize(varying(turned(select(wood, across, along))));
-  const bitangent = normalize(varying(turned(select(wood, along, across))));
-  const look = varying(float(code));
-  const outer = varying(positionGeometry.z);
-  const high = varying(local.y.div(size.y));
+  const tangent = normalize(varying(thrown(turned(select(wood, across, along)))));
+  const bitangent = normalize(varying(thrown(turned(select(wood, along, across)))));
+  // In one, because a vertex stage hands on 16 values at most.
+  const marks = varying(vec3(float(code), positionGeometry.z, local.y.div(size.y)));
+  const [look, outer, high] = [marks.x, marks.y, marks.z];
   const color = varying(tint.xyz);
   const paint = varying(coat.xyz);
-  const p = varying(world.sub(sunk(strike.since)));
-  const n = normalize(varying(turned(own))).toVar();
+  const p = varying(world);
+  // Where it comes to lie, or the dirt on it would slide over it while it flies.
+  const still = varying(place.xyz.add(lies));
+  const n = normalize(varying(thrown(turned(own)))).toVar();
 
   const kind = int(look.add(0.5)).toVar();
   const stuff = kind.mod(PAINTED).toVar();
@@ -190,7 +238,7 @@ export function createPieceMaterial(fields, library, table) {
   const toned = color.mul(select(stuff.equal(LOOKS.wood), grain.mul(0.8).add(0.2), vec3(shade.mul(0.45).add(0.55))));
   // Fresh breaks are paler than what the weather had.
   const surface = mix(select(masonry, fired, toned),mix(paint, CHALK, 0.35).mul(shade.mul(0.6).add(0.4)), plastered).mul(float(1).add(float(1).sub(outer).mul(0.08))).toVar();
-  const dirt = texture(chop, p.xz.div(1.7).add(p.y.mul(0.31))).toVar();
+  const dirt = texture(chop, still.xz.div(1.7).add(still.y.mul(0.31))).toVar();
   const drift = smoothstep(-0.35, 0.45, dirt.r.add(dirt.a.mul(0.4)));
   const laid = smoothstep(0.35, 0.95, n.y).mul(drift.mul(0.5).add(0.32)).add(drift.mul(0.15)).add(0.16).toVar();
   const dusty = mix(surface, DUST.mul(dirt.a.mul(0.3).add(1)), laid);

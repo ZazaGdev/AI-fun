@@ -7,7 +7,7 @@ import { GRAVITY, jetAt, jetBundles } from './jets.js';
 
 export const THROWN = { starts: 0.6, lands: [2.2, 14], fastest: 95 };
 // Pieces of a house are still coming down for a while after the wave has reached it.
-const COLLAPSE = 1.5;
+const COLLAPSE = 2.2;
 const ROOF = 1.8;
 const FAR_PITCH = 0.21;
 

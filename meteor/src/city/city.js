@@ -110,6 +110,8 @@ export async function createCity({ scene, buildings, library, debris, fields, sk
   await say('Loading: breaking the houses');
   const paths = fallsOf(pieces.list, buildings, rubble.rubble);
   pieces.fall(paths);
+  await say('Loading: pouring the rubble');
+  rubble.settle(pieces.list, paths);
   for (const { meshes, from, to } of houseMeshes) {
     const thrown = farthestOf(paths, pieces.list, from, to);
     for (const mesh of meshes) mesh.geometry.boundingSphere.radius += thrown;

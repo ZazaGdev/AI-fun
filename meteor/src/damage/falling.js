@@ -163,7 +163,7 @@ function placeFor(part, axis) {
 }
 
 // Newton, from the time without drag. The height only bends downward, so it cannot run off.
-function airTime(drop, vy, drag) {
+export function airTime(drop, vy, drag) {
   const fall = GRAVITY / drag;
   let t = (vy + Math.sqrt(vy * vy + 2 * GRAVITY * Math.max(drop, 0))) / GRAVITY;
   for (let n = 0; n < 6; n++) {

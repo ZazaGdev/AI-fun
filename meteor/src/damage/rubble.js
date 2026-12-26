@@ -5,7 +5,6 @@ import { bendToWalls } from './bend.js';
 
 export const RUINED = ['heap', 'torn'];
 export const PITCH = 0.6;
-export const RISE = 1.5;
 export const WALL_OVER = 0.45;
 export const SPILL = 5.5;
 const HEAP_SHARE = [0.22, 0.29];
@@ -369,13 +368,18 @@ export function createRubble(buildings, terrain) {
     const [i, j] = [Math.round((x - x0) / PITCH), Math.round((z - z0) / PITCH)];
     return i >= 0 && j >= 0 && i < nx && j < nz ? owner[j * nx + i] : -1;
   };
-  const risen = (index, since) => (index < 0 ? 0 : smooth(houses[index].fate.arrival, houses[index].fate.arrival + RISE, since));
+  let times = null;
+  const lifted = (x, z, since) => {
+    if (!times) throw new Error('The rubble has no times to grow by: call rubble.grow(skinTimes(rubble, pieces.list, paths)) of damage/pouring.js first.');
+    return across(x, z, (k) => high[k] * smooth(times.start[k], times.start[k] + times.span[k], since)) ?? 0;
+  };
   return {
-    houses, x0, z0, nx, nz, high, owner, heightAt, ownerAt, risen, moveX, moveZ, cut, beside,
+    houses, x0, z0, nx, nz, high, owner, heightAt, ownerAt, moveX, moveZ, cut, beside,
     node: (i, j) => topAt(j * nx + i),
     ground: (x, z) => across(x, z, groundAt) ?? terrain(x, z),
     top,
-    // Not the full height, or the eye would be held up by rubble that has not risen yet.
-    liftAt: (x, z, since) => (since < 0 ? 0 : heightAt(x, z) * risen(ownerAt(x, z), since)),
+    grow(made) { times = made; },
+    // Not the full height, or the eye would be held up by rubble that has not come down yet.
+    liftAt: (x, z, since) => (since < 0 ? 0 : lifted(x, z, since)),
   };
 }
