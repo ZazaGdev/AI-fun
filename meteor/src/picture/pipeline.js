@@ -79,6 +79,11 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud, st
       for (const one of [before, main, hazy]) one.setResolutionScale(scale);
       air.setScale(scale);
     },
+    // Because a first render builds one pipeline after another, and these are built side by side.
+    async compile() {
+      await before.compileAsync(renderer);
+      await main.compileAsync(renderer);
+    },
     dispose: () => pipeline.dispose(),
   };
 }

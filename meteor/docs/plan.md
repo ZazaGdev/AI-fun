@@ -482,8 +482,60 @@ labelled button. The damage plan of chunk 3 has to serve it: its end state must 
   nine where the dust is, and follows the speed of the lobes instead of the fluid's.
 - `steady` in `npm run check` has a check for each (`sky-smooth`, `trail-lit`, `smoke-even`, `smoke-uncombed`), all four fail on the version before. The flicker check had missed the trembling because it ended at 40 s,
   before the steps get long, and never compared pictures with and without a step.
-- Not measured: the time of a picture (up to eight more reads of the matter in the march, one more volume of 21 MB). Ready took 13.9 s of 15 allowed in that run, against 9.3 s before, on a card other programs shared.
-- `picture/scale.js` may change the resolution every 90 pictures on a loaded card, and each change drops the history: a second possible source of a glitch "every second or so", not looked into.
+- Lead check: 99 tests and the full `npm run check` pass. A picture costs at most 0.6 ms more than before (old and new build in turns, 1920 x 1080, views 1 to 5 at 31 and 60 s).
+- Loading had crept to 13.4 to 15.5 s. The scene's pipelines are now built side by side (`compile` in `picture/pipeline.js`), the cloud's while the town is written: 10.8 to 13.7 s in the same kind of run.
+- `picture/scale.js` is no source of a glitch every second: it takes at most three steps down, and each step it takes back raises its own limit by 15 %.
+- Seen, for chunk 5: at 58 s from view 5 the cloud has crisp lobes right beside soft ones.
+
+### Design of chunk 3 and of the later moment
+
+This replaces "Bodies on the card" under Damage above and the order of chunks 3 and 4. The strike is always the same, so **nothing is simulated while it runs**: where each part
+goes is worked out once while loading, in plain code, and each part then moves by a formula of the exact time. Pause, pace, restart and the jump to the later moment
+then need nothing of their own, and "nothing hangs in the air" can be proved by a test.
+
+Today: 127 houses (40 within 90 m of the hit, 44 to 150 m, 32 to 190 m, 11 beyond), 16,852 pieces, 2.87 million corners, written in 1.6 s. Budget for all of chunk 3:
+50,000 pieces of houses, 4 million corners, loading at most 2 s longer. Ready has to stay under 15 s on a shared card.
+
+**3a, houses with insides that are torn.** The fallen parts simply vanish as the front passes; 3b lets them fall.
+
+- `src/damage/fate.js`, pure: `fateOf(b, buildings)` gives `ring` (heap, torn, stripped, cracked), `arrival`, `away` (direction from the hit) and `standsTo(x, z)`: **the height to which
+  its walls stand at this place**. One height per place, so that no wall can stand on nothing. By pressure at the place (kinds one ring weaker if of timber, 0.8 of the pressure behind a
+  higher house nearer the hit): heap 0 to 2 m, torn from nothing on the side of the blast to the full height at the far side, stripped and cracked all of it. Plus uneven by 5 m and by 0.7 m,
+  and more at corners and where inner walls meet, because corners are what is left of real ruins.
+- `src/damage/shatter.js`, pure: `shatter(ring of points, seed, size)` cuts a convex plate into convex shards with random lines, 0.4 to 2 m, none thinner than 0.15 m. A wall with an opening is
+  first cut into plates around it. Masonry is cut along courses of 0.075 m and steps of 0.25 m at the line where it stands, concrete along a rough line with bent bars sticking out.
+- Only what falls is cut up; what stands stays one body. Every wall of a detailed house gets its thickness (0.22 m), an inner face with paint or paper of its room, and brick, timber or concrete in the break.
+- Insides on every floor: floor plates (timber on joists in houses, 0.2 m concrete in blocks), ceilings, two to five inner walls with doorways, a stair, little furniture. A floor plate stands where walls or
+  columns carry it on two sides at its height, else it hangs down from the side that is left, or falls. Blocks have columns and beams: the frame stands higher than the infill, whose panels go one by one.
+- Roofs: heap and torn lose them with the walls below; stripped lose the covering in patches, more on the side of the blast, so that battens and rafters show; cracked lose single tiles.
+- Before the hit no picture may differ from today's but by hidden faces: no cracks, no lines, no bright points along cuts.
+
+**3b, they fall and lie.**
+
+- `src/damage/paths.js`, pure, and the same formula for the card: `poseAt(path, since)` from let-go time, start speed, drag, spin, landing, one or two small hops, rest place and rest turn.
+  Flight is the closed form with linear drag, so that any time can be asked for. A compute pass writes the places of now and of the picture before into the buffers `pieces.js` reads today; past the last landing it does nothing.
+- `src/damage/heap.js`, pure: a height map of 0.5 m over the town. Parts are laid in the order in which they land; each comes to rest on the height it finds, tilted by its slope, and raises it. So piles are
+  real piles, their end state is known at once, and every part lies on something. The camera walks on this map.
+- Let-go: front plus 0.02 to 0.3 s for walls that face the blast; a part whose support goes follows 0.05 to 0.4 s later, floors from below, over 1 to 4 s for a house. Walls near the hit fly outward, those of torn houses
+  fold and slide. Heavy ones short and slow in turning, no two alike.
+- Between the parts: a skin of fine rubble on the height map (brick, plaster dust, splinters), growing as the heap grows, and 20,000 loose bricks, beam ends and lumps as instances. Falling houses feed the street dust.
+- Tests: no part ends in the air or more than half under the heap; none ends inside a standing wall; end state at `since` = 5400 equals the one at the last landing; plain and card formula agree within 1 cm.
+
+**3c, glass, tiles, cars, trees, street.** Same formula, smaller parts. Glass of every window inward to about 600 m, tiles in rows, doors, shutters and signs down or hanging from one hinge, awnings torn; cars near the hit
+rolled, burnt and on roof or side, further ones shoved and dented, without glass; trees without leaves on the near side, broken or burnt near by; lamp posts bent away; papers and leaves drifting down.
+
+**3d, one and a half hours later.** `LATER_AT` = hit + 5400 s. A button "90 minutes later" and the key L, reachable at any time, also before the hit; there the button reads "Back to the start" and restarts. Views, flight and pause work as always.
+
+- The clock jumps and its steps no longer reach cloud and trail, which are gone. Dust that settled comes from the flat simulation alone, run ahead to 230 s behind a fade to dark and back of about 1.5 s in all.
+- Light: the sun is six degrees or more under the sea. A last band of orange to green over the water where it set, deep blue above, first stars, a moon two days before full 20 degrees up over the hill, which
+  gives long soft cool shadows. Own sky by formula, own small environment made while loading, exposure of a night eye: the ruins must be readable in every view without a fire near.
+- The town is dark. Only the far row of lamps and some far windows are lit, where the front was weak.
+- **Rings that can be seen from views 1 and 5**: bare damp crater with a faint red in its cracks and a little steam; thrown earth in rays; a scorched, flattened ring; torn houses that all lean away; stripped roofs; dust on everything, less and less.
+
+**3e, fires.** About 25, placed by the damage (cars, torn timber houses, roofs, broken shops), most burning at the later moment, some down to embers. Flames with depth by a short march in a small box, not flat pictures; thin
+smoke that leans with the wind, lit from below; sparks; their light baked like that of the lamps (`city/lamps.js`) and flickering. From 24 s on they burn in the first evening too.
+
+Then the owner looks again, with the button. Sound and the rest of chunk 4 follow.
 
 ### Lead check up to 2d
 

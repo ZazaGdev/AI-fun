@@ -113,6 +113,10 @@ async function start() {
   scene.add(crater);
   scene.add(createEjecta(buildings, createEjectaMaterial(library, fields)));
   mark('ground');
+  const fall = createFall({ renderer, scene, camera, sky });
+  const cloud = createCloud({ renderer, noise: fall.noise, sky, seen: fall.trail.seen, trail: fall.trail, shade, buildings, dust });
+  // Before the town, because the card builds the cloud's programs while this thread writes the houses.
+  cloud.warm();
   const city = await createCity({ scene, buildings, library, fields, sky, say });
   mark('town');
   const sea = createSea({ tiles: createSeaTiles(renderer), chop, sky, strike, boats: afloat(city.places) });
@@ -123,9 +127,6 @@ async function start() {
   marks.bake = Math.round(performance.now() - baking);
   mark('lamps');
 
-  const fall = createFall({ renderer, scene, camera, sky });
-  const cloud = createCloud({ renderer, noise: fall.noise, sky, seen: fall.trail.seen, trail: fall.trail, shade, buildings, dust });
-  cloud.warm();
   const picture = createPicture(renderer, scene, camera, 1, fall, cloud, strike);
   const walls = createWalls([...buildings.map(boxOf), ...farHouses().map((h) => ({ x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, y0: h.y - 4, y1: h.y + h.floors * 3 + (h.flat ? 0 : h.w * 0.21) })), ...city.walls]);
   const world = { groundAt: (x, z) => surfaceAt(x, z, clock.time - HIT_AT), walls };
@@ -138,7 +139,7 @@ async function start() {
   const clock = createClock({ onStep: (time) => cloud.advanceTo(time), onRestart: () => cloud.restart() });
   let pictures = 0;
   let shown = null;
-  const draw = (time = clock.time) => {
+  const setTo = (time) => {
     if (shown !== time) {
       sea.update(time);
       shown = time;
@@ -148,6 +149,9 @@ async function start() {
     city.update(camera, time);
     fall.update(time);
     cloud.update(time);
+  };
+  const draw = (time = clock.time) => {
+    setTo(time);
     picture.render(pictures++, time);
   };
   const restart = () => {
@@ -160,6 +164,8 @@ async function start() {
   // Half a second of the strike is drawn once unseen, or its passes are built at the hit and the picture stands still there.
   const early = HIT_AT + 0.5;
   cloud.advanceTo(early);
+  setTo(early);
+  await picture.compile();
   draw(early);
   await renderer.backend.device.queue.onSubmittedWorkDone();
   restart();
