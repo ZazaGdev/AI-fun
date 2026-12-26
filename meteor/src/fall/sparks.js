@@ -59,17 +59,20 @@ export function createSparks(way = SCRIPT_WAY) {
     const size = random() ** 2.4;
     const spread = () => 0.7 + 0.6 * random();
     const one = {
-      letGo: flake ? LATE + 0.4 * random() : flare ? FLARE[0] + (FLARE[1] - FLARE[0]) * random() : LATE + (FLARE[0] - LATE) * random() ** 1.6,
+      letGo: flake ? 0.3 + 0.4 * random() : flare ? FLARE[0] + (FLARE[1] - FLARE[0]) * random() : LATE + (FLARE[0] - LATE) * random() ** 1.6,
       size,
-      drag: flake ? 9 + 5 * random() : Math.min(14, Math.max(2.5, (14 - 11.5 * Math.sqrt(size)) * spread())),
-      life: flake ? 1.35 + 0.25 * random() : Math.min(1.6, Math.max(0.3, (0.3 + 1.3 * size ** 0.65) * spread())),
-      aside: 0.01 + 0.05 * random(),
-      turn: 2 * Math.PI * random(),
-      streak: 0.06 + 0.09 * random(),
+      drag: flake ? 10 + 4 * random() : Math.min(14, Math.max(2.5, (14 - 11.5 * Math.sqrt(size)) * spread())),
+      life: flake ? 1.75 + 0.25 * random() : Math.min(1.6, Math.max(0.3, (0.3 + 1.3 * size ** 0.65) * spread())),
+      // Wider than a real stone throws them: it comes so near to straight at the eye that less stays inside its glare.
+      aside: 0.015 + 0.13 * random() ** 1.8,
+      // Bunched to three sides: thrown evenly round, the flare reads as a firework.
+      turn: ((a) => 2 * Math.PI * a + 0.28 * Math.sin(6 * Math.PI * a))(random()),
+      streak: 0.06 + 0.09 * random() ** 1.5,
       bright: (0.12 + 0.88 * size ** 0.8) * (0.4 + 1.2 * random() ** 2),
       beat: 2 * Math.PI * random(),
       rate: 18 + 30 * random(),
     };
+    if (flake) one.bright += 0.6;
     return { ...one, ...flightOf(one, way) };
   });
 }

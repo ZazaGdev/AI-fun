@@ -8,6 +8,7 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { createAir } from './air.js';
 import { createShock } from './shock.js';
 import { createTrails } from '../city/trails.js';
+import { createShards } from '../fall/shards.js';
 
 export function createPicture(renderer, scene, camera, exposure, fall, cloud, strike, thrown) {
   renderer.toneMapping = NoToneMapping;
@@ -45,8 +46,9 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud, st
   const flash = uniform(0);
 
   const shock = createShock({ seen: fall.trail.seen, strike });
+  const shards = createShards({ seen: fall.trail.seen });
   // After both histories, which would smear a thing that runs this fast.
-  const light = shock.bend(hazy, beforeDepth, air.dust).rgb.max(0).add(fall.shine(before));
+  const light = shock.bend(hazy, beforeDepth, air.dust).rgb.max(0).add(fall.shine(before)).add(shards.light(beforeDepth, air.dust));
   const glow = bloom(vec4(light, 1), 0.14, 0.7, 2.2 / exposure);
   const graded = Fn(() => {
     const lit = light.add(glow.rgb).toVar();
@@ -68,6 +70,7 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud, st
       if (clock !== undefined) {
         time.value = Math.round(clock * 60) % 97;
         air.setTime(clock);
+        shards.update(clock);
       }
       fall.tick();
       shock.update(camera.position);
@@ -81,6 +84,7 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud, st
       for (const one of [before, main, hazy]) one.setResolutionScale(scale);
       air.setScale(scale);
       trails.setScale(scale);
+      shards.setScale(scale);
     },
     // Because a first render builds one pipeline after another, and these are built side by side.
     async compile() {
