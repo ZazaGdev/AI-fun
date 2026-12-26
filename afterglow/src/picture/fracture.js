@@ -76,12 +76,20 @@ export function fracture(geometry, count, seed) {
     least.min(p);
     most.max(p);
   }
+  const span = most.distanceTo(least);
   const seeds = [];
-  for (let tries = 0; seeds.length < count && tries < 4000; tries++) {
-    const p = new Vector3(...[0, 1, 2].map((axis) => least.getComponent(axis) + random() * (most.getComponent(axis) - least.getComponent(axis))));
-    const apart = (most.distanceTo(least) * 0.55) / Math.cbrt(count) * (tries < 2000 ? 1 : 0.4);
-    if (inside(whole, p) && seeds.every((other) => other.distanceTo(p) > apart * 0.6)) seeds.push(p);
-  }
+  const anywhere = () => new Vector3(...[0, 1, 2].map((axis) => least.getComponent(axis) + random() * (most.getComponent(axis) - least.getComponent(axis))));
+  const fill = (upTo, from, apart) => {
+    for (let tries = 0; seeds.length < upTo && tries < 6000; tries++) {
+      const p = from();
+      if (inside(whole, p) && seeds.every((other) => other.distanceTo(p) > apart * (tries < 3000 ? 1 : 0.4))) seeds.push(p);
+    }
+  };
+  // Seeds spread evenly would make pieces all of one size, which reads as a pattern and not as breakage.
+  const large = Math.max(2, Math.round(count * 0.3));
+  fill(large, anywhere, (span * 0.36) / Math.cbrt(large / 3));
+  const [crack] = seeds;
+  fill(count, () => anywhere().sub(least).sub(most.clone().sub(least).multiplyScalar(0.5)).multiplyScalar(0.36).add(crack), span * 0.045);
 
   return seeds.map((own, i) => {
     let faces = whole;
@@ -94,6 +102,7 @@ export function fracture(geometry, count, seed) {
     const positions = [];
     const inner = [];
     let radius = Infinity;
+    let widest = { area: 0, rest: new Vector3(0, -1, 0), drop: 0.02 };
     for (const face of faces) {
       for (let k = 1; k + 1 < face.points.length; k++) {
         for (const p of [face.points[0], face.points[k], face.points[k + 1]]) {
@@ -101,12 +110,19 @@ export function fracture(geometry, count, seed) {
           inner.push(face.inner);
         }
       }
-      const normal = face.points[1].clone().sub(face.points[0]).cross(face.points[2].clone().sub(face.points[0]));
-      if (normal.length() > 1e-6) radius = Math.min(radius, Math.abs(normal.normalize().dot(face.points[0].clone().sub(centre))));
+      const spread = new Vector3();
+      for (let k = 1; k + 1 < face.points.length; k++) spread.add(face.points[k].clone().sub(face.points[0]).cross(face.points[k + 1].clone().sub(face.points[0])));
+      const area = spread.length() / 2;
+      if (area < 1e-9) continue;
+      const normal = spread.normalize();
+      const off = Math.abs(normal.dot(face.points[0].clone().sub(centre)));
+      radius = Math.min(radius, off);
+      if (area > widest.area) widest = { area, rest: normal, drop: off };
     }
     const made = new BufferGeometry();
     made.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
     made.computeVertexNormals();
-    return { geometry: made, inner, centre, volume, radius: Math.min(0.05, Math.max(0.012, radius)) };
+    // Lying on its widest face, no corner of a convex piece is below that face, so nothing sinks into the floor.
+    return { geometry: made, inner, centre, volume, radius, rest: widest.rest, drop: widest.drop };
   }).filter((shard) => shard.volume > 1e-7);
 }

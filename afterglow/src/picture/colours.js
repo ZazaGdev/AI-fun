@@ -9,7 +9,7 @@ export const PALETTE = {
   tint: '#a9d3ca',
   tintDeep: '#6fa9a2',
   orange: '#ff5a12',
-  orangeInner: '#ff9c5c',
+  orangeInner: '#ffb277',
   teal: '#0f6a6e',
   tealEdge: '#38c4bd',
 };

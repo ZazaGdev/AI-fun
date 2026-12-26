@@ -10,8 +10,6 @@ import { poseOf, raisedAt, remainingOf } from './pose.js';
 
 const TURN = 9;
 const MOST_BOTS = 8;
-const WHOLE = 27;
-const BITS = 10;
 
 function dressed(geometry, inner = null) {
   const made = geometry.index ? geometry.toNonIndexed() : geometry.clone();
@@ -26,7 +24,7 @@ function dressed(geometry, inner = null) {
 export function createShards() {
   const shards = {};
   Object.entries(BREAKS).forEach(([type, count], i) => {
-    shards[type] = fracture(PARTS[type](), count, 71 + i);
+    shards[type] = fracture(PARTS[type](true), count, 71 + i);
   });
   return shards;
 }
@@ -38,7 +36,9 @@ export function createFigures(level) {
   const all = [...Object.values(wholes), ...Object.values(bitGeometries).flat()];
   const vertices = all.reduce((sum, geometry) => sum + geometry.attributes.position.count, 0);
   const material = lifted(new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 }), 0.2);
-  const mesh = new BatchedMesh(MOST_BOTS * (WHOLE + BITS), vertices, 0, material);
+  const types = poseOf({ x: 0, z: 0, facing: 0 }).parts.map((part) => part.type);
+  const perBot = types.reduce((sum, type) => sum + 1 + shards[type].length, 0);
+  const mesh = new BatchedMesh(MOST_BOTS * perBot, vertices, 0, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
@@ -48,15 +48,17 @@ export function createFigures(level) {
   const ids = Object.fromEntries(Object.entries(wholes).map(([type, geometry]) => [type, mesh.addGeometry(geometry)]));
   const bitIds = Object.fromEntries(Object.entries(bitGeometries).map(([type, list]) => [type, list.map((geometry) => mesh.addGeometry(geometry))]));
 
-  const types = poseOf({ x: 0, z: 0, facing: 0 }).parts.map((part) => part.type);
   const slots = Array.from({ length: MOST_BOTS }, () => ({
     whole: types.map((type) => mesh.addInstance(ids[type])),
-    bits: Array.from({ length: BITS }, () => mesh.addInstance(ids.ball)),
+    bits: types.map((type) => bitIds[type].map((id) => mesh.addInstance(id))),
     facing: null,
     at: 0,
     fallen: null,
     pieces: null,
   }));
+
+  // Run once while the page starts, or the first fall of a game would pay for the engine compiling this and drop frames.
+  piecesOf({ n: 0, bot: 0, x: 0, z: 0, facing: 0, at: [0, 1.3, 0], dir: [0, 0, -1], speed: 26 }, level, shards);
 
   const matrix = new Matrix4();
   const position = new Vector3();
@@ -69,7 +71,7 @@ export function createFigures(level) {
   };
   const hide = (slot) => {
     for (const id of slot.whole) show(id, false);
-    for (const id of slot.bits) show(id, false);
+    for (const list of slot.bits) for (const id of list) show(id, false);
   };
 
   return {
@@ -91,11 +93,10 @@ export function createFigures(level) {
           if (slot.fallen !== fall) {
             slot.fallen = fall;
             slot.pieces = piecesOf(fall, level, shards);
-            slot.pieces.bits.forEach((_, k) => mesh.setGeometryIdAt(slot.bits[k], bitIds[slot.pieces.broken][k]));
           }
           const t = time - fall.time;
-          slot.pieces.whole.forEach((body, k) => (body ? place(slot.whole[k], body, t) : show(slot.whole[k], false)));
-          slot.bits.forEach((id, k) => (slot.pieces.bits[k] ? place(id, slot.pieces.bits[k], t) : show(id, false)));
+          slot.pieces.whole.forEach((body, k) => (body && t < body.until ? place(slot.whole[k], body, t) : show(slot.whole[k], false)));
+          slot.pieces.bits.forEach((list, k) => slot.bits[k].forEach((id, j) => (list[j] && t >= list[j].from ? place(id, list[j], t - list[j].from) : show(id, false))));
           return;
         }
         const at = shown.bots[i] ?? bot;
@@ -115,7 +116,7 @@ export function createFigures(level) {
           mesh.setMatrixAt(slot.whole[k], part.matrix);
           show(slot.whole[k], true);
         });
-        for (const id of slot.bits) show(id, false);
+        for (const list of slot.bits) for (const id of list) show(id, false);
         held.push(gun);
       });
       return held;

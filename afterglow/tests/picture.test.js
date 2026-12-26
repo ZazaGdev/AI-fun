@@ -7,7 +7,7 @@ import { createHistory, TRAIL, trailAt } from '../src/picture/history.js';
 import { createMaterials } from '../src/picture/materials.js';
 import { createTrain } from '../src/picture/station/train.js';
 import { PARTS } from '../src/picture/parts.js';
-import { piecesOf } from '../src/picture/pieces.js';
+import { neighboursOf, piecesOf } from '../src/picture/pieces.js';
 import { poseOf } from '../src/picture/pose.js';
 import { createScaler } from '../src/picture/scaler.js';
 import { trainAt, trainLayout } from '../src/picture/station/train-layout.js';
@@ -97,31 +97,63 @@ describe('pieces of a fallen figure', () => {
   const shards = createShards();
   const position = new Vector3();
   const quaternion = { set() { return this; }, normalize() { return this; } };
-  const bodies = (history) => history.falls.map((fall) => {
-    const made = piecesOf(fall, FIRST_TRAIN, shards);
-    return [...made.whole.filter(Boolean), ...made.bits];
-  });
-  const fromStepped = bodies(stepped);
-  const fromOnce = bodies(at);
+  const made = (history) => history.falls.map((fall) => piecesOf(fall, FIRST_TRAIN, shards));
+  const fromStepped = made(stepped);
+  const fromOnce = made(at);
+  const names = poseOf({ x: 0, z: 0, facing: 0 }).parts.map((part) => part.name);
 
   it('are the same at the same world time, however the fight was watched', () => {
+    const told = (falls) => falls.map(({ hit, whole, bits }) => [hit, ...[...whole, ...bits.flat()].map((body) => body && [body.from, body.until, [...body.path]])]);
     expect(fromOnce.length).toBeGreaterThan(2);
-    expect(fromStepped.map((list) => list.map((body) => [...body.path]))).toEqual(fromOnce.map((list) => list.map((body) => [...body.path])));
+    expect(told(fromStepped)).toEqual(told(fromOnce));
   });
 
-  it('break the part that was hit into solid pieces, six to ten', () => {
-    for (const fall of at.falls) {
-      const made = piecesOf(fall, FIRST_TRAIN, shards);
-      expect(made.whole.filter((each) => each === null)).toHaveLength(1);
-      expect(made.bits.length).toBeGreaterThanOrEqual(5);
-      expect(made.bits.length).toBeLessThanOrEqual(10);
+  it('break at the hit where they were hit and next to it, and everywhere else when they strike something', () => {
+    for (const { hit, whole, bits } of fromOnce) {
+      const atOnce = neighboursOf(hit);
+      expect(atOnce.size).toBeGreaterThanOrEqual(3);
+      names.forEach((name, k) => {
+        if (atOnce.has(name)) {
+          expect(whole[k], name).toBeNull();
+          expect(bits[k].every((bit) => bit.from === 0), name).toBe(true);
+        } else {
+          expect(bits[k].every((bit) => bit.from === whole[k].until), name).toBe(true);
+        }
+        if (['head', 'chest', 'hips'].includes(name) && whole[k]) expect(whole[k].until, `${name} is left lying whole`).toBeLessThan(1.5);
+        if (whole[k]) expect(whole[k].until, `${name} is left lying whole`).toBeLessThan(3);
+        expect(bits[k].length, name).toBeGreaterThanOrEqual(2);
+      });
     }
+  });
+
+  it('are cut with flat faces that show the inside, a few large and many small', () => {
+    for (const type of ['head', 'chest', 'hips', 'thigh']) {
+      const volumes = shards[type].map((shard) => shard.volume).sort((a, b) => b - a);
+      expect(volumes.length, type).toBeGreaterThanOrEqual(7);
+      expect(volumes[0] / volumes[volumes.length - 1], type).toBeGreaterThan(5);
+      expect(volumes[Math.floor(volumes.length / 2)], `${type}: the middle one is small`).toBeLessThan(volumes.reduce((sum, v) => sum + v, 0) / volumes.length * 1.01);
+      for (const shard of shards[type]) expect(shard.inner.some(Boolean), type).toBe(true);
+    }
+  });
+
+  it('stay lying, enough of them large enough to be seen, near where the bot stood', () => {
+    fromOnce.forEach(({ bits }, i) => {
+      const fall = at.falls[i];
+      let near = 0;
+      names.forEach((name, k) => bits[k].forEach((bit, j) => {
+        const type = poseOf(fall).parts[k].type;
+        if (type === 'ball' || shards[type][j].volume < 1e-4) return;
+        alongPath(bit.path, 6, position, quaternion);
+        if (Math.hypot(position.x - fall.x, position.z - fall.z) < 2.5) near++;
+      }));
+      expect(near, `fall ${i}: see the share of the bullet's speed in src/picture/pieces.js`).toBeGreaterThanOrEqual(12);
+    });
   });
 
   it('come to lie, not below what is under them and not inside a column or a kiosk', () => {
     const solids = solidsForPieces(FIRST_TRAIN);
-    for (const list of fromOnce) {
-      for (const body of list) {
+    for (const { bits } of fromOnce) {
+      for (const body of bits.flat()) {
         alongPath(body.path, 3.9, position, quaternion);
         expect(position.y).toBeGreaterThan(-1.75);
         const later = position.clone();

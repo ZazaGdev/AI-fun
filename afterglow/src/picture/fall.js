@@ -13,6 +13,7 @@ function groundAt(x, z) {
 }
 
 function pushOut(p, v, radius, boxes) {
+  let met = false;
   for (const { min, max } of boxes) {
     if (p.x <= min[0] - radius || p.x >= max[0] + radius || p.z <= min[2] - radius || p.z >= max[2] + radius || p.y <= min[1] - radius || p.y >= max[1] + radius) continue;
     let least = null;
@@ -25,11 +26,15 @@ function pushOut(p, v, radius, boxes) {
     }
     p[least.axis] = least.face;
     v[least.axis] *= -0.3;
+    met = true;
   }
+  return met;
 }
 
+const DOWN = new Vector3(0, -1, 0);
+
 // The way of one solid piece, worked out once in fixed steps of world time, so that it is the same at the same world time.
-export function fallPath({ position, quaternion, velocity, spin, rate, radius, flat }, boxes) {
+export function fallPath({ position, quaternion, velocity, spin, rate, radius, flat = null, rest = null, toStrike = false }, boxes) {
   const path = new Float32Array(STEPS * 7);
   const p = position.clone();
   const q = quaternion.clone();
@@ -41,17 +46,22 @@ export function fallPath({ position, quaternion, velocity, spin, rate, radius, f
   const lie = new Quaternion();
   let turning = rate;
   let resting = 0;
+  let struck = null;
   let n = 0;
-  for (; n < STEPS && resting < 30; n++) {
+  for (; n < STEPS && resting < 40 && !struck; n++) {
     path.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w], n * 7);
     v.y -= GRAVITY * FALL_STEP;
+    const falling = v.y;
     p.addScaledVector(v, FALL_STEP);
+    let met = false;
     // More than once, because out of one wall of a stair house can be into the next.
-    for (let pass = 0; pass < 3; pass++) pushOut(p, v, radius, boxes);
+    for (let pass = 0; pass < 3 && pushOut(p, v, radius, boxes); pass++) met = true;
     q.premultiply(turn.setFromAxisAngle(axis, turning * FALL_STEP));
     const ground = groundAt(p.x, p.z) + radius;
-    if (p.y > ground) continue;
-    p.y = ground;
+    const down = p.y <= ground;
+    if (down) p.y = ground;
+    if (toStrike && (met || down)) struck = { at: (n + 1) * FALL_STEP, position: p.clone(), quaternion: q.clone(), velocity: new Vector3(v.x, Math.abs(falling), v.z) };
+    if (!down) continue;
     if (v.y < -1) {
       v.y *= -0.3;
       v.x *= 0.62;
@@ -70,9 +80,16 @@ export function fallPath({ position, quaternion, velocity, spin, rate, radius, f
         q.slerp(lie, 9 * FALL_STEP);
       }
     }
+    if (rest) {
+      long.copy(rest).applyQuaternion(q);
+      lie.setFromUnitVectors(long, DOWN).multiply(q);
+      q.slerp(lie, 14 * FALL_STEP);
+    }
     resting = v.lengthSq() < 0.01 ? resting + 1 : 0;
   }
-  return path.slice(0, n * 7);
+  const made = path.slice(0, n * 7);
+  made.struck = struck;
+  return made;
 }
 
 export function alongPath(path, time, position, quaternion) {
