@@ -67,10 +67,10 @@ export function createHeapMaterial(fields, debris) {
   const patches = texture(chop, p.xz.div(7.3)).toVar();
   // The higher piece wins outright and nothing is blended, or two sides show through each other and no edge is left.
   const turned = heights[1].x.add(patches.a.mul(0.12)).sub(0.04).greaterThan(heights[0].x).toVar();
-  // At the foot of a heap the corners dive under the ground, and the stored normal still says flat there, which drew
-  // the picture out into upright strips.
+  // By the triangle and not by the stored normal, which says flat on a summit and at the buried foot of a heap and
+  // drew the picture out into long strips there.
   const flank = normalize(cross(dFdx(p), dFdy(p))).toVar();
-  const share = abs(select(abs(flank.y).lessThan(n.y.sub(0.22)), flank, n)).pow(vec3(7)).toVar();
+  const share = abs(flank).pow(vec3(7)).toVar();
   const weighed = vec3(share.y, share.x, share.z).mul(vec3(select(turned, heights[1].x, heights[0].x), heights[2].x, heights[3].x).add(0.3)).toVar();
   const above = weighed.x.greaterThanEqual(max(weighed.y, weighed.z)).toVar();
   const sideX = weighed.y.greaterThan(weighed.z).toVar();
