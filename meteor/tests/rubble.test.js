@@ -2,11 +2,11 @@ import { statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { surfaceAt } from '../src/blast/crater.js';
 import { createLayout } from '../src/city/layout.js';
-import { lumpsOf } from '../src/damage/debris.js';
+import { PIECE, lumpsOf } from '../src/damage/debris.js';
 import { fateOf } from '../src/damage/fate.js';
 import { rubbleData } from '../src/damage/rubble-mesh.js';
 import { PITCH, SPILL, createRubble, isRuin, mostFor, rubbleOf } from '../src/damage/rubble.js';
-import { cornersOf } from '../src/damage/shapes.js';
+import { cornersOf, turned } from '../src/damage/shapes.js';
 
 const ground = (x, z) => surfaceAt(x, z, 60);
 const town = () => {
@@ -99,6 +99,27 @@ describe('the pieces on the rubble', () => {
     expect(hovering.slice(0, 5), `${hovering.length} of ${all.length} hover: see settle() in damage/debris.js`).toEqual([]);
     expect(buried.slice(0, 5), `${buried.length} of ${all.length} are buried: see settle() in damage/debris.js`).toEqual([]);
     expect(all.length).toBeGreaterThan(30000);
+  });
+
+  const long = all.filter((lump) => lump.shape === 'board' && Math.max(...lump.size) > 1);
+  const steeper = (degrees) => long.filter((lump) => Math.abs(turned(lump.turn, [1, 0, 0])[1]) > Math.sin((degrees * Math.PI) / 180));
+
+  it('lets long boards lie: at most one in ten steeper than 30 degrees', () => {
+    expect(long.length).toBeGreaterThan(1000);
+    expect(steeper(30).length / long.length, 'too many boards stand: see lowered() in damage/debris.js').toBeLessThanOrEqual(0.1);
+  });
+
+  it('lets no long board stand steeper than 50 degrees', () => {
+    expect(steeper(50).slice(0, 5).map((lump) => lump.at), `${steeper(50).length} boards stand: see lowered() in damage/debris.js`).toEqual([]);
+  });
+
+  it.each(['grit', 'block'])('has many small and few large pieces of %s', (name) => {
+    const of = all.filter((lump) => lump.kind === name);
+    expect(of.length).toBeGreaterThan(500);
+    PIECE[name].size.forEach(([least, most], side) => {
+      const sizes = of.map((lump) => lump.size[side]).sort((a, b) => a - b);
+      expect((sizes[sizes.length >> 1] - least) / (most - least), `side ${side}: raise SKEW in damage/debris.js`).toBeLessThan(0.45);
+    });
   });
 
   it('come out the same a second time', () => {
