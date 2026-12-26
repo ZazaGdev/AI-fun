@@ -92,19 +92,23 @@ export function createHead(noise) {
           const core = body.z;
           const first = i.equal(0);
           const rough = texture3D(noise, vec3(u.div(core).mul(0.11).sub(seconds.mul(3.1)), w.div(core).mul(0.3), seconds.mul(0.9).add(float(i).mul(0.37))), 0).toVar();
-          const torn = first.select(rough.r.sub(0.5), float(0)).toVar();
           // Stretched back along the way and torn at the edge, so that it is never a disc.
           const stretched = u.greaterThan(0).select(u.div(2.3), u);
-          const r = length(vec2(w.mul(1.15), stretched)).div(core.mul(torn.mul(1.1).add(1))).toVar();
+          const even = length(vec2(w.mul(1.15), stretched)).div(core).toVar();
+          // Only the core is torn: in the halo, which reaches over half the sky, the tile of the noise shows as scales.
+          const torn = first.select(rough.r.sub(0.5), float(0)).mul(smoothstep(6, 2, even));
+          const r = even.div(torn.mul(1.1).add(1)).toVar();
+          // To nothing before the cone of the test above ends, or its rim stands in the sky as an arc.
+          const reach = smoothstep(0.8, 0.92, facing);
           const centre = exp(r.mul(r).mul(-1.6));
-          const halo = float(1).div(r.mul(r).div(9).add(1).pow(1.6));
+          const halo = float(1).div(r.mul(r).div(9).add(1).pow(1.6)).mul(reach);
           const uu = u.div(body.w).toVar();
           const width = core.mul(uu.max(0).mul(2.4).add(0.9));
           const across = w.abs().div(width.mul(rough.g.sub(0.5).mul(2.2).add(1).max(0.25)));
           const streaks = texture3D(noise, vec3(u.div(core).mul(0.05).sub(seconds.mul(5.3)), w.div(width).mul(0.55), seconds.mul(0.6)), 0).r;
           const sheath = exp(across.mul(across).negate()).mul(uu.oneMinus().saturate().pow(2)).mul(smoothstep(core.mul(-1.2), core, u)).mul(streaks.mul(streaks).mul(2.4).add(0.12)).toVar();
           const hot = mix(mix(vec3(0.72, 0.84, 1), vec3(1, 0.72, 0.3), smoothstep(0.05, 0.3, uu)), vec3(1, 0.3, 0.06), smoothstep(0.3, 0.8, uu));
-          light.addAssign(vec3(0.82, 0.9, 1).mul(centre).add(vec3(0.6, 0.72, 1).mul(halo.mul(0.014).add(first.select(float(1).div(r.mul(r).div(90).add(1).pow(1.3)).mul(0.0035), float(0)))))
+          light.addAssign(vec3(0.82, 0.9, 1).mul(centre).add(vec3(0.6, 0.72, 1).mul(halo.mul(0.014).add(first.select(float(1).div(r.mul(r).div(90).add(1).pow(1.3)).mul(reach).mul(0.0035), float(0)))))
             .add(hot.mul(sheath.mul(first.select(float(0.3), float(0.4))))).mul(body.y));
         });
       });
@@ -129,7 +133,7 @@ export function createHead(noise) {
     return light;
   };
 
-  return { update, shine, pixel };
+  return { update, shine, pixel, power };
 }
 
 export function passedNode(distance) {

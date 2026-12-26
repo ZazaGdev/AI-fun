@@ -1,4 +1,4 @@
-import { texture3D, uniform } from 'three/tsl';
+import { uniform } from 'three/tsl';
 import { HIT_AT, blastAt } from '../event/script.js';
 import { createBillows } from './billows.js';
 import { CELLS, boxAt, sinceAt, timeAt } from './grid.js';
@@ -41,7 +41,7 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade, building
     const age = sinceAt(sim.steps);
     const box = boxAt(age);
     const since = Math.max(0, time - HIT_AT);
-    surface.update(sim.steps, box, age, since);
+    surface.update(box, age, since);
     marcher.lead.value = Math.max(0, timeAt(sim.steps) - Math.max(HIT_AT, time));
     marcher.blast.value = blastAt(time);
     const wider = surface.margin.value;
@@ -64,7 +64,7 @@ export function createCloud({ renderer, noise, sky, seen, trail, shade, building
     march: marcher.march,
     street: streets.air,
     mist,
-    speedAt: (p) => texture3D(sim.velocity, surface.uvwOf(p), 0).xyz,
+    speedAt: surface.speedAt,
   };
 
   return {

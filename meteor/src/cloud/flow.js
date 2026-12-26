@@ -48,14 +48,15 @@ export const lobeAt = (since) => cellAt(since) * (4.3 + 6.7 * smooth(since / 20)
 
 const part = (value) => value - Math.floor(value);
 
-// Size and place of the noise stay fixed for a whole cycle, or the lobes would swim while the box grows.
-export function cycleAt(since, set) {
+// Size and place of the noise stay fixed for a whole cycle, or the lobes would swim while the box grows. The cycle is
+// the one of the last step, because its map was renewed then; the weight follows the picture, which lies up to a step before.
+export function cycleAt(since, set, shown = since) {
   const cycle = cycleOf(since, set);
   const peak = sinceOfPhase(cycle + 0.5 - set * 0.5);
   return {
     start: sinceOfPhase(cycle - set * 0.5),
     peak,
-    weight: weightOf(since, set),
+    weight: cycleOf(shown, set) === cycle ? weightOf(shown, set) : 0,
     lobe: lobeAt(peak),
     offset: [part(cycle * 0.618034 + set * 0.37), part(cycle * 0.754878 + set * 0.11), part(cycle * 0.569841 + set * 0.71)],
   };

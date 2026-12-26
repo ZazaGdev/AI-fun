@@ -100,11 +100,13 @@ export async function createSky(url) {
     return softer(skyAt(direction)).mul(glare).add(vec3(...DISC_COLOR).mul(disc.add(aureole)).mul(veil));
   };
 
+  // The glow of the air before the head. The smoke behind the head must get it too, or it stands in the glare as a dark spike.
+  const glowOf = (off) => off.div(-0.01).exp().mul(0.9).add(off.div(-0.06).exp().mul(0.13)).add(off.div(-0.45).exp().mul(0.035));
+  const glowToward = (direction) => head.color.mul(glowOf(direction.sub(head.toward).length()).mul(head.power));
   const around = (direction) => {
     const off = direction.sub(head.toward).length();
     const clouds = texture(picture, equirectUV(direction), 0).rgb.dot(vec3(0.3, 0.59, 0.11));
-    const wide = off.div(-0.45).exp();
-    const glow = off.div(-0.01).exp().mul(0.9).add(off.div(-0.06).exp().mul(0.13)).add(wide.mul(0.035))
+    const glow = glowOf(off)
       .add(off.div(-0.7).exp().mul(smoothstep(0.35, 2.5, clouds)).mul(0.035));
     return head.color.mul(glow.mul(head.power));
   };
@@ -114,7 +116,7 @@ export async function createSky(url) {
   };
 
   return {
-    environment, sun, head, elevation, sunLight: SUN_LIGHT, skyLight: bright, sunColor: new Color(...SUN_COLOR), haze, rim, up, skyAt, hazeAmount,
+    environment, sun, head, elevation, sunLight: SUN_LIGHT, skyLight: bright, sunColor: new Color(...SUN_COLOR), haze, rim, up, skyAt, hazeAmount, glowToward,
     background: vec4(withDisc(normalWorldGeometry.normalize()).add(around(normalWorldGeometry.normalize())), 1),
     fog: fog(hazeToward(), hazeAmount),
   };

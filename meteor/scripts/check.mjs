@@ -4,6 +4,7 @@ import { withPage } from './chrome.mjs';
 import { cloud } from './checks/cloud.mjs';
 import { flicker } from './checks/flicker.mjs';
 import { clean, failed, limit, report } from './checks/report.mjs';
+import { steady } from './checks/steady.mjs';
 import { strike } from './checks/strike.mjs';
 import { wave } from './checks/wave.mjs';
 
@@ -190,7 +191,7 @@ async function slow(page) {
   report('pace-same', round(full.state) === round(sixteenth.state), `to ${sixteenth.time.toFixed(4)} s at pace 1/16 gives what pace 1 gives at ${full.time.toFixed(4)} s`);
 }
 
-const CHECKS = { start, firstHit, views, pause, pace, restart, move, bar, still, again, slow, cloud, flicker, wave, strike };
+const CHECKS = { start, firstHit, views, pause, pace, restart, move, bar, still, again, slow, cloud, flicker, steady, wave, strike };
 const chosen = Object.keys(CHECKS).filter((name) => !only || only.includes(name));
 if (only && chosen.length !== only.length) {
   console.error(`There is no check called ${only.filter((name) => !CHECKS[name])}: use ${Object.keys(CHECKS).join(', ')}.`);

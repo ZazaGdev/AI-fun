@@ -3,6 +3,7 @@ import {
   Break, Fn, If, Loop, atan, clamp, dot, exp, float, floor, inverseSqrt, int, ivec2, length, max, min, mix, normalize, outputStruct, pow, property, screenUV, smoothstep,
   texture, texture3D, textureLoad, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
+import { HIT_AT } from '../event/script.js';
 import { HIT } from '../ground/height.js';
 import { awayAt, jitterOf, rayOf } from '../picture/half.js';
 import { BILLOW_MEAN } from './billows.js';
@@ -141,17 +142,19 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
               const land = landAt(p.xz).toVar();
               const y = p.y.sub(land.r).toVar();
               const followed = texture(street.carried, uvOf(p.xz), 0).mul(FOLLOWS).toVar();
-              // Only one read for torn edges, bands and curtains, because the march has little time to spare.
-              const layers = carriedAt(p.xz, y.mul(0.6).sub(since.mul(0.5)), followed, 0.7, 53).toVar();
               // Not carried, because a push that stretches with the flow draws the side out into upright streaks.
               const lumps = texture3D(billows, vec3(p.x, y.sub(since.mul(1.2)), p.z).div(LUMP), 0).toVar();
               const q = p.xz.add(vec2(lumps.w.sub(mean.w), lumps.x.sub(mean.x)).mul(PUSH)).toVar();
+              // Read as far ahead as the last step lies ahead of the picture, or the front moves on in jerks.
+              q.addAssign(mapAt(q).zw.mul(lead));
               const m = mapAt(q).toVar();
               If(y.greaterThan(-0.6).and(y.lessThan(m.x.mul(2.2).add(18))), () => {
                 const vel = m.zw.toVar();
                 const speed = length(vel).toVar();
                 const way = vel.div(max(speed, 0.5)).toVar();
-                const drift = followed.add(vec4(vel, vel).mul(lead.mul(FOLLOWS))).toVar();
+                const drift = followed.sub(vec4(vel, vel).mul(lead.mul(FOLLOWS))).toVar();
+                // Only one read for torn edges, bands and curtains, because the march has little time to spare.
+                const layers = carriedAt(p.xz, y.mul(0.6).sub(since.mul(0.5)), drift, 0.7, 53).toVar();
                 // A second, far larger size of noise lifts and lowers the top, or it would run level along the street.
                 const large = carriedAt(p.xz, y.mul(0.5).sub(since.mul(1.4)), drift, 0.5, RAGGED).toVar();
                 // Read from further behind higher up, because the flat layer alone cannot hang its face over its foot.
@@ -266,13 +269,14 @@ export function createStreetMarch({ street, billows, sky, seen, shade }) {
   };
 
   function update(time) {
-    const age = Math.max(0, street.since);
+    const stepped = Math.max(0, street.since);
+    const age = Math.min(stepped, Math.max(0, time - HIT_AT));
     shown.value = street.steps > 0 ? 1 : 0;
     skirt.update(time);
     since.value = age;
     lead.value = Math.max(0, street.timeAt(street.steps) - time);
     sets.forEach((set, k) => {
-      const at = setAt(age, k);
+      const at = setAt(stepped, k, age);
       set.weight.value = at.weight;
       // Metres the lobes have risen since the set began, fast while the wall is young.
       set.rise.value = at.age * (0.7 + 2.2 / (1 + age / 8));

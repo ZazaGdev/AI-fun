@@ -69,6 +69,7 @@ export function createFall({ renderer, scene, camera, sky }) {
     eye,
     update,
     light: lamp,
+    headPower: head.power,
     trail,
     noise,
     shine(before) {

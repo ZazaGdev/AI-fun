@@ -9,13 +9,14 @@ export const sinceOf = (phase) => (phase < phaseOf(TURN) ? Math.expm1(Math.max(0
 
 const part = (value) => value - Math.floor(value);
 
-export function setAt(since, set) {
-  const phase = phaseOf(since) + set * 0.5;
-  const cycle = Math.floor(phase);
+// The cycle is the one of the last step, the rest follows the picture, which lies up to a step before.
+export function setAt(since, set, shown = since) {
+  const cycle = Math.floor(phaseOf(since) + set * 0.5);
+  const phase = Math.max(cycle, phaseOf(shown) + set * 0.5);
   return {
     cycle,
     weight: 1 - Math.abs(2 * (phase - cycle) - 1),
-    age: since - sinceOf(cycle - set * 0.5),
+    age: Math.max(0, shown - sinceOf(cycle - set * 0.5)),
     offset: [part(cycle * 0.618034 + set * 0.37), part(cycle * 0.754878 + set * 0.11), part(cycle * 0.569841 + set * 0.71)],
   };
 }

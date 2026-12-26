@@ -165,7 +165,8 @@ export function createTrail({ noise, sky }) {
           const layer = () => {
             const covers = clear.oneMinus().toVar();
             const hazed = float(1).sub(exp(firstAt.div(9000).negate())).mul(0.85);
-            return vec4(mix(light, sky.haze.mul(covers), hazed), covers);
+            const glow = nose.greaterThan(0).select(sky.glowToward(ray), vec3(0));
+            return vec4(mix(light, sky.haze.mul(covers), hazed).add(glow.mul(covers)), covers);
           };
           Loop(STEPS, ({ i }) => {
             const t = start.mul(pow(grow, float(i).add(jitter).div(STEPS))).toVar();

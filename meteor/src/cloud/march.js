@@ -17,11 +17,18 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
   const surface = createSurface({ sim, billows, land });
   const { cell, since, margin, uvwOf, tornAt, lowered, driftAt, noiseAt, grainOf, density, size, origin } = surface;
   // The tear of the point being lit serves its shadow samples too, or each would cost four more reads of the noise.
-  const matterAt = (p, tear) => {
-    const m = texture3D(sim.matter, uvwOf(p.add(tear.xyz)), 0).toVar();
+  const matterAt = (p, tear, moved) => {
+    const m = between(p.add(tear.xyz), moved).toVar();
     return vec4(m.xy.mul(tear.w), m.zw).toVar();
   };
   const lead = uniform(0);
+  // From the step before the last to the last one, as far as the picture has come between them.
+  const arrived = lead.div(sim.before.long.max(1e-4)).clamp(0, 1).oneMinus();
+  const between = (p, moved) => mix(
+    texture3D(sim.before.matter, p.sub(moved).sub(sim.before.origin).div(size.mul(sim.before.cell)), 0),
+    texture3D(sim.matter, uvwOf(p), 0),
+    arrived,
+  );
   const blast = uniform(0);
   const sun = vec3(sky.sun.x, sky.sun.y, sky.sun.z);
   const sunLight = vec3(sky.sunColor.r, sky.sunColor.g, sky.sunColor.b).mul(sky.sunLight);
@@ -88,10 +95,11 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
               t.subAssign(fine.mul(2));
             }).Else(() => {
               const step = close.greaterThan(0).select(fine.mul(0.34), fine).toVar();
-              const carried = texture3D(sim.velocity, uvw, 0).xyz.mul(lead).toVar();
+              const speed = texture3D(sim.velocity, uvw, 0).xyz.toVar();
+              const carried = speed.mul(lead).toVar();
+              const moved = speed.mul(sim.before.long).toVar();
               const at = low.add(carried).toVar();
-              const atUvw = uvwOf(spot.xyz.add(carried)).toVar();
-              const m = texture3D(sim.matter, atUvw, 0).toVar();
+              const m = between(spot.xyz.add(carried), moved).toVar();
               m.assign(vec4(m.xy.mul(spot.w), m.zw));
               const trailing = vec2(0).toVar();
               If(inHull.greaterThan(0), () => { trailing.assign(trail.trailAt(p, trail.time)); });
@@ -101,7 +109,7 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
               const back = float(0).toVar();
               If(m.x.add(m.y).add(m.w).greaterThan(0.012).or(smoked), () => {
                 // Must be the unwarped place, otherwise the tear's own slide combs the noise into hair.
-                const drift = driftAt(uvwOf(at));
+                const drift = driftAt(uvwOf(at), carried);
                 const n = noiseAt(at, drift).toVar();
                 const d = density(m, n, grainOf(at, drift)).toVar();
                 const solid = d.x.toVar();
@@ -138,7 +146,7 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                       const thick = float(0).toVar();
                       for (const [away, long] of SHADOW) {
                         const toward = at.add(sun.mul(cell.mul(away))).toVar();
-                        const there = matterAt(toward, tear);
+                        const there = matterAt(toward, tear, moved);
                         If(there.x.add(there.y).greaterThan(0.012), () => {
                           thick.addAssign(density(there, noiseAt(toward, drift)).x.mul(cell.mul(long)));
                         });
@@ -150,7 +158,7 @@ export function createMarch({ sim, light, billows, land, sky, seen, trail }) {
                       // What stands above takes the sky away, which shapes the lobes on the side the sun does not reach.
                       const over = at.add(vec3(0, 1, 0).mul(cell.mul(1.7))).toVar();
                       const overNoise = noiseAt(over, drift).toVar();
-                      const roof = density(matterAt(over, tear), overNoise).toVar();
+                      const roof = density(matterAt(over, tear, moved), overNoise).toVar();
                       const above = exp(roof.x.mul(cell.mul(2)).mul(-0.7)).mul(0.75).add(0.25).toVar();
                       const direct = exp(thick.negate()).mul(phase).add(exp(thick.mul(-0.45)).mul(rim).mul(mix(float(0.16), float(0.42), smoothstep(5, 16, since)))).add(exp(thick.mul(-0.22)).mul(wide).mul(mix(float(0.24), float(0.11), aged))).add(exp(thick.mul(-0.05)).mul(wide).mul(0.045));
                       const folded = d.w.smoothstep(0.35, 0.9).mul(mix(float(0.55), float(0.85), aged)).add(mix(float(0.55), float(0.28), aged));

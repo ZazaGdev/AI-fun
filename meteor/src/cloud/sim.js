@@ -70,7 +70,7 @@ function curlNoise(size = 32, cells = 5) {
 export function createSim(renderer, noise) {
   const source = createSource(noise);
   const { since, dt } = source;
-  const [velA, velB, matA, matT, matB, spin] = Array.from({ length: 6 }, () => createStorage(CELLS));
+  const [velA, velB, matA, matT, matB, matBefore, spin] = Array.from({ length: 7 }, () => createStorage(CELLS));
   const pressure = instancedArray(COUNT, 'float');
   const wanted = instancedArray(COUNT, 'float');
   const swirls = curlNoise();
@@ -96,6 +96,8 @@ export function createSim(renderer, noise) {
   const faceGap = (c) => min(min(min(c.x, int(NX - 1).sub(c.x)), min(c.z, int(NZ - 1).sub(c.z))), int(NY - 1).sub(c.y));
 
   const windAt = (y) => mix(vec3(...WIND), vec3(...ALOFT), smoothstep(30, WIND_TOP, y.sub(HIT_POINT[1])).mul(smoothstep(4, 20, since)));
+
+  const hold = overCells(CELLS, (id) => { put(matBefore, id, load(matA, ivec3(id))); });
 
   const curl = overCells(CELLS, (id) => {
     const c = ivec3(id);
@@ -287,11 +289,12 @@ export function createSim(renderer, noise) {
   const empty = [
     overCells(CELLS, (id) => { put(velA, id, vec4(0)); }),
     overCells(CELLS, (id) => { put(matA, id, vec4(0)); }),
+    overCells(CELLS, (id) => { put(matBefore, id, vec4(0)); }),
     overCells(CELLS, (id) => { pressure.element(index(id)).assign(0); }),
     ...drift.map((map) => overCells(HALF, (id) => { put(map, id, vec4(0)); })),
   ];
 
-  const passes = [curl, move, diverge, ...Array.from({ length: ROUNDS }, () => relax).flat(), project, forward, correct, feed, ...carry];
+  const passes = [hold, curl, move, diverge, ...Array.from({ length: ROUNDS }, () => relax).flat(), project, forward, correct, feed, ...carry];
   let steps = 0;
 
   function aim(step) {
@@ -307,6 +310,8 @@ export function createSim(renderer, noise) {
 
   return {
     matter: matA,
+    // The matter one step earlier and its box: each step adds and takes away at once, so the picture has to pass from one to the other.
+    before: { matter: matBefore, origin: oldOrigin, cell: oldCell, long: dt },
     velocity: velA,
     drift,
     passes: { curl, move, diverge, relax, project, forward, correct, feed },

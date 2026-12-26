@@ -468,6 +468,23 @@ Stills of all views from 11 to 200 s and strips looked at, all checks run again.
 half a second of the strike is now drawn once while loading, and `first-hit` checks it (16 ms). Live 99 to 129 pictures a second from 17 to 39 s, ready in 9.3 s, no request to the outside.
 While the owner's build is served on port 5210, checks run with `METEOR_PORT=5211`.
 
+### After the owner's first look
+
+He saw a scale pattern in the sky round the meteor, smoke that trembles, and asked for a fast forward to 1 to 2 hours after the strike: smoke gone, some fires,
+damage in rings round the crater, ultra realistic. Order: the two faults (done here), the houses of chunk 3, then the fast forward to one fixed moment by a
+labelled button. The damage plan of chunk 3 has to serve it: its end state must be reachable at once, without playing the way there.
+
+- *Scales and an arc in the sky*: the noise that tears the head's core also scaled its halo, which reaches over half the sky, and the halo ended hard at a cone. *Dark wedge*: the glow
+  of the air was drawn behind the smoke of the trail only. Now only the core is torn, and the glow lies before the smoke too (`glowToward` in `picture/sky.js`).
+- *Trembling*: the fluid steps 15 and later 8 times a second, and what was shown of it between two steps ran on and snapped back. The noise's shift is now given back by the way
+  to the last step, the matter passes from the state before (`sim.before`) to the last one, and all formulas take the time of the picture. In the street dust that correction had the wrong sign.
+- *Combed edges*: in moving smoke the history was given up before the jitter had evened out. `resolve` in `picture/air.js` first takes nine neighbours together, asks all
+  nine where the dust is, and follows the speed of the lobes instead of the fluid's.
+- `steady` in `npm run check` has a check for each (`sky-smooth`, `trail-lit`, `smoke-even`, `smoke-uncombed`), all four fail on the version before. The flicker check had missed the trembling because it ended at 40 s,
+  before the steps get long, and never compared pictures with and without a step.
+- Not measured: the time of a picture (up to eight more reads of the matter in the march, one more volume of 21 MB). Ready took 13.9 s of 15 allowed in that run, against 9.3 s before, on a card other programs shared.
+- `picture/scale.js` may change the resolution every 90 pictures on a loaded card, and each change drops the history: a second possible source of a glitch "every second or so", not looked into.
+
 ### Lead check up to 2d
 
 Parts 1a to 2d are checked by the lead: 62 tests and `npm run check` run again, contact sheets looked at. The evening, the fall, the hit and the cloud up to

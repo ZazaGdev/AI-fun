@@ -106,32 +106,46 @@ export function createAir({ seen, cloud, trail }) {
     return along.mul(b).sub(d);
   }
 
-  const resolve = () => {
+  const resolve = (depth) => {
     const [present, facts, history] = [texture(joined.textures[0]), texture(joined.textures[1]), texture(kept.texture)];
     return Fn(() => {
-      const own = present.sample(screenUV).toVar();
+      const uv = screenUV.toVar();
+      const mine = awayAt(seen, depth, uv, rayOf(seen, uv)).toVar();
+      const sum = vec4(0).toVar();
+      const squares = vec4(0).toVar();
+      const evened = vec4(0).toVar();
+      const weights = float(0).toVar();
+      const told = vec4(0).toVar();
+      Loop(9, ({ i }) => {
+        const at = uv.add(vec2(float(i.mod(int(3))), float(i.div(int(3)))).sub(1).div(size)).toVar();
+        const near = present.sample(at).toVar();
+        sum.addAssign(near);
+        squares.addAssign(near.mul(near));
+        const weight = float(1).div(awayAt(seen, depth, at, rayOf(seen, at)).sub(mine).abs().div(mine).mul(40).add(1)).toVar();
+        evened.addAssign(near.mul(weight));
+        weights.addAssign(weight);
+        const one = facts.sample(at).toVar();
+        told.addAssign(vec4(one.r, one.b, 1, 0).mul(one.g.mul(weight)));
+      });
+      // Nine neighbours hold the whole range of the jitter. Time alone cannot even it out, because in moving smoke the
+      // history is given up too early and leaves the jitter's weave as combed edges.
+      const own = evened.div(weights).toVar();
       const out = own.toVar();
       If(share.lessThan(1), () => {
-        const uv = screenUV.toVar();
         const old = vec4(0).toVar();
         If(rest.greaterThan(0), () => { old.assign(history.sample(uv)); }).Else(() => {
-          const fact = facts.sample(uv).toVar();
-          const p = seen.eye.add(rayOf(seen, uv).mul(fact.r)).toVar();
-          If(fact.g.greaterThan(0.01), () => { p.subAssign(mix(cloud.speedAt(p), street.speedAt(p), fact.b).mul(passed)); });
+          // How far off the dust is and how it moves is asked of all nine too: at a thin edge the jitter lets every other
+          // point miss the dust, and points that look for their history in different places tear the edge into a comb.
+          const dusty = told.z.greaterThan(0.02).toVar();
+          const away = dusty.select(told.x.div(told.z.max(1e-4)), facts.sample(uv).r).toVar();
+          const p = seen.eye.add(rayOf(seen, uv).mul(away)).toVar();
+          If(dusty, () => { p.subAssign(mix(cloud.speedAt(p), street.speedAt(p), told.y.div(told.z)).mul(passed)); });
           const rel = p.sub(before.eye).toVar();
           const z = dot(rel, before.forward).max(0.1).toVar();
           const was = vec2(
             dot(rel, before.right).div(dot(before.right, before.right)).div(z).mul(0.5).add(0.5),
             dot(rel, before.up).div(dot(before.up, before.up)).div(z).mul(-0.5).add(0.5),
           ).toVar();
-          const sum = vec4(0).toVar();
-          const squares = vec4(0).toVar();
-          Loop(9, ({ i }) => {
-            const o = vec2(float(i.mod(int(3))), float(i.div(int(3)))).sub(1);
-            const near = present.sample(uv.add(o.div(size))).toVar();
-            sum.addAssign(near);
-            squares.addAssign(near.mul(near));
-          });
           const mean = sum.div(9).toVar();
           const spread = sqrt(max(squares.div(9).sub(mean.mul(mean)), vec4(0))).mul(1.6).toVar();
           const inside = was.x.greaterThan(0).and(was.x.lessThan(1)).and(was.y.greaterThan(0)).and(was.y.lessThan(1));
@@ -150,7 +164,7 @@ export function createAir({ seen, cloud, trail }) {
       material.fragmentNode = node;
       return new QuadMesh(material);
     };
-    quads = { dust: quad(cloud.march(depth)), low: quad(street.march(depth)), smoke: quad(trail.march(depth)), mist: quad(mist.march(depth)), join: quad(outputStruct(...compose())), resolve: quad(resolve()) };
+    quads = { dust: quad(cloud.march(depth)), low: quad(street.march(depth)), smoke: quad(trail.march(depth)), mist: quad(mist.march(depth)), join: quad(outputStruct(...compose())), resolve: quad(resolve(depth)) };
   }
 
   function fit(renderer) {

@@ -34,6 +34,7 @@ export function createSurface({ sim, billows, land }) {
   const sets = [0, 1].map(() => ({ weight: uniform(1), tile: uniform(20), offset: uniform(new Vector3()), even: uniform(new Vector3()), rolled: uniform(0) }));
   const headFrom = uniform(100);
   const carried = uniform(new Vector2());
+  const evenly = uniform(new Vector3());
   const ring = uniform(new Vector3(30, 100, 30));
   const loosed = uniform(0);
   const soft = uniform(0.1);
@@ -104,13 +105,20 @@ export function createSurface({ sim, billows, land }) {
     });
     return vec3(p.x, p.y.sub(drop), p.z);
   };
-  // The stem's shear combs carried noise into hair, so that late on it follows mostly the whole cloud's even motion.
-  const driftAt = (uvw) => {
-    const rel = origin.add(uvw.mul(size).mul(cell)).sub(vec3(...HIT_POINT)).toVar();
-    const height = rel.y;
+  const followsAt = (height) => {
     // Full following must start above the underside, because the rim sinks beside a rising stem and that shear draws carried noise into hair.
     const inHead = smoothstep(headFrom, headFrom.add(100), height);
-    const own = mix(float(1), mix(float(STEM_FOLLOWS), float(HEAD_FOLLOWS), inHead), loosed).toVar();
+    return mix(float(1), mix(float(STEM_FOLLOWS), float(HEAD_FOLLOWS), inHead), loosed);
+  };
+  // What the eye follows is the lobes, and they go along with the fluid only in part.
+  const speedAt = (p) => mix(evenly, texture3D(sim.velocity, uvwOf(p), 0).xyz, followsAt(p.y.sub(HIT_POINT[1])));
+  // The stem's shear combs carried noise into hair, so that late on it follows mostly the whole cloud's even motion.
+  // The maps hold the noise's way up to the last step, so ahead, the way from the picture to that step, is given back:
+  // left out, the noise runs on between two steps and snaps back at each.
+  const driftAt = (uvw, ahead) => {
+    const rel = origin.add(uvw.mul(size).mul(cell)).sub(ahead).sub(vec3(...HIT_POINT)).toVar();
+    const height = rel.y;
+    const own = followsAt(height).toVar();
 
     const axis = rel.xz.sub(carried).toVar();
     const rad = length(axis).max(0.5).toVar();
@@ -124,7 +132,7 @@ export function createSurface({ sim, billows, land }) {
       const [c, s] = [cos(angle), sin(angle)];
       const r = off.x.mul(c).sub(off.y.mul(s)).sub(off.x);
       const y = off.x.mul(s).add(off.y.mul(c)).sub(off.y);
-      return mix(sets[k].even, texture3D(map, uvw, 0).xyz, own).sub(vec3(out.x.mul(r), y, out.y.mul(r))).toVar();
+      return mix(sets[k].even.add(ahead), texture3D(map, uvw, 0).xyz, own).sub(vec3(out.x.mul(r), y, out.y.mul(r))).toVar();
     });
   };
 
@@ -163,10 +171,10 @@ export function createSurface({ sim, billows, land }) {
     return vec4(firm.add(thin).mul(share.mul(0.7).add(1)).mul(sheer).mul(EXTINCTION), share, inside, billow);
   }
 
-  function update(steps, box, age, shownSince) {
+  function update(box, stepped, age) {
     origin.value.set(...box.origin);
     cell.value = box.cell;
-    since.value = shownSince;
+    since.value = age;
     gather.value = 1 + 1.4 * ease(14, 45, age) + 0.8 * ease(58, 120, age) - 1.2 * ease(155, 235, age);
     headFrom.value = headRing(age).height - headRing(age).radius;
     loosed.value = ease(5, 12, age);
@@ -183,13 +191,15 @@ export function createSurface({ sim, billows, land }) {
     bite.value = CUT * (1 + 0.15 * ease(9, 24, age));
     const [headX, , headZ] = headDrift(age);
     carried.value.set(headX, headZ);
+    const [soonX, , soonZ] = headDrift(age + 0.5);
+    evenly.value.set((soonX - headX) * 2, headRing(age).rise, (soonZ - headZ) * 2);
     const body = bodyAt(age);
     ring.value.set(body.half * 0.62, body.top - body.deep * 1.25, Math.max(10, body.half * 0.55));
     const roll = turnAt(age) * 1.6 * ease(9, 16, age) * (1 - ease(90, 140, age));
     let width = 0;
     let total = 0;
     sets.forEach((set, k) => {
-      const cycle = cycleAt(age, k);
+      const cycle = cycleAt(stepped, k, age);
       set.weight.value = cycle.weight;
       set.tile.value = cycle.lobe * 4;
       set.offset.value.set(...cycle.offset);
@@ -204,5 +214,5 @@ export function createSurface({ sim, billows, land }) {
     soft.value = Math.min(0.22, Math.max(0.05, (CUT * 2) / (width / total)));
   }
 
-  return { origin, cell, since, sheer, margin, uvwOf, tornAt, lowered, driftAt, noiseAt, grainOf, density, update, size };
+  return { origin, cell, since, sheer, margin, speedAt, uvwOf, tornAt, lowered, driftAt, noiseAt, grainOf, density, update, size };
 }
