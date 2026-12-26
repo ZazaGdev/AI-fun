@@ -53,7 +53,25 @@ async function theBell(page, out) {
   await newField(page, out, 'a click on the bell, after a lost game,', () => page.mouse.click(x, y), BELL_FIX);
 }
 
+const KEYS_FIX = 'compare event.code too, see isKey() in src/ui/keys.js';
+
+// Sent by script, because the driver cannot type with another keyboard layout.
+const typed = (page, code, key) => page.evaluate((init) => window.dispatchEvent(new KeyboardEvent('keydown', init)), { code, key, bubbles: true });
+
+async function otherLayout(page, out) {
+  await newBoard(page);
+  await click(page, FIRST);
+  await newField(page, out, 'R on a Russian keyboard', () => typed(page, 'KeyR', 'к'), KEYS_FIX);
+  const on = () => page.evaluate(() => window.__minefield.sound().on);
+  const before = await on();
+  await typed(page, 'KeyM', 'მ');
+  const after = await on();
+  await typed(page, 'KeyM', 'მ');
+  out.expect('M on a Georgian keyboard switches the sound off and on again', after !== before && (await on()) === before, `${before}, ${after}, ${await on()}`, KEYS_FIX);
+}
+
 export async function pageRules(page, out) {
+  await otherLayout(page, out);
   await newBoard(page);
   await click(page, FIRST);
   await page.waitForFunction(() => window.__minefield.state().inAir > 0);

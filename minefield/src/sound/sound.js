@@ -1,3 +1,4 @@
+import { isKey } from '../ui/keys.js';
 import { askedOf, meadowShares } from './blasts.js';
 import { createCues } from './cues.js';
 import { FILES } from './files.js';
@@ -107,7 +108,7 @@ export function createSound({ camera, landings }) {
           if (!event.isTrusted) return;
           pressed = true;
           // M is left to toggle(), or the same press would start the sound and switch it off.
-          if (event.key?.toLowerCase() !== 'm') wake();
+          if (!isKey(event, 'm')) wake();
         }, true);
       }
     },

@@ -40,6 +40,7 @@ import { createPlates, signTexture } from './things/plates.js';
 import { createFlags } from './things/flags.js';
 import { createMines } from './things/mines.js';
 import { createCover } from './ui/cover.js';
+import { isKey } from './ui/keys.js';
 import { createWords } from './ui/words.js';
 
 const EXPOSURE = 4.1;
@@ -227,8 +228,8 @@ async function start() {
   }, { passive: false });
   addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key.toLowerCase() === 'r') again();
-    if (event.key.toLowerCase() === 'm' && !event.repeat) sound.toggle();
+    if (isKey(event, 'r')) again();
+    if (isKey(event, 'm') && !event.repeat) sound.toggle();
   });
 
   let last = null;
