@@ -5,7 +5,7 @@
 | Web build: one page, `index.html`, 758,098 bytes (211 KB gzipped), and `LICENSES.txt` | `D:\SideProjects\AI-fun\media\afterglow-page\build\` |
 | Credits and licences | `D:\SideProjects\AI-fun\media\afterglow-page\CREDITS.md` |
 | Four stills, 1920 x 1080 (PNG and JPG), and the link preview 1200 x 630 | `D:\SideProjects\AI-fun\media\afterglow-page\stills\` |
-| Film: follows later, see "The film" | `D:\SideProjects\AI-fun\media\afterglow-page\films\` |
+| Film, 1920 x 1080 at 30 pictures a second, with sound, 82 s, 126 MB (see "The film") | `D:\SideProjects\AI-fun\media\afterglow-page\films\afterglow-full-play.mp4` |
 
 Stills: `1-first-bullet` (the station, the first bullet hangs in the air), `2-flying-gun` (a bot breaks, the empty
 hand reaches for the gun that flies out of it),
@@ -80,8 +80,12 @@ site's own limit. Better that the page itself says on a phone that a mouse and a
 
 ## The film
 
-Coming next, in the same folder as `films\`: the owner playing both places, calm and nearly uncut, about 80 s, 1920 x 1080 at 30
-pictures a second, with original music. The page need not wait for it.
+The owner playing both places, with the replay after each fight, without a cut and at its own speed. H.264 with AAC sound,
+82.2 s, 125,795,752 bytes, so make a smaller copy for the page. Original music made for this film, nothing licensed, with the
+game's own sounds under it; -16.0 LUFS, true peak -1.6 dB. Small text at the top centre: "The morning waits while you stand
+still." at the start, "AFTERGLOW" at the end.
+
+**The owner has not watched this version yet: do not publish the film before their yes.** The page need not wait for it.
 
 ## What was checked, and how
 
