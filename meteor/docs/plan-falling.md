@@ -70,6 +70,30 @@ Lead check after chunk 2
 
 ## Chunks
 
-0, 1 and 2 above, 0 and 1 built together, with a check by the lead after 1 and after 2, because both are judged by eye.
+0, 1 and 2 above, with a check by the lead after 1 and after 2, because both are judged by eye. Chunk 1 was too much for one go and is built in two parts, each committed on its own:
+
+- **1a, no change on the page:** the panel cut (point 4 and the long parts of point 1) and `src/damage/falling.js` with its tests. Files: `src/damage/panels.js`, `src/damage/falling.js`, `src/damage/debris.js` (exports), `src/city/city.js`, `src/city/writer.js`, `src/city/pieces.js`.
+- **1b, seen on the page:** the path buffer and its formula on the card, glass, `createFalls`, bounding spheres, page checks, strips, picture time. Files: `src/city/pieces.js`, the solid, glass and sign materials in `src/materials`, `src/blast/strike.js`, `src/city/city.js`, `scripts/checks`.
+
+### Found while building, for whoever goes on
+
+- Falling parts of ruins: about 15,000 `shard`, 3,600 `glass`, 2,400 `shutter`, 690 furniture, 640 `roof`, 151 `lid`; 33,594 pieces in all before the cut. The one plain torn house has no such parts and does not swap: leave it.
+- The first draft of the cut went over 65,536 pieces. Count the new cells by kind first. The floors are the likely cost (43 m long, in height bands too): coarser cells for them, and long rods cut only along their own length, not on three axes. Cells that hold a sliver join their neighbour. Corners: 3.50 of 3.8 million before the cut.
+- Order: the paths are worked out in `city.js` after `createRubbleMeshes`, which has to give out its `rubble` for `top(x, z)`. `wallsRound` and `through` in `debris.js` need exporting; `through` is asked for short stretches of the flight.
+- A place of rest is never higher than the part's home, or low parts would rise into the heap.
+- Things fixed to a wall take the let-go time and start speed of the shard they lie on, on the same side.
+- The frame of a window is drawn by the solid material under the pane's piece id. So each falling piece gets a path, and only the glass and sign materials hide pieces of kind `glass` once the front has passed.
+- `createFalls` skips each piece that has a path, and `gone()` in `tests/town.test.js` follows that.
+- Path buffer, four vec4: start speed and let-go time; rest turn vector and landing time; crack offset and time of the front; drag, hop, flag. `strike` goes into `pieces.nodes()` from the solid, glass and sign materials.
+- `boundingSphere.radius` grows by the farthest throw, but the reach test for `nearOnly` in `city.js` keeps the old one, or trim looks different before the hit.
+- That the plain and the card formula agree is best tested by reading places back from the card in a small page check.
 
 ## Outcome
+
+### Chunk 0 (2026-12-27), commit f81af26
+
+- 3000 m/s, braked over 4.5 s. `paceAt` in `src/event/script.js` lies on top of the pace the viewer has chosen: a quarter, eased in from 1.25 to 0.9 s before the hit and out from 0.1 to 0.7 s after it. In the running page the last second takes 4.0 s, and the first half second after the hit 1.56 s.
+- The camera is back on the town at the hit and no longer 0.6 s before it, and views 1 and 2 tilt a little more, so that the stone stays in view 1 through the last second. In view 2 it is just over the frame from 0.3 to 0.15 s. Views 4 and 5 look away from it.
+- Glowing pieces: 15 are lit 0.5 s after the hit, 14 at 1 s, none at 1.8 s. At 2 s before it they still stand fairly close round the glare.
+- The check `slow` stops 1.5 s before the hit, because two paces do not land on the same moment inside the slowed stretch; a unit test covers equal steps through it.
+- 151 unit tests pass (5 for the old speed are gone); page checks start (12.7 s), firstHit (21 ms), pause, pace, restart, still, again and slow pass. The other page checks were not run.

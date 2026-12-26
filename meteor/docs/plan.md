@@ -48,7 +48,7 @@ All of it follows from these, in `src/event/script.js` and `src/blast/blast.js` 
 
 - Time, in seconds of the event: 0.3 the star lights up; **8.0 the hit** (`HIT_AT`; 21.0 until 2026-12-26, so Outcomes up to chunk 3a-1 count 13 s more); until 247 the after, and then it goes on
   burning and drifting quietly until restart. Distance left before the hit, with s seconds to go:
-  `565 * 1.1 * (exp(s / 1.1) - 1)`, its speed never over 14 km/s. No sound of it before the hit: it is faster than sound.
+  `3000 * 4.5 * (exp(s / 4.5) - 1)` (565 and 1.1 until 2026-12-27), its speed never over 14 km/s. The last second plays at a quarter of the pace by itself (`paceAt`). No sound of it before the hit: it is faster than sound.
 
 ## What it must look like
 
