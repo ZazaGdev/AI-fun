@@ -90,6 +90,18 @@ Lead check after chunk 2
 
 ## Outcome
 
+### Chunk 1, part 1a (2026-12-27), commits 2457fd0 and c525386
+
+Nothing changes on the page yet: the paths are not drawn.
+
+- **The cut** (`src/damage/panels.js`): box-wise lattice, floors 3.4 m, roofs 2.1 m, long things 2.6 m; slivers join a neighbour. 48,090 pieces in the whole town (limit 65,536), 3.75 million corners in the buildings (limit 3.8). Floors are coarser than the 1 to 2 m of the plan, and the floors have no height bands: finer ones did not fit. It adds about 0.5 to 1.3 s to the writing of the town in node, which is uneven here because the PC is shared.
+- **The paths** (`src/damage/falling.js`): `fallsOf(pieces.list, buildings, rubble)` gives 16 numbers a piece (speed and let-go; turn and landing; crack and front; drag, hop, leftover turn, flag at [15]). `placeOf` is the formula the card has to repeat, with the piece id in the tremble. About 0.55 to 1.0 s in node.
+- Added to the plan's formula: a part skids on for `SETTLE / 3` of its landing speed, or it would stop dead.
+- Numbers: 36,461 paths. Let-go after the front: torn half by 0.56 s, 99 % by 1.56; heap half by 0.21, 99 % by 0.69. Nine in ten are still by 3.4 s (torn) and 2.5 s (heap). Carried from home, heap: half 7.6 m, nine in ten 15, most 35; torn 1.9, 5.2, 13.5. 1,454 torn and 126 heap parts fall straight down because a standing wall bars every faster way. Of the parts looked at: none in the air or in a standing house, 0.08 % sunk, 0.03 % through a wall.
+- The tests of the cut and of the paths each failed once with a planted fault. 161 unit tests; `lamps.test.js`, "bakes the whole town in time", took 2.0 s of its 1.5 once with the whole suite running and passes alone.
+
+**For part 1b:** `createRubbleMeshes` has to give out its `rubble`. The bounding spheres of the houses' meshes must grow by 35 m. Loading (`start`, 12.7 s of 15 before) has to be measured in the page: cut and paths together may pass the 1 s of the goal. Not yet judged by eye at all: whether 35 m is too far a throw, and whether the parts that only drop read as left out.
+
 ### Chunk 0 (2026-12-27), commit f81af26
 
 - 3000 m/s, braked over 4.5 s. `paceAt` in `src/event/script.js` lies on top of the pace the viewer has chosen: a quarter, eased in from 1.25 to 0.9 s before the hit and out from 0.1 to 0.7 s after it. In the running page the last second takes 4.0 s, and the first half second after the hit 1.56 s.
