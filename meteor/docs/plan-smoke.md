@@ -112,3 +112,20 @@ Find it first, by turning one off at a time.
 - The street dust in front is as soft as before (item 5).
 - Distance 1.41: `SHARE` 0.3 (1.17 near in a trial).
 - Terrace at 23 s costs about 4 ms more, where 2.5 are allowed: beyond about 120 m short steps show nothing, so there the old four steps of a third are enough.
+
+**2026-12-26, items 3 to 5 committed (d5dacf2, builder).** The list above is done, with these differences from the plan:
+
+- The veil from the side at 34 s was not the thin rest. It was the cloud's firm dust between `d.z` 0 and 0.4, so the new thinning (3 to 25 m) comes in over `d.z` 0.4 to 1, not 0 to 0.3.
+- The cloud's short steps are `t * 0.015`, at least 0.45 m (were `t * 0.01`, 0.3 m), for the terrace's time. Near at 12 s they look the same. Giving up the finest lobes instead showed no gain.
+- Street dust: finest lobes, their light and shade, and short steps as item 5 says, with the light reused within a thickness of 0.25. Only short steps may go past the old 100: with 160 for all, a flat peach sheet lay over the shore and sea in the turning view.
+- `SHARE` 0.3.
+
+Checks: unit tests 121 of 121; `steady`, `flicker`, `cloud`, `strike`, `wave`, `start` pass (start 12.3 s). Torn 0.2 near, 0.3 turning, 0.9 side; distance 1.12. Fine detail at rest 0.541 near, 0.433 turning, 0.459 side, against 0.533, 0.462, 0.485 before: it has not grown by this measure.
+
+Picture time, three rounds each with an idle card, old (after item 1) to new in ms: terrace at 23 s 26.4 to 28.9 (+2.6, the only one over 2.5; one longer round of that view alone gave 21.0 and 21.2). All other views -2.4 to +0.7.
+
+Still wrong:
+
+- **Low in the street at 20 s one sees less than before**: the road, rubble and far lamps are lost in an even brown within some 12 m, against the Goal's 25 m. It is the street's firm dust thinned at 3 to 25 m. With the street thinned 8 to 80 m as before and the new lobes kept, the street shows again with more texture, and near at 12 s is only a touch softer. One line: `cap` in `street-march.js`.
+- The great cloud loses its fine lobes for a moment when the two noise sets change places (seen in the strip near at 12 s, pictures 4 to 6). The build before does the same; the finer lobes follow the same fade.
+- Item 2, the full size history, is not built.
