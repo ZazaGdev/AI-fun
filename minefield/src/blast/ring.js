@@ -53,7 +53,8 @@ export const ringAt = Fn(([home, clock]) => {
         const after = age.sub(PRESSED).div(SWINGS).max(0);
         const swing = cos(after.mul(3 * Math.PI)).mul(after.oneMinus().mul(after.oneMinus()));
         const bend = smoothstep(0, 0.012, age).mul(swing).mul(strength);
-        const light = smoothstep(0, 0.008, age).mul(float(1).sub(smoothstep(0.016, 0.048, age))).mul(strength);
+        // Fades far less with distance than the push, otherwise the band is lost on the meadow before the front has left the picture.
+        const light = smoothstep(0, 0.008, age).mul(float(1).sub(smoothstep(0.022, 0.062, age))).mul(one.w.mul(1.5).div(far.mul(0.11).add(1)));
         sum.assign(vec4(sum.xy.add(away.div(far.max(0.05)).mul(bend)), sum.z.max(light), 0));
       });
     });
