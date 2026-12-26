@@ -1,164 +1,124 @@
-import { CapsuleGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, ShaderMaterial, SphereGeometry, Vector2 } from 'three';
-import { BOTS } from '../sim/feel.js';
-import { EMBER, EMBER_HOT } from './colours.js';
-import { LIGHT_GLSL } from './lighting.js';
+import { BatchedMesh, BufferAttribute, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { colourOf } from './build.js';
+import { PALETTE } from './colours.js';
+import { alongPath } from './fall.js';
+import { fracture } from './fracture.js';
+import { lifted } from './materials.js';
+import { BREAKS, PARTS } from './parts.js';
+import { piecesOf } from './pieces.js';
+import { poseOf, raisedAt, remainingOf } from './pose.js';
 
 const TURN = 9;
+const MOST_BOTS = 8;
+const WHOLE = 25;
+const BITS = 10;
 
-export function createBodyMaterial(uniforms) {
-  return new ShaderMaterial({
-    uniforms: { ...uniforms, uRim: { value: 1 } },
-    vertexShader: `
-      varying vec3 vAt;
-      varying vec3 vNormal;
-      void main() {
-        vec4 world = modelMatrix * vec4(position, 1.0);
-        vAt = world.xyz;
-        vNormal = mat3(modelMatrix) * normal;
-        gl_Position = projectionMatrix * viewMatrix * world;
-      }
-    `,
-    fragmentShader: `
-      uniform float uRim;
-      varying vec3 vAt;
-      varying vec3 vNormal;
-      ${LIGHT_GLSL}
-      void main() {
-        vec3 n = normalize(vNormal);
-        vec3 view = normalize(vAt - cameraPosition);
-        float rim = pow(1.0 - max(dot(-view, n), 0.0), 3.2);
-        vec3 light = gather(vAt, n, 0.55);
-        vec3 gloss = mirrored(vAt, n, reflect(view, n), 0.12);
-        vec3 colour = light * (0.004 + 0.3 * rim) + gloss * (0.02 + 0.35 * rim) + vec3(0.012, 0.016, 0.05) * rim * uRim;
-        gl_FragColor = vec4(colour, 1.0);
-      }
-    `,
+function dressed(geometry, inner = null) {
+  const made = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  made.deleteAttribute('uv');
+  const count = made.attributes.position.count;
+  const colours = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) colourOf(inner?.[i] ? PALETTE.orangeInner : PALETTE.orange).toArray(colours, i * 3);
+  made.setAttribute('color', new BufferAttribute(colours, 3));
+  return made;
+}
+
+export function createShards() {
+  const shards = {};
+  Object.entries(BREAKS).forEach(([type, count], i) => {
+    shards[type] = fracture(PARTS[type](), count, 71 + i);
   });
+  return shards;
 }
 
-function limb(material, radius, long) {
-  const mesh = new Mesh(new CapsuleGeometry(radius, long, 6, 14), material);
-  // Hung from its upper end, so that turning the holder swings it like a limb.
-  mesh.position.y = -long / 2;
-  const holder = new Group();
-  holder.add(mesh);
-  return holder;
-}
+export function createFigures(level) {
+  const shards = createShards();
+  const wholes = Object.fromEntries(Object.entries(PARTS).map(([type, make]) => [type, dressed(make())]));
+  const bitGeometries = Object.fromEntries(Object.entries(shards).map(([type, list]) => [type, list.map((shard) => dressed(shard.geometry, shard.inner))]));
+  const all = [...Object.values(wholes), ...Object.values(bitGeometries).flat()];
+  const vertices = all.reduce((sum, geometry) => sum + geometry.attributes.position.count, 0);
+  const material = lifted(new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 }), 0.2);
+  const mesh = new BatchedMesh(MOST_BOTS * (WHOLE + BITS), vertices, 0, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  mesh.perObjectFrustumCulled = false;
+  mesh.sortObjects = false;
 
-function createFigure(material) {
-  const root = new Group();
-  const add = (mesh, x, y, z) => {
-    mesh.position.set(x, y, z);
-    root.add(mesh);
-    return mesh;
+  const ids = Object.fromEntries(Object.entries(wholes).map(([type, geometry]) => [type, mesh.addGeometry(geometry)]));
+  const bitIds = Object.fromEntries(Object.entries(bitGeometries).map(([type, list]) => [type, list.map((geometry) => mesh.addGeometry(geometry))]));
+
+  const types = poseOf({ x: 0, z: 0, facing: 0 }).parts.map((part) => part.type);
+  const slots = Array.from({ length: MOST_BOTS }, () => ({
+    whole: types.map((type) => mesh.addInstance(ids[type])),
+    bits: Array.from({ length: BITS }, () => mesh.addInstance(ids.ball)),
+    facing: null,
+    at: 0,
+    fallen: null,
+    pieces: null,
+  }));
+
+  const matrix = new Matrix4();
+  const position = new Vector3();
+  const quaternion = new Quaternion();
+  const show = (id, value) => mesh.setVisibleAt(id, value);
+  const place = (id, body, time) => {
+    alongPath(body.path, time, position, quaternion);
+    mesh.setMatrixAt(id, matrix.compose(position, quaternion, body.scale));
+    show(id, true);
+  };
+  const hide = (slot) => {
+    for (const id of slot.whole) show(id, false);
+    for (const id of slot.bits) show(id, false);
   };
 
-  // One turned body from hips to neck, so that no seam of separate parts shows against the light.
-  const profile = [[0.001, 0.86], [0.09, 0.885], [0.12, 0.95], [0.096, 1.08], [0.11, 1.18], [0.152, 1.3], [0.178, 1.4], [0.165, 1.465], [0.09, 1.515], [0.035, 1.53], [0.001, 1.535]];
-  add(new Mesh(new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), 28), material), 0, 0, 0).scale.z = 0.66;
-  add(new Mesh(new SphereGeometry(0.115, 24, 18), material), 0, 1.69, 0).scale.set(0.92, 1.12, 1);
-  add(new Mesh(new CapsuleGeometry(0.038, 0.07, 4, 10), material), 0, 1.54, 0);
-
-  const legs = [-1, 1].map((side) => {
-    const hip = add(limb(material, 0.062, 0.36), side * 0.095, 0.93, 0);
-    const knee = limb(material, 0.046, 0.4);
-    knee.position.y = -0.43;
-    hip.add(knee);
-    return { hip, knee };
-  });
-  // The figure faces -z, so its right hand is at +x.
-  const arms = [-1, 1].map((side) => {
-    add(new Mesh(new SphereGeometry(0.05, 16, 12), material), side * 0.168, 1.43, 0);
-    const shoulder = add(limb(material, 0.04, 0.28), side * BOTS.muzzle.right * 1.13, 1.43, 0);
-    const elbow = limb(material, 0.035, 0.27);
-    elbow.position.y = -0.3;
-    shoulder.add(elbow);
-    return { shoulder, elbow };
-  });
-
-  const ember = new MeshBasicMaterial();
-  const cores = [-1, 1].map((face) => {
-    const core = add(new Mesh(new SphereGeometry(0.036, 16, 12), ember), 0, 1.3, face * 0.102);
-    core.scale.z = 0.5;
-    return core;
-  });
-
-  return { root, legs, arms, ember, cores, facing: null, at: 0 };
-}
-
-const clamp = (x) => Math.min(1, Math.max(0, x));
-const soft = (x) => x * x * (3 - 2 * x);
-
-export function createFigures(uniforms, scene) {
-  const material = createBodyMaterial(uniforms);
-  const figures = [];
-
-  function pose(figure, bot, at, history, time) {
-    const aimed = history.aimed[bot.id] ?? -Infinity;
-    const fired = history.fired[bot.id] ?? -Infinity;
-    const raising = bot.state === 'aim' ? soft(clamp((time - aimed) / 0.22)) : 0;
-    const lowering = time >= fired ? 1 - soft(clamp((time - fired - 0.3) / 0.5)) : 0;
-    const raised = Math.max(raising, lowering);
-    const walking = bot.state === 'walk' ? 1 - raised : 0;
-    const phase = time * 7.2 + bot.id * 2.1;
-
-    const wanted = bot.facing;
-    if (figure.facing === null || time < figure.at) figure.facing = wanted;
-    else {
-      const gap = Math.atan2(Math.sin(wanted - figure.facing), Math.cos(wanted - figure.facing));
-      const most = TURN * (time - figure.at);
-      figure.facing += Math.max(-most, Math.min(most, gap));
-    }
-    figure.at = time;
-
-    figure.root.position.set(at.x, Math.abs(Math.sin(phase)) * 0.025 * walking, at.z);
-    figure.root.rotation.y = figure.facing;
-    figure.legs.forEach(({ hip, knee }, i) => {
-      const swing = Math.sin(phase + i * Math.PI) * walking;
-      hip.rotation.x = swing * 0.5;
-      knee.rotation.x = -Math.max(0, Math.cos(phase + i * Math.PI)) * 0.7 * walking;
-    });
-    figure.arms.forEach(({ shoulder, elbow }, i) => {
-      const side = i ? 1 : -1;
-      const gun = i === 1 ? raised : 0;
-      shoulder.rotation.x = -side * Math.sin(phase) * 0.3 * walking + gun * 1.5;
-      shoulder.rotation.z = side * 0.09 * (1 - gun);
-      elbow.rotation.x = 0.25 * (1 - gun);
-    });
-  }
-
   return {
-    update(shown, history, glow) {
-      const lights = [];
-      const { bots } = shown.fight;
-      while (figures.length < bots.length) {
-        const figure = createFigure(material);
-        figures.push(figure);
-        scene.add(figure.root);
-      }
-      figures.forEach((figure, i) => {
-        const bot = bots[i];
-        figure.root.visible = !!bot?.alive;
-        if (!bot?.alive) return void (figure.facing = null);
-        const at = shown.bots[i];
-        pose(figure, bot, at, history, shown.time);
-        const aiming = bot.state === 'aim' ? clamp((shown.time - (history.aimed[bot.id] ?? shown.time)) / BOTS.aim) : 0;
-        const beat = 1 + 0.12 * Math.sin(shown.time * 5 + bot.id);
-        const swell = beat + aiming * aiming * 4;
-        figure.ember.color.setRGB(...EMBER.map((c, k) => (c + (EMBER_HOT[k] - c) * aiming) * 1.7 * swell));
-        figure.cores.forEach((core) => core.scale.setScalar(1 + aiming * 0.8).setZ((1 + aiming) * 0.5));
-        const sin = Math.sin(figure.facing);
-        const cos = Math.cos(figure.facing);
-        const chest = [at.x - sin * 0.22, 1.3, at.z - cos * 0.22];
-        lights.push({ at: chest, colour: EMBER.map((c) => c * 0.055 * swell), size: 0.22 });
-        // The halo is drawn a little towards the eye, so that the figure's own body does not hide the ember from behind.
-        const to = [shown.x - at.x, 0, shown.z - at.z];
-        const far = Math.hypot(to[0], to[2]) || 1;
-        const front = [at.x + (to[0] / far) * 0.24, 1.3, at.z + (to[2] / far) * 0.24];
-        glow(front, EMBER, 0.3 * swell, 0.2 + aiming * 0.2);
-        glow(front, EMBER_HOT, 0.4 * swell, 0.065);
+    mesh,
+    shards,
+    update(shown, history) {
+      const { fight, time } = shown;
+      const held = [];
+      slots.forEach((slot, i) => {
+        // Another fight, so nothing of the last one carries over.
+        if (slot.stamp !== history.stamp) Object.assign(slot, { stamp: history.stamp, facing: null, fallen: null });
+        const bot = fight.bots[i];
+        const fall = history.falls.find((each) => each.bot === i);
+        if (!bot || (!bot.alive && !fall)) {
+          slot.facing = null;
+          return hide(slot);
+        }
+        if (fall && time >= fall.time) {
+          if (slot.fallen !== fall) {
+            slot.fallen = fall;
+            slot.pieces = piecesOf(fall, level, shards);
+            slot.pieces.bits.forEach((_, k) => mesh.setGeometryIdAt(slot.bits[k], bitIds[slot.pieces.broken][k]));
+          }
+          const t = time - fall.time;
+          slot.pieces.whole.forEach((body, k) => (body ? place(slot.whole[k], body, t) : show(slot.whole[k], false)));
+          slot.bits.forEach((id, k) => (slot.pieces.bits[k] ? place(id, slot.pieces.bits[k], t) : show(id, false)));
+          return;
+        }
+        const at = shown.bots[i] ?? bot;
+        if (slot.facing === null || time < slot.at) slot.facing = bot.facing;
+        else {
+          const gap = Math.atan2(Math.sin(bot.facing - slot.facing), Math.cos(bot.facing - slot.facing));
+          const most = TURN * (time - slot.at);
+          slot.facing += Math.max(-most, Math.min(most, gap));
+        }
+        slot.at = time;
+        const { parts, gun } = poseOf({
+          x: at.x, z: at.z, facing: slot.facing,
+          remaining: remainingOf(level, { ...bot, x: at.x, z: at.z }),
+          raised: raisedAt(bot.state, time, history.aimed[i], history.fired[i]),
+        });
+        parts.forEach((part, k) => {
+          mesh.setMatrixAt(slot.whole[k], part.matrix);
+          show(slot.whole[k], true);
+        });
+        for (const id of slot.bits) show(id, false);
+        held.push(gun);
       });
-      return lights;
+      return held;
     },
   };
 }

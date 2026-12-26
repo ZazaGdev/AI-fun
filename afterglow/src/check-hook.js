@@ -1,8 +1,7 @@
-import { OrthographicCamera, WebGLRenderTarget } from 'three';
+import { createReplay } from './play/replay.js';
+import { SEED } from './sim/feel.js';
 import { createFight } from './sim/fight.js';
 import { FIRST_TRAIN } from './sim/levels/first-train.js';
-import { setLines, setPoints } from './picture/lighting.js';
-import { shownOfScene } from './picture/scenes.js';
 
 export function createCheckHook({ game, picture, sound, input, restarted }) {
   let fed = null;
@@ -27,10 +26,20 @@ export function createCheckHook({ game, picture, sound, input, restarted }) {
     script: () => (fed ? (step) => fed[Math.min(step, fed.length - 1)] : null),
   };
 
-  const stage = (scene, options) => {
+  const draw = (shown, view = {}) => {
     held = true;
-    document.body.dataset.mode = scene.mode ?? 'playing';
-    picture.render(shownOfScene(scene), options);
+    document.body.dataset.mode = view.mode ?? 'playing';
+    picture.render({ ...shown, ...view.camera, time: view.time ?? shown.time }, { cold: view.cold ?? 0, armed: view.armed ?? true });
+  };
+
+  const fightAt = (inputs, step) => {
+    const fight = createFight(FIRST_TRAIN, SEED);
+    for (let i = 0; i < step && i < inputs.length; i++) fight.step(inputs[i]);
+    const last = inputs[Math.min(step, inputs.length) - 1] ?? { yaw: 0, pitch: 0 };
+    return {
+      fight, time: fight.time, x: fight.player.x, z: fight.player.z, yaw: last.yaw, pitch: last.pitch,
+      bots: fight.bots.map(({ x, z }) => ({ x, z })), guns: fight.guns.map(({ id, at }) => ({ id, at: [...at] })),
+    };
   };
 
   window.__afterglow = {
@@ -62,60 +71,31 @@ export function createCheckHook({ game, picture, sound, input, restarted }) {
     },
     stopFeeding() { fed = null; },
     hold(value) { held = value; },
-    stage,
-    moment(inputs, step, view = {}) {
-      held = true;
-      const fight = createFight(FIRST_TRAIN);
-      for (let i = 0; i < step && i < inputs.length; i++) fight.step(inputs[i]);
-      const last = inputs[Math.min(step, inputs.length) - 1] ?? { yaw: 0, pitch: 0 };
-      const shown = { fight, time: fight.time, x: fight.player.x, z: fight.player.z, yaw: last.yaw, pitch: last.pitch, bots: fight.bots.map(({ x, z }) => ({ x, z })), ...view };
-      document.body.dataset.mode = view.mode ?? 'playing';
-      picture.render(shown, { cold: view.cold ?? 0 });
-      return { time: fight.time, over: fight.over };
+    moment(inputs, step, view) {
+      const shown = fightAt(inputs, step);
+      draw(shown, view);
+      return { time: shown.time, over: shown.fight.over };
+    },
+    replayed(inputs, clock) {
+      const replay = createReplay(inputs, SEED, FIRST_TRAIN);
+      replay.advance(clock);
+      draw(replay.shown(), { mode: 'replay' });
     },
     // Each time ends by reading one point back, because only that waits for the card to finish.
-    bench(scene, frames) {
+    bench(inputs, step, view, frames) {
       const gl = picture.renderer.getContext();
       const point = new Uint8Array(4);
+      const shown = fightAt(inputs, step);
+      const from = view?.time ?? shown.time;
       const times = [];
-      for (let i = 0; i < frames + 20; i++) {
-        const from = performance.now();
-        stage({ ...scene, time: scene.time + i * 0.001 });
+      for (let i = 0; i < frames + 30; i++) {
+        const start = performance.now();
+        draw(shown, { ...view, time: from + i * 0.0005 });
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, point);
-        if (i >= 20) times.push(performance.now() - from);
+        if (i >= 30) times.push(performance.now() - start);
       }
-      return { times, lines: picture.uniforms.uLineCount.value };
-    },
-    probe(lamp, points) {
-      held = true;
-      const { renderer, scene, room, uniforms } = picture;
-      const size = 512;
-      const half = 9;
-      const camera = new OrthographicCamera(-half, half, half, -half, 0.1, 10);
-      camera.position.set(0, 3.9, 0);
-      camera.rotation.set(-Math.PI / 2, 0, 0);
-      const target = new WebGLRenderTarget(size, size);
-      setLines(uniforms, []);
-      setPoints(uniforms, [{ at: lamp, colour: [60, 60, 60], size: 0.1 }]);
-      room.ceiling.visible = false;
-      room.material.uniforms.uProbe.value = 1;
-      const others = scene.children.filter((child) => child !== room.group && child.visible);
-      for (const child of others) child.visible = false;
-      renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
-      const pixels = new Uint8Array(size * size * 4);
-      renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels);
-      renderer.setRenderTarget(null);
-      for (const child of others) child.visible = true;
-      room.ceiling.visible = true;
-      room.material.uniforms.uProbe.value = 0;
-      target.dispose();
-      held = false;
-      return points.map(([x, z]) => {
-        const px = Math.floor(((x + half) / (2 * half)) * size);
-        const py = size - 1 - Math.floor(((z + half) / (2 * half)) * size);
-        return pixels[(py * size + px) * 4];
-      });
+      const { calls, triangles } = picture.renderer.info.render;
+      return { times, calls, triangles, ...picture.count() };
     },
   };
 

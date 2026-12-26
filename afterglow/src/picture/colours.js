@@ -1,33 +1,17 @@
-const PLAYER = [
-  [0, [1.0, 1.0, 1.0]],
-  [0.035, [0.45, 1.0, 0.72]],
-  [0.3, [0.05, 0.75, 0.62]],
-  [1.1, [0.03, 0.25, 1.0]],
-  [3.0, [0.05, 0.05, 0.75]],
-];
+// Orange is the bots and their bullets alone, near black is what one can use.
+export const PALETTE = {
+  white: '#e4e2dc',
+  wall: '#d3d4d2',
+  cool: '#c3cbd4',
+  grey: '#8f96a0',
+  dark: '#3b4048',
+  black: '#14171c',
+  tint: '#a9d3ca',
+  tintDeep: '#6fa9a2',
+  orange: '#ff5a12',
+  orangeInner: '#ff9c5c',
+  teal: '#0f6a6e',
+  tealEdge: '#38c4bd',
+};
 
-const BOT = [
-  [0, [1.0, 0.96, 0.86]],
-  [0.04, [1.0, 0.68, 0.16]],
-  [0.35, [1.0, 0.42, 0.05]],
-  [1.0, [0.6, 0.2, 0.8]],
-  [2.6, [0.22, 0.06, 0.85]],
-];
-
-export const HALF_LIFE = 1.1;
-
-export function colourAt(by, age) {
-  const stops = by === 'player' ? PLAYER : BOT;
-  const next = stops.findIndex(([at]) => at > age);
-  if (next === 0) return [...stops[0][1]];
-  if (next < 0) return [...stops[stops.length - 1][1]];
-  const [a, from] = stops[next - 1];
-  const [b, to] = stops[next];
-  const k = (age - a) / (b - a);
-  return [0, 1, 2].map((i) => from[i] + (to[i] - from[i]) * k);
-}
-
-export const brightness = (age) => 2 ** (-Math.max(0, age) / HALF_LIFE);
-
-export const EMBER = [1.0, 0.55, 0.12];
-export const EMBER_HOT = [1.0, 0.85, 0.55];
+export const HAZE = '#dbe6ef';

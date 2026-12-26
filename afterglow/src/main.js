@@ -1,7 +1,7 @@
 import { createInput } from './play/input.js';
 import { createGame } from './play/loop.js';
 import { createPicture } from './picture/picture.js';
-import { shownOfScene, sixteenTrails } from './picture/scenes.js';
+import { titleView } from './picture/title.js';
 import { createCues } from './sound/cues.js';
 import { createSound } from './sound/sound.js';
 import { createCheckHook } from './check-hook.js';
@@ -25,8 +25,6 @@ function start() {
   const sound = createSound();
   const ui = createUi(root);
   const cues = createCues();
-  // Behind the title hangs a fight in full light, because the first moment of a real one is almost dark.
-  const behindTitle = shownOfScene(sixteenTrails());
   let cold = 0;
   let last = null;
   let restarted = null;
@@ -74,12 +72,9 @@ function start() {
     const read = input.read(Math.min(dt, 0.05), game.mode === 'playing');
     game.frame(dt, read.input, read.press, hook?.script());
 
-    const shown = game.mode === 'start' ? behindTitle : game.shown();
-    if (game.mode === 'start') {
-      shown.yaw = Math.sin(now / 5200) * 0.07;
-      shown.pitch = -0.08 + Math.sin(now / 7300) * 0.02;
-    }
-    cold = game.mode === 'dead' ? Math.min(1, cold + dt * 3) : 0;
+    const shown = game.shown();
+    if (game.mode === 'start') Object.assign(shown, titleView(now / 1000));
+    cold = game.mode === 'dead' ? Math.min(1, cold + dt * 1.6) : 0;
     picture.render(shown, { cold, armed: game.mode === 'playing' || game.mode === 'paused' || game.mode === 'replay' });
     if (restarted && restarted.pictured === null) restarted.pictured = performance.now() - restarted.at;
 

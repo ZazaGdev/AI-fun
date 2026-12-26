@@ -1,38 +1,92 @@
-// The noise at the end is there because slow gradients in the dark show bands on a screen of 8 bits.
-export const FinishShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uCold: { value: 0 },
-    uExposure: { value: 1.15 },
-    uSeed: { value: 0 },
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position.xy, 0.0, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    uniform float uCold;
-    uniform float uExposure;
-    uniform float uSeed;
-    varying vec2 vUv;
+import { ShaderMaterial, Vector2 } from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { colourOf } from './build.js';
+import { PALETTE } from './colours.js';
 
-    void main() {
-      vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0) * uExposure;
-      float peak = max(c.r, max(c.g, c.b));
-      c = mix(c, vec3(peak), smoothstep(1.5, 9.0, peak) * 0.75);
-      c = 1.0 - exp(-c);
-      float grey = dot(c, vec3(0.3, 0.55, 0.15));
-      c = mix(c, pow(grey, 0.8) * vec3(0.8, 0.55, 1.6) + vec3(0.008, 0.003, 0.028), uCold * 0.85);
-      vec2 off = vUv - 0.5;
-      c *= 1.0 - dot(off, off) * (0.45 + 0.35 * uCold);
-      c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-      float a = fract(sin(dot(gl_FragCoord.xy + uSeed, vec2(12.9898, 78.233))) * 43758.5453);
-      float b = fract(sin(dot(gl_FragCoord.xy + uSeed, vec2(39.3468, 11.135))) * 43758.5453);
-      gl_FragColor = vec4(c + (a + b - 1.0) / 255.0, 1.0);
-    }
-  `,
-};
+const fragment = `
+precision highp float;
+uniform sampler2D tScene;
+uniform float uExposure;
+uniform float uCold;
+uniform float uSide;
+uniform vec2 uSize;
+uniform float uPixel;
+uniform int uRounds;
+uniform vec3 uOrange;
+varying vec2 vUv;
+
+vec3 neutral(vec3 color) {
+  float x = min(color.r, min(color.g, color.b));
+  float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+  color -= offset;
+  float peak = max(color.r, max(color.g, color.b));
+  if (peak < 0.8) return color;
+  float d = 0.2;
+  float newPeak = 1.0 - d * d / (peak + d - 0.8);
+  color *= newPeak / peak;
+  float g = 1.0 - 1.0 / (0.12 * (peak - newPeak) + 1.0);
+  return mix(color, vec3(newPeak), g);
+}
+
+// The rounds left, as ticks under the dot, a ring when the gun is empty, and nothing without a gun.
+float ticks(vec2 p, out float rim) {
+  float d = 1e5;
+  if (uRounds == 0) d = abs(length(p - vec2(0.0, -15.0)) - 4.6) - 0.9;
+  for (int i = 0; i < 4; i++) {
+    if (i >= uRounds) break;
+    vec2 q = abs(p - vec2((float(i) - float(uRounds - 1) * 0.5) * 5.6, -15.0)) - vec2(1.1, 4.0);
+    d = min(d, max(q.x, q.y));
+  }
+  rim = 1.0 - smoothstep(0.6, 1.6, d);
+  return 1.0 - smoothstep(-0.35, 0.35, d);
+}
+
+void main() {
+  vec3 c = neutral(max(texture2D(tScene, vUv).rgb, 0.0) * uExposure);
+  vec2 off = vUv - 0.5;
+  c *= 1.0 - dot(off, off) * 0.14;
+
+  if (uCold > 0.0) {
+    float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(c, vec3(pow(grey, 1.15)) * vec3(0.94, 0.97, 1.02), smoothstep(0.15, 0.85, uCold) * 0.92);
+    float flash = smoothstep(0.0, 0.14, uCold) * (1.0 - smoothstep(0.22, 0.75, uCold));
+    float side = smoothstep(-0.75, 0.6, off.x * 2.0 * uSide);
+    float amount = flash * mix(0.4, 0.93, side);
+    c = mix(c, mix(uOrange, vec3(1.0, 0.82, 0.66), 0.28 - side * 0.2), amount);
+  }
+
+  c = mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  float a = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  c += (a - 0.5) / 255.0;
+
+  if (uRounds >= 0) {
+    float rim;
+    float ink = ticks((gl_FragCoord.xy - uSize * 0.5) / uPixel, rim);
+    c = mix(c, vec3(1.0), rim * 0.75);
+    c = mix(c, vec3(0.078, 0.09, 0.11), ink);
+  }
+  gl_FragColor = vec4(c, 1.0);
+}
+`;
+
+export function createFinish() {
+  const material = new ShaderMaterial({
+    vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: fragment,
+    uniforms: {
+      tScene: { value: null }, uExposure: { value: 1 }, uCold: { value: 0 }, uSide: { value: 1 }, uSize: { value: new Vector2(1, 1) },
+      uPixel: { value: 1 }, uRounds: { value: -1 }, uOrange: { value: colourOf(PALETTE.orange) },
+    },
+    depthTest: false,
+    depthWrite: false,
+  });
+  const quad = new FullScreenQuad(material);
+  return {
+    uniforms: material.uniforms,
+    render(renderer, texture) {
+      material.uniforms.tScene.value = texture;
+      renderer.setRenderTarget(null);
+      quad.render(renderer);
+    },
+  };
+}

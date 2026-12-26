@@ -1,112 +1,116 @@
-import { brightness, colourAt, HALF_LIFE } from './colours.js';
+import {
+  BackSide, BufferAttribute, BufferGeometry, CapsuleGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, Quaternion, Vector3,
+} from 'three';
+import { colourOf } from './build.js';
+import { PALETTE } from './colours.js';
+import { along, TRAIL, trailAt } from './history.js';
+import { lifted } from './materials.js';
 
-export const MOST_LINES = 16;
-export const PIECES = 3;
-const OLDEST = HALF_LIFE * 6;
-const ENOUGH = 8;
+const MOST = 40;
+const CUTS = 14;
+const HALF_WIDE = { bot: 0.036, player: 0.03 };
+const SLUG = { long: 0.15, radius: 0.028 };
 
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export const along = (trail, s) => [trail.from[0] + trail.dir[0] * s, trail.from[1] + trail.dir[1] * s, trail.from[2] + trail.dir[2] * s];
-const alongOf = (trail, at) => dot([at[0] - trail.from[0], at[1] - trail.from[1], at[2] - trail.from[2]], trail.dir);
-
-// Everything lasting in the picture, built from the events of a fight, so that a replay of the fight builds the same.
-export function createHistory() {
-  let events = null;
-  let read = 0;
-  let trails = new Map();
-  let hits = [];
-  let falls = [];
-  let aimed = [];
-  let fired = [];
-
-  function clear() {
-    read = 0;
-    trails = new Map();
-    hits = [];
-    falls = [];
-    aimed = [];
-    fired = [];
+export function createTrails() {
+  const vertices = MOST * (CUTS + 1) * 2;
+  const position = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage);
+  const colour = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage);
+  const index = [];
+  for (let t = 0; t < MOST; t++) {
+    for (let c = 0; c < CUTS; c++) {
+      const a = t * (CUTS + 1) * 2 + c * 2;
+      index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
   }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', position);
+  geometry.setAttribute('color', colour);
+  geometry.setIndex(index);
+  const ribbons = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.93, depthWrite: false }));
+  ribbons.frustumCulled = false;
 
-  function take(event, n, fight) {
-    if (event.type === 'shot') {
-      const trail = { n, id: event.id, by: event.by === 'player' ? 'player' : 'bot', from: event.from, dir: event.dir, speed: event.speed, born: event.time, length: null };
-      // The opening bullet already hangs in mid-flight when the fight begins.
-      const live = fight.bullets.find((bullet) => bullet.id === event.id);
-      if (live) trail.born = fight.time - alongOf(trail, live.at) / trail.speed;
-      trails.set(event.id, trail);
-      if (event.by !== 'player') fired[event.by] = event.time;
-    } else if (event.type === 'end') {
-      const trail = trails.get(event.id);
-      if (trail) trail.length = alongOf(trail, event.at);
-      if (event.on === 'wall' && trail) hits.push({ n, at: event.at, time: event.time, dir: trail.dir, by: trail.by });
-    } else if (event.type === 'fall') {
-      const bot = fight.bots[event.bot];
-      falls.push({ n, bot: event.bot, x: bot.x, z: bot.z, facing: bot.facing, time: event.time });
-    } else if (event.type === 'aim') aimed[event.bot] = event.time;
+  const shape = new CapsuleGeometry(1, 2.4, 4, 12);
+  shape.rotateX(Math.PI / 2);
+  shape.scale(1, 1, 1 / 4.4);
+  const theirs = new InstancedMesh(shape, lifted(new MeshStandardMaterial({ color: PALETTE.orange, roughness: 0.3 }), 0.5), MOST);
+  const ours = new InstancedMesh(shape, new MeshStandardMaterial({ color: PALETTE.black, roughness: 0.25, metalness: 0.4 }), MOST);
+  const edge = new InstancedMesh(shape, new MeshBasicMaterial({ color: PALETTE.tealEdge, side: BackSide }), MOST);
+  for (const mesh of [theirs, ours, edge]) {
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   }
+  const group = new Group();
+  group.add(ribbons, theirs, ours, edge);
+
+  const tint = { bot: colourOf(PALETTE.orange), player: colourOf(PALETTE.teal) };
+  const matrix = new Matrix4();
+  const turn = new Quaternion();
+  const at = new Vector3();
+  const way = new Vector3();
+  const size = new Vector3();
+  const FORWARD = new Vector3(0, 0, 1);
 
   return {
-    get trails() { return trails; },
-    get hits() { return hits; },
-    get falls() { return falls; },
-    get aimed() { return aimed; },
-    get fired() { return fired; },
-    read(fight) {
-      if (fight.events !== events || fight.events.length < read) {
-        events = fight.events;
-        clear();
+    group,
+    // `point` is how wide one picture point is at a metre, so that nothing gets thinner than can be seen.
+    update(history, time, eye, point) {
+      const live = [];
+      for (const trail of history.trails.values()) {
+        const reach = trailAt(trail, time);
+        if (reach) live.push([trail, reach]);
       }
-      for (; read < events.length; read++) take(events[read], read, fight);
+      live.sort((a, b) => b[0].born - a[0].born);
+      const shown = Math.min(MOST, live.length);
+      const count = { bot: 0, player: 0 };
+      for (let t = 0; t < shown; t++) {
+        const [trail, { head, tail, fade, flying }] = live[t];
+        const [dx, dy, dz] = trail.dir;
+        const rgb = tint[trail.by];
+        for (let c = 0; c <= CUTS; c++) {
+          const s = tail + (head - tail) * (c / CUTS);
+          const p = along(trail, s);
+          const to = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
+          let sx = dy * to[2] - dz * to[1];
+          let sy = dz * to[0] - dx * to[2];
+          let sz = dx * to[1] - dy * to[0];
+          const long = Math.hypot(sx, sy, sz) || 1;
+          const far = Math.hypot(...to);
+          const taper = Math.max(0, 1 - (head - s) / TRAIL.long) ** 0.85;
+          // Near the eye a trail is narrowed, or one passing by would cover the picture.
+          const wide = Math.max(HALF_WIDE[trail.by], far * point * 1.4) * taper * fade * Math.min(1, 0.3 + far / 4);
+          [sx, sy, sz] = [(sx / long) * wide, (sy / long) * wide, (sz / long) * wide];
+          const v = (t * (CUTS + 1) + c) * 2;
+          position.setXYZ(v, p[0] - sx, p[1] - sy, p[2] - sz);
+          position.setXYZ(v + 1, p[0] + sx, p[1] + sy, p[2] + sz);
+          colour.setXYZ(v, rgb.r, rgb.g, rgb.b);
+          colour.setXYZ(v + 1, rgb.r, rgb.g, rgb.b);
+        }
+        if (!flying) continue;
+        const p = along(trail, head);
+        const far = Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]);
+        const radius = Math.max(SLUG.radius, far * point * 1.8) * Math.min(1, 0.45 + far / 3);
+        const long = Math.max(SLUG.long, radius * 4.4);
+        turn.setFromUnitVectors(FORWARD, way.set(dx, dy, dz));
+        at.set(...p).addScaledVector(way, -long * 0.3);
+        matrix.compose(at, turn, size.set(radius, radius, long));
+        if (trail.by === 'bot') theirs.setMatrixAt(count.bot++, matrix);
+        else {
+          ours.setMatrixAt(count.player, matrix);
+          const rim = radius + Math.max(0.005, far * point * 0.9);
+          edge.setMatrixAt(count.player++, matrix.compose(at, turn, size.set(rim, rim, long * 1.12)));
+        }
+      }
+      geometry.setDrawRange(0, shown * CUTS * 6);
+      for (const attribute of [position, colour]) {
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0, shown * (CUTS + 1) * 2 * 3);
+        attribute.needsUpdate = true;
+      }
+      theirs.count = count.bot;
+      ours.count = count.player;
+      edge.count = count.player;
+      for (const mesh of [theirs, ours, edge]) mesh.instanceMatrix.needsUpdate = true;
     },
   };
-}
-
-export function reachOf(trail, time) {
-  const flown = Math.max(0, (time - trail.born) * trail.speed);
-  const head = trail.length === null ? flown : Math.min(flown, trail.length);
-  const tail = Math.max(0, (time - trail.born - OLDEST) * trail.speed);
-  return head > tail + 0.02 ? { tail, head, flying: trail.length === null || flown < trail.length } : null;
-}
-
-export const ageAt = (trail, time, s) => time - trail.born - s / trail.speed;
-
-export function lightOf(trail, time, reach) {
-  const pieces = [];
-  const long = (reach.head - reach.tail) / PIECES;
-  for (let k = 0; k < PIECES; k++) {
-    const colour = [0, 0, 0];
-    for (let i = 0; i < 4; i++) {
-      const age = ageAt(trail, time, reach.tail + long * (k + (i + 0.5) / 4));
-      // What a trail throws on the walls is a little older than what it shows, so the room gets its colour and not its white.
-      const c = colourAt(trail.by, age + 0.1);
-      const b = brightness(age) / 4;
-      for (let j = 0; j < 3; j++) colour[j] += c[j] * b;
-    }
-    pieces.push(colour);
-  }
-  return { a: along(trail, reach.tail), b: along(trail, reach.head), pieces, long };
-}
-
-// Many trails at once would add up to a white room, so past a few of them each throws less on the walls, as an eye would adapt.
-export function adaptOf(lines) {
-  let total = 0;
-  for (const line of lines) for (const [r, g, b] of line.pieces) total += ((r + g + b) / 3) * line.long;
-  return 1 / (1 + Math.max(0, total - ENOUGH) / ENOUGH);
-}
-
-export function brightestLines(trails, time, eye) {
-  const lines = [];
-  for (const trail of trails.values()) {
-    const reach = reachOf(trail, time);
-    if (!reach) continue;
-    const light = lightOf(trail, time, reach);
-    const far = Math.hypot((light.a[0] + light.b[0]) / 2 - eye[0], (light.a[2] + light.b[2]) / 2 - eye[2]);
-    let glow = 0;
-    for (const c of light.pieces) glow += c[0] + c[1] + c[2];
-    light.score = (glow * Math.min(3, light.long + 0.2)) / (1 + far * far * 0.02);
-    lines.push(light);
-  }
-  lines.sort((a, b) => b.score - a.score);
-  return lines.slice(0, MOST_LINES);
 }

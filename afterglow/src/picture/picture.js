@@ -1,58 +1,60 @@
-import { HalfFloatType, PerspectiveCamera, Scene, Vector2, WebGLRenderer, WebGLRenderTarget } from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {
+  DepthTexture, HalfFloatType, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector2, WebGLRenderer, WebGLRenderTarget,
+} from 'three';
 import { PLAYER } from '../sim/feel.js';
 import { viewBasis } from '../sim/geometry.js';
 import { FIRST_TRAIN } from '../sim/levels/first-train.js';
-import { colourAt } from './colours.js';
+import { createOcclusion } from './ao.js';
+import { createCity } from './city.js';
 import { createFigures } from './figures.js';
-import { FinishShader } from './finish.js';
-import { createLightUniforms, LINE_GAIN, setLines, setPoints } from './lighting.js';
-import { createRibbons } from './ribbons.js';
-import { createRoomView } from './room-view.js';
+import { createFinish } from './finish.js';
+import { createGuns } from './guns.js';
+import { createHand } from './hand.js';
+import { createHistory } from './history.js';
+import { createLights } from './light.js';
+import { createMarks } from './marks.js';
+import { createMaterials } from './materials.js';
 import { createScaler } from './scaler.js';
-import { createSparks } from './sparks.js';
-import { adaptOf, brightestLines, createHistory } from './trails.js';
-import { createWeapon } from './weapon.js';
+import { createBirds, createEnvironment, createFog, createSky } from './sky.js';
+import { createStation } from './station/index.js';
+import { createTrain } from './station/train.js';
+import { createTrails } from './trails.js';
 
-const BLOOM = 0.46;
+const FOV = 68;
 
-const doorLights = [FIRST_TRAIN.doors.west, FIRST_TRAIN.doors.east].map((door) => {
-  const [x, z] = door.inside;
-  return { at: [x, 2.1, z], colour: [0.012, 0.008, 0.05], size: 0.3 };
-});
-
-export function createPicture(canvas) {
+export function createPicture(canvas, level = FIRST_TRAIN) {
   const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  renderer.toneMapping = NoToneMapping;
+  renderer.info.autoReset = false;
+
   const scene = new Scene();
-  const camera = new PerspectiveCamera(68, 16 / 9, 0.05, 80);
+  scene.fog = createFog();
+  const camera = new PerspectiveCamera(FOV, 16 / 9, 0.1, 500);
   camera.rotation.order = 'YXZ';
 
-  const uniforms = createLightUniforms();
-  const room = createRoomView(uniforms);
-  const figures = createFigures(uniforms, scene);
-  const ribbons = createRibbons();
-  const sparks = createSparks();
-  const weapon = createWeapon();
-  scene.add(room.group, ribbons.mesh, sparks.points);
+  const env = createEnvironment(renderer);
+  const materials = createMaterials(env);
+  const lights = createLights();
+  const station = createStation(level, materials, env);
+  const train = createTrain(level, materials);
+  const birds = createBirds();
+  const figures = createFigures(level);
+  const guns = createGuns(env);
+  const trails = createTrails();
+  const marks = createMarks(level, train.layout);
+  const hand = createHand(guns.geometry, env);
+  const sky = createSky();
+  const city = createCity();
+  scene.add(sky, ...lights.all, ...city, station.group, train.group, birds.mesh, figures.mesh, guns.mesh, trails.group, marks.group);
 
-  const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
-  const world = new RenderPass(scene, camera);
-  const own = new RenderPass(weapon.scene, camera);
-  own.clear = false;
-  own.clearDepth = true;
-  const bloom = new UnrealBloomPass(new Vector2(1, 1), BLOOM, 0.5, 0.72);
-  const finish = new ShaderPass(FinishShader);
-  for (const pass of [world, own, bloom, finish]) composer.addPass(pass);
-
-  // The weapon sits in camera space, so its scene looks through a camera that never moves.
-  const still = new PerspectiveCamera(camera.fov, camera.aspect, 0.01, 4);
-  own.camera = still;
-
-  const history = createHistory();
+  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, depthTexture: new DepthTexture(1, 1) });
+  const occlusion = createOcclusion();
+  const finish = createFinish();
+  const history = createHistory(level);
   const scaler = createScaler();
+  const drawn = new Vector2();
   let width = 1;
   let height = 1;
 
@@ -62,9 +64,12 @@ export function createPicture(canvas) {
     const ratio = Math.min(window.devicePixelRatio || 1, 1.5) * scaler.scale;
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
-    composer.setPixelRatio(ratio);
-    composer.setSize(width, height);
-    for (const each of [camera, still]) {
+    renderer.getDrawingBufferSize(drawn);
+    target.setSize(drawn.x, drawn.y);
+    occlusion.setSize(drawn.x, drawn.y);
+    finish.uniforms.uSize.value.copy(drawn);
+    finish.uniforms.uPixel.value = drawn.y / height;
+    for (const each of [camera, hand.camera]) {
       each.aspect = width / height;
       each.updateProjectionMatrix();
     }
@@ -73,56 +78,69 @@ export function createPicture(canvas) {
   function render(shown, { cold = 0, armed = true } = {}) {
     const { fight, time } = shown;
     history.read(fight);
-    const eye = [shown.x, PLAYER.eye, shown.z];
+    const eye = [shown.x, shown.eye ?? PLAYER.eye, shown.z];
+    const fov = shown.fov ?? FOV;
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
     camera.position.set(...eye);
     camera.rotation.set(shown.pitch, shown.yaw, 0);
     camera.updateMatrixWorld();
+    const point = (2 * Math.tan((fov * Math.PI) / 360)) / drawn.y;
 
-    const { lights, put } = sparks.update(history, time);
-    const bodies = figures.update(shown, history, put);
-    ribbons.update(history.trails, time, eye);
-    const lines = brightestLines(history.trails, time, eye);
-    const adapt = adaptOf(lines);
-    setLines(uniforms, lines);
-    uniforms.uLineGain.value = LINE_GAIN * adapt;
-    bloom.strength = BLOOM * (0.5 + 0.5 * adapt);
+    station.tick(time);
+    birds.update(time);
+    train.update(fight, time);
+    guns.update(shown, history, figures.update(shown, history));
+    trails.update(history, time, eye, point);
+    marks.update(shown, history);
+    const holding = armed && hand.update(shown, history, camera, level);
 
-    const sinceShot = fight.player.sinceShot;
-    const fresh = Math.exp(-Math.max(0, sinceShot) * 14);
-    const { forward } = viewBasis(shown.yaw, shown.pitch);
-    const hand = [eye[0] + forward[0] * 0.5, eye[1] - 0.2, eye[2] + forward[2] * 0.5];
-    const around = [0.04, 0.035, 0.03];
-    for (const light of [...lights, ...bodies]) {
-      const d2 = (light.at[0] - eye[0]) ** 2 + (light.at[2] - eye[2]) ** 2 + 1;
-      for (let i = 0; i < 3; i++) around[i] += light.colour[i] / d2;
+    renderer.info.reset();
+    renderer.autoClear = false;
+    renderer.setRenderTarget(target);
+    renderer.clear();
+    renderer.render(scene, camera);
+    occlusion.render(renderer, target, camera);
+    if (holding) {
+      renderer.setRenderTarget(target);
+      renderer.clearDepth();
+      renderer.render(hand.scene, hand.camera);
     }
-    for (const line of lines) {
-      for (const piece of line.pieces) for (let i = 0; i < 3; i++) around[i] += piece[i] * 0.06 * adapt;
-    }
-    const full = weapon.update(fight.player.cooldown, sinceShot, around);
-    const mine = colourAt('player', 0.05);
-    const held = [{ at: hand, colour: [0.004, 0.038 * full + 0.008, 0.034 * full + 0.022], size: 0.5 }];
-    if (fresh > 0.02 && history.trails.size) held.push({ at: hand, colour: mine.map((c) => c * fresh * 1.2), size: 0.3 });
-    setPoints(uniforms, [...held, ...lights, ...bodies, ...doorLights]);
 
-    sparks.finish(camera, height * renderer.getPixelRatio());
-    own.enabled = armed;
+    const dead = history.dead;
+    if (dead) {
+      const { right } = viewBasis(shown.yaw, 0);
+      // The bullet flies along `dir`, so it came from the other side.
+      finish.uniforms.uSide.value = -(dead.dir[0] * right[0] + dead.dir[2] * right[2]) >= 0 ? 1 : -1;
+    }
     finish.uniforms.uCold.value = cold;
-    finish.uniforms.uSeed.value = (Math.floor(time * 60) % 97) * 1.7;
-    composer.render();
+    finish.uniforms.uRounds.value = armed && cold === 0 ? (fight.player.held?.rounds ?? -1) : -1;
+    finish.render(renderer, target.texture);
   }
 
   resize();
+
+  const place = [sky, ...city, station.group, train.group, birds.mesh];
+  const trianglesOf = (object) => {
+    let sum = 0;
+    object.traverse((each) => {
+      if (!each.isMesh) return;
+      const { index, attributes } = each.geometry;
+      sum += ((index?.count ?? attributes.position.count) / 3) * (each.isInstancedMesh ? each.count : 1);
+    });
+    return sum;
+  };
 
   return {
     renderer,
     camera,
     scene,
-    room,
-    uniforms,
-    history,
     render,
     resize,
+    history,
+    count: () => ({ place: Math.round(place.reduce((sum, each) => sum + trianglesOf(each), 0)) }),
     get scale() { return scaler.scale; },
     took(seconds) {
       if (scaler.took(seconds)) resize(width, height);

@@ -1,0 +1,48 @@
+import { LatheGeometry, SphereGeometry, Vector2 } from 'three';
+
+// The parts of a wooden artist's figure. Each is convex, which is what lets it be cut into solid pieces.
+const lathe = (profile, sides) => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), sides);
+
+function capsule(long, top, bottom) {
+  const h = long / 2;
+  return lathe([
+    [0, -h], [bottom * 0.72, -h + bottom * 0.3], [bottom, -h + bottom],
+    [top, h - top], [top * 0.72, h - top * 0.3], [0, h],
+  ], 14);
+}
+
+function ellipsoid(x, y, z, shape = null, across = 20, down = 14) {
+  const geometry = new SphereGeometry(1, across, down);
+  const position = geometry.attributes.position;
+  for (let i = 0; i < position.count; i++) {
+    const p = [position.getX(i), position.getY(i), position.getZ(i)];
+    const [px, py, pz] = shape ? shape(...p) : p;
+    position.setXYZ(i, px * x, py * y, pz * z);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export const LENGTHS = { upper: 0.29, fore: 0.27, thigh: 0.43, shin: 0.42 };
+
+export const PARTS = {
+  head: () => ellipsoid(0.104, 0.132, 0.114, (x, y, z) => [x * (1 + 0.1 * y), y, z * (1 + 0.06 * y)]),
+  neck: () => ellipsoid(0.042, 0.05, 0.042, null, 12, 8),
+  chest: () => {
+    const geometry = lathe([[0, -0.142], [0.09, -0.128], [0.128, -0.08], [0.163, 0.02], [0.18, 0.082], [0.164, 0.122], [0.105, 0.146], [0, 0.152]], 20);
+    geometry.scale(1, 1, 0.62);
+    geometry.computeVertexNormals();
+    return geometry;
+  },
+  belly: () => ellipsoid(0.098, 0.068, 0.076, null, 16, 10),
+  hips: () => ellipsoid(0.138, 0.09, 0.094, (x, y, z) => [x * (1 + 0.08 * y), y, z]),
+  ball: () => ellipsoid(1, 1, 1, null, 14, 10),
+  upper: () => capsule(LENGTHS.upper - 0.07, 0.047, 0.036),
+  fore: () => capsule(LENGTHS.fore - 0.052, 0.04, 0.029),
+  hand: () => ellipsoid(0.036, 0.056, 0.027, null, 12, 10),
+  thigh: () => capsule(LENGTHS.thigh - 0.09, 0.072, 0.05),
+  shin: () => capsule(LENGTHS.shin - 0.07, 0.052, 0.034),
+  foot: () => ellipsoid(0.05, 0.036, 0.108, (x, y, z) => [x, Math.max(y, -0.72), z]),
+};
+
+export const BREAKS = { head: 8, chest: 10, belly: 6, hips: 8, upper: 6, fore: 6, thigh: 8, shin: 6 };

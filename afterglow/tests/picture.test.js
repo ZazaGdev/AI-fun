@@ -1,66 +1,207 @@
+import { BufferGeometry, Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { brightness, colourAt } from '../src/picture/colours.js';
-import { hash } from '../src/picture/hash.js';
+import { alongPath, solidsForPieces } from '../src/picture/fall.js';
+import { createShards } from '../src/picture/figures.js';
+import { fracture } from '../src/picture/fracture.js';
+import { createHistory, TRAIL, trailAt } from '../src/picture/history.js';
+import { PARTS } from '../src/picture/parts.js';
+import { piecesOf } from '../src/picture/pieces.js';
+import { poseOf } from '../src/picture/pose.js';
 import { createScaler } from '../src/picture/scaler.js';
-import { sixteenTrails } from '../src/picture/scenes.js';
-import { adaptOf, brightestLines, createHistory, MOST_LINES, reachOf } from '../src/picture/trails.js';
+import { trainAt, trainLayout } from '../src/picture/station/train-layout.js';
 import { edgePull, EDGE } from '../src/play/input.js';
+import { BOTS } from '../src/sim/feel.js';
 import { createFight } from '../src/sim/fight.js';
-import { FIRST_TRAIN } from '../src/sim/levels/first-train.js';
 import { length, minus } from '../src/sim/geometry.js';
+import { FIRST_TRAIN } from '../src/sim/levels/first-train.js';
 import { createCues } from '../src/sound/cues.js';
 import { samplesOf, SOUNDS } from '../src/sound/synth.js';
+import { createAutopilot } from './autopilot.js';
+
+function played(pilot = 3, most = 120 * 200) {
+  const fight = createFight(FIRST_TRAIN);
+  const next = createAutopilot(pilot);
+  const inputs = [];
+  while (!fight.over && inputs.length < most) {
+    const input = next(fight);
+    inputs.push(input);
+    fight.step(input);
+  }
+  return { fight, inputs };
+}
+
+const { fight: whole, inputs } = played();
+
+// The same fight again, its picture built step by step, as a replay builds it.
+function builtInSteps() {
+  const fight = createFight(FIRST_TRAIN);
+  const history = createHistory(FIRST_TRAIN);
+  history.read(fight);
+  for (const input of inputs) {
+    fight.step(input);
+    history.read(fight);
+  }
+  return history;
+}
+
+function builtAtOnce() {
+  const fight = createFight(FIRST_TRAIN);
+  const history = createHistory(FIRST_TRAIN);
+  history.read(fight);
+  for (const input of inputs) fight.step(input);
+  history.read(fight);
+  return history;
+}
+
+const stepped = builtInSteps();
+const at = builtAtOnce();
+const times = Array.from({ length: 40 }, (_, i) => (whole.time * i) / 40);
 
 describe('trails', () => {
-  it('lose half their light in 1.1 s of world time and stay white at the bullet', () => {
-    expect(brightness(1.1)).toBeCloseTo(0.5, 9);
-    expect(colourAt('player', 0)).toEqual([1, 1, 1]);
-    const [r, g, b] = colourAt('player', 3);
-    expect(b).toBeGreaterThan(Math.max(r, g));
-  });
-
-  it('are never red', () => {
-    for (const by of ['player', 'bot']) for (let age = 0; age < 7; age += 0.01) {
-      const [r, g, b] = colourAt(by, age);
-      expect(r > 0.3 && g < r * 0.25 && b < r * 0.5).toBe(false);
+  it('are the same at the same world time, however the fight was watched', () => {
+    expect(stepped.trails.size).toBeGreaterThan(8);
+    for (const time of times) {
+      const list = (history) => [...history.trails.values()].map((trail) => [trail.id, trailAt(trail, time)]);
+      expect(list(stepped)).toEqual(list(at));
     }
   });
 
-  it('begin with the hanging bullet, whose light is already on its way', () => {
+  it('are never longer than 3.5 m and are gone 0.8 s after the bullet ended', () => {
+    for (const trail of at.trails.values()) {
+      for (const time of times) {
+        const reach = trailAt(trail, time);
+        if (reach) expect(reach.head - reach.tail).toBeLessThanOrEqual(TRAIL.long + 1e-9);
+      }
+      if (trail.length === null) continue;
+      const ended = trail.born + trail.length / trail.speed;
+      expect(trailAt(trail, ended + TRAIL.stays * 0.99)).not.toBeNull();
+      expect(trailAt(trail, ended + TRAIL.stays * 1.01)).toBeNull();
+    }
+  });
+
+  it('begin with the hanging bullet, already on its way', () => {
     const fight = createFight(FIRST_TRAIN);
-    const history = createHistory();
+    const history = createHistory(FIRST_TRAIN);
     history.read(fight);
     const [bullet] = fight.bullets;
-    const trail = history.trails.get(bullet.id);
-    const reach = reachOf(trail, fight.time);
-    expect(reach.head).toBeCloseTo(length(minus(bullet.at, trail.from)), 6);
+    const reach = trailAt(history.trails.get(bullet.id), fight.time);
+    expect(reach.head).toBeCloseTo(length(minus(bullet.at, history.trails.get(bullet.id).from)), 6);
     expect(reach.head).toBeGreaterThan(1);
+    expect(reach.flying).toBe(true);
+  });
+});
+
+describe('pieces of a fallen figure', () => {
+  const shards = createShards();
+  const position = new Vector3();
+  const quaternion = { set() { return this; }, normalize() { return this; } };
+  const bodies = (history) => history.falls.map((fall) => {
+    const made = piecesOf(fall, FIRST_TRAIN, shards);
+    return [...made.whole.filter(Boolean), ...made.bits];
+  });
+  const fromStepped = bodies(stepped);
+  const fromOnce = bodies(at);
+
+  it('are the same at the same world time, however the fight was watched', () => {
+    expect(fromOnce.length).toBeGreaterThan(2);
+    expect(fromStepped.map((list) => list.map((body) => [...body.path]))).toEqual(fromOnce.map((list) => list.map((body) => [...body.path])));
   });
 
-  it('give the shader at most sixteen lines, and the same from the same events', () => {
-    const { time, events } = sixteenTrails();
-    const more = [...events, ...sixteenTrails(time + 0.01).events.map((event) => ({ ...event, id: event.id + 100 }))];
-    const lines = (list) => {
-      const history = createHistory();
-      history.read({ events: list, bullets: [], bots: [] });
-      return brightestLines(history.trails, time + 0.02, [0, 1.6, 0]);
+  it('break the part that was hit into solid pieces, six to ten', () => {
+    for (const fall of at.falls) {
+      const made = piecesOf(fall, FIRST_TRAIN, shards);
+      expect(made.whole.filter((each) => each === null)).toHaveLength(1);
+      expect(made.bits.length).toBeGreaterThanOrEqual(5);
+      expect(made.bits.length).toBeLessThanOrEqual(10);
+    }
+  });
+
+  it('come to lie, not below what is under them and not inside a column or a kiosk', () => {
+    const solids = solidsForPieces(FIRST_TRAIN);
+    for (const list of fromOnce) {
+      for (const body of list) {
+        alongPath(body.path, 3.9, position, quaternion);
+        expect(position.y).toBeGreaterThan(-1.75);
+        const later = position.clone();
+        alongPath(body.path, 60, position, quaternion);
+        expect(position.distanceTo(later)).toBeLessThan(0.2);
+        for (const box of solids) {
+          const inside = [position.x, position.y, position.z].every((v, i) => v > box.min[i] + 0.01 && v < box.max[i] - 0.01);
+          expect(inside, `at ${position.toArray().map((v) => v.toFixed(2))} in a ${box.kind} (${box.min} to ${box.max}): see pushOut in src/picture/fall.js`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('keep the whole of a part between them when it is cut', () => {
+    const volume = (geometry) => {
+      const source = geometry instanceof BufferGeometry && geometry.index ? geometry.toNonIndexed() : geometry;
+      const p = source.attributes.position;
+      let sum = 0;
+      const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+      for (let i = 0; i < p.count; i += 3) {
+        a.fromBufferAttribute(p, i);
+        b.fromBufferAttribute(p, i + 1);
+        c.fromBufferAttribute(p, i + 2);
+        sum += a.dot(b.cross(c)) / 6;
+      }
+      return sum;
     };
-    expect(lines(events)).toHaveLength(16);
-    expect(lines(more)).toHaveLength(MOST_LINES);
-    expect(lines(more)).toEqual(lines(more));
+    for (const type of ['chest', 'head', 'thigh']) {
+      const cut = fracture(PARTS[type](), 8, 5);
+      expect(cut.reduce((sum, shard) => sum + shard.volume, 0) / volume(PARTS[type]())).toBeCloseTo(1, 2);
+    }
+  });
+});
+
+describe('a figure', () => {
+  it('holds its gun on the line the fight fires along, its mouth ahead of where the bullet starts', () => {
+    const { gun } = poseOf({ x: 0, z: 0, facing: 0, raised: 1 });
+    const muzzle = new Vector3(0, 0.046 * 1.2, -0.182 * 1.2).applyMatrix4(gun);
+    expect(Math.hypot(muzzle.x - BOTS.muzzle.right, muzzle.y - BOTS.hand)).toBeLessThan(0.08);
+    expect(-muzzle.z).toBeGreaterThan(BOTS.muzzle.ahead);
+    expect(-muzzle.z).toBeLessThan(BOTS.muzzle.ahead + 0.3);
   });
 
-  it('never add up to a white room', () => {
-    const line = { long: 4, pieces: [[0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]] };
-    const thrown = (count) => count * adaptOf(Array(count).fill(line));
-    expect(adaptOf([line])).toBe(1);
-    expect(thrown(16)).toBeLessThan(2);
-    expect(thrown(16)).toBeGreaterThan(thrown(1));
+  it('does not slide its feet: the foot on the floor stays where it is while the body goes on', () => {
+    const [x, z] = FIRST_TRAIN.places.south;
+    const foot = (remaining) => {
+      const { parts } = poseOf({ x, z: z + remaining, facing: 0, remaining });
+      return new Vector3().setFromMatrixPosition(parts.find((part) => part.name === 'foot0').matrix);
+    };
+    const matrix = new Matrix4();
+    let still = 0;
+    for (let remaining = 3; remaining > 0.6; remaining -= 0.02) {
+      const [a, b] = [foot(remaining), foot(remaining - 0.02)];
+      matrix.identity();
+      if (a.y < 0.04 && b.y < 0.04) {
+        expect(Math.abs(a.z - b.z)).toBeLessThan(0.004);
+        still++;
+      }
+    }
+    expect(still).toBeGreaterThan(40);
+  });
+});
+
+describe('the train', () => {
+  const layout = trainLayout(FIRST_TRAIN);
+
+  it('is the same at the same time since it set off, and ends at rest with its doors open at the bots', () => {
+    const { glide, opens, slide, doors } = FIRST_TRAIN.train;
+    for (let since = 0; since < 4; since += 0.13) expect(trainAt(FIRST_TRAIN, since)).toEqual(trainAt(FIRST_TRAIN, since));
+    expect(trainAt(FIRST_TRAIN, 0).along).toBeCloseTo(-FIRST_TRAIN.train.comesFrom, 6);
+    const rest = trainAt(FIRST_TRAIN, glide + opens + slide + 1);
+    expect(rest.along).toBeCloseTo(0, 6);
+    expect(rest.open).toBeCloseTo(layout.half, 6);
+    expect(layout.doors).toEqual(doors.map((name) => FIRST_TRAIN.doors[name].inside[0]));
   });
 
-  it('seed their sparks from the event, not from chance', () => {
-    expect(hash(12, 3)).toBe(hash(12, 3));
-    expect(hash(12, 3)).not.toBe(hash(13, 3));
+  it('has three carriages with windows between their doors', () => {
+    expect(layout.cars.map((car) => car.doors.length)).toEqual([1, 2, 1]);
+    for (const car of layout.cars) {
+      expect(car.windows.length).toBeGreaterThan(1);
+      for (const [from, to] of car.windows) for (const x of car.doors) expect(to < x - layout.half || from > x + layout.half).toBe(true);
+    }
   });
 });
 
