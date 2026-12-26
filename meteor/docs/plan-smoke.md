@@ -46,4 +46,39 @@ The fluid itself, the shape and colour of the cloud as a whole, its times, the f
 - More lit steps cost most: give up the finest lobes first, then the length of the short steps.
 - A shader may hold 16 samplers.
 
+## Chunks
+
+Chunk 1 is everything above. Chunk 2 is the thrown earth below, with a goal, files and checks of its own.
+
+Lead check after chunk 1
+
+### Chunk 2: what falls has weight
+
+The owner on 2026-12-26, on the live page, with the picture `D:\SideProjects\AgentDeck\briefs\AI-fun\5474-owner-feedback\4-round-puffs-falling.png`: "This smoke particles kind of falling down is a bit unrealistic." Single round soft puffs over the houses and the bay.
+
+**The cause, proven by the lead** in a copy of 3f64e79, 4, 7 and 11 s after the hit, from [300, 52, 70] to [40, 0, 150]. The 104 jets of `src/blast/jets.js` have no stones in them. Each is 3 to 5 soft balls (`eachHead` in `src/cloud/source.js`), never smaller than 0.9 of a cell of the fluid (1.3 to 1.6 m in the first seconds),
+which put dust and speed into it along a flight path for up to 8 s, on the way down as well. So what falls is smoke, in balls of the size of a cell. With the jets off the puffs are gone. With all clumps (jets and hot lumps) feeding only while they rise faster than 6 m/s they are gone too, and the cloud keeps its size and shape.
+
+**Still open, a second and smaller cause:** a few round bright dots of 5 to 16 pixels that stand still in the paused picture, one of them at about x 1723, y 490 of 1920 x 1080, 7 s after the hit from that place. They stay with the jets off, and with the cloud or the trail hidden. Not looked at yet: street dust, mist, the glow of the head.
+Find it first, by turning one off at a time.
+
+**Goal.** What falls is stones and clods with weight. Behind the larger ones hangs a thin torn trail of dust, which slows down, spreads and drifts with the wind while the stone falls on. No round blob anywhere, and no smoke that falls by itself.
+
+**Files.**
+
+1. `src/blast/jets.js`, `src/cloud/source.js`: jets and hot lumps feed the fluid only on their way up (faster than about 6 m/s), thinning out toward the end instead of stopping at once. The torn curtain and the mass near the crater stay as they are.
+2. `src/blast/thrown.js` (new, the flight as pure functions) and `src/city/thrown.js` (new, the picture): 400 to 700 real pieces in the air as instances with flat broken faces, 0.15 to 2 m, many small and few large, dark damp earth and rock, turning, `positionPrevious` right.
+   - Drag by the square of the speed, by size: a stone of 1 m hardly slows, a clod of 0.2 m does so clearly. Start speed 30 to 95 m/s, steep, in the same bundles and gaps as the jets.
+   - Each piece ends where one of the stones, slabs or blocks of `src/city/ejecta.js` lies, and that one shows only from then on. The last ones land about 10 to 14 s after the hit. A few larger ones follow the rays of `physics.md` out to about 300 m.
+   - Where a large one lands: a low, flat, torn kick of dust in the street dust, gone within about 2 s. No ball.
+3. Trails: one in four of the pieces, the larger ones, draws a trail from its own path: 0.3 to 1 m wide at the stone, 3 to 6 m after 4 s, torn by the noise along its length, with gaps, thickest near the crater. A point of the trail stays where the stone passed, sinks at no more than 1 m/s, drifts with `WIND` and thins out over 5 to 9 s.
+   Marched with the dust or drawn as ribbons that face the eye: whichever holds at 20 m from the eye and costs less; soft where it meets houses and the ground.
+
+**Verification.**
+
+- Unit tests: every flight ends within 0.3 m of its stone on the ground; none goes through a wall that stands at that time; a trail's points never sink faster than 1 m/s; two runs give the same; nothing that goes down feeds the fluid. Each seen to fail once.
+- In motion, as strips of six pictures 1/6 s apart from 1 to 12 s after the hit, from view 1 (the terrace on the hill), view 5 and [300, 52, 70] to [40, 0, 150]; each opened in full size. Pass: no round soft blob in any picture, every falling thing has edges, trails lag behind their stones.
+- The cloud at 12, 23 and 52 s beside the old one: not thinner at its foot. If it is, give the mass back near the crater, not through falling jets.
+- All checks and the picture time as above. Fast small stones may flicker with the smoothing over time: they need their motion, and under about 1.5 pixels they are left out.
+
 ## Outcome
