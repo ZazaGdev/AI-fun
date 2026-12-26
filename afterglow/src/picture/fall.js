@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 
 export const FALL_STEP = 1 / 120;
 const STEPS = 480;
+const FIRST = 30;
 const GRAVITY = 9.8;
 const OPEN = new Set(['floor', 'trackbed', 'beam', 'roof', 'door', 'train']);
 
@@ -12,44 +13,74 @@ function groundAt(x, z) {
   return z > -7.4 && z <= -4 ? -1.02 : -1.7;
 }
 
+// Written out without arrays or objects: this runs in every step of every piece, and what it threw away made the garbage
+// collector stop a picture.
 function pushOut(p, v, radius, boxes) {
   let met = false;
   for (const { min, max } of boxes) {
     if (p.x <= min[0] - radius || p.x >= max[0] + radius || p.z <= min[2] - radius || p.z >= max[2] + radius || p.y <= min[1] - radius || p.y >= max[1] + radius) continue;
-    let least = null;
-    for (const [axis, k] of [['x', 0], ['y', 1], ['z', 2]]) {
-      // Never downwards: the floor would lift it straight back into the box.
-      for (const face of axis === 'y' ? [max[k] + radius] : [min[k] - radius, max[k] + radius]) {
-        const move = Math.abs(face - p[axis]);
-        if (!least || move < least.move) least = { axis, face, move };
-      }
+    let axis = 'x';
+    let face = min[0] - radius;
+    let least = Math.abs(face - p.x);
+    if (Math.abs(max[0] + radius - p.x) < least) {
+      face = max[0] + radius;
+      least = Math.abs(face - p.x);
     }
-    p[least.axis] = least.face;
-    v[least.axis] *= -0.3;
+    // Never downwards: the floor would lift it straight back into the box.
+    if (Math.abs(max[1] + radius - p.y) < least) {
+      axis = 'y';
+      face = max[1] + radius;
+      least = Math.abs(face - p.y);
+    }
+    if (Math.abs(min[2] - radius - p.z) < least) {
+      axis = 'z';
+      face = min[2] - radius;
+      least = Math.abs(face - p.z);
+    }
+    if (Math.abs(max[2] + radius - p.z) < least) {
+      axis = 'z';
+      face = max[2] + radius;
+    }
+    p[axis] = face;
+    v[axis] *= -0.3;
     met = true;
   }
   return met;
 }
 
 const DOWN = new Vector3(0, -1, 0);
+const turn = new Quaternion();
+const long = new Vector3();
+const level = new Vector3();
+const lie = new Quaternion();
 
-// The way of one solid piece, worked out once in fixed steps of world time, so that it is the same at the same world time.
-export function fallPath({ position, quaternion, velocity, spin, rate, radius, flat = null, rest = null, toStrike = false }, boxes) {
-  const path = new Float32Array(STEPS * 7);
+// The way of one solid piece in fixed steps of world time, so that it is the same at the same world time however the
+// pictures came. Worked out only as far as asked: all of it at once is a picture that hitches at every fall.
+export function createFlight({ position, quaternion, velocity, spin, rate, radius, flat = null, rest = null, toStrike = false }, boxes) {
   const p = position.clone();
   const q = quaternion.clone();
   const v = velocity.clone();
   const axis = spin.clone().normalize();
-  const turn = new Quaternion();
-  const long = new Vector3();
-  const level = new Vector3();
-  const lie = new Quaternion();
   let turning = rate;
   let resting = 0;
-  let struck = null;
-  let n = 0;
-  for (; n < STEPS && resting < 40 && !struck; n++) {
-    path.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w], n * 7);
+  // Grows as it goes: room for the whole way at once is megabytes in the picture of a fall, and the collector stops it.
+  const flight = { path: new Float32Array(FIRST * 7), length: 0, struck: null };
+
+  function step() {
+    if (flight.length * 7 === flight.path.length) {
+      const wider = new Float32Array(flight.path.length * 2);
+      wider.set(flight.path);
+      flight.path = wider;
+    }
+    const { path } = flight;
+    let o = flight.length++ * 7;
+    path[o++] = p.x;
+    path[o++] = p.y;
+    path[o++] = p.z;
+    path[o++] = q.x;
+    path[o++] = q.y;
+    path[o++] = q.z;
+    path[o] = q.w;
     v.y -= GRAVITY * FALL_STEP;
     const falling = v.y;
     p.addScaledVector(v, FALL_STEP);
@@ -60,8 +91,8 @@ export function fallPath({ position, quaternion, velocity, spin, rate, radius, f
     const ground = groundAt(p.x, p.z) + radius;
     const down = p.y <= ground;
     if (down) p.y = ground;
-    if (toStrike && (met || down)) struck = { at: (n + 1) * FALL_STEP, position: p.clone(), quaternion: q.clone(), velocity: new Vector3(v.x, Math.abs(falling), v.z) };
-    if (!down) continue;
+    if (toStrike && (met || down)) flight.struck = { at: flight.length * FALL_STEP, position: p.clone(), quaternion: q.clone(), velocity: new Vector3(v.x, Math.abs(falling), v.z) };
+    if (!down) return;
     if (v.y < -1) {
       v.y *= -0.3;
       v.x *= 0.62;
@@ -87,13 +118,20 @@ export function fallPath({ position, quaternion, velocity, spin, rate, radius, f
     }
     resting = v.lengthSq() < 0.01 ? resting + 1 : 0;
   }
-  const made = path.slice(0, n * 7);
-  made.struck = struck;
-  return made;
+
+  // Counted, because a test holds the work per picture down by steps: a clock would fail on a loaded machine.
+  flight.advance = (time) => {
+    const upTo = Math.min(STEPS, Math.floor(time / FALL_STEP) + 2);
+    let made = 0;
+    for (; flight.length < upTo && resting < 40 && !flight.struck; made++) step();
+    return made;
+  };
+  return flight;
 }
 
-export function alongPath(path, time, position, quaternion) {
-  const last = path.length / 7 - 1;
+export function alongPath(flight, time, position, quaternion) {
+  const { path } = flight;
+  const last = flight.length - 1;
   const at = Math.min(last, Math.max(0, time / FALL_STEP));
   const i = Math.floor(at);
   const j = Math.min(last, i + 1);

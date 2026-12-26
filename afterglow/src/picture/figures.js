@@ -29,15 +29,23 @@ export function createShards() {
   return shards;
 }
 
+// Faces instead of roundness for a part that flies on unbroken, or among the angular pieces it reads as a bean.
+function faceted(geometry) {
+  const made = dressed(geometry);
+  made.computeVertexNormals();
+  return made;
+}
+
 export function createFigures(level) {
   const shards = createShards();
   const wholes = Object.fromEntries(Object.entries(PARTS).map(([type, make]) => [type, dressed(make())]));
+  const looses = Object.fromEntries(Object.entries(PARTS).map(([type, make]) => [type, faceted(make(true))]));
   const bitGeometries = Object.fromEntries(Object.entries(shards).map(([type, list]) => [type, list.map((shard) => dressed(shard.geometry, shard.inner))]));
-  const all = [...Object.values(wholes), ...Object.values(bitGeometries).flat()];
+  const all = [...Object.values(wholes), ...Object.values(looses), ...Object.values(bitGeometries).flat()];
   const vertices = all.reduce((sum, geometry) => sum + geometry.attributes.position.count, 0);
   const material = lifted(new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 }), 0.2);
   const types = poseOf({ x: 0, z: 0, facing: 0 }).parts.map((part) => part.type);
-  const perBot = types.reduce((sum, type) => sum + 1 + shards[type].length, 0);
+  const perBot = types.reduce((sum, type) => sum + 2 + shards[type].length, 0);
   const mesh = new BatchedMesh(MOST_BOTS * perBot, vertices, 0, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -46,10 +54,12 @@ export function createFigures(level) {
   mesh.sortObjects = false;
 
   const ids = Object.fromEntries(Object.entries(wholes).map(([type, geometry]) => [type, mesh.addGeometry(geometry)]));
+  const looseIds = Object.fromEntries(Object.entries(looses).map(([type, geometry]) => [type, mesh.addGeometry(geometry)]));
   const bitIds = Object.fromEntries(Object.entries(bitGeometries).map(([type, list]) => [type, list.map((geometry) => mesh.addGeometry(geometry))]));
 
   const slots = Array.from({ length: MOST_BOTS }, () => ({
     whole: types.map((type) => mesh.addInstance(ids[type])),
+    loose: types.map((type) => mesh.addInstance(looseIds[type])),
     bits: types.map((type) => bitIds[type].map((id) => mesh.addInstance(id))),
     facing: null,
     at: 0,
@@ -58,7 +68,7 @@ export function createFigures(level) {
   }));
 
   // Run once while the page starts, or the first fall of a game would pay for the engine compiling this and drop frames.
-  piecesOf({ n: 0, bot: 0, x: 0, z: 0, facing: 0, at: [0, 1.3, 0], dir: [0, 0, -1], speed: 26 }, level, shards);
+  piecesOf({ n: 0, bot: 0, x: 0, z: 0, facing: 0, at: [0, 1.3, 0], dir: [0, 0, -1], speed: 26 }, level, shards).advance(Infinity);
 
   const matrix = new Matrix4();
   const position = new Vector3();
@@ -70,7 +80,7 @@ export function createFigures(level) {
     show(id, true);
   };
   const hide = (slot) => {
-    for (const id of slot.whole) show(id, false);
+    for (const id of [...slot.whole, ...slot.loose]) show(id, false);
     for (const list of slot.bits) for (const id of list) show(id, false);
   };
 
@@ -95,7 +105,9 @@ export function createFigures(level) {
             slot.pieces = piecesOf(fall, level, shards);
           }
           const t = time - fall.time;
-          slot.pieces.whole.forEach((body, k) => (body && t < body.until ? place(slot.whole[k], body, t) : show(slot.whole[k], false)));
+          slot.pieces.advance(t);
+          for (const id of slot.whole) show(id, false);
+          slot.pieces.whole.forEach((body, k) => (body && t < body.until ? place(slot.loose[k], body, t) : show(slot.loose[k], false)));
           slot.pieces.bits.forEach((list, k) => slot.bits[k].forEach((id, j) => (list[j] && t >= list[j].from ? place(id, list[j], t - list[j].from) : show(id, false))));
           return;
         }
@@ -116,6 +128,7 @@ export function createFigures(level) {
           mesh.setMatrixAt(slot.whole[k], part.matrix);
           show(slot.whole[k], true);
         });
+        for (const id of slot.loose) show(id, false);
         for (const list of slot.bits) for (const id of list) show(id, false);
         held.push(gun);
       });

@@ -5,7 +5,7 @@ import {
 import { createRandom } from '../sim/random.js';
 import { colourOf } from './build.js';
 import { PALETTE } from './colours.js';
-import { alongPath, fallPath, solidsForPieces } from './fall.js';
+import { alongPath, createFlight, solidsForPieces } from './fall.js';
 import { hash } from './hash.js';
 import { onWindow, trainAt } from './station/train-layout.js';
 
@@ -117,7 +117,7 @@ export function createMarks(level, layout) {
       const normal = new Vector3(...hit.normal);
       paths.set(hit.n, Array.from({ length: CHIPS }, () => {
         const spread = new Vector3(random() - 0.5, random() - 0.2, random() - 0.5);
-        return fallPath({
+        return createFlight({
           position: new Vector3(...hit.at).addScaledVector(normal, 0.03),
           quaternion: new Quaternion(),
           velocity: normal.clone().multiplyScalar(0.8 + random() * 1.8).addScaledVector(spread, 2.4),
@@ -173,6 +173,7 @@ export function createMarks(level, layout) {
         } else dents.setMatrixAt(count.dents++, matrix);
         if (!glass) {
           chipsOf(hit).forEach((path, i) => {
+            path.advance(age);
             alongPath(path, age, position, quaternion);
             const r = 0.009 + hash(hit.n, i + 40) * 0.012;
             chips.setMatrixAt(count.chips++, matrix.compose(position, quaternion, size.set(r, r * 0.6, r)));

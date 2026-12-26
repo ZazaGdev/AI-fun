@@ -48,5 +48,5 @@ export const PARTS = {
   foot: (coarse) => ellipsoid(0.05, 0.036, 0.108, (x, y, z) => [x, Math.max(y, -0.72), z], ...round(coarse, 20, 14)),
 };
 
-export const BREAKS = { head: 13, chest: 17, belly: 8, hips: 12, upper: 7, fore: 6, thigh: 9, shin: 8, neck: 2, ball: 3, hand: 2, foot: 3 };
+export const BREAKS = { head: 9, chest: 13, belly: 5, hips: 9, upper: 5, fore: 4, thigh: 7, shin: 6, neck: 2, ball: 2, hand: 2, foot: 2 };
 export const LARGE = new Set(['head', 'chest', 'belly', 'hips', 'upper', 'fore', 'thigh', 'shin']);

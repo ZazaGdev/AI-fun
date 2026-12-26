@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { createRandom } from '../sim/random.js';
-import { fallPath, solidsForPieces } from './fall.js';
+import { createFlight, solidsForPieces } from './fall.js';
 import { LARGE } from './parts.js';
 import { poseOf } from './pose.js';
 
@@ -16,7 +16,7 @@ const JOINTS = [
   ]),
 ];
 
-export function neighboursOf(name, steps = 2) {
+export function neighboursOf(name, steps = 3) {
   let found = new Set([name]);
   for (let i = 0; i < steps; i++) {
     const next = new Set(found);
@@ -29,12 +29,14 @@ export function neighboursOf(name, steps = 2) {
   return found;
 }
 
+// The big round parts never fly whole: time all but stands after a hit, and they would hang there as smooth eggs.
+export const breaksAtOnce = (hit) => new Set([...neighboursOf(hit), 'head', 'chest', 'hips']);
+
 function nearby(level, x, z) {
   return solidsForPieces(level).filter(({ min, max }) => Math.hypot(x - Math.max(min[0], Math.min(max[0], x)), z - Math.max(min[2], Math.min(max[2], z))) < REACHED);
 }
 
 export function piecesOf(fall, level, shards) {
-  const random = createRandom(9001 + fall.n * 131 + fall.bot);
   const boxes = nearby(level, fall.x, fall.z);
   const { parts } = poseOf(fall);
   const hit = new Vector3(...fall.at);
@@ -48,10 +50,9 @@ export function piecesOf(fall, level, shards) {
     return { ...part, position, quaternion, scale };
   });
   const struckPart = posed.filter((part) => LARGE.has(part.type)).reduce((best, part) => (part.position.distanceTo(hit) < best.position.distanceTo(hit) ? part : best));
-  const atOnce = neighboursOf(struckPart.name);
+  const atOnce = breaksAtOnce(struckPart.name);
 
-  const jitter = (wide) => new Vector3((random() - 0.5) * wide, (random() - 0.5) * wide, (random() - 0.5) * wide);
-  const thrown = (position, share) => {
+  const thrown = (random, position, share) => {
     const fromHit = position.clone().sub(hit);
     const near = 1 / (1 + fromHit.lengthSq() * 12);
     const out = position.clone().sub(middle).setY(0).multiplyScalar(0.5 + random() * 1.4);
@@ -60,36 +61,57 @@ export function piecesOf(fall, level, shards) {
       .addScaledVector(fromHit.normalize(), near * 2.4 * random())
       .add(new Vector3((random() - 0.5) * 1.2, 0.2 + random() * 1.3 + near, (random() - 0.5) * 1.2));
   };
-  const body = (from, scale, position, quaternion, velocity, spinning, more) => {
-    const spin = jitter(1);
-    return { scale, from, path: fallPath({ position, quaternion, velocity, spin, rate: spinning * (0.5 + random()), ...more }, boxes) };
+  const body = (random, from, scale, position, quaternion, velocity, spinning, more) => {
+    const spin = new Vector3(random() - 0.5, random() - 0.5, random() - 0.5);
+    return { scale, from, path: createFlight({ position, quaternion, velocity, spin, rate: spinning * (0.5 + random()), ...more }, boxes) };
   };
-  const shardsOf = (part, from, position, quaternion, velocityFor) => shards[part.type].map((shard) => {
+  const shardsOf = (random, part, from, position, quaternion, velocityFor) => shards[part.type].map((shard) => {
     const off = shard.centre.clone().multiply(part.scale).applyQuaternion(quaternion);
     const at = position.clone().add(off);
     const size = part.scale.x * part.scale.y * part.scale.z;
     const heavy = shard.volume * size > HEAVY;
-    return body(from, part.scale, at, quaternion, velocityFor(at, off, heavy), heavy ? 9 : 16, {
+    return body(random, from, part.scale, at, quaternion, velocityFor(at, off, heavy), heavy ? 9 : 16, {
       radius: Math.max(0.008, shard.drop * part.scale.x), rest: shard.rest,
     });
   });
 
   const whole = [];
-  const bits = posed.map((part) => {
+  const bits = [];
+  const flying = [];
+  posed.forEach((part, k) => {
+    // Its own numbers for each part, or the order in which pictures find the parts struck would change the pieces.
+    const random = createRandom(9001 + fall.n * 131 + fall.bot + (k + 1) * 7919);
     if (atOnce.has(part.name)) {
       whole.push(null);
-      return shardsOf(part, 0, part.position, part.quaternion, (at, off, heavy) => thrown(at, heavy ? 0.055 : 0.13));
+      bits.push(shardsOf(random, part, 0, part.position, part.quaternion, (at, off, heavy) => thrown(random, at, heavy ? 0.055 : 0.13)));
+      return;
     }
     const radius = part.type === 'ball' ? part.scale.x : 0.045;
-    const flying = body(0, part.scale, part.position, part.quaternion, thrown(part.position, 0.07), 6, { radius, toStrike: true });
-    const { struck } = flying.path;
-    // One that met nothing in all that time stays as it is.
-    whole.push({ ...flying, until: struck?.at ?? Infinity });
-    if (!struck) return [];
-    return shardsOf(part, struck.at, struck.position, struck.quaternion, (at, off, heavy) => {
-      const carried = struck.velocity.clone().multiply(new Vector3(0.55, 0.22, 0.55));
+    const loose = body(random, 0, part.scale, part.position, part.quaternion, thrown(random, part.position, 0.07), 6, { radius, toStrike: true });
+    whole.push({ ...loose, until: Infinity });
+    bits.push([]);
+    flying.push({ k, part, random });
+  });
+
+  function breakStruck({ k, part, random }, { at: from, position, quaternion, velocity }) {
+    whole[k].until = from;
+    bits[k] = shardsOf(random, part, from, position, quaternion, (at, off, heavy) => {
+      const carried = velocity.clone().multiply(new Vector3(0.55, 0.22, 0.55));
       return carried.add(off.setLength((heavy ? 0.5 : 1.1) * (0.4 + random()))).add(new Vector3(0, random() * 0.9, 0));
     });
-  });
-  return { hit: struckPart.name, whole, bits };
+  }
+
+  function advance(time) {
+    let steps = 0;
+    for (const one of flying) {
+      const body = whole[one.k];
+      if (body.until !== Infinity) continue;
+      steps += body.path.advance(time);
+      if (body.path.struck) breakStruck(one, body.path.struck);
+    }
+    for (const list of bits) for (const bit of list) if (time >= bit.from) steps += bit.path.advance(time - bit.from);
+    return steps;
+  }
+
+  return { hit: struckPart.name, whole, bits, advance };
 }

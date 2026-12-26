@@ -7,7 +7,7 @@ import { createHistory, TRAIL, trailAt } from '../src/picture/history.js';
 import { createMaterials } from '../src/picture/materials.js';
 import { createTrain } from '../src/picture/station/train.js';
 import { PARTS } from '../src/picture/parts.js';
-import { neighboursOf, piecesOf } from '../src/picture/pieces.js';
+import { breaksAtOnce, neighboursOf, piecesOf } from '../src/picture/pieces.js';
 import { poseOf } from '../src/picture/pose.js';
 import { createScaler } from '../src/picture/scaler.js';
 import { trainAt, trainLayout } from '../src/picture/station/train-layout.js';
@@ -97,21 +97,44 @@ describe('pieces of a fallen figure', () => {
   const shards = createShards();
   const position = new Vector3();
   const quaternion = { set() { return this; }, normalize() { return this; } };
-  const made = (history) => history.falls.map((fall) => piecesOf(fall, FIRST_TRAIN, shards));
+  const made = (history) => history.falls.map((fall) => {
+    const pieces = piecesOf(fall, FIRST_TRAIN, shards);
+    pieces.advance(Infinity);
+    return pieces;
+  });
   const fromStepped = made(stepped);
   const fromOnce = made(at);
   const names = poseOf({ x: 0, z: 0, facing: 0 }).parts.map((part) => part.name);
+  const told = (falls) => falls.map(({ hit, whole, bits }) => [hit, ...[...whole, ...bits.flat()].map((body) => body
+    && [body.from, body.until, [...body.path.path.subarray(0, body.path.length * 7)]])]);
+
+  function watched(fall, apart) {
+    const pieces = piecesOf(fall, FIRST_TRAIN, shards);
+    const steps = [];
+    for (let time = 0; time < 5; time += apart) steps.push(pieces.advance(time));
+    return { pieces, steps };
+  }
 
   it('are the same at the same world time, however the fight was watched', () => {
-    const told = (falls) => falls.map(({ hit, whole, bits }) => [hit, ...[...whole, ...bits.flat()].map((body) => body && [body.from, body.until, [...body.path]])]);
     expect(fromOnce.length).toBeGreaterThan(2);
     expect(told(fromStepped)).toEqual(told(fromOnce));
+    for (const apart of [1 / 144, 1 / 29, 0.7]) expect(told(at.falls.map((fall) => watched(fall, apart).pieces)), `${apart} s apart`).toEqual(told(fromOnce));
+  });
+
+  // A step takes about half a microsecond, so that this many are well under 3 ms. Worked out all at once, one fall was
+  // 25 ms, which was a hitch at the best moment of the game.
+  it('cost each picture little, also when two bots fall together', () => {
+    const most = 1500;
+    const [first, second] = at.falls.map((fall) => watched(fall, 1 / 30).steps);
+    first.forEach((steps, i) => expect(steps + second[i], `picture ${i}: see advance in src/picture/pieces.js`).toBeLessThan(most));
+    expect(first.reduce((sum, steps) => sum + steps, 0), 'and it is all worked out in the end').toBeGreaterThan(5000);
   });
 
   it('break at the hit where they were hit and next to it, and everywhere else when they strike something', () => {
     for (const { hit, whole, bits } of fromOnce) {
-      const atOnce = neighboursOf(hit);
-      expect(atOnce.size).toBeGreaterThanOrEqual(3);
+      const atOnce = breaksAtOnce(hit);
+      expect(neighboursOf(hit).size).toBeGreaterThanOrEqual(3);
+      for (const name of ['head', 'chest', 'hips']) expect(whole[names.indexOf(name)], `${name} flies whole`).toBeNull();
       names.forEach((name, k) => {
         if (atOnce.has(name)) {
           expect(whole[k], name).toBeNull();
@@ -119,7 +142,6 @@ describe('pieces of a fallen figure', () => {
         } else {
           expect(bits[k].every((bit) => bit.from === whole[k].until), name).toBe(true);
         }
-        if (['head', 'chest', 'hips'].includes(name) && whole[k]) expect(whole[k].until, `${name} is left lying whole`).toBeLessThan(1.5);
         if (whole[k]) expect(whole[k].until, `${name} is left lying whole`).toBeLessThan(3);
         expect(bits[k].length, name).toBeGreaterThanOrEqual(2);
       });
