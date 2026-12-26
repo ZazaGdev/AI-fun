@@ -67,12 +67,14 @@ export function createSparks(way = SCRIPT_WAY) {
       aside: 0.015 + 0.13 * random() ** 1.8,
       // Bunched to three sides: thrown evenly round, the flare reads as a firework.
       turn: ((a) => 2 * Math.PI * a + 0.28 * Math.sin(6 * Math.PI * a))(random()),
-      streak: 0.06 + 0.09 * random() ** 1.5,
+      streak: 0.06 + 0.06 * random() ** 1.5,
       bright: (0.12 + 0.88 * size ** 0.8) * (0.4 + 1.2 * random() ** 2),
       beat: 2 * Math.PI * random(),
       rate: 18 + 30 * random(),
     };
     if (flake) one.bright += 0.6;
+    // Seen from the side near the ground, pieces all thrown the same little way aside stand like the teeth of a comb.
+    if (one.letGo < 1.2) one.aside *= 1.7;
     return { ...one, ...flightOf(one, way) };
   });
 }

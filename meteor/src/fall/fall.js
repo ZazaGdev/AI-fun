@@ -1,6 +1,6 @@
 import { Vector2, Vector3 } from 'three/webgpu';
 import { Fn, If, float, perspectiveDepthToViewZ, screenUV, uniform, vec3 } from 'three/tsl';
-import { HIT_AT, HIT_POINT, along, blastAt, distanceLeft, lightAt, lightColorAt } from '../event/script.js';
+import { HIT_AT, HIT_POINT, along, blastAt, distanceLeft, ease, lightAt, lightColorAt } from '../event/script.js';
 import { exposureAt, flashAt } from '../picture/eye.js';
 import { createHead } from './head.js';
 import { createFallLight } from './light.js';
@@ -57,7 +57,8 @@ export function createFall({ renderer, scene, camera, sky }) {
       source.color.value.setRGB(1, 0.9, 0.68);
       source.power.value = 110 * blast;
     }
-    glare.value = time >= HIT_AT ? blast : 0;
+    // Gone with the dome, or it sits as a white spot on the dark earth that stands where the dome was.
+    glare.value = time >= HIT_AT ? blast * (1 - ease(0.27, 0.55, time - HIT_AT)) : 0;
 
     const away = source.at.value.distanceTo(SQUARE);
     const reach = Math.min(2, Math.max(0.5, (away / Math.max(1, source.at.value.distanceTo(camera.position))) ** 2));
