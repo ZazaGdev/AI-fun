@@ -123,6 +123,11 @@ export function createPicture(canvas, level = FIRST_TRAIN) {
   }
 
   resize();
+  // The train and the hand are first drawn in the middle of a game, where building their shaders held a picture for 70 ms.
+  // Into the same target as the game, or the shaders built would be others than those it asks for.
+  renderer.setRenderTarget(target);
+  renderer.compile(scene, camera);
+  renderer.compile(hand.scene, hand.camera);
 
   const place = [sky, ...city, station.group, train.group, birds.mesh];
   const trianglesOf = (object) => {
