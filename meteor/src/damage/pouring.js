@@ -28,6 +28,9 @@ const BUCKET = 3;
 const LOFT = 4.5;
 const LEAST_DROP = 0.6;
 const SHED_REACH = 3;
+const SLAB = 0.8;
+// Seconds in which a lump reaches its size, or in slow motion each is seen to pop up beside the part it breaks from.
+export const BREAKS_OFF = 0.12;
 
 export const grownAt = (start, span, since) => smooth(start, start + span, since);
 
@@ -215,7 +218,10 @@ function pour(data, n, house, rubble, paths, done, random) {
   const hz = at[2] + (box[2] + box[5]) / 2 + (random() - 0.5) * 0.8 * (box[5] - box[2]);
   // Never from under the place where it comes to lie, or it would rise out of the heap.
   const floor = Math.max(ry + LEAST_DROP, b.ground + 0.4);
-  let sx = clamp(hx, b.x0 + 0.1, b.x1 - 0.1), sy = Math.max(hy, floor), sz = clamp(hz, b.z0 + 0.1, b.z1 - 0.1);
+  // A slab starts wholly inside the house, or it is seen to appear on a roof or a wall that has only cracked so far.
+  const inset = long > SLAB ? Math.min(long / 2 + 0.2, (b.x1 - b.x0) / 2, (b.z1 - b.z0) / 2) : 0.1;
+  const under = long > SLAB ? b.ground + b.height - long / 2 - 0.9 : Infinity;
+  let sx = clamp(hx, b.x0 + inset, b.x1 - inset), sy = Math.max(Math.min(hy, under), floor), sz = clamp(hz, b.z0 + inset, b.z1 - inset);
   const of = piece.id * STRIDE;
   const drag = data[k + 15];
   let go = paths[of + 3] + 0.12 * random();

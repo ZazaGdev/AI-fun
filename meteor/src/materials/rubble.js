@@ -3,7 +3,7 @@ import { Fn, abs, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot,
 import { GRAVITY } from '../blast/jets.js';
 import { SETTLE } from '../city/pieces.js';
 import { LOOKS, PAINTED } from '../damage/debris.js';
-import { LUMP_STRIDE } from '../damage/pouring.js';
+import { BREAKS_OFF, LUMP_STRIDE } from '../damage/pouring.js';
 import { CORNERS } from '../damage/shapes.js';
 import { dusted } from './dusted.js';
 import { DEBRIS_WIDE, HEIGHTS, KINDS, SLOPES } from './debris-map.js';
@@ -188,11 +188,12 @@ export function createPieceMaterial(fields, library, table) {
   const path = (since) => lumpPath(tint.w, coat.w, speed, spin, since);
   const now = path(strike.since);
   const thrown = (v) => spun(now.turn, v);
-  const world = place.xyz.add(thrown(lies)).add(now.offset);
+  const whole = (since) => smoothstep(0, BREAKS_OFF, since.sub(speed.w));
+  const world = place.xyz.add(thrown(lies).mul(whole(strike.since))).add(now.offset);
   material.positionNode = Fn((_, builder) => {
     if (builder.needsPreviousData()) {
       const was = path(strike.was);
-      positionPrevious.assign(select(strike.was.greaterThanEqual(speed.w), place.xyz.add(spun(was.turn, lies)).add(was.offset), vec3(0, -900, 0)));
+      positionPrevious.assign(select(strike.was.greaterThanEqual(speed.w), place.xyz.add(spun(was.turn, lies).mul(whole(strike.was))).add(was.offset), vec3(0, -900, 0)));
     }
     normalLocal.assign(thrown(turned(own)));
     return select(strike.since.greaterThanEqual(speed.w), world, vec3(0, -900, 0));

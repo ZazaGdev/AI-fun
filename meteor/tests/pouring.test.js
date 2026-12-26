@@ -18,7 +18,7 @@ function town() {
   settleRubble(data, buildings, pieces.list, paths);
   const lumps = data.blocks.flatMap(({ data: rows, houses, count }) => Array.from({ length: count }, (_, n) => ({
     rows, n, house: houses[n], at: [rows[n * LUMP_STRIDE], rows[n * LUMP_STRIDE + 1], rows[n * LUMP_STRIDE + 2]],
-    go: rows[n * LUMP_STRIDE + 23], land: rows[n * LUMP_STRIDE + 27],
+    long: Math.max(...rows.slice(n * LUMP_STRIDE + 8, n * LUMP_STRIDE + 11)), go: rows[n * LUMP_STRIDE + 23], land: rows[n * LUMP_STRIDE + 27],
   })));
   return { list: pieces.list, buildings, rubble: data.rubble, blocks: data.blocks, paths, lumps };
 }
@@ -46,14 +46,22 @@ describe('the rubble coming down', () => {
       if (!parts.has(p.building)) parts.set(p.building, []);
       parts.get(p.building).push(p);
     }
-    const away = [], rising = [], outside = [];
-    let asked = 0;
+    const away = [], rising = [], outside = [], bare = [];
+    let asked = 0, slabs = 0;
     for (let i = 0; i < lumps.length; i += 29) {
       const lump = lumps[i];
       const b = ruins.get(lump.house);
       const from = startOf(lump);
       asked++;
-      const near = parts.get(b.id).some((p) => {
+      // A slab is large enough to be seen appearing on a wall or roof, so it has to start hidden inside the house instead.
+      const slab = lump.long > 0.8;
+      if (slab) {
+        slabs++;
+        const within = from[0] > b.x0 && from[0] < b.x1 && from[2] > b.z0 && from[2] < b.z1;
+        const under = from[1] + lump.long / 2 < Math.max(b.ground + b.height, lump.at[1] + 1 + lump.long / 2);
+        if (!within || !under) bare.push(`a slab of ${lump.long.toFixed(1)} m of house ${b.id} appears at ${from.slice(0, 3).map((v) => v.toFixed(1))} at ${lump.go.toFixed(2)} s in the open`);
+      }
+      const near = slab || parts.get(b.id).some((p) => {
         const at = placeOf(paths, p.id, p.at, lump.go);
         return Math.hypot(...[0, 1, 2].map((k) => Math.max(0, p.box[k] - (from[k] - at[k]), from[k] - at[k] - p.box[k + 3]))) < 0.5;
       });
@@ -61,7 +69,8 @@ describe('the rubble coming down', () => {
       if (from[1] < lump.at[1] + 0.4) rising.push(`a lump of house ${b.id} starts ${(lump.at[1] - from[1]).toFixed(2)} m under its place`);
       if (from[0] < b.x0 - 3.5 || from[0] > b.x1 + 3.5 || from[2] < b.z0 - 3.5 || from[2] > b.z1 + 3.5) outside.push(`a lump of house ${b.id} starts at ${from.slice(0, 3).map((v) => v.toFixed(1))}`);
     }
-    expect(away.length / asked, wrongOf(away)).toBeLessThan(0.03);
+    expect(bare.length / slabs, wrongOf(bare)).toBeLessThan(0.03);
+    expect(away.length / (asked - slabs), wrongOf(away)).toBeLessThan(0.03);
     expect(rising.length, wrongOf(rising)).toBe(0);
     expect(outside.length / asked, wrongOf(outside)).toBeLessThan(0.002);
   });
