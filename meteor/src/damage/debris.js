@@ -175,7 +175,7 @@ function spotsOf(rubble, index, random) {
 }
 
 // Of the neighbours too, because their walls stand in the spill of this house.
-function wallsRound(rubble, b, buildings) {
+export function wallsRound(rubble, b, buildings) {
   const reach = SPILL + 3;
   return buildings.filter((o) => o.x0 < b.x1 + reach && o.x1 > b.x0 - reach && o.z0 < b.z1 + reach && o.z1 > b.z0 - reach).flatMap((o) => [[0, o.x0], [0, o.x1], [1, o.z0], [1, o.z1]].map(([axis, at]) => ({
     axis, at, low: axis ? o.x0 : o.z0, up: axis ? o.x1 : o.z1, inward: at === (axis ? o.z0 : o.x0) ? 0.1 : -0.1,
@@ -183,7 +183,7 @@ function wallsRound(rubble, b, buildings) {
   })));
 }
 
-function through(walls, points, length, low) {
+export function through(walls, points, length, low) {
   let ax = Infinity, bx = -Infinity, az = Infinity, bz = -Infinity;
   for (let i = 0; i < length; i += 3) {
     const x = points[i], z = points[i + 2];
