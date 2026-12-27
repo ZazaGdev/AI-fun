@@ -19,6 +19,8 @@ const DENSITY = [25, 2600];
 const LEAST_MASS = 3;
 const BLOCK_DENSITY = [1800, 1800, 600, 900];
 const AROUND = 30;
+// Just under the farthest a part is thrown, and short enough that the town does not join into one group.
+const REACH = 10;
 
 const boxPoints = (x0, y0, z0, x1, y1, z1) => Float32Array.from([x0, x1].flatMap((x) => [y0, y1].flatMap((y) => [z0, z1].flatMap((z) => [x, y, z]))));
 
@@ -185,14 +187,43 @@ function standingOf(town, area) {
   return hulls;
 }
 
+const areaOf = (chosen) => ({
+  x0: Math.min(...chosen.map((b) => b.x0)) - AROUND, x1: Math.max(...chosen.map((b) => b.x1)) + AROUND,
+  z0: Math.min(...chosen.map((b) => b.z0)) - AROUND, z1: Math.max(...chosen.map((b) => b.z1)) + AROUND,
+});
+
+const apartBy = (a, b) => Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.z0 - b.z1, b.z0 - a.z1));
+
+// Houses whose rubble can meet are simulated together, and the rest after one another, or one run would hold the town.
+export function groupsOf(houses, reach = REACH) {
+  const left = new Set(houses);
+  const out = [];
+  for (const first of houses) {
+    if (!left.delete(first)) continue;
+    const group = [first];
+    for (let k = 0; k < group.length; k++) {
+      for (const other of left) {
+        if (apartBy(group[k], other) >= reach) continue;
+        left.delete(other);
+        group.push(other);
+      }
+    }
+    out.push(group.sort((a, b) => a.id - b.id));
+  }
+  return out;
+}
+
+export function sceneFor(town, scene, chosen) {
+  const wanted = new Set(chosen.map((b) => b.id));
+  const area = areaOf(chosen);
+  return { ...scene, bodies: scene.bodies.filter((body) => wanted.has(body.house)), standing: standingOf({ ...town, chosen }, area), area, houses: new Map(chosen.map((b) => [b.id, b])) };
+}
+
 export function sceneOf(town, lumps) {
   const bodies = town.parts.map((part) => partBody(part, town)).filter(Boolean);
   mount(bodies);
   const blocks = placeBlocks(lumps, town, bodies, { next: 0 });
   const all = bodies.concat(blocks);
-  const area = {
-    x0: Math.min(...town.chosen.map((b) => b.x0)) - AROUND, x1: Math.max(...town.chosen.map((b) => b.x1)) + AROUND,
-    z0: Math.min(...town.chosen.map((b) => b.z0)) - AROUND, z1: Math.max(...town.chosen.map((b) => b.z1)) + AROUND,
-  };
+  const area = areaOf(town.chosen);
   return { bodies: all, standing: standingOf(town, area), area, ground: afterGround, houses: new Map(town.chosen.map((b) => [b.id, b])), left: lumps.length - blocks.length };
 }

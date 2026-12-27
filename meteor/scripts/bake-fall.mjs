@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { parkedCars } from '../src/cars/cars.js';
 import { hanging } from './fall/hang.mjs';
 import { fileOf } from './fall/keys.mjs';
-import { sceneOf } from './fall/scene.mjs';
+import { groupsOf, sceneFor, sceneOf } from './fall/scene.mjs';
 import { simulate } from './fall/simulate.mjs';
 import { buildTown, lumpsOfTown } from './fall/town.mjs';
 
@@ -24,7 +24,17 @@ export function chooserOf({ house, near }) {
 export function bake(options = {}, { say = () => {} } = {}) {
   const town = buildTown(chooserOf(options));
   const scene = sceneOf(town, lumpsOfTown(town.buildings, town.chosen));
-  const { ways, stats } = simulate(scene, { say });
+  const ways = new Map();
+  const stats = { seconds: 0, ran: 0, dropped: 0 };
+  const groups = groupsOf(town.chosen);
+  groups.forEach((group, n) => {
+    const one = simulate(sceneFor(town, scene, group));
+    for (const [body, way] of one.ways) ways.set(body, way);
+    stats.seconds += one.stats.seconds;
+    stats.ran = Math.max(stats.ran, one.stats.ran);
+    stats.dropped += one.stats.dropped;
+    say(`group ${n + 1} of ${groups.length} (houses ${group.map((b) => b.id).join(', ')}): ${one.ways.size} bodies, ${one.stats.ran.toFixed(1)} s in ${one.stats.seconds.toFixed(1)} s`);
+  });
   const houses = town.chosen.map((b) => b.id);
   const bytes = fileOf(scene, ways, { houses, pieces: town.pieces.list, cars: parkedCars(town.buildings) });
   return { town, scene, ways, stats, bytes };
