@@ -7,7 +7,7 @@ import { afterGround } from '../../src/damage/rubble-mesh.js';
 import { fallsAt } from '../../src/damage/walls.js';
 import { HIT, groundHeight } from '../../src/ground/height.js';
 import { randomFrom } from '../../src/ground/noise.js';
-import { boundsOf, hullsOf, levelOf, shrunk, thickOf, volumeOfBounds } from './hulls.mjs';
+import { boundsOf, gableOf, hullsOf, levelOf, shrunk, thickOf, volumeOfBounds } from './hulls.mjs';
 import { shapePoints } from './town.mjs';
 
 export const BLOCK_ID = 65536;
@@ -42,11 +42,13 @@ export const rangeAt = (x, z) => Math.hypot(x - HIT.x, z - HIT.z);
 
 function partBody(part, town) {
   const b = town.buildings[part.building];
-  const real = hullsOf(part, town.geometry.get(part.id).at, b);
+  const gable = gableOf(part, town.geometry.get(part.id).at, b);
+  const real = gable ? [gable.points] : hullsOf(part, town.geometry.get(part.id).at, b);
   if (!real.length) return null;
   const hulls = real.map((points) => shrunk(points));
   const volume = volumeOfBounds(real);
-  const mass = Math.max(LEAST_MASS, Math.min(DENSITY[1] * volume, Math.max(DENSITY[0] * volume, part.mass)));
+  // A gable comes with a share of the whole roof's mass, several times what so much wall weighs.
+  const mass = Math.max(LEAST_MASS, gable ? gable.mass : Math.min(DENSITY[1] * volume, Math.max(DENSITY[0] * volume, part.mass)));
   const own = worldBounds(part.at, real);
   const middle = own.low.map((v, k) => (v + own.high[k]) / 2);
   const level = part.kind === 'lid' ? levelOf(part, town.geometry.get(part.id).at) : null;

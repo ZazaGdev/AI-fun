@@ -1,6 +1,8 @@
 // Several hulls where one would fill a corner that is cut out, or a part would rest on air and push what stands in the hole.
 import { sidesOf } from '../../src/city/facade.js';
+import { materialOf } from '../../src/damage/walls.js';
 
+export const DENSITY = { brick: 1800, concrete: 2300, timber: 600 };
 const SHRINK = 0.008;
 const WALL_THICK = { timber: 0.12, other: 0.22 };
 // A board of siding lies up to this far before its wall.
@@ -190,6 +192,26 @@ function without(points) {
     out.push(points[i], points[i + 1], points[i + 2]);
   }
   return Float32Array.from(out);
+}
+
+// The gable of a pitched roof is drawn as a surface of no thickness. As a body it slips into a wall unfelt and is then
+// shot out of it, so it gets the thickness of the wall it ends, toward the inside of the house.
+export function gableOf(part, tris, b) {
+  if (part.kind !== 'lid') return null;
+  const { low, high } = boundsOf(tris);
+  const thin = [0, 2].find((k) => high[k] - low[k] < 0.01);
+  if (thin === undefined) return null;
+  const middle = thin === 0 ? (b.x0 + b.x1) / 2 : (b.z0 + b.z1) / 2;
+  const deep = Math.sign(middle - part.at[thin] - low[thin]) * thickOf(b);
+  const corners = [];
+  for (let i = 0; i < tris.length; i += 3) {
+    const p = [tris[i], tris[i + 1], tris[i + 2]];
+    corners.push(...p, ...p.map((v, k) => (k === thin ? v + deep : v)));
+  }
+  let area = 0;
+  const [u, v] = [2 - thin, 1];
+  for (let t = 0; t < tris.length; t += 9) area += areaOf([0, 3, 6].map((c) => [tris[t + c + u], tris[t + c + v]]));
+  return { points: without(Float32Array.from(corners)), mass: area * thickOf(b) * DENSITY[materialOf(b)] };
 }
 
 export function hullsOf(part, tris, b) {

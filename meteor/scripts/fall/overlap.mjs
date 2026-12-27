@@ -11,6 +11,29 @@ const CELL = 2;
 
 export const shapeOf = (points) => RAPIER.ColliderDesc.convexHull(points)?.shape ?? null;
 
+// Nearer than this to the line between two others, a point is no corner.
+const ON_EDGE = 0.002;
+const ASKEW = 0.001;
+
+function onEdge(points, i, a, b) {
+  const x = points[b] - points[a], y = points[b + 1] - points[a + 1], z = points[b + 2] - points[a + 2];
+  const u = points[i] - points[a], v = points[i + 1] - points[a + 1], w = points[i + 2] - points[a + 2];
+  const t = (x * u + y * v + z * w) / (x * x + y * y + z * z);
+  return t > 0 && t < 1 && (u - x * t) ** 2 + (v - y * t) ** 2 + (w - z * t) ** 2 < ON_EDGE ** 2;
+}
+
+// The solver's contacts, unlike the measuring ones above, come out hundreds of metres deep between shapes with corners in
+// a row or faces a hair out of true, and throw whatever has them. So it gets the corners alone, each moved a hair.
+export function solidOf(points) {
+  const kept = Array.from({ length: points.length / 3 }, (_, i) => 3 * i);
+  for (let n = kept.length - 1; n >= 0; n--) {
+    const i = kept[n];
+    if (kept.some((a, m) => a !== i && kept.some((b, k) => k > m && b !== i && onEdge(points, i, a, b)))) kept.splice(n, 1);
+  }
+  const corners = Float32Array.from(kept.flatMap((i, n) => [0, 1, 2].map((k) => points[i + k] + ASKEW * Math.sin(n * 12.9898 + k * 78.233))));
+  return RAPIER.ColliderDesc.convexHull(corners) ?? RAPIER.ColliderDesc.convexHull(points);
+}
+
 export function nearPairs(items, each) {
   const cells = new Map();
   items.forEach(({ low, high }, i) => {

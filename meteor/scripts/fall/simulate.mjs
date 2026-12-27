@@ -3,7 +3,7 @@ import { HIT } from '../../src/ground/height.js';
 import { BOARDS, LET_GO, pushOf } from './blast.mjs';
 import { easeApart } from './ease.mjs';
 import { dropHanging } from './hang.mjs';
-import { RAPIER, STILL, nearPairs, shapeOf, xyz, xyzw } from './overlap.mjs';
+import { RAPIER, STILL, nearPairs, shapeOf, solidOf, xyz, xyzw } from './overlap.mjs';
 import { rotate } from './posed.mjs';
 import { rangeAt, worldBounds } from './scene.mjs';
 import { heldBy, supportOf } from './support.mjs';
@@ -102,7 +102,7 @@ export function simulate(scene, { say = () => {} } = {}) {
   const own = bodies.filter((b) => !b.host);
   const riders = bodies.filter((b) => b.host);
   const meets = trimHome(own, standing, ground);
-  const statics = standing.map((points) => world.createCollider(RAPIER.ColliderDesc.convexHull(points).setFriction(0.7)));
+  const statics = standing.map((points) => world.createCollider(solidOf(points).setFriction(0.7)));
 
   const make = (body, pos, rot, type) => {
     const desc = type().setTranslation(pos.x, pos.y, pos.z).setRotation(rot).setAngularDamping(0.25).setCanSleep(false);
@@ -110,7 +110,7 @@ export function simulate(scene, { say = () => {} } = {}) {
     const sizes = body.hulls.map((points) => worldBounds([0, 0, 0], [points])).map(({ low, high }) => Math.max(0.001, (high[0] - low[0]) * (high[1] - low[1]) * (high[2] - low[2])));
     const whole = sizes.reduce((a, b) => a + b, 0);
     const colliders = body.hulls.map((points, n) => {
-      const collider = RAPIER.ColliderDesc.convexHull(points);
+      const collider = solidOf(points);
       if (!collider) return null;
       return world.createCollider(collider.setFriction(0.7).setRestitution(0.03).setMass((body.mass * sizes[n]) / whole), made);
     }).filter(Boolean);
@@ -155,7 +155,7 @@ export function simulate(scene, { say = () => {} } = {}) {
     const off = body.at.map((v, k) => v - body.host.at[k]);
     buried(body, ground);
     body.hulls = body.hulls.filter(shapeOf);
-    const colliders = body.hulls.map((points) => world.createCollider(RAPIER.ColliderDesc.convexHull(points).setTranslation(...off).setFriction(0.7).setRestitution(0.03).setMass(0), host.made));
+    const colliders = body.hulls.map((points) => world.createCollider(solidOf(points).setTranslation(...off).setFriction(0.7).setRestitution(0.03).setMass(0), host.made));
     host.colliders.push(...colliders);
     const rider = { body, host, off, colliders, loose: null, samples: [] };
     host.riding.push(rider);

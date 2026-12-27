@@ -4,10 +4,9 @@ import { sidesOf } from '../../src/city/facade.js';
 import { HIT } from '../../src/ground/height.js';
 import { noise2, randomFrom, smooth } from '../../src/ground/noise.js';
 import { materialOf } from '../../src/damage/walls.js';
-import { thickOf } from './hulls.mjs';
+import { DENSITY, thickOf } from './hulls.mjs';
 import { rangeAt } from './scene.mjs';
 
-const DENSITY = { brick: 1800, concrete: 2300, timber: 600 };
 // Strength of a wall in kPa, the least and what patches add to it.
 const HOLDS = [5, 10];
 // A wall pushed with the whole impulse far out reads as a spray and not as a house coming down, so the numbers are bent
