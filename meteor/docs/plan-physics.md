@@ -85,3 +85,26 @@ Lead check after chunk 3
 1 to 3 above. Stage 1 is chunk 1, stage 2 is chunks 2 and 3. The fires follow after stage 2 (`plan-fire.md`).
 
 ## Outcome
+
+### Chunk 1, first part (2026-12-27): the simulation runs for one house; not finished
+
+Built: `scripts/fall/` (town, hulls, scene, overlap, trim, support, blast, simulate) and Rapier 0.21 as a dev
+dependency. Nothing on the page changed. Missing: `scripts/bake-fall.mjs`, the key file, `fall-file.js`, its tests,
+`scripts/clips.mjs`, the street of six houses.
+
+Overlap at home (houses 4 and 1 together, bodies with real shapes): 311 pairs; parts over 2 / 5 / 15 / 40 cm in
+another 26.9 / 22.7 / 18.0 / 0.2 %. Shrunk colliders: 224 pairs, 24.5 / 23.1 / 13.8 / 0.2 %. Taken as boxes the lead
+had 3.7 % over 40 cm. Most left over: pitched roofs on wall tops, columns in walls and floors. Up to 8 cm is cut off
+both shapes; 166 pairs (house 4) and 122 (house 1) still meet and ignore each other until apart.
+
+Runs (one thread): house 4 (heap, 5 floors, 990 parts and blocks) 12.7 s for 9 s; house 1 (torn, timber, 382) 3.5 s.
+By the pictures, house 4 comes down as a collapse, the side toward the hit first, and lies still by about 6 s.
+
+Differences from the plan and what still looks wrong:
+
+- No `sleep()`: a body put to sleep by hand later fell through the ground. Slow bodies are made fixed instead.
+- Of house 4's walls, those along the blast stand until about 1.5 s: the floors stop them going inward.
+- Ground-floor blocks of a house whose floor lies under the terrain are never let go (61 of 196 in house 4).
+  In house 1, 148 of 382 never move; not looked into.
+- Some blocks find no free place (174 of 523 in houses 4 and 1).
+- The sheet of house 1 has not been looked at.
