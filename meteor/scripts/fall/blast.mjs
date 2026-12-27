@@ -10,8 +10,12 @@ import { rangeAt } from './scene.mjs';
 const DENSITY = { brick: 1800, concrete: 2300, timber: 600 };
 // Strength of a wall in kPa, the least and what patches add to it.
 const HOLDS = [5, 10];
-// A wall pushed with the whole impulse reads as a spray and not as a house coming down; the plan allows a factor of two.
-const BENT = 0.6;
+// A wall pushed with the whole impulse far out reads as a spray and not as a house coming down, so the numbers are bent
+// by eye, within the factor of two the plan allows: whole where a house is thrown, halved where it should be pushed over.
+export const bentAt = (r) => 1 - 0.5 * Math.min(1, Math.max(0, (r - 50) / 110));
+// Timber boards pushed with their own light mass go up like playing cards.
+const HEFT = DENSITY.brick * 0.22;
+export const BOARDS = new Set(['shard', 'column', 'roof']);
 const FASTEST = 25;
 export const LET_GO = 1.5;
 const INSIDE = new Set(['furniture', 'block']);
@@ -38,7 +42,7 @@ function pressedDown(body, b, { r, dx, dz, front, still, random }) {
   if (push <= strength) return still;
   const mass = body.truly / Math.max(1, (body.high[0] - body.low[0]) * (body.high[2] - body.low[2]));
   const after = Math.min(0.3, Math.sqrt((2 * SLAB * mass) / ((push - strength) * 1000)));
-  const speed = Math.min(FASTEST, (BENT * 0.32 * (push - strength) * 1000 * durationAt(r)) / mass);
+  const speed = Math.min(FASTEST, (bentAt(r) * 0.32 * (push - strength) * 1000 * durationAt(r)) / mass);
   const deep = Math.abs(dx) * (b.x1 - b.x0) + Math.abs(dz) * (b.z1 - b.z0);
   const inward = (x - (b.x0 + b.x1) / 2) * dx + (z - (b.z0 + b.z1) / 2) * dz + deep / 2;
   // The wave itself crosses a roof in a twentieth of a second, too short to be seen running: bent by eye.
@@ -68,7 +72,7 @@ export function pushOf(body, b) {
   const side = body.on ? sidesOf(b)[body.on[0]] : null;
   const patch = 0.5 + 0.5 * noise2((x + z) / 2.6, y / 2.2, b.id * 7 + 1);
   if (LOOSE.has(body.kind)) {
-    const gust = Math.min(18, BENT * windAt(r, arrivalAt(r) + 0.001)) * (0.5 + 0.8 * random());
+    const gust = Math.min(18, bentAt(r) * windAt(r, arrivalAt(r) + 0.001)) * (0.5 + 0.8 * random());
     return { releaseAt: front + 0.01 + 0.08 * patch, speed: [dx * gust, (random() - 0.3) * gust * 0.4, dz * gust], spin: [(random() - 0.5) * 6, (random() - 0.5) * 6, (random() - 0.5) * 6] };
   }
   const facing = side ? side.n[0] * dx + side.n[1] * dz : 0;
@@ -84,7 +88,7 @@ export function pushOf(body, b) {
   const thick = roof ? 0.15 : thickOf(b);
   const mass = roof ? Math.max(14, body.truly / Math.max(1, (body.high[0] - body.low[0]) * (body.high[2] - body.low[2]))) : DENSITY[materialOf(b)] * thick;
   const after = Math.min(0.3, Math.sqrt((2 * thick * mass) / ((push - strength) * 1000)));
-  let speed = Math.min(FASTEST, (BENT * 0.32 * (push - strength) * 1000 * durationAt(r)) / mass);
+  let speed = Math.min(FASTEST, (bentAt(r) * 0.32 * (push - strength) * 1000 * durationAt(r)) / Math.max(mass, HEFT));
   speed *= 0.75 + 0.5 * (0.5 + 0.5 * noise2(x / 3.4, (z + y) / 3.4, b.id * 7 + 3));
   const torn = b.fate.ring === 'torn';
   const foot = torn ? b.fate.standsTo(Math.min(b.x1 - 0.1, Math.max(b.x0 + 0.1, x)), Math.min(b.z1 - 0.1, Math.max(b.z0 + 0.1, z))) : 0;

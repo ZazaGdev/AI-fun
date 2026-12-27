@@ -1,6 +1,6 @@
 import { windAt } from '../../src/blast/blast.js';
 import { HIT } from '../../src/ground/height.js';
-import { LET_GO, pushOf } from './blast.mjs';
+import { BOARDS, LET_GO, pushOf } from './blast.mjs';
 import { easeApart } from './ease.mjs';
 import { dropHanging } from './hang.mjs';
 import { RAPIER, STILL, nearPairs, shapeOf, xyz, xyzw } from './overlap.mjs';
@@ -269,7 +269,7 @@ export function simulate(scene, { say = () => {} } = {}) {
     for (const one of state) {
       if (!one.made.isDynamic()) continue;
       const age = since - one.body.front;
-      if (one.areaMass < LIGHT && age < DRAG_FOR) {
+      if (one.areaMass < LIGHT && age < DRAG_FOR && !BOARDS.has(one.body.kind)) {
         const r = rangeAt(one.body.middle[0], one.body.middle[2]);
         const wind = windAt(r, since);
         const t = one.made.translation();
