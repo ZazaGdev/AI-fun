@@ -89,6 +89,13 @@ export function simulate(scene, { say = () => {} } = {}) {
     return { body, made, colliders, push, gone: false, at: 0, samples: [], slow: 0, was: null, areaMass: body.mass / Math.max(0.05, size[0] * size[1]), area: size[0] * size[1] };
   });
   const number = new Map(own.map((body, i) => [body, i]));
+  for (const one of state) {
+    if (one.body.kind !== 'tank') continue;
+    const [x, , z] = one.body.middle;
+    const [roof] = state.filter(({ body }) => body.kind === 'lid' && body.level !== null && body.house === one.body.house && body.level < one.body.low[1] + 0.5
+      && x > body.low[0] && x < body.high[0] && z > body.low[2] && z < body.high[2]).sort((a, b) => b.body.level - a.body.level);
+    if (roof) one.push = { ...one.push, releaseAt: roof.push.releaseAt, speed: roof.push.speed, holds: roof.push.holds };
+  }
 
   const ignored = new Map();
   const ignore = (a, b, lasting = false) => {
@@ -253,7 +260,7 @@ export function simulate(scene, { say = () => {} } = {}) {
       const one = state[i];
       if (one.gone || since < one.body.front) continue;
       const pushed = since >= one.push.releaseAt && since < one.body.front + LET_GO;
-      if (pushed || since >= one.body.front + LET_GO || (held && held[i] > 1 && since >= one.body.front + 0.02)) {
+      if (pushed || since >= one.body.front + LET_GO || (!one.push.holds && held && held[i] > 1 && since >= one.body.front + 0.02)) {
         release(one, step, pushed);
         changed = true;
       }

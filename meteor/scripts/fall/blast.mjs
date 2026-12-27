@@ -17,6 +17,8 @@ export const LET_GO = 1.5;
 const INSIDE = new Set(['furniture', 'block']);
 const LOOSE = new Set(['cloth', 'dish', 'awning', 'cable', 'pipe', 'sign', 'cooler', 'shutter', 'trim', 'fittings', 'railing', 'door', 'door frame', 'glass', 'shopfront']);
 const CARRIED = new Set(['lid', 'tank']);
+const SLAB = 0.16;
+const ROOF_RUNS = 45;
 
 // Rankine-Hugoniot: what a wall that faces the wave gets.
 export const reflected = (p) => (2 * p * (7 * AIR_PRESSURE + 4 * p)) / (7 * AIR_PRESSURE + p);
@@ -26,6 +28,30 @@ const unit = (x, y, z) => {
   return [x / long, y / long, z / long];
 };
 
+const isTop = (body, b) => body.kind === 'lid' && body.level !== null && body.level > b.ground + b.height - 1.5;
+
+function pressedDown(body, b, { r, dx, dz, front, still, random }) {
+  const [x, , z] = body.middle;
+  const patch = 0.5 + 0.5 * noise2(x / 2.6, z / 2.6, b.id * 7 + 1);
+  const push = pressureAt(r);
+  const strength = HOLDS[0] + HOLDS[1] * patch;
+  if (push <= strength) return still;
+  const mass = body.truly / Math.max(1, (body.high[0] - body.low[0]) * (body.high[2] - body.low[2]));
+  const after = Math.min(0.3, Math.sqrt((2 * SLAB * mass) / ((push - strength) * 1000)));
+  const speed = Math.min(FASTEST, (BENT * 0.32 * (push - strength) * 1000 * durationAt(r)) / mass);
+  const deep = Math.abs(dx) * (b.x1 - b.x0) + Math.abs(dz) * (b.z1 - b.z0);
+  const inward = (x - (b.x0 + b.x1) / 2) * dx + (z - (b.z0 + b.z1) / 2) * dz + deep / 2;
+  // The wave itself crosses a roof in a twentieth of a second, too short to be seen running: bent by eye.
+  const late = Math.max(0, inward + 3 * (patch - 0.5)) / ROOF_RUNS;
+  // Waits its turn though the walls under it are gone, or every patch would drop in the same moment.
+  return {
+    holds: true,
+    releaseAt: front + late + after,
+    speed: [dx * speed * 0.15, -speed, dz * speed * 0.15],
+    spin: [-dz * 0.5 + (random() - 0.5) * 0.4, (random() - 0.5) * 0.4, dx * 0.5 + (random() - 0.5) * 0.4],
+  };
+}
+
 export function pushOf(body, b) {
   const random = randomFrom(body.id * 2654435761 + 11);
   const [x, y, z] = body.middle;
@@ -33,6 +59,7 @@ export function pushOf(body, b) {
   const [dx, , dz] = unit(x - HIT.x, 0, z - HIT.z);
   const front = body.front;
   const still = { releaseAt: front + LET_GO, speed: [0, 0, 0], spin: [(random() - 0.5) * 0.6, (random() - 0.5) * 0.6, (random() - 0.5) * 0.6] };
+  if (isTop(body, b)) return pressedDown(body, b, { r, dx, dz, front, still, random });
   if (CARRIED.has(body.kind)) return still;
   if (INSIDE.has(body.kind)) {
     const gust = Math.min(3, 0.12 * windAt(r, arrivalAt(r) + 0.001)) * random();
