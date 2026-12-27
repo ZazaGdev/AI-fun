@@ -232,3 +232,49 @@ At 1 s: house 4 5.9 / 2.4 / 0.0, house 1 2.3 / 0.0 / 0.0. The settings stay at 1
 - The start is in order: a tenth of the parts have moved 0.1 m at 0.10, 0.12, 0.13 and 0.27 s.
 - *Seen from above the flat roofs lie on the falling houses like lids until about 1.4 s*, as point 3 says. From the
   side the collapse looks real. In house 15 the boards of the roof are flung up in one piece each: point 4.
+
+### Chunk 1, fourth part (2026-12-27): the crash and points 3, 4 and 5 are done; the aims at 1 s are not met
+
+**What each step changed**
+
+- *The crash* (b1e4308): confirmed by counting, a hull grew from 304 points to 135,505. A cut now keeps the corners
+  of the new face only. Trimming at the start of a bake: 0.6 to 3 s (13, 14: stopped) before, 0.1 to 0.2 s after.
+  House 15 bakes in about 18 s (was 28).
+- *Flat roofs* (b254af8): the top floor takes the plain pressure from above and goes patch by patch from the side of
+  the hit, the tank with it. Two things bent by eye: the break runs over the roof at 45 m/s (the wave itself would
+  cross in 0.05 s), and a patch waits for its turn although the walls under it are gone, for up to 0.5 s, or all
+  would drop together. A roof piece has dropped 1 m at 0.3 to 0.45 s on the near side and 0.5 to 0.8 s on the far.
+- *Near and far* (b61753e): the bend goes from 1.0 at 50 m to 0.5 at 160 m. Wall parts, columns and roof plates get
+  no more speed than a wall of 22 cm of brick, and no drag. Doors and shutters still go with the gust.
+- *Hanging and buried* (807ca43, 37b4ca4): parts were left with nothing under them mostly because easing moved their
+  support away; round those nothing is eased now. Parts went into the ground two ways: setting a wall part down took
+  what rode under it into the ground, and the end of a long or flat thing passed through the ground while its middle
+  stayed above. No part is now more than 25 cm into the ground in houses 1, 9 and 11 to 15.
+
+**Numbers.** Over 5 / 15 / 40 cm in percent, thin metal left out unless named. Before is 6c82863.
+
+| houses | 1 s before | 1 s after | rest before | rest after | thin at rest before / after | set down before / after |
+|---|---|---|---|---|---|---|
+| 9, 11, 12 | 4.9 / 0.8 / 0.1 | 6.1 / 1.6 / 0.1 | 3.8 / 0.3 / 0.0 | 3.8 / 0.8 / 0.0 | 8.6, 4.9, 0.5 / 7.6, 0.5, 0.0 | 9 / 0 |
+| 13, 14 | stopped | 6.6 / 1.2 / 0.0 | stopped | 5.0 / 1.4 / 0.0 | - / 11.3, 1.6, 0.0 | - / 1 |
+| 15 | 3.3 / 0.7 / 0.0 | 4.2 / 0.0 / 0.0 | 3.3 / 0.9 / 0.4 | 0.7 / 0.2 / 0.0 | 2.0, 0.0, 0.0 / 0.0, 0.0, 0.0 | 1 / 0 |
+| 4 | 5.9 / 2.4 / 0.0 | 6.0 / 2.4 / 0.0 | 2.2 / 0.0 / 0.0 | 3.2 / 0.3 / 0.0 | | 1 / 0 |
+| 1 | 2.3 / 0.0 / 0.0 | 1.4 / 0.0 / 0.0 | 0.6 / 0.3 / 0.3 | 1.7 / 0.3 / 0.0 | | 0 / 0 |
+
+The one part still set down is a cloth, by 5 cm. A tenth of a house has moved 0.1 m at, in the order the front
+reaches them: 11 0.10, 9 0.12, 12 0.12, 13 0.18, 14 0.22, 15 0.30 s (4: 0.20, 1: 0.47). In all eight houses the
+half toward the hit starts first. Simulating the street's 9 s took 110 s of one thread (three groups side by side,
+9 to 58 s each), about 12 s a simulated second; the PC's other work moves this by half as much again.
+
+**Aims not met:** at 1 s over 5 cm is above 5 % in 9 to 12, 13 and 14 and house 4; over 15 cm is above 1 % in those
+three; at rest 13 and 14 have 5.0 and 1.4. Houses 9 to 12 are worse at 1 s than before (they are now thrown harder
+and their roofs come down sooner), and houses 4 and 1 have more over 5 cm at rest.
+
+**What still looks wrong**
+
+- A side wall of house 13 stands as one slab until about 2 s while the rest is down, then folds.
+- From straight above the roof pieces drop straight down, so the run of the break shows mostly by light and shade.
+- A roof patch can stand on nothing for up to 0.5 s before its turn.
+- Boards of the far slope of house 14's tiled roof go up in an arc at about 1 s.
+- House 15 slumps more than it is pushed over, and a few boards stand upright in its heap at rest.
+- `clips.mjs` finds one part of 9 to 12 with nothing under it in the file's rounded places.
