@@ -469,3 +469,23 @@ town takes 1 to 1.7 minutes, much of it Node collecting garbage while the engine
 
 **Expected** for `npm run bake`: about 30 minutes, up to an hour when the PC is busy (run 17 to 25 minutes, setting up 1
 to 2, afterwards 4 to 5); about 6 GB in the long process and 7 GB in all.
+
+### Chunk 1, lead check (2026-12-27): the town is baked as one world, passed
+
+`npm run bake -- --processes=1` on 0a58d26: 1,718 s in all (run 1,456 s for the 87 houses), 5.7 GB at most, 9,280,876
+bytes, 24 set down after the run, none left hanging, no body stopped at the edge of the file.
+
+Solid parts and blocks, new overlaps only, over 5 / 15 / 40 cm in percent (40,753 of them), against the first bake:
+
+| | limit | in 34 groups | as one world |
+|---|---|---|---|
+| at 1 s | 8 / 2.5 / 0.2 | 4.7 / 0.8 / 0.07 | 4.3 / 0.7 / 0.03 |
+| at rest | 5 / 1.5 / 0.05 | 4.9 / 2.4 / 0.48 | 2.1 / 0.4 / 0.03 (11 parts) |
+| groups in each other at rest, over 15 cm | 0.5 | 2.2 | 0.05 (22 things) |
+| nothing under them at rest | 0 | 20 | 0 |
+
+**Known and left**: a cloth and a cooler of house 41 (16150, 16179) and a fitting of house 103 (40828) go 19, 14 and 11 m
+up at 3 to 4 s, late and so by contacts and not by the blast; not traced. The highest masonry rises 5.2 m (lid 9904).
+The test of heights first counted coolers (34 kg boxes on the wall) as solid and failed on that one; the lead moved them
+to the light things and gave those a line of their own at 20 m, against 10 m for the rest. 28 parts shift 5 to 29 cm
+between 9 and 10 s, which is the easing apart.
