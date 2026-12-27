@@ -37,7 +37,7 @@ export function shrunk(points, by = SHRINK) {
   return out;
 }
 
-function hull2(points) {
+export function hull2(points) {
   const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   if (sorted.length < 3) return sorted;
   const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);

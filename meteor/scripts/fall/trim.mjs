@@ -1,10 +1,25 @@
 // Parts overlap at home where floors go into walls and roofs over them, and would push each other apart in a burst. A
 // shallow overlap is cut off both; a deep one is left, and the two ignore each other until they have come apart.
-import { boundsOf } from './hulls.mjs';
+import { boundsOf, hull2 } from './hulls.mjs';
 import { STILL, deepest, nearPairs, shapeOf, xyz } from './overlap.mjs';
 
 const SHALLOW = 0.08;
 const LEAST = 0.003;
+
+function rimOf(inside, outside, [nx, ny, nz]) {
+  const side = Math.abs(nx) < 0.9 ? [0, nz, -ny] : [-nz, 0, nx];
+  const u = side.map((v) => v / Math.hypot(...side));
+  const v = [ny * u[2] - nz * u[1], nz * u[0] - nx * u[2], nx * u[1] - ny * u[0]];
+  const flat = [];
+  for (const p of inside) {
+    for (const q of outside) {
+      const t = p[3] / (p[3] - q[3]);
+      const x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, z = p[2] + (q[2] - p[2]) * t;
+      flat.push([x * u[0] + y * u[1] + z * u[2], x * v[0] + y * v[1] + z * v[2], x, y, z]);
+    }
+  }
+  return hull2(flat).map((p) => p.slice(2));
+}
 
 function clipped(points, at, normal, limit) {
   const inside = [], outside = [], out = [];
@@ -13,12 +28,8 @@ function clipped(points, at, normal, limit) {
     (far <= 0 ? inside : outside).push([points[i], points[i + 1], points[i + 2], far]);
   }
   for (const p of inside) out.push(p[0], p[1], p[2]);
-  for (const p of inside) {
-    for (const q of outside) {
-      const t = p[3] / (p[3] - q[3]);
-      out.push(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t);
-    }
-  }
+  // Most of these lie inside the new face; kept, they would grow by squares with every further cut.
+  for (const p of rimOf(inside, outside, normal)) out.push(...p);
   const seen = new Set();
   const kept = [];
   for (let i = 0; i < out.length; i += 3) {
