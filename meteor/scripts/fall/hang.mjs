@@ -1,0 +1,131 @@
+// Judged on the places the run ended with and on the real shapes, so it does not take the engine's word for what holds.
+import { nearPairs } from './overlap.mjs';
+import { overGround, posed, rotate, standingPosed } from './posed.mjs';
+
+const REACH = 0.03;
+// Less upward than this and a contact is a lean against a side, which holds nothing up.
+const UPWARD = 0.15;
+
+export const lastPose = (body, way) => (way?.length ? [way.at(-7), way.at(-6), way.at(-5), way.at(-4), way.at(-3), way.at(-2), way.at(-1)] : [...body.at, 0, 0, 0, 1]);
+
+export function ridesOn(body, pose, hostPose) {
+  const q = hostPose.slice(3);
+  const off = rotate(q, body.at.map((v, k) => v - body.host.at[k]));
+  return Math.hypot(...off.map((v, k) => hostPose[k] + v - pose[k])) < REACH;
+}
+
+function placed(scene, ways) {
+  const { bodies, standing } = scene;
+  const poses = bodies.map((body) => lastPose(body, ways.get(body)));
+  return { poses, items: bodies.map((body, i) => posed(body.real, poses[i].slice(0, 3), poses[i].slice(3))).concat(standingPosed(standing)) };
+}
+
+export function hanging(scene, ways) {
+  const { bodies, ground } = scene;
+  const { poses, items } = placed(scene, ways);
+  const holds = items.map(() => []);
+  const held = new Uint8Array(items.length).fill(1, bodies.length);
+  const number = new Map(bodies.map((body, i) => [body, i]));
+  const riders = bodies.map(() => []);
+  bodies.forEach((body, i) => {
+    if (body.sunk || overGround(items[i], ground) <= REACH) held[i] = 1;
+    if (!body.host || !ridesOn(body, poses[i], poses[number.get(body.host)])) return;
+    const host = number.get(body.host);
+    riders[host].push(body);
+    holds[host].push(i);
+    holds[i].push(host);
+  });
+  const wide = items.map(({ low, high }) => ({ low: low.map((v) => v - REACH / 2), high: high.map((v) => v + REACH / 2) }));
+  nearPairs(wide, (i, j) => {
+    if (i >= bodies.length && j >= bodies.length) return;
+    const a = items[i], b = items[j];
+    let under = false, over = false;
+    for (const one of a.shapes) {
+      for (const two of b.shapes) {
+        const contact = one.contactShape(a.pos, a.rot, two, b.pos, b.rot, REACH);
+        if (!contact || contact.distance > REACH) continue;
+        under ||= contact.normal1.y < -UPWARD;
+        over ||= contact.normal1.y > UPWARD;
+      }
+    }
+    if (under) holds[j].push(i);
+    if (over) holds[i].push(j);
+  });
+  const reached = [];
+  for (let i = 0; i < items.length; i++) if (held[i]) reached.push(i);
+  for (let k = 0; k < reached.length; k++) {
+    for (const i of holds[reached[k]]) {
+      if (held[i]) continue;
+      held[i] = 1;
+      reached.push(i);
+    }
+  }
+  return bodies.flatMap((body, i) => (held[i] ? [] : [{ body, above: overGround(items[i], ground), pose: poses[i], riders: riders[i] }]));
+}
+
+// How far the thing at `i` can go straight down before it meets the ground or anything that is not in `loose`.
+function roomUnder(items, i, ground, loose) {
+  const me = items[i];
+  let room = Math.max(0, overGround(me, ground));
+  const down = { x: 0, y: -1, z: 0 }, none = { x: 0, y: 0, z: 0 };
+  items.forEach((other, j) => {
+    if (j === i || loose.has(j)) return;
+    if (other.low[0] > me.high[0] || me.low[0] > other.high[0] || other.low[2] > me.high[2] || me.low[2] > other.high[2]) return;
+    if (other.low[1] > me.high[1] || other.high[1] < me.low[1] - room) return;
+    for (const one of me.shapes) {
+      for (const two of other.shapes) {
+        // What it touches now holds nothing, or it would not be hanging: it slides past that.
+        const contact = one.contactShape(me.pos, me.rot, two, other.pos, other.rot, REACH);
+        if (contact && contact.distance <= REACH) continue;
+        const hit = one.castShape(me.pos, me.rot, down, two, other.pos, other.rot, none, 0, room, false);
+        if (hit) room = Math.min(room, hit.time_of_impact);
+      }
+    }
+  });
+  return room;
+}
+
+// The engine can keep a thing wedged between two walls, or caught on the edge of one, for as long as it runs. What it
+// left like that falls here, from the time it came to a stop, straight down onto what is under it.
+export function dropHanging(scene, ways, { hz, every }) {
+  const number = new Map(scene.bodies.map((body, i) => [body, i]));
+  let dropped = 0;
+  for (let round = 0; round < 4; round++) {
+    const list = hanging(scene, ways).sort((a, b) => a.above - b.above);
+    if (!list.length) break;
+    const { items } = placed(scene, ways);
+    const loose = new Set(list.flatMap((one) => [one.body, ...one.riders]).map((body) => number.get(body)));
+    let moved = 0;
+    for (const { body, pose, riders } of list) {
+      const i = number.get(body);
+      const fall = roomUnder(items, i, scene.ground, loose);
+      loose.delete(i);
+      if (fall < 0.01) continue;
+      for (const one of [body, ...riders]) {
+        lower(ways.get(one), fall, { hz, every });
+        const last = lastPose(one, ways.get(one));
+        items[number.get(one)] = posed(one.real, last.slice(0, 3), last.slice(3));
+        loose.delete(number.get(one));
+      }
+      pose[1] -= fall;
+      moved++;
+    }
+    dropped += moved;
+    if (!moved) break;
+  }
+  return dropped;
+}
+
+function lower(way, fall, { hz, every }) {
+  if (!way?.length) return;
+  const end = way.slice(-8);
+  let k = way.length - 8;
+  while (k >= 8 && Math.hypot(way[k - 7] - end[1], way[k - 6] - end[2], way[k - 5] - end[3]) < REACH) k -= 8;
+  const [from, , y] = way.slice(k, k + 3);
+  way.length = k + 8;
+  for (let step = from + every; ; step += every) {
+    const down = Math.min(fall, 4.905 * ((step - from) / hz) ** 2);
+    way.push(step, end[1], y - down, ...end.slice(3));
+    if (down >= fall) break;
+  }
+}

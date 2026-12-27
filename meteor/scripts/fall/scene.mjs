@@ -72,12 +72,18 @@ function mount(bodies) {
   }
 }
 
+const within = (box, x, z) => x >= box.low[0] && x <= box.high[0] && z >= box.low[2] && z <= box.high[2];
+
 function placeBlocks(lumps, town, bodies, ids) {
   const out = [];
   for (const b of town.chosen) {
     const random = randomFrom(b.id * 7919 + 3);
     const mine = bodies.filter((body) => body.house === b.id);
     const floors = [{ top: b.ground, under: null }, ...mine.filter((body) => body.kind === 'lid' && body.level !== null).map((body) => ({ top: body.level + 0.02, under: body }))];
+    const roofs = mine.filter((body) => body.kind === 'roof');
+    // A room has a floor or a roof over it, or the heap's insides would lie in the open on a flat roof.
+    const covered = (floor, x, z) => floors.some((other) => other.top > floor.top + 1.5 && other.under && within(other.under, x, z))
+      || roofs.some((roof) => roof.high[1] > floor.top + 1.5 && within(roof, x, z));
     const taken = mine.filter((body) => body.kind !== 'lid' && body.kind !== 'shard' && !body.host).map(({ low, high }) => ({ low, high }));
     const wall = thickOf(b) + 0.04;
     const [x0, x1, z0, z1] = [b.x0 + wall, b.x1 - wall, b.z0 + wall, b.z1 - wall];
@@ -93,9 +99,12 @@ function placeBlocks(lumps, town, bodies, ids) {
         const [wide, deep] = [own.high[0] - own.low[0], own.high[2] - own.low[2]];
         if (wide > x1 - x0 || deep > z1 - z0) continue;
         const x = x0 - own.low[0] + random() * (x1 - x0 - wide), z = z0 - own.low[2] + random() * (z1 - z0 - deep);
-        const at = [x, floor.top - own.low[1] + 0.004, z];
+        // Uphill the floor of a house lies under the ground, where a block would never be seen or move.
+        const terrain = Math.max(...[own.low[0], 0, own.high[0]].flatMap((u) => [own.low[2], 0, own.high[2]].map((w) => afterGround(x + u, z + w))));
+        const at = [x, Math.max(floor.top, terrain) - own.low[1] + 0.004, z];
         const box = worldBounds(at, [turned]);
-        if (floor.under && !(x >= floor.under.low[0] && x <= floor.under.high[0] && z >= floor.under.low[2] && z <= floor.under.high[2])) continue;
+        if (floor.under && !within(floor.under, x, z)) continue;
+        if (!covered(floor, x, z)) continue;
         // Under the next floor, or it would start inside it.
         if (floors.some((other) => other.top > floor.top + 0.5 && box.high[1] > other.top - 0.2 && box.low[0] < other.under.high[0] && box.high[0] > other.under.low[0] && box.low[2] < other.under.high[2] && box.high[2] > other.under.low[2])) continue;
         if (taken.some((t) => gapOf(t, box) < 0.02)) continue;
@@ -185,5 +194,5 @@ export function sceneOf(town, lumps) {
     x0: Math.min(...town.chosen.map((b) => b.x0)) - AROUND, x1: Math.max(...town.chosen.map((b) => b.x1)) + AROUND,
     z0: Math.min(...town.chosen.map((b) => b.z0)) - AROUND, z1: Math.max(...town.chosen.map((b) => b.z1)) + AROUND,
   };
-  return { bodies: all, standing: standingOf(town, area), area, ground: afterGround, left: lumps.length - blocks.length };
+  return { bodies: all, standing: standingOf(town, area), area, ground: afterGround, houses: new Map(town.chosen.map((b) => [b.id, b])), left: lumps.length - blocks.length };
 }

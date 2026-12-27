@@ -1,7 +1,9 @@
 import { windAt } from '../../src/blast/blast.js';
 import { HIT } from '../../src/ground/height.js';
 import { LET_GO, pushOf } from './blast.mjs';
+import { dropHanging } from './hang.mjs';
 import { RAPIER, STILL, xyz, xyzw } from './overlap.mjs';
+import { rotate } from './posed.mjs';
 import { rangeAt, worldBounds } from './scene.mjs';
 import { heldBy, supportOf } from './support.mjs';
 import { trimHome } from './trim.mjs';
@@ -18,13 +20,9 @@ const PITCH = 0.5;
 const LIGHT = 90;
 const DRAG = 0.5 * 1.2 * 1.2;
 const DRAG_FOR = 0.45;
+const LOOK = 60;
 const HARD = 3.5;
 const TURNED = 1;
-
-const rotate = ([qx, qy, qz, qw], [x, y, z]) => {
-  const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
-  return [x + qw * tx + qy * tz - qz * ty, y + qw * ty + qz * tx - qx * tz, z + qw * tz + qx * ty - qy * tx];
-};
 
 function groundUnder(world, { x0, x1, z0, z1 }, ground) {
   const nx = Math.ceil((x1 - x0) / PITCH), nz = Math.ceil((z1 - z0) / PITCH);
@@ -48,7 +46,7 @@ export function simulate(scene, { say = () => {} } = {}) {
   const statics = standing.map((points) => world.createCollider(RAPIER.ColliderDesc.convexHull(points).setFriction(0.7)));
 
   const make = (body, pos, rot, type) => {
-    const desc = type().setTranslation(pos.x, pos.y, pos.z).setRotation(rot).setAngularDamping(0.25);
+    const desc = type().setTranslation(pos.x, pos.y, pos.z).setRotation(rot).setAngularDamping(0.25).setCanSleep(false);
     const made = world.createRigidBody(desc);
     const sizes = body.hulls.map((points) => worldBounds([0, 0, 0], [points])).map(({ low, high }) => Math.max(0.001, (high[0] - low[0]) * (high[1] - low[1]) * (high[2] - low[2])));
     const whole = sizes.reduce((a, b) => a + b, 0);
@@ -62,10 +60,9 @@ export function simulate(scene, { say = () => {} } = {}) {
 
   const state = own.map((body) => {
     const { made, colliders } = make(body, xyz(body.at), STILL, RAPIER.RigidBodyDesc.fixed);
-    const b = scene.houses.get(body.house);
-    const push = pushOf(body, b);
+    const push = pushOf(body, scene.houses.get(body.house));
     const size = body.high.map((v, k) => v - body.low[k]).sort((p, q) => q - p);
-    return { body, made, colliders, push, gone: false, at: 0, samples: [], slept: true, slow: 0, was: null, areaMass: body.mass / Math.max(0.05, size[0] * size[1]), area: size[0] * size[1] };
+    return { body, made, colliders, push, gone: false, at: 0, samples: [], slow: 0, was: null, areaMass: body.mass / Math.max(0.05, size[0] * size[1]), area: size[0] * size[1] };
   });
   const number = new Map(own.map((body, i) => [body, i]));
 
@@ -111,9 +108,8 @@ export function simulate(scene, { say = () => {} } = {}) {
     made.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
     if (pushed) made.setLinvel(xyz(push.speed), true);
     made.setAngvel(xyz(push.spin), true);
-    // Thin plates pass through each other in one step without it.
+    // Thin plates pass through each other in one step without it. The other kind of CCD left things hanging in mid air.
     made.setSoftCcdPrediction(0.3);
-    one.slept = false;
     one.samples.push(step, ...body.at, 0, 0, 0, 1);
     one.was = pushed ? push.speed : [0, 0, 0];
   };
@@ -122,6 +118,27 @@ export function simulate(scene, { say = () => {} } = {}) {
     const host = state[number.get(body.host)];
     return { body, host, off: body.at.map((v, k) => v - body.host.at[k]), loose: null, samples: [] };
   });
+
+  const settled = new Set();
+  // A body made fixed on one that still moves would be left in the air when that one goes.
+  const rests = (one) => one.colliders.some((mine) => {
+    let under = false;
+    world.contactPairsWith(mine, (other) => {
+      const holder = other.parent();
+      if (under || (holder && !settled.has(holder.handle))) return;
+      world.contactPair(mine, other, (manifold, flipped) => {
+        const n = manifold.normal();
+        if ((flipped ? -n.y : n.y) > -0.15) return;
+        for (let k = 0; k < manifold.numContacts(); k++) under ||= manifold.contactDist(k) < 0.02;
+      });
+    });
+    return under;
+  });
+  const freeze = (one) => {
+    one.made.setBodyType(RAPIER.RigidBodyType.Fixed, false);
+    settled.add(one.made.handle);
+    one.frozen = true;
+  };
 
   const poseOf = (made) => {
     const t = made.translation(), r = made.rotation();
@@ -133,7 +150,8 @@ export function simulate(scene, { say = () => {} } = {}) {
     const off = rotate(q, rider.off);
     return [pose[0] + off[0], pose[1] + off[1], pose[2] + off[2], ...q];
   };
-  const neighboursOf = (i) => graph.carries[i].map(([to]) => to).concat(graph.carries.map((list, from) => (list.some(([to]) => to === i) ? from : -1)).filter((v) => v >= 0));
+  const neighbours = graph.carries.map((list) => list.map(([to]) => to));
+  graph.carries.forEach((list, from) => list.forEach(([to]) => neighbours[to].push(from)));
 
   const detach = (rider, step) => {
     const pose = riding(rider);
@@ -145,8 +163,10 @@ export function simulate(scene, { say = () => {} } = {}) {
     made.setSoftCcdPrediction(0.3);
     // It comes out of the wall part it sat in and what lay against that.
     const i = number.get(host.body);
-    for (const j of [i, ...neighboursOf(i)]) for (const a of colliders) for (const b of state[j].colliders) ignore(a.handle, b.handle);
-    rider.loose = { body, made, colliders, at: step, samples: rider.samples, slept: false, slow: 0, was: [v.x, v.y, v.z] };
+    for (const j of [i, ...neighbours[i]]) for (const a of colliders) for (const b of state[j].colliders) ignore(a.handle, b.handle);
+    // A thing that starts inside a stump would stay wedged in it.
+    for (const a of colliders) for (const b of statics) if (a.contactCollider(b, 0)?.distance < -0.01) ignore(a.handle, b.handle);
+    rider.loose = { body, made, colliders, at: step, samples: rider.samples, slow: 0, was: [v.x, v.y, v.z] };
   };
 
   const fronts = own.map((b) => b.front);
@@ -154,16 +174,12 @@ export function simulate(scene, { say = () => {} } = {}) {
   const lastFront = Math.max(...fronts);
   const steps = LONGEST * HZ;
   let changed = true;
+  let lifted = 0;
   let held = null;
   let step = first;
   const started = performance.now();
 
-  const sample = (one, pose) => {
-    const { samples } = one;
-    if (one.slept) samples.push(step - EVERY, ...samples.slice(-7));
-    samples.push(step, ...pose);
-    one.slept = false;
-  };
+  const sample = (one, pose) => one.samples.push(step, ...pose);
 
   for (; step < steps; step++) {
     const since = step * dt;
@@ -181,10 +197,10 @@ export function simulate(scene, { say = () => {} } = {}) {
       }
     }
 
-    for (const one of state.concat(fixed.map((r) => r.loose).filter(Boolean))) {
-      if (!one.made.isDynamic() || one.made.isSleeping()) continue;
+    for (const one of state) {
+      if (!one.made.isDynamic()) continue;
       const age = since - one.body.front;
-      if (one.areaMass !== undefined && one.areaMass < LIGHT && age < DRAG_FOR) {
+      if (one.areaMass < LIGHT && age < DRAG_FOR) {
         const r = rangeAt(one.body.middle[0], one.body.middle[2]);
         const wind = windAt(r, since);
         const t = one.made.translation();
@@ -203,14 +219,16 @@ export function simulate(scene, { say = () => {} } = {}) {
     let awake = 0;
     const settle = (one) => {
       const made = one.made;
-      if (made.isSleeping()) {
-        if (!one.slept) {
-          one.samples.push(step, ...poseOf(made));
-          one.slept = true;
-        }
-        return;
-      }
       awake++;
+      // The engine's ground has no thickness: what got under it in one step would fall for good.
+      const com = made.worldCom();
+      const sunk = ground(com.x, com.z) - com.y;
+      if (sunk > 0.04) {
+        const t = made.translation(), u = made.linvel();
+        made.setTranslation({ x: t.x, y: t.y + sunk + 0.02, z: t.z }, true);
+        made.setLinvel({ x: u.x * 0.6, y: Math.max(0, u.y), z: u.z * 0.6 }, true);
+        lifted++;
+      }
       const v = made.linvel();
       let speed = Math.hypot(v.x, v.y, v.z);
       if (speed > FASTEST) {
@@ -226,13 +244,21 @@ export function simulate(scene, { say = () => {} } = {}) {
       const calm = age > 6 ? 3 : age > 4 ? 2 : age > 2.5 ? 1 : 0;
       made.setLinearDamping(calm > 1 && speed < 2 ? calm - 1 : 0);
       made.setAngularDamping(0.25 + (speed < 2 ? calm : 0));
-      one.slow = calm && speed < 0.16 * calm && spin < 0.6 * calm ? one.slow + dt : 0;
-      // Made fixed and not put to sleep: the engine then loses the ground under a sleeping body and lets it through.
-      if (one.slow > 0.45) {
-        made.setBodyType(RAPIER.RigidBodyType.Fixed, false);
-        one.frozen = true;
-        if (step % EVERY !== 0) sample(one, poseOf(made));
+      // By how far it got and not by its speed: a thin thing held on two sides reports speed while it goes nowhere.
+      if (step - (one.mark?.step ?? -Infinity) < LOOK) return;
+      const pose = poseOf(made);
+      const still = one.mark && Math.hypot(pose[0] - one.mark.pose[0], pose[1] - one.mark.pose[1], pose[2] - one.mark.pose[2]) < 0.035 * calm
+        && 2 * Math.acos(Math.min(1, Math.abs(pose[3] * one.mark.pose[3] + pose[4] * one.mark.pose[4] + pose[5] * one.mark.pose[5] + pose[6] * one.mark.pose[6]))) < 0.15 * calm;
+      one.mark = { step, pose };
+      if (!calm || !still) return;
+      if (!rests(one)) {
+        // Squeezed by standing walls with nothing under it, friction alone would hold it up there for good.
+        if (calm > 1) for (const a of one.colliders) for (const b of statics) if (a.contactCollider(b, 0.01)) ignore(a.handle, b.handle);
+        return;
       }
+      // Made fixed and never put to sleep: the engine loses the ground under a sleeping body and lets it through.
+      freeze(one);
+      if (step % EVERY !== 0) sample(one, pose);
     };
     for (const one of state) if (one.gone && !one.frozen && !one.body.sunk) settle(one);
 
@@ -242,18 +268,20 @@ export function simulate(scene, { say = () => {} } = {}) {
         continue;
       }
       const { host, body } = rider;
-      if (!host.gone || host.frozen || host.body.sunk) continue;
+      if (!host.gone || host.body.sunk) continue;
+      if (host.frozen) {
+        if (rider.samples.length && rider.samples.at(-8) < host.samples.at(-8)) rider.samples.push(host.samples.at(-8), ...riding(rider));
+        continue;
+      }
       const v = host.made.linvel();
       const jolt = host.was && step > host.at + 6 ? Math.hypot(v.x - host.was[0], v.y - host.was[1], v.z - host.was[2]) : 0;
       const q = host.made.rotation();
       const tilt = 2 * Math.acos(Math.min(1, Math.abs(q.w)));
       // A frame of a window stays in its wall part.
       if (body.kind !== 'glass' && (jolt > HARD || tilt > TURNED)) detach(rider, step);
-      else if (step % EVERY === 0 && !host.made.isSleeping()) {
+      else if (step % EVERY === 0) {
         if (!rider.samples.length) rider.samples.push(host.at, ...body.at, 0, 0, 0, 1);
         rider.samples.push(step, ...riding(rider));
-      } else if (host.slept && rider.samples.length && rider.samples.at(-8) < host.samples.at(-8)) {
-        rider.samples.push(host.samples.at(-8), ...riding(rider));
       }
     }
     for (const one of state) {
@@ -268,8 +296,9 @@ export function simulate(scene, { say = () => {} } = {}) {
   const ways = new Map();
   for (const one of state) ways.set(one.body, one.samples);
   for (const rider of fixed) ways.set(rider.body, rider.samples);
-  const still = state.filter((one) => one.made.isDynamic() && !one.made.isSleeping()).length;
-  const stats = { steps: step - first, seconds: (performance.now() - started) / 1000, ran: step * dt, still, met: meets.length, detached: fixed.filter((r) => r.loose).length };
+  const still = state.concat(fixed.map((r) => r.loose).filter(Boolean)).filter((one) => one.made.isDynamic()).length;
+  const stats = { steps: step - first, seconds: (performance.now() - started) / 1000, ran: step * dt, still, met: meets.length, detached: fixed.filter((r) => r.loose).length, lifted };
   world.free();
+  stats.dropped = dropHanging(scene, ways, { hz: HZ, every: EVERY });
   return { ways, stats };
 }
