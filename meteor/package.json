@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "bake": "node scripts/bake-fall.mjs",
     "look": "node scripts/look.mjs",
     "check": "node scripts/check.mjs"
   },

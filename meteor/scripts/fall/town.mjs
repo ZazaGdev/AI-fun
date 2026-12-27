@@ -59,7 +59,7 @@ export function lumpsOfTown(buildings, chosen) {
       const size = [data[k + 8], data[k + 9], data[k + 10]];
       if (Math.max(...size) <= BLOCK_FROM) continue;
       const row = Math.round(data[k + 3] / ROW);
-      out.push({ house: houses[n], slab, row, size, look: data[k + 11], color: [data[k + 12], data[k + 13], data[k + 14]], paint: [data[k + 16], data[k + 17], data[k + 18]] });
+      out.push({ house: houses[n], slab, index: n, row, size, look: data[k + 11], color: [data[k + 12], data[k + 13], data[k + 14]], paint: [data[k + 16], data[k + 17], data[k + 18]] });
     }
   }
   return out;

@@ -179,7 +179,8 @@ export function simulate(scene, { say = () => {} } = {}) {
   let step = first;
   const started = performance.now();
 
-  const sample = (one, pose) => one.samples.push(step, ...pose);
+  // Taken after the step, so it is the next one's time, and no two samples of a body share a time.
+  const sample = (one, pose) => one.samples.push(step + 1, ...pose);
 
   for (; step < steps; step++) {
     const since = step * dt;
@@ -281,7 +282,7 @@ export function simulate(scene, { say = () => {} } = {}) {
       if (body.kind !== 'glass' && (jolt > HARD || tilt > TURNED)) detach(rider, step);
       else if (step % EVERY === 0) {
         if (!rider.samples.length) rider.samples.push(host.at, ...body.at, 0, 0, 0, 1);
-        rider.samples.push(step, ...riding(rider));
+        rider.samples.push(step + 1, ...riding(rider));
       }
     }
     for (const one of state) {
