@@ -1,8 +1,8 @@
 import { Mesh, StorageBufferAttribute, Vector3 } from 'three/webgpu';
 import {
-  Fn, If, attribute, clamp, cos, cross, exp, float, instanceIndex, instancedArray, max, min, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, storage, varying, vec3, vec4,
+  Fn, attribute, normalize, positionGeometry, positionPrevious, select, storage, varying, vec3,
 } from 'three/tsl';
-import { GRAVITY } from '../blast/jets.js';
+import { createFallNodes, turned } from '../damage/fall-nodes.js';
 
 export const MOST_PIECES = 65536;
 export const [GONE, BROKEN, WHOLE] = [0, 0.5, 1];
@@ -17,71 +17,6 @@ export function slab([nx, nz], slope, long, across, thick) {
   return { turn: [nz * s, 0, -nx * s, c], size: nx ? [deep, thick, long] : [long, thick, deep], by: up.map((v) => v * -thick / 2) };
 }
 
-const turned = (v, q) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2));
-
-// The card's copy of placeOf in damage/falling.js, as a way from home and a turn about it: a change to either has to be
-// made in both, and the page check `falling` reads the one against the other.
-function fallNodes(paths) {
-  const rowsOf = (slot) => [0, 1, 2, 3].map((n) => paths.element(slot.add(n)));
-  const easing = (u) => u.mul(u.mul(0.65).add(0.35));
-  const opening = (since, front, go) => smoothstep(0, min(CRACK, max(1e-3, go.sub(front))), since.sub(front));
-  const settling = (since, land) => min(1, since.sub(land).div(SETTLE));
-
-  const turn = Fn(([slot, since]) => {
-    const [a, b, c, d] = rowsOf(slot);
-    const out = vec4(0, 0, 0, 1).toVar();
-    If(since.greaterThan(0), () => {
-      If(d.w.greaterThan(0.5).and(since.greaterThan(c.w)), () => {
-        const go = a.w, land = b.w, left = d.z;
-        const total = b.xyz.length().toVar();
-        const cracked = c.xyz.length().mul(0.7).toVar();
-        const angle = cracked.mul(opening(since, c.w, go)).toVar();
-        If(since.greaterThan(go), () => {
-          const u = min(since, land).sub(go).div(max(1e-3, land.sub(go)));
-          angle.assign(cracked.add(total.sub(left).sub(cracked).mul(easing(u))));
-        });
-        If(since.greaterThan(land), () => {
-          angle.assign(total.sub(left).add(left.mul(smoothstep(0, 1, settling(since, land)))));
-        });
-        If(total.greaterThan(1e-6), () => {
-          out.assign(vec4(b.xyz.mul(sin(angle.div(2)).div(total)), cos(angle.div(2))));
-        });
-      });
-    });
-    return out;
-  });
-
-  const way = Fn(([slot, number, since]) => {
-    const [a, b, c, d] = rowsOf(slot);
-    const out = vec3(0).toVar();
-    If(since.greaterThan(0), () => {
-      If(d.w.greaterThan(0.5).and(since.greaterThan(c.w)), () => {
-        const go = a.w, land = b.w, front = c.w, drag = d.x, hop = d.y;
-        const waiting = clamp(since.sub(front).div(max(1e-3, go.sub(front))), 0, 1);
-        const shake = select(since.lessThan(go), sin(since.mul(TREMBLE).add(number)).mul(sin(waiting.mul(Math.PI))).mul(0.5).add(1), float(1));
-        out.assign(c.xyz.mul(opening(since, front, go).mul(shake)));
-        If(since.greaterThan(go), () => {
-          const tau = min(since, land).sub(go).toVar();
-          const run = float(1).sub(exp(drag.mul(tau).negate())).div(drag).toVar();
-          const fall = float(GRAVITY).div(drag);
-          out.addAssign(vec3(a.x.mul(run), a.y.add(fall).mul(run).sub(fall.mul(tau)), a.z.mul(run)));
-        });
-        If(since.greaterThan(land), () => {
-          const r = settling(since, land).toVar();
-          const rest = float(1).sub(r).toVar();
-          const skid = exp(drag.mul(land.sub(go)).negate()).mul(SETTLE / 3).mul(float(1).sub(rest.mul(rest).mul(rest))).toVar();
-          out.addAssign(vec3(a.x.mul(skid), hop.mul(4).mul(r).mul(rest), a.z.mul(skid)));
-        });
-      });
-    });
-    return out;
-  });
-
-  // Glass is burst by the front and its frame, which the solid material draws under the same number, flies on alone.
-  const burst = (slot, since) => paths.element(slot.add(3)).w.greaterThan(1.5).and(since.greaterThan(paths.element(slot.add(2)).w));
-  return { turn, way, burst };
-}
-
 // Vertices read their place from a buffer by piece id, because thousands of separate meshes would cost a draw call each.
 export function createPieces() {
   const list = [];
@@ -89,8 +24,7 @@ export function createPieces() {
   const [now, before, rest] = [make(), make(), make()];
   const node = (buffer) => storage(buffer, 'vec4', MOST_PIECES * 2).toReadOnly();
   const [nowAt, beforeAt, restAt] = [now, before, rest].map(node);
-  const paths = new StorageBufferAttribute(new Float32Array(MOST_PIECES * STRIDE), 4);
-  const fall = fallNodes(storage(paths, 'vec4', MOST_PIECES * 4).toReadOnly());
+  const fall = createFallNodes(MOST_PIECES);
   const drawn = new Float32Array(MOST_PIECES * 8);
   let touched = new Set();
   let moving = new Set();
@@ -107,7 +41,7 @@ export function createPieces() {
 
   return {
     list,
-    paths: paths.array,
+    fall,
     // `lay` is the slab a sloping piece really is, because its upright box is up to 3 m high and a falling roof would rest on air.
     add({ kind, at, size, mass = 0, building = -1, yaw = 0, turn = null, state = WHOLE, lay = null }) {
       const id = list.length;
@@ -181,21 +115,15 @@ export function createPieces() {
       moving = touched;
       touched = new Set();
     },
-    // Only while loading: the paths never change afterwards, so restart and dump have nothing of theirs to hold.
-    fall(made) {
-      paths.array.set(made);
-      paths.needsUpdate = true;
-      for (const p of list) if (made[p.id * STRIDE + 15]) p.path = true;
-    },
     nodes(strike = null, { glass = false } = {}) {
       const id = attribute('piece', 'uint').mul(2).toVar();
-      const slot = attribute('piece', 'uint').mul(4);
-      const number = float(attribute('piece', 'uint'));
+      const number = attribute('piece', 'uint');
       const from = nowAt.element(id).toVar();
       const turn = nowAt.element(id.add(1)).toVar();
       const base = restAt.element(id);
-      const along = strike ? (v) => turned(turned(v, turn), fall.turn(slot, strike.since)) : (v) => turned(v, turn);
-      const moved = (v, q, at, since) => (strike ? turned(turned(v, q), fall.turn(slot, since)).add(at).add(fall.way(slot, number, since)) : turned(v, q).add(at));
+      const [fallen, fell] = strike ? [fall.now(number), fall.was(number)] : [];
+      const along = strike ? (v) => turned(turned(v, turn), fallen.turn) : (v) => turned(v, turn);
+      const moved = (v, q, at, pose) => (pose ? turned(turned(v, q), pose.turn).add(at).add(pose.way) : turned(v, q).add(at));
       return {
         fixed: { home: base.xyz, mark: base.w, held: restAt.element(id.add(1)).xyz },
         state: varying(from.w), root: from.xyz, rest: varying(positionGeometry.add(base.xyz)),
@@ -208,25 +136,13 @@ export function createPieces() {
         position: (sway = (p) => p, shape = () => positionGeometry) => Fn((_, builder) => {
           if (builder.needsPreviousData()) {
             const was = beforeAt.element(id).toVar();
-            positionPrevious.assign(sway(moved(shape(true), beforeAt.element(id.add(1)), was.xyz, strike?.was), true));
+            positionPrevious.assign(sway(moved(shape(true), beforeAt.element(id.add(1)), was.xyz, fell), true));
           }
-          const shown = glass ? from.w.greaterThan(0.01).and(fall.burst(slot, strike.since).not()) : from.w.greaterThan(0.01);
-          return select(shown, sway(moved(shape(false), turn, from.xyz, strike?.since), false), vec3(0, -900, 0));
+          // Glass is burst by the front and its frame, which the solid material draws under the same number, flies on alone.
+          const shown = glass && strike ? from.w.greaterThan(0.01).and(fallen.burst.not()) : from.w.greaterThan(0.01);
+          return select(shown, sway(moved(shape(false), turn, from.xyz, fallen), false), vec3(0, -900, 0));
         })(),
       };
-    },
-    // Only for the page check that holds the card's copy of the paths to placeOf.
-    async cardPlaces(renderer, ids, since) {
-      const asked = instancedArray(Uint32Array.from(ids), 'uint');
-      const got = instancedArray(ids.length * 2, 'vec4');
-      const at = float(since);
-      renderer.compute(Fn(() => {
-        const one = asked.element(instanceIndex);
-        const home = restAt.element(one.mul(2)).xyz;
-        got.element(instanceIndex.mul(2)).assign(vec4(home.add(fall.way(one.mul(4), float(one), at)), 0));
-        got.element(instanceIndex.mul(2).add(1)).assign(fall.turn(one.mul(4), at));
-      })().compute(ids.length));
-      return new Float32Array(await renderer.getArrayBufferAsync(got.value));
     },
   };
 }

@@ -89,6 +89,8 @@ async function start() {
   const marks = {};
   const mark = (name) => { marks[name] = Math.round(performance.now()); };
   await say('Loading: sky and surfaces');
+  // Asked for beside the textures and waited for only when the town is built.
+  const fallFile = fetch('./fall.bin').then((answer) => (answer.ok ? answer.arrayBuffer() : null)).catch(() => null);
   const [sky, library, debris] = await Promise.all([createSky('./textures/qwantani_sunset_puresky_2k.hdr'), loadLibrary(), loadDebris()]);
   mark('files');
   await say('Loading: laying out the town');
@@ -120,7 +122,7 @@ async function start() {
   const cloud = createCloud({ renderer, noise: fall.noise, sky, seen: fall.trail.seen, trail: fall.trail, shade, buildings, dust });
   // Before the town, because the card builds the cloud's programs while this thread writes the houses.
   cloud.warm();
-  const city = await createCity({ scene, buildings, library, debris, fields, sky, say });
+  const city = await createCity({ scene, buildings, library, debris, fields, sky, say, renderer, fall: fallFile });
   mark('town');
   const sea = createSea({ tiles: createSeaTiles(renderer), chop, sky, strike, boats: afloat(city.places) });
   scene.add(sea.mesh);

@@ -25,8 +25,8 @@ export function createStrike() {
 
 // Sorted once and walked by a mark, because some twenty thousand pieces fall and a picture may not look at each.
 export function createFalls(pieces) {
-  // Not the parts with a path, because those are drawn on and fall.
-  const order = pieces.list.filter((p) => p.falls !== undefined && !p.path).sort((a, b) => a.falls - b.falls);
+  // Not the parts that are kept: the baked fall moves them, or without it they have to stay standing.
+  const order = pieces.list.filter((p) => p.falls !== undefined && !p.kept).sort((a, b) => a.falls - b.falls);
   let down = 0;
   return {
     update(since) {

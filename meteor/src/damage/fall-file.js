@@ -31,10 +31,10 @@ export const BLOCK_WORDS = 10;
 export const KEY_WORDS = 3;
 export const BLOCK_ID = 65536;
 export const BENDS = [0, 1 / 3, 2 / 3, 1];
-const GRID = 512;
-const MIDDLE = 32768;
-const HALF_G = 9.81 / 2;
-const STEP = Math.SQRT1_2 / 511;
+export const GRID = 512;
+export const MIDDLE = 32768;
+export const HALF_G = 9.81 / 2;
+export const STEP = Math.SQRT1_2 / 511;
 const COUNTS = 1024;
 const SIZE = 256;
 const COLOR = 512;
@@ -164,13 +164,24 @@ function carried(home, hostHome, pose) {
   return pose;
 }
 
-/** Reads the file for the town it is given: { pieces, ground, cars }, as for sumOf. */
-export function readFall(buffer, town) {
-  const words = new Uint32Array(buffer), floats = new Float32Array(buffer);
-  const [magic, version, sum, houseCount, partCount, blockCount, keyCount] = words;
+/** Throws unless the file is of this version and was made for the town given: { pieces, ground, cars }, as for sumOf. */
+export function checkFall(buffer, town) {
+  const words = new Uint32Array(buffer);
+  const [magic, version, sum, houseCount] = words;
   if (magic !== MAGIC || version !== VERSION) throw new Error('This is no fall file of this version: run npm run bake.');
+  if (sumOf(town.pieces, [...words.subarray(HEAD, HEAD + houseCount)], town) !== sum) throw new Error('The fall file was made for another town than the one built now: run npm run bake.');
+}
+
+export function readFall(buffer, town) {
+  checkFall(buffer, town);
+  return openFall(buffer, town);
+}
+
+/** The reading alone, apart from checkFall so that the page can draw its message between the two. */
+export function openFall(buffer, town) {
+  const words = new Uint32Array(buffer), floats = new Float32Array(buffer);
+  const [, , , houseCount, partCount, blockCount, keyCount] = words;
   const houses = [...words.subarray(HEAD, HEAD + houseCount)];
-  if (sumOf(town.pieces, houses, town) !== sum) throw new Error('The fall file was made for another town than the one built now: run npm run bake.');
   let at = HEAD + houseCount;
   const bodies = new Map();
   const spanOf = (word) => ({ first: Math.floor(word / COUNTS), count: word % COUNTS });
@@ -217,5 +228,23 @@ export function readFall(buffer, town) {
     return out;
   }
 
-  return { houses, blocks, bodies, keys, poseAt };
+  // Keys alone, without their turns, because this runs over all of them while the page loads.
+  function farthestFrom(id, [cx, cy, cz]) {
+    const { home: [x, y, z], first, count, host = null } = bodies.get(id);
+    let far = Math.hypot(x - cx, y - cy, z - cz);
+    for (let k = first; k < first + count; k++) {
+      const at = k * KEY_WORDS;
+      // Gravity curves the line to the next key above both of its ends.
+      const long = k + 1 < first + count ? (timeOf(keys, at + KEY_WORDS) - timeOf(keys, at)) / RATE : 0;
+      const over = (BENDS[(keys[at] >>> 14) & 3] * HALF_G * long * long) / 4;
+      const away = Math.hypot(x + ((keys[at] >>> 16) - MIDDLE) / GRID - cx, y + ((keys[at + 1] & 0xffff) - MIDDLE) / GRID - cy, z + ((keys[at + 1] >>> 16) - MIDDLE) / GRID - cz);
+      far = Math.max(far, away + over);
+    }
+    if (host === null) return far;
+    const [hx, hy, hz] = bodies.get(host).home;
+    // What rides turns about its host, so it is never further off than its host and the way between them.
+    return Math.max(far, farthestFrom(host, [cx, cy, cz]) + Math.hypot(x - hx, y - hy, z - hz));
+  }
+
+  return { houses, blocks, bodies, keys, poseAt, farthestFrom };
 }

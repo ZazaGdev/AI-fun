@@ -1,18 +1,20 @@
 import { Mesh, Vector3 } from 'three/webgpu';
 import { createFalls, struckPieces } from '../blast/strike.js';
-import { fallsOf, placeOf } from '../damage/falling.js';
+import { checkFall, openFall } from '../damage/fall-file.js';
+import { fallsOf } from '../damage/falling.js';
 import { fateOf } from '../damage/fate.js';
 import { cutParts } from '../damage/panels.js';
-import { createRubbleMeshes } from '../damage/rubble-mesh.js';
+import { afterGround, createRubbleMeshes } from '../damage/rubble-mesh.js';
+import { isRuin } from '../damage/rubble.js';
 import { HIT_AT } from '../event/script.js';
 import { HARBOUR, WALL_TOP, WALL_X } from '../ground/height.js';
 import { createGlassMaterial } from '../materials/glass.js';
 import { KIND, createSolidMaterial } from '../materials/solid.js';
-import { createCars } from '../cars/cars.js';
+import { createCars, parkedCars } from '../cars/cars.js';
 import { writeChurch } from './church.js';
 import { addBuilding } from './buildings.js';
 import { createFar } from './far.js';
-import { STRIDE, createHerd, createPieces } from './pieces.js';
+import { createHerd, createPieces } from './pieces.js';
 import { writePier } from './pier.js';
 import { createPlants } from './plants.js';
 import { createSignMaterial, createSigns } from './signs.js';
@@ -59,20 +61,35 @@ function seaWall(pieces) {
   return writer;
 }
 
-// How far the parts of one group of houses come to lie from where they stood, or they would be culled with their house.
-function farthestOf(paths, list, from, to) {
-  const rest = new Array(7);
-  let far = 0;
-  for (let id = from; id < to; id++) {
-    if (!paths[id * STRIDE + 15]) continue;
-    const { at } = list[id];
-    placeOf(paths, id, at, 1000, rest);
-    far = Math.max(far, Math.hypot(rest[0] - at[0], rest[1] - at[1], rest[2] - at[2]));
+// Without the file no house falls, but the page still runs: a console error says why, and the page checks fail on it.
+async function bakedFall(file, pieces, buildings, say) {
+  try {
+    const buffer = await file;
+    if (!buffer) throw new Error('it is not there.');
+    const town = { pieces: pieces.list, ground: afterGround, cars: parkedCars(buildings) };
+    checkFall(buffer, town);
+    await say('Loading: reading the fall');
+    return { buffer, ...openFall(buffer, town) };
+  } catch (error) {
+    console.error(`No house will fall, because public/fall.bin cannot be used: ${error.message} Run npm run bake.`);
+    return null;
   }
-  return far;
 }
 
-export async function createCity({ scene, buildings, library, debris, fields, sky, say }) {
+// The sphere of a mesh has to hold its parts wherever the fall takes them, or they would be culled with their house.
+function widenSpheres(meshes, list, baked, from, to) {
+  const { center } = meshes[0].geometry.boundingSphere;
+  const middle = center.toArray();
+  let far = 0;
+  for (let id = from; id < to; id++) {
+    if (!baked.bodies.has(id)) continue;
+    const { box } = list[id];
+    far = Math.max(far, baked.farthestFrom(id, middle) + Math.hypot(...[0, 1, 2].map((k) => Math.max(-box[k], box[k + 3]))));
+  }
+  for (const { geometry: { boundingSphere } } of meshes) boundingSphere.radius = Math.max(boundingSphere.radius, boundingSphere.center.distanceTo(center) + far);
+}
+
+export async function createCity({ scene, buildings, library, debris, fields, sky, say, renderer = null, fall = null }) {
   const pieces = createPieces();
   const signs = createSigns();
   const materials = {
@@ -108,14 +125,27 @@ export async function createCity({ scene, buildings, library, debris, fields, sk
   const rubble = createRubbleMeshes(buildings, fields, library, debris);
   for (const mesh of rubble.meshes) scene.add(mesh);
   await say('Loading: breaking the houses');
+  // The parts follow the baked fall; only the small lumps and the skin of the heaps still follow these.
   const paths = fallsOf(pieces.list, buildings, rubble.rubble);
-  pieces.fall(paths);
-  await say('Loading: pouring the rubble');
-  rubble.settle(pieces.list, paths);
-  for (const { meshes, from, to } of houseMeshes) {
-    const thrown = farthestOf(paths, pieces.list, from, to);
-    for (const mesh of meshes) mesh.geometry.boundingSphere.radius += thrown;
+  await say('Loading: checking the fall');
+  const baked = await bakedFall(fall, pieces, buildings, say);
+  const ruins = new Set(buildings.filter(isRuin).map((b) => b.id));
+  for (const p of pieces.list) {
+    if (baked ? baked.bodies.has(p.id) : ruins.has(p.building) && p.falls !== undefined && p.box) p.kept = true;
   }
+  if (baked) {
+    await say('Loading: handing the fall to the card');
+    // Glass bursts when the front reaches it, or the wall part it rides if that is sooner.
+    pieces.fall.load(new Uint32Array(baked.buffer), baked, fields.strike, (id, host) => (
+      pieces.list[id]?.kind === 'glass' ? Math.min(pieces.list[id].falls, host === null ? Infinity : pieces.list[host].falls) : undefined));
+    for (const [i, { meshes, from, to }] of houseMeshes.entries()) {
+      // In slices, because all of them at once would hold up the page.
+      if (i % 4 === 0) await say('Loading: measuring how far the houses fall');
+      if (meshes.length) widenSpheres(meshes, pieces.list, baked, from, to);
+    }
+  }
+  await say('Loading: pouring the rubble');
+  for (const mesh of rubble.settle(pieces.list, paths, baked && { baked, nodes: pieces.fall })) scene.add(mesh);
   show(seaWall(pieces), materials.solid);
   const [lights, blocks, walls] = [[], [], []];
   // Their camera walls are marked, because a landmark that is gone must not stop the camera.
@@ -160,9 +190,12 @@ export async function createCity({ scene, buildings, library, debris, fields, sk
   for (const id of struckPieces(pieces.list)) pieces.list[id].falls = 0;
   const falls = createFalls(pieces);
   return {
-    pieces, herds, signs, materials, cars, places, plants, lights, blocks, walls, rubble, placeOf,
+    pieces, herds, signs, materials, cars, places, plants, lights, blocks, walls, rubble, fall: baked,
+    // Only for the page check: what the card works out for two times, eight numbers a slot.
+    cardPoses: (since, before) => pieces.fall.read(renderer, fields.strike, since, before),
     update(camera, time) {
       fields.strike.update(time);
+      if (renderer) pieces.fall.update(renderer, fields.strike);
       falls.update(time - HIT_AT);
       rubble.update(time - HIT_AT, camera);
       camera.updateMatrixWorld();

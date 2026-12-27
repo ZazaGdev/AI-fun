@@ -1,5 +1,5 @@
 import { MeshStandardNodeMaterial, Vector4 } from 'three/webgpu';
-import { Fn, abs, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, exp, float, fract, instanceIndex, instancedArray, int, max, mix, normalLocal, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, step, texture, transformNormalToView, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, exp, float, fract, instanceIndex, instancedArray, int, max, mix, normalLocal, normalize, positionGeometry, positionPrevious, select, sin, smoothstep, step, texture, transformNormalToView, uint, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { GRAVITY } from '../blast/jets.js';
 import { SETTLE } from '../city/pieces.js';
 import { LOOKS, PAINTED } from '../damage/debris.js';
@@ -173,30 +173,44 @@ export function createHeapMaterial(fields, debris) {
   return material;
 }
 
-export function createPieceMaterial(fields, library, table) {
+const lumpMotion = ({ strike }, [tint, coat, speed, spin]) => (before) => {
+  const since = before ? strike.was : strike.since;
+  const path = lumpPath(tint.w, coat.w, speed, spin, since);
+  return {
+    turn: (v) => spun(path.turn, v), whole: smoothstep(0, BREAKS_OFF, since.sub(speed.w)), offset: path.offset,
+    seen: since.greaterThanEqual(speed.w),
+  };
+};
+
+const blockMotion = ({ strike }, [tint, coat], poses) => (before) => {
+  const pose = (before ? poses.was : poses.now)(uint(tint.w.add(0.5)));
+  return { turn: (v) => spun(pose.turn, v), whole: float(1), offset: pose.way, seen: (before ? strike.was : strike.since).greaterThanEqual(coat.w) };
+};
+
+/** The lumps of the rubble, or with `poses` of the baked fall the blocks of the insides. */
+export function createPieceMaterial(fields, library, table, poses = null) {
   const material = new MeshStandardNodeMaterial();
-  const { chop, strike } = fields;
+  const { chop } = fields;
   const shapes = uniformArray(Array.from({ length: table.length / 4 }, (_, i) => new Vector4().fromArray(table, i * 4)), 'vec4');
   const means = uniformArray(library.means.map(([r, g, b]) => new Vector4(r, g, b, 0)), 'vec4');
-  const [place, turn, size, tint, coat, speed, spin] = [0, 1, 2, 3, 4, 5, 6].map((i) => attribute(`row${i}`, 'vec4'));
+  const [place, turn, size, tint, coat, speed, spin] = (poses ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 5, 6]).map((i) => attribute(`row${i}`, 'vec4'));
   const turned = (v) => spun(turn, v);
   const row = int(place.w.add(0.5));
   const local = shapes.element(row.add(int(positionGeometry.x))).xyz.mul(size.xyz);
   // Divided by the size before it is turned, or a face of a stretched piece would be lit as if it lay otherwise.
   const own = normalize(shapes.element(row.add(int(positionGeometry.y)).add(CORNERS)).xyz.div(size.xyz));
   const lies = turned(local);
-  const path = (since) => lumpPath(tint.w, coat.w, speed, spin, since);
-  const now = path(strike.since);
-  const thrown = (v) => spun(now.turn, v);
-  const whole = (since) => smoothstep(0, BREAKS_OFF, since.sub(speed.w));
-  const world = place.xyz.add(thrown(lies).mul(whole(strike.since))).add(now.offset);
+  const motion = poses ? blockMotion(fields, [tint, coat], poses) : lumpMotion(fields, [tint, coat, speed, spin]);
+  const now = motion(false);
+  const thrown = now.turn;
+  const world = place.xyz.add(thrown(lies).mul(now.whole)).add(now.offset);
   material.positionNode = Fn((_, builder) => {
     if (builder.needsPreviousData()) {
-      const was = path(strike.was);
-      positionPrevious.assign(select(strike.was.greaterThanEqual(speed.w), place.xyz.add(spun(was.turn, lies).mul(whole(strike.was))).add(was.offset), vec3(0, -900, 0)));
+      const was = motion(true);
+      positionPrevious.assign(select(was.seen, place.xyz.add(was.turn(lies).mul(was.whole)).add(was.offset), vec3(0, -900, 0)));
     }
     normalLocal.assign(thrown(turned(own)));
-    return select(strike.since.greaterThanEqual(speed.w), world, vec3(0, -900, 0));
+    return select(now.seen, world, vec3(0, -900, 0));
   })();
 
   const up = abs(own.y).greaterThanEqual(max(abs(own.x), abs(own.z)));

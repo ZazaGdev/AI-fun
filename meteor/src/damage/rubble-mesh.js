@@ -17,6 +17,11 @@ const SHOWN = 0.035;
 const BURIED = 0.07;
 // From further off a brick is under two pixels and only speckles the mounds.
 const SMALL_SEEN = 110;
+// The bake lays blocks of the insides in place of the lumps over this (scripts/fall/town.mjs), so both numbers agree.
+const BLOCK_FROM = 0.4;
+// materials/rubble.js reads a block's row by this order: home and shape row, home turn, size and look, colour and pose
+// slot, paint and front.
+const BLOCK_STRIDE = 20;
 
 // Greyed as materials/solid.js greys a wall, or the heap would not match the walls it fell from.
 function paintOf(b) {
@@ -208,18 +213,56 @@ function skinOf(data) {
   return made;
 }
 
-function herdOf({ slab, data, count, sphere }) {
+function herdOf({ slab, data, count, sphere }, stride = LUMP_STRIDE) {
   const unit = slab ? UNIT_SLAB : UNIT_BOX;
   const made = new InstancedBufferGeometry();
   made.setAttribute('position', new BufferAttribute(unit.position, 3));
   // Never read, because the material turns the normals of the table; without it three warns that it is missing.
   made.setAttribute('normal', new BufferAttribute(new Float32Array(unit.position.length), 3));
-  const rows = new InstancedInterleavedBuffer(data, LUMP_STRIDE);
-  for (let i = 0; i < LUMP_STRIDE / 4; i++) made.setAttribute(`row${i}`, new InterleavedBufferAttribute(rows, 4, i * 4));
+  const rows = new InstancedInterleavedBuffer(data, stride);
+  for (let i = 0; i < stride / 4; i++) made.setAttribute(`row${i}`, new InterleavedBufferAttribute(rows, 4, i * 4));
   made.setIndex(new BufferAttribute(unit.index, 1));
   made.instanceCount = count;
   made.boundingSphere = sphere;
   return made;
+}
+
+function smallOf({ slab, data, houses, count, room, sphere, thrown }) {
+  const kept = [];
+  for (let n = 0; n < count; n++) {
+    const k = n * LUMP_STRIDE;
+    if (Math.max(data[k + 8], data[k + 9], data[k + 10]) <= BLOCK_FROM) kept.push(n);
+  }
+  const rows = new Float32Array(kept.length * LUMP_STRIDE);
+  kept.forEach((n, i) => rows.set(data.subarray(n * LUMP_STRIDE, (n + 1) * LUMP_STRIDE), i * LUMP_STRIDE));
+  return { slab, data: rows, houses: Int32Array.from(kept, (n) => houses[n]), count: kept.length, big: 0, sphere, thrown, room };
+}
+
+// Grouped as the lumps are, so that a group out of sight is culled, and with the big ones first, so that from far off
+// the others can be left out.
+function insides(baked, slotOf) {
+  const groups = new Map();
+  baked.blocks.forEach((block, n) => {
+    const key = blockOf(block.home[0], block.home[2]) * 2 + (block.slab ? 1 : 0);
+    let into = groups.get(key);
+    if (!into) groups.set(key, (into = { slab: block.slab, big: [], small: [] }));
+    (Math.max(...block.size) > 0.5 ? into.big : into.small).push({ block, n });
+  });
+  return [...groups.values()].map(({ slab, big, small }) => {
+    const all = big.concat(small);
+    const data = new Float32Array(all.length * BLOCK_STRIDE);
+    const bounds = unbounded();
+    for (const { block: { home } } of all) widened(bounds, ...home);
+    const sphere = sphereOf(bounds, 0);
+    let radius = sphere.radius, room = 0;
+    all.forEach(({ block, n }, i) => {
+      const { id, home, turn, size, look, color, paint, row, front } = block;
+      data.set([...home, row * ROW, ...turn, ...size, look, ...color, slotOf(n), ...paint, front], i * BLOCK_STRIDE);
+      room = Math.max(room, ...size);
+      radius = Math.max(radius, baked.farthestFrom(id, sphere.center.toArray()));
+    });
+    return { slab, data, count: all.length, big: big.length, sphere, thrown: new Sphere(sphere.center, radius + room) };
+  });
 }
 
 export function rubbleData(buildings) {
@@ -235,9 +278,11 @@ export function createRubbleMeshes(buildings, fields, library, debris) {
   const data = rubbleData(buildings);
   const { rubble, skin, blocks, count, corners } = data;
   const heap = createHeapMaterial(fields, debris);
-  const lumpy = createPieceMaterial(fields, library, shapeTable());
+  const table = shapeTable();
+  const lumpy = createPieceMaterial(fields, library, table);
   const meshes = [];
   const herds = [];
+  let falling = false;
   const add = (geometry, material) => {
     const mesh = new Mesh(geometry, material);
     Object.assign(mesh, { castShadow: true, receiveShadow: true, visible: false });
@@ -245,25 +290,42 @@ export function createRubbleMeshes(buildings, fields, library, debris) {
     return mesh;
   };
   for (const data of skin) if (data.index.length) add(skinOf(data), heap);
-  for (const block of blocks) {
-    const mesh = add(herdOf(block), lumpy);
+  const herdFrom = (block, material, stride) => {
+    const mesh = add(herdOf(block, stride), material);
+    mesh.geometry.boundingSphere = block.thrown;
     const herd = { mesh, block, shown: block.count };
     herds.push(herd);
     // The small ones throw no shadow: it would be drawn three times and be thinner than a shadow pixel.
     mesh.onBeforeShadow = () => { mesh.geometry.instanceCount = block.big; };
     mesh.onAfterShadow = () => { mesh.geometry.instanceCount = herd.shown; };
-  }
+    return mesh;
+  };
+  const small = [];
   return {
     meshes, corners, count, rubble,
-    // Only while loading, before anything has been drawn: the times and paths never change afterwards.
-    settle(list, paths) {
+    /**
+     * Only while loading: the times and paths never change afterwards. `fall` gives the baked fall and its blocks' places
+     * on the card, or nothing, and then no rubble is drawn, because nothing comes down. Returns the meshes it made.
+     */
+    settle(list, paths, fall) {
       settleRubble(data, buildings, list, paths);
-      for (const { mesh, block } of herds) mesh.geometry.boundingSphere = block.thrown;
+      if (!fall) return [];
+      falling = true;
+      const made = [];
+      for (const block of blocks) {
+        const kept = smallOf(block);
+        if (!kept.count) continue;
+        small.push(kept);
+        made.push(herdFrom(kept, lumpy));
+      }
+      const inside = createPieceMaterial(fields, library, table, fall.nodes);
+      for (const block of insides(fall.baked, fall.nodes.blockSlot)) made.push(herdFrom(block, inside, BLOCK_STRIDE));
+      return made;
     },
     // Only for the page check that holds the card's copy of the paths to lumpAt.
     async cardLumps(renderer, since, every) {
       const rows = [], plain = [];
-      for (const { data: given, count: many } of blocks) {
+      for (const { data: given, count: many } of small) {
         for (let n = 0; n < many; n += every) {
           rows.push(...given.subarray(n * LUMP_STRIDE, (n + 1) * LUMP_STRIDE));
           plain.push(lumpAt(given, n, since) ?? null);
@@ -273,13 +335,13 @@ export function createRubbleMeshes(buildings, fields, library, debris) {
     },
     // Not drawn at all before the hit, so that it costs nothing there.
     update(since, camera) {
-      for (const mesh of meshes) mesh.visible = since >= 0;
+      for (const mesh of meshes) mesh.visible = falling && since >= 0;
       for (const herd of herds) {
         const { center, radius } = herd.block.sphere;
         herd.shown = center.distanceTo(camera.position) - radius < SMALL_SEEN ? herd.block.count : herd.block.big;
         herd.mesh.geometry.instanceCount = herd.shown;
       }
     },
-    liftAt: (x, z, since) => (rubble.liftAt(x, z, since) > 0.05 ? rubble.ground(x, z) + rubble.liftAt(x, z, since) : -Infinity),
+    liftAt: (x, z, since) => (falling && rubble.liftAt(x, z, since) > 0.05 ? rubble.ground(x, z) + rubble.liftAt(x, z, since) : -Infinity),
   };
 }

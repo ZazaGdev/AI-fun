@@ -1,6 +1,6 @@
-// The path of every part of a ruin that falls, as a formula of the time since the hit. The card works out the same
-// formula in city/pieces.js, so a change to placeOf has to be made there too. Runs while loading, for some forty
-// thousand parts, so the numbers of one path are kept in rows made once.
+// The path of every part of a ruin that falls, as a formula of the time since the hit. The parts are no longer drawn by
+// it but by the baked fall; only the small lumps and the skin of the heaps still follow it. Runs while loading, for some
+// forty thousand parts, so the numbers of one path are kept in rows made once.
 import { sidesOf } from '../city/facade.js';
 import { CRACK, SETTLE, STRIDE, TREMBLE } from '../city/pieces.js';
 import { GRAVITY } from '../blast/jets.js';
