@@ -402,3 +402,46 @@ takes 5 s for the town. `tests/town-fall.test.js` (7 tests, 23 s) is written and
 **Cure for the groups, not built** (it needs a new bake): bake in waves, so that groups whose heaps meet do not run
 together (4 waves by the 29 pairs measured), each wave with the rest places of the earlier ones as things that stand, and
 ruins not yet baked as their stumps in place of the 1.2 m box.
+
+### Chunk 1, eighth part (2026-12-27): three faults that threw or sank parts; the town is not baked again
+
+**Causes and cures.**
+
+- **Gables** (623ecfb) were sheets of no thickness with the whole roof's share of mass: one slipped 60 cm into a wall
+  unfelt and was shot out. They now have the thickness of their wall.
+- **False contacts** (623ecfb): between shapes with corners in a row or faces a hair out of true the engine read
+  contacts up to 390 km deep. It now gets the corners alone, each moved a hair.
+- **A rider coming off** took the speed of its host's middle, not of its own place on it. On a wall part spinning at
+  13 rad/s that is 25 m/s apart, so the host swept 37 cm into the rider in four steps and shot it 64 m. It now gets the
+  speed of its place, and whatever it starts over 1 cm in is let through until the two are apart. Railing 11080 now rises
+  1.1 m in place of 75 m of flight, and `--house=26,27,28,29` bakes.
+- **Slab 3778** went into the ground by a corner that was cut off at home, so the engine did not have it (seen: 0.65 m
+  deep at home, 1.07 m once tilted). Corners cut off over 0.3 m are now watched, and the part is lifted when one gets
+  deeper than the deepest was at home. It ends at 0.83 (home 0.84).
+- **30 blocks that never move** are flat pieces 1 to 2 cm thick lying on the ground or floor. `buried` takes a piece with
+  no corner 3 cm over the ground as under it. Left so: nobody would see them move.
+- **The engine's push-apart** has no setter in the JS binding. It is capped at about 3.4 m/s (measured with two boxes)
+  and `lengthUnit` scales it. Tried at about 1 m/s on two groups: nothing rose over 5 m there, but parts stayed in each
+  other (group 30 to 33 over 40 cm: 0 to 0.88 % at 1 s, 0 to 0.33 % at rest). Not taken.
+
+**The eleven groups**, solid parts, new overlaps only, over 5 / 15 / 40 cm in percent:
+
+| | at 1 s | at rest | hanging |
+|---|---|---|---|
+| limit | 8 / 2.5 / 0.2 | 5 / 1.5 / 0.05 | 0 |
+| before | 6.99 / 1.05 / 0.15 | 2.58 / 0.49 / 0.04 | 7 |
+| after | 6.69 / 0.96 / 0.06 | 2.26 / 0.33 / 0.04 | 2 |
+
+Single groups go both ways, as any change moves every piece after it. The most worse: at rest over 40 cm group 91 to 97
+(0 to 0.17) and 5 to 8 (0 to 0.12); at 1 s over 15 cm group 13, 14 (0.33 to 1.75).
+
+**What still looks wrong.**
+
+- Solid parts over 5 m above home: roof 13198 (5.2 m; it starts 22 cm inside a floor and a wall), cooler 14575 (5.6 m),
+  block 65536 of house 59 (5.7 m, lands 39 m away; thrown so by the blast from the first step). Light ones reach 11 m
+  (shutter 10375). Nothing lands over 54 m from home.
+- What moves between 9 and 10 s, up to 29 cm (floor slabs of houses 35 and 59), is the easing apart after the run. It is
+  over by 9.55 s.
+- The 2 hanging (13, 14) are a wall part and its window at a 15 cm step of the ground: the file's 2 mm rounding moves
+  their lowest corner off it. `tests/town-fall.test.js` will name them.
+- The heaps of neighbour groups still go into each other (seventh part).
