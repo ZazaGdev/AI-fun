@@ -5,8 +5,10 @@ import { fateOf } from '../src/damage/fate.js';
 import { createRubble } from '../src/damage/rubble.js';
 import { afterGround } from '../src/damage/rubble-mesh.js';
 import { STEP } from '../src/event/script.js';
+import { bakeFires } from '../src/fires/fires.js';
 import { burnAt, createPlaces } from '../src/fires/places.js';
 import { HIT, groundHeight } from '../src/ground/height.js';
+import { LAMP_MAP } from '../src/materials/lamplight.js';
 
 const buildings = createLayout();
 for (const b of buildings) b.fate = fateOf(b, buildings);
@@ -47,6 +49,14 @@ describe('the fires of the town', () => {
         expect(fire.y, name(fire)).toBeGreaterThan(b.ground + 3);
         expect(fire.y, `${name(fire)} hangs over its house`).toBeLessThan(b.ground + b.height);
       }
+    }
+  });
+
+  it('light the ground round their own foot, inside a house too', () => {
+    const { data, width } = bakeFires(fires, [], buildings);
+    for (const fire of fires) {
+      const [i, j] = [Math.floor((fire.x + 1.5 - LAMP_MAP.x0) / LAMP_MAP.texel), Math.floor((fire.z - LAMP_MAP.z0) / LAMP_MAP.texel)];
+      expect(data[(j * width + i) * 4], `${name(fire)} lights nothing: bakeFires of src/fires/fires.js must leave its house out of the walls`).toBeGreaterThan(1);
     }
   });
 

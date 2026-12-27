@@ -14,6 +14,7 @@ import { createShade } from './cloud/shade.js';
 import { surfaceAt } from './blast/crater.js';
 import { createStrike } from './blast/strike.js';
 import { createClock } from './event/clock.js';
+import { createFires } from './fires/fires.js';
 import { HIT_AT } from './event/script.js';
 import { createFall } from './fall/fall.js';
 import { createCraterPatch } from './ground/crater-mesh.js';
@@ -125,8 +126,11 @@ async function start() {
   scene.add(sea.mesh);
   await say('Loading: lighting the lamps');
   const baking = performance.now();
-  lamps.fill(bakeLamps([...lampList(city.places, buildings), ...city.lights], [...buildings, ...city.blocks], { sun: { azimuth: SUN_AZIMUTH, elevation: sky.elevation } }).data);
+  const lit = [...lampList(city.places, buildings), ...city.lights];
+  const sunAt = { azimuth: SUN_AZIMUTH, elevation: sky.elevation };
+  lamps.fill(bakeLamps(lit, [...buildings, ...city.blocks], { sun: sunAt }).data);
   marks.bake = Math.round(performance.now() - baking);
+  const fires = createFires({ buildings, rubble: city.rubble.rubble, cars: city.cars, lamps, lit, sun: sunAt });
   mark('lamps');
 
   const picture = createPicture(renderer, scene, camera, 1, fall, cloud, strike, thrownOf(ejecta));
@@ -149,6 +153,7 @@ async function start() {
     walls.strike(time >= HIT_AT);
     flight.follow(time);
     city.update(camera, time);
+    fires.update(time);
     fall.update(time);
     cloud.update(time);
   };
@@ -191,7 +196,7 @@ async function start() {
   };
 
   window.__meteor = {
-    ready: true, renderer, scene, camera, city, buildings, clock, flight, picture, sky, fall, cloud, marks, loaded: Math.round(performance.now()),
+    ready: true, renderer, scene, camera, city, buildings, clock, flight, picture, sky, fall, cloud, fires, marks, loaded: Math.round(performance.now()),
     get time() { return clock.time; },
     pause: clock.pause,
     play() {

@@ -22,7 +22,16 @@ const film = Object.fromEntries([['v1', 'terrace'], ['v5', 'above']]
 const head = { from: [-200, 140, 260], to: [190, 250, 40], fov: 48 };
 const roll = Object.fromEntries([0, 1, 2, 3, 4, 5].map((k) => [`roll-${k + 1}`, { at: HIT_AT + 24 + k / 2, ...head }]));
 
+// Fires 15 m off, and the whole town while it burns. Since the hit, not to go.
+const CLOSE = { a: { from: [233.5, 17, 27], to: [219, 15.6, 17], fov: 55 }, b: { from: [203, 15, -78], to: [191, 13.5, -90], fov: 55 }, car: { from: [136.5, 8.6, -49], to: [146, 7.2, -56], fov: 55 } };
+const burning = Object.fromEntries([
+  ...Object.entries(CLOSE).flatMap(([name, spot]) => [30, 120].map((since) => [`fire-${name}-${since}`, { at: HIT_AT + since, ...spot }])),
+  ...[['v1', 'terrace'], ['v2', 'street'], ['v3', 'roof'], ['v4', 'promenade'], ['v5', 'above']]
+    .flatMap(([short, id]) => [30, 60, 120, 200].map((since) => [`fire-${short}-${since}`, view(id, HIT_AT + since)])),
+]);
+
 export const SPOTS = {
+  ...burning,
   ...film,
   ...roll,
   'shade-3': { at: HIT_AT + 3, from: [430, 330, 300], to: [270, 0, -20], fov: 55 },
