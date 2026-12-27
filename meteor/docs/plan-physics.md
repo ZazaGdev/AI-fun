@@ -44,6 +44,25 @@ The houses that stand (`stripped`, `cracked`), which parts of a torn house stand
 
 First one heap and one torn house. Look at them as pictures before going on: a small page or a plain renderer of boxes in the scratchpad is enough. Then a street with six houses. The whole town is the long run: ask the lead before it (say how long it will take, measured from the street).
 
+#### Decided by the lead after the first two builders (2026-12-27); chunk 1 is finished in two parts
+
+**Part 1c, the physics gets better** (`simulate.mjs`, `trim.mjs`, `blast.mjs`, `hang.mjs`; judged on houses 4 and 1, then the street 9, 11 to 15):
+
+1. *Pairs that overlap at home* ignore each other for good today when they move further in. From 0.2 s after either is let go, or as soon as a pair is deeper than at home, the contact counts, with the speed of its correction capped at about 1 m/s so that nothing bursts.
+2. *Contacts squeezed in piles*: more solver steps or 1/240 s, stiffer contacts (natural frequency, damping, allowed error), a least mass for pipes, rails and other thin metal under slabs of tonnes, less shrinking. After the last fall a short pass in which overlaps are eased apart before the parts are fixed. Try one at a time, with `clips.mjs`.
+   Aim at rest and at 1 s: under 5 % over 5 cm, under 1 % over 15 cm, none over 40 cm; thin metal (pipe, railing, cable, trim, fittings) counted on its own line, since it would bend.
+3. *Flat roofs hang whole over a house whose walls are going*, and from above nothing runs outward. The top floor of a house gets the plain pressure from above as walls do from the side: it gives way in patches from the side of the hit, pressed down, by the same formula with its own mass. Inner floors stay as they are.
+4. *Near and far*: the bend of the numbers goes from 1.0 at 50 m to 0.5 at 160 m in place of 0.6 everywhere, and light timber gets no more speed than a wall of brick at the same place. Near houses are then thrown outward, far ones pushed over. Not a spray of cards: look at the sheets.
+5. *Hanging*: 39 bodies of the street were set down straight at the end, some by over 2 m. They have to be let go when what holds them moves, and to fall in the simulation. None set down by more than 5 cm.
+
+**Part 1d, the file and the whole town** (`keys.mjs`, `bake-fall.mjs`):
+
+1. The tolerance follows the speed: 1.5 cm and 1.5 degrees for what is slower than 0.5 m/s, up to 6 cm and 6 degrees for what is faster than 4 m/s; the place at rest is exact. Tremble of parts that have all but stopped is smoothed away. Aim: the whole town under 10 MB as it lies (not packed), in place of the 8 of the goal.
+2. Up to 3 processes, each baking some groups, put into one file; the same bytes whatever the order.
+3. The whole town, after a go from the lead.
+
+The test of the order uses the start: when a tenth of a house has moved 0.1 m grows with the distance.
+
 Lead check after chunk 1
 
 ### Chunk 2: the page plays it back
