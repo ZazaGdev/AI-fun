@@ -63,6 +63,18 @@ First one heap and one torn house. Look at them as pictures before going on: a s
 
 The test of the order uses the start: when a tenth of a house has moved 0.1 m grows with the distance.
 
+**Lead check of Part 1c (2026-12-27): passed**, on the pictures of the street, the diff and the unit tests. The limits
+for the whole town, solid parts, new overlaps only, over 5 / 15 / 40 cm: at 1 s 8 / 2.5 / 0.2 %, at rest 5 / 1.5 / 0 %.
+In mid fall they last a moment and lie in thick dust; what the eye can study is the heap at rest. The break of the
+roofs at 45 m/s and the patches that wait their turn stay. For Part 1d in addition:
+
+4. `clips.mjs` for the whole town in up to 3 processes and in minutes, with one table for all, and a line of its own
+   for parts of *different groups* in each other: a group knows its neighbours only as boxes 1.2 m high, and near
+   houses are now thrown harder. Over 0.5 % of all parts at rest over 15 cm would need a cure.
+5. `tests/town-fall.test.js` reads `public/fall.bin`: the sum fits the town; all that falls has a way, is at home until
+   its front and still at the end; the start of the houses follows the distance (rank correlation over 0.9); in at
+   least nine houses of ten the half toward the hit goes first; nothing at rest hangs or is over 40 cm in the ground.
+
 Lead check after chunk 1
 
 ### Chunk 2: the page plays it back
