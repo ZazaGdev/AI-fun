@@ -61,13 +61,18 @@ function ignoreAtHome(own, state, fixed, standing, statics, ignore) {
 function depthUnder(one, riding, ground) {
   const t = one.made.translation(), q = one.made.rotation();
   const com = one.made.worldCom();
-  if (com.y - one.reach > ground(com.x, com.z) + 1) return 0;
+  const near = ground(com.x, com.z) + 0.3;
+  if (t.y - one.reach > near) return 0;
   const turn = [q.x, q.y, q.z, q.w];
+  const [ux, uy, uz] = [2 * (q.x * q.y + q.w * q.z), 1 - 2 * (q.x * q.x + q.z * q.z), 2 * (q.y * q.z - q.w * q.x)];
   let deep = 0;
   const look = (hulls, off) => {
     for (const points of hulls) {
       for (let i = 0; i < points.length; i += 3) {
-        const [x, y, z] = rotate(turn, [points[i] + off[0], points[i + 1] + off[1], points[i + 2] + off[2]]);
+        const [px, py, pz] = [points[i] + off[0], points[i + 1] + off[1], points[i + 2] + off[2]];
+        // The ground is the dear part to ask for, and a point this far up is not under it.
+        if (t.y + ux * px + uy * py + uz * pz > near) continue;
+        const [x, y, z] = rotate(turn, [px, py, pz]);
         deep = Math.max(deep, ground(t.x + x, t.z + z) - t.y - y);
       }
     }
