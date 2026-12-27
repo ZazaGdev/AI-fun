@@ -13,6 +13,9 @@ export const HZ = 120;
 export const EVERY = 2;
 const LONGEST = 9;
 const SOLVER = 6;
+// The engine's own 30 Hz contacts give way under slabs of tonnes, and stiffer ones need the shorter step to stay calm.
+const STIFF = 120;
+const SUBSTEPS = 2;
 // Faster than the wave pushes anything, so only two parts that started in one another are held back by it.
 const FASTEST = 27;
 const PITCH = 0.5;
@@ -55,7 +58,8 @@ export function simulate(scene, { say = () => {} } = {}) {
   const { bodies, standing, ground } = scene;
   const dt = 1 / HZ;
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-  world.timestep = dt;
+  world.timestep = dt / SUBSTEPS;
+  world.integrationParameters.contact_natural_frequency = STIFF;
   world.numSolverIterations = SOLVER;
   groundUnder(world, scene.area, ground);
 
@@ -270,7 +274,7 @@ export function simulate(scene, { say = () => {} } = {}) {
       }
     }
 
-    world.step(events, hooks);
+    for (let n = 0; n < SUBSTEPS; n++) world.step(events, hooks);
     if (step % 4 === 0) apart(step);
 
     let awake = 0;

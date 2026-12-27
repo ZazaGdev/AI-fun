@@ -1,7 +1,7 @@
 // Several hulls where one would fill a corner that is cut out, or a part would rest on air and push what stands in the hole.
 import { sidesOf } from '../../src/city/facade.js';
 
-const SHRINK = 0.015;
+const SHRINK = 0.008;
 const WALL_THICK = { timber: 0.12, other: 0.22 };
 // A board of siding lies up to this far before its wall.
 const PROUD = 0.035;
