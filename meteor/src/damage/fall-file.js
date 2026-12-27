@@ -1,6 +1,20 @@
 // The file of the baked fall, made by scripts/bake-fall.mjs. All of it is one array of 32-bit words, so that the card can
-// read the keys as they lie: a head, the ids of the houses, a row for each part (id, first key, count of keys), a row for
-// each block of the insides, and the keys of all of them.
+// read the keys as they lie: a head, the ids of the houses, a row for each part, a row for each block of the insides,
+// and the keys of all of them. The rows are packed because the whole town has to fit in 10 MB.
+//
+// A part's row is two words:
+//   0: its id (16 bits), and above it the id of its host plus one, or 0 for none
+//   1: the count of its keys (10 bits), and above it the first of them
+// A part with a host is fixed to it until the time of its own first key, or for good if it has none: it stands where the
+// host's place and turn put the way from the host's home to its own, turned as the host is. A host has no host.
+//
+// A block's row is ten words:
+//   0: its keys, as word 1 of a part
+//   1: when the front reaches it, in seconds (float)
+//   2: row of its shape (8 bits), look (4), whether it is a slab (1), its number among its kind (16, from bit 16)
+//   3 to 5: home (floats)
+//   6: half the angle it is turned by about the upright at home (float)
+//   7 to 9: size in 1/256 m, colour in 1/512, paint in 1/1023: three of 10 bits each
 //
 // A key is three words:
 //   0: time since the hit in 1/120 s (14 bits), bend (2 bits), x (16 bits)
@@ -9,11 +23,11 @@
 // x, y, z are the way from home in 1/512 m, 32768 for none. The bend says how much of gravity curves the line to the
 // next key. A turn is counted from how the thing was at home, so a block takes its home turn first.
 export const MAGIC = 0x4c4c4146;
-export const VERSION = 1;
+export const VERSION = 2;
 export const RATE = 120;
 export const HEAD = 8;
-export const PART_WORDS = 3;
-export const BLOCK_WORDS = 23;
+export const PART_WORDS = 2;
+export const BLOCK_WORDS = 10;
 export const KEY_WORDS = 3;
 export const BLOCK_ID = 65536;
 export const BENDS = [0, 1 / 3, 2 / 3, 1];
@@ -21,6 +35,10 @@ const GRID = 512;
 const MIDDLE = 32768;
 const HALF_G = 9.81 / 2;
 const STEP = Math.SQRT1_2 / 511;
+const COUNTS = 1024;
+const SIZE = 256;
+const COLOR = 512;
+const PAINT = 1023;
 
 export function packKey(words, at, time, bend, way, turn) {
   const [x, y, z] = way.map((v) => {
@@ -41,6 +59,39 @@ export function packKey(words, at, time, bend, way, turn) {
   words[at] = time | (bend << 14) | (x << 16);
   words[at + 1] = y | (z << 16);
   words[at + 2] = packed;
+}
+
+function keysWord(first, count) {
+  if (count >= COUNTS || first * COUNTS + count > 0xffffffff) throw new Error(`A row of the fall file cannot hold ${count} keys from key ${first}: give the rows of src/damage/fall-file.js more room.`);
+  return first * COUNTS + count;
+}
+
+export function packPart(words, at, id, host, first, count) {
+  if (id >= 0xffff) throw new Error(`Part ${id} has an id too large for a row of the fall file: give the rows of src/damage/fall-file.js more room.`);
+  words[at] = (id | ((host === null ? 0 : host + 1) << 16)) >>> 0;
+  words[at + 1] = keysWord(first, count);
+}
+
+function packThree(values, scale) {
+  return values.reduce((packed, v, k) => {
+    const n = Math.round(v * scale);
+    if (!(n >= 0 && n <= 1023)) throw new Error(`A block's size or colour of ${v} is past what its row of the fall file holds: lower its step in src/damage/fall-file.js.`);
+    return (packed | (n << (10 * k))) >>> 0;
+  }, 0);
+}
+
+const threeOf = (word, scale) => [(word & 1023) / scale, ((word >>> 10) & 1023) / scale, ((word >>> 20) & 1023) / scale];
+
+export function packBlock(words, at, { front, at: home, home: turn, lump }, first, count) {
+  const floats = new Float32Array(words.buffer, words.byteOffset, words.length);
+  words[at] = keysWord(first, count);
+  floats[at + 1] = front;
+  words[at + 2] = (lump.row | (lump.look << 8) | ((lump.slab ? 1 : 0) << 12) | (lump.index << 16)) >>> 0;
+  floats.set(home, at + 3);
+  floats[at + 6] = Math.atan2(turn[1], turn[3]);
+  words[at + 7] = packThree(lump.size, SIZE);
+  words[at + 8] = packThree(lump.color, COLOR);
+  words[at + 9] = packThree(lump.paint, PAINT);
 }
 
 export const timeOf = (words, at) => words[at] & 0x3fff;
@@ -102,6 +153,17 @@ export function sumOf(pieces, houses, { ground, cars = [] }) {
   return sum;
 }
 
+// The host's pose, rewritten in place as that of what is fixed to it.
+function carried(home, hostHome, pose) {
+  const [x, y, z] = [home[0] - hostHome[0], home[1] - hostHome[1], home[2] - hostHome[2]];
+  const [, , , qx, qy, qz, qw] = pose;
+  const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
+  pose[0] += x + qw * tx + qy * tz - qz * ty;
+  pose[1] += y + qw * ty + qz * tx - qx * tz;
+  pose[2] += z + qw * tz + qx * ty - qy * tx;
+  return pose;
+}
+
 /** Reads the file for the town it is given: { pieces, ground, cars }, as for sumOf. */
 export function readFall(buffer, town) {
   const words = new Uint32Array(buffer), floats = new Float32Array(buffer);
@@ -111,16 +173,20 @@ export function readFall(buffer, town) {
   if (sumOf(town.pieces, houses, town) !== sum) throw new Error('The fall file was made for another town than the one built now: run npm run bake.');
   let at = HEAD + houseCount;
   const bodies = new Map();
+  const spanOf = (word) => ({ first: Math.floor(word / COUNTS), count: word % COUNTS });
   for (let n = 0; n < partCount; n++, at += PART_WORDS) {
-    const id = words[at];
-    bodies.set(id, { home: town.pieces[id].at, first: words[at + 1], count: words[at + 2] });
+    const id = words[at] & 0xffff;
+    const host = (words[at] >>> 16) - 1;
+    bodies.set(id, { home: town.pieces[id].at, host: host < 0 ? null : host, ...spanOf(words[at + 1]) });
   }
   const blocks = [];
   for (let n = 0; n < blockCount; n++, at += BLOCK_WORDS) {
-    const three = (k) => [floats[at + k], floats[at + k + 1], floats[at + k + 2]];
+    const what = words[at + 2];
+    const half = floats[at + 6];
     const block = {
-      id: BLOCK_ID + n, first: words[at], count: words[at + 1], front: floats[at + 2], row: words[at + 3], slab: words[at + 4] === 1, index: words[at + 5], look: floats[at + 6],
-      home: three(7), turn: [...three(10), floats[at + 13]], size: three(14), color: three(17), paint: three(20),
+      id: BLOCK_ID + n, ...spanOf(words[at]), front: floats[at + 1], row: what & 255, look: (what >>> 8) & 15, slab: ((what >>> 12) & 1) === 1, index: what >>> 16,
+      home: [floats[at + 3], floats[at + 4], floats[at + 5]], turn: [0, Math.sin(half), 0, Math.cos(half)],
+      size: threeOf(words[at + 7], SIZE), color: threeOf(words[at + 8], COLOR), paint: threeOf(words[at + 9], PAINT),
     };
     blocks.push(block);
     bodies.set(block.id, block);
@@ -132,9 +198,10 @@ export function readFall(buffer, town) {
   function poseAt(id, since, out = new Array(7)) {
     const body = bodies.get(id);
     if (!body) return null;
-    const { home, first, count } = body;
+    const { home, first, count, host = null } = body;
     const time = since * RATE;
     if (!count || time <= timeOf(keys, first * KEY_WORDS)) {
+      if (host !== null) return carried(home, bodies.get(host).home, poseAt(host, since, out));
       out.splice(0, 7, ...home, 0, 0, 0, 1);
       return out;
     }

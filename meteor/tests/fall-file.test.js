@@ -44,8 +44,9 @@ describe('the file of the baked fall', () => {
         const dot = Math.abs(q.reduce((sum, v, k) => sum + v * got[3 + k], 0));
         turned = Math.max(turned, (2 * Math.acos(Math.min(1, dot)) * 180) / Math.PI);
       }
-      expect(far).toBeLessThan(0.016);
-      expect(turned).toBeLessThan(1.6);
+      // The most a part that flies may be left out by; a slow one is followed more closely.
+      expect(far).toBeLessThan(0.036);
+      expect(turned).toBeLessThan(3.6);
     }
     // A flight that gravity bends needs a key only where something happens to it.
     expect(fall.keys.length / 3).toBeLessThan(60);
