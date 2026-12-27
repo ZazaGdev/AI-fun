@@ -9,8 +9,9 @@ import { createAir } from './air.js';
 import { createShock } from './shock.js';
 import { createTrails } from '../city/trails.js';
 import { createShards } from '../fall/shards.js';
+import { createFlames } from '../fires/flames.js';
 
-export function createPicture(renderer, scene, camera, exposure, fall, cloud, strike, thrown) {
+export function createPicture(renderer, scene, camera, exposure, fall, cloud, strike, thrown, fires) {
   renderer.toneMapping = NoToneMapping;
   const pipeline = new RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
@@ -40,7 +41,9 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud, st
   const smooth = traa(main.getTextureNode('output'), main.getTextureNode('depth'), main.getTextureNode('velocity'), camera);
   const air = createAir({ seen: fall.trail.seen, cloud: cloud.air, trail: fall.trail });
   const trails = createTrails({ thrown, seen: fall.trail.seen, strike, sky: cloud.sky, shade: cloud.shade, billows: cloud.billows });
-  const hazy = rtt(trails.over(air.over(smooth, before, main.getTextureNode('output')), before, air.dust), null, null, { type: HalfFloatType });
+  const flames = createFlames({ fires, seen: fall.trail.seen, strike, billows: cloud.billows, camera });
+  const dusted = trails.over(air.over(smooth, before, main.getTextureNode('output')), before, air.dust);
+  const hazy = rtt(flames.over(dusted, before, air.dust), null, null, { type: HalfFloatType });
   const time = uniform(0);
   const exposed = uniform(exposure);
   const flash = uniform(0);
@@ -71,6 +74,7 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud, st
         time.value = Math.round(clock * 60) % 97;
         air.setTime(clock);
         shards.update(clock);
+        flames.update(clock);
       }
       fall.tick();
       shock.update(camera.position);
@@ -85,6 +89,7 @@ export function createPicture(renderer, scene, camera, exposure, fall, cloud, st
       air.setScale(scale);
       trails.setScale(scale);
       shards.setScale(scale);
+      flames.setScale(scale);
     },
     // Because a first render builds one pipeline after another, and these are built side by side.
     async compile() {
