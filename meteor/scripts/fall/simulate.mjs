@@ -97,7 +97,7 @@ export function simulate(scene, { say = () => {} } = {}) {
   world.timestep = dt / SUBSTEPS;
   world.integrationParameters.contact_natural_frequency = STIFF;
   world.numSolverIterations = SOLVER;
-  groundUnder(world, scene.area, ground);
+  const soil = groundUnder(world, scene.area, ground);
 
   const own = bodies.filter((b) => !b.host);
   const riders = bodies.filter((b) => b.host);
@@ -263,7 +263,8 @@ export function simulate(scene, { say = () => {} } = {}) {
     }
     const { made, colliders } = make(body, xyz(pose), xyzw(pose.slice(3)), RAPIER.RigidBodyDesc.dynamic);
     passed.forEach((others, n) => { for (const other of others) ignore(colliders[n].handle, other); });
-    const v = host.made.linvel();
+    // The speed of its own place on the host: with the host's middle one, a spinning wall part sweeps into it and shoots it off.
+    const v = host.made.velocityAtPoint(made.worldCom());
     made.setLinvel(v, true);
     made.setAngvel(host.made.angvel(), true);
     made.setSoftCcdPrediction(0.3);
@@ -271,8 +272,16 @@ export function simulate(scene, { say = () => {} } = {}) {
     // It comes out of the wall part it sat in and what lay against that.
     const i = number.get(host.body);
     for (const j of [i, ...neighbours[i]]) for (const a of colliders) for (const b of state[j].colliders) ignore(a.handle, b.handle);
-    // A thing that starts inside a stump would stay wedged in it.
-    for (const a of colliders) for (const b of statics) if (a.contactCollider(b, 0)?.distance < -0.01) ignore(a.handle, b.handle);
+    // What it starts deep in would shoot it out at tens of metres a second, or keep it wedged if that will not give way.
+    // The ignores above end at once for a host long gone, so these hold until the two are apart.
+    for (const a of colliders) {
+      const inside = [];
+      world.intersectionsWithShape(a.translation(), a.rotation(), a.shape, (other) => {
+        if (other.handle !== soil.handle && !colliders.some((c) => c.handle === other.handle) && a.contactCollider(other, 0)?.distance < -DEEPER) inside.push(other.handle);
+        return true;
+      });
+      for (const other of inside) ignore(a.handle, other, true);
+    }
     rider.loose = { body, made, colliders, riding: [], reach: reachOf(body.hulls), at: step, samples: rider.samples, slow: 0, was: [v.x, v.y, v.z] };
   };
 
