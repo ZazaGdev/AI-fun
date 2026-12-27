@@ -94,3 +94,9 @@ Still wrong or weak:
 - The cracks have only a few spots at 2.5 s and nothing at 3 s.
 - Lead check, 2026-12-27: passed. Whole diff read, 154 tests pass three times in a row (the one failure during the build did not come back, its cause is not known), 27 pictures of views 1, 2 and 5 from 2 s before to 3.3 s after the hit looked at. The page checks were not run again by the lead. The pieces are tuned again with the true speed, in chunk 0 of `plan-falling.md`.
 - At 3000 m/s braked over 4.5 s only about 6 pieces glow 0.5 s after the hit and none to speak of at 1 s: the rest are in the ground by then.
+
+### Chunk 2 (stopped part way, 2026-12-27)
+
+- Committed: `fires/places.js`, the fires' light and `fires/flames.js` (380c947, 67b3a45, d13d255). Stopped for other work, no code changed since.
+- Open, in order: woven grain on all flames (try a depth-aware 3 x 3 average of the half size layer), loose speckle round the tops, more dark gaps between the seats, spots and a look at house b, car and roof fires, motion strips.
+- Then: the pale disc and dark spot in view 3's cloud against 8df5036, picture and load times, page checks, all unit tests, the full Outcome of this chunk.
