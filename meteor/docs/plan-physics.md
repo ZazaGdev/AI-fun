@@ -183,3 +183,52 @@ At home already: 46.2 / 19.8 / 5.0 % (baked, with blocks).
 **The whole town** (not run): 34 groups at 10 m, the largest 2,737 parts. By the street about 10 to 20 minutes in
 one process, more than one run may take: it wants up to 3 processes, each baking some groups, and their ways put
 into one file. That is not built.
+
+### Chunk 1, third part (2026-12-27): points 1 and 2 of Part 1c are done, 3 to 5 are open
+
+The builder was cut off when the app closed, with everything committed (fe0d459, 6dfe197, 6c82863). Written by the
+lead from its record and from a new run of the street. Shares are "over 5 / 15 / 40 cm, in percent", thin metal left
+out, first house 4 and then house 1.
+
+**Point 1**: a pair that overlaps at home is let through for 0.2 s after either is let go, or until it is 1 cm deeper.
+
+**Point 2**: what each change gave at rest. These need not be measured again.
+
+| change | house 4 | house 1 |
+|---|---|---|
+| before Part 1c | 15.6 / 3.2 / 0.4 | 7.3 / 2.3 / 0.3 |
+| point 1 | 12.6 / 1.8 / 0.3 | 9.3 / 1.1 / 0.0 |
+| 12 solver steps in place of 6 | 15.2 / 3.9 / 0.3 | 9.3 / 0.3 / 0.0 |
+| 2 substeps | 12.8 / 3.6 / 0.3 | 6.8 / 0.8 / 0.0 |
+| contact frequency 60 | 12.0 / 2.4 / 0.0 | 11.0 / 0.6 / 0.6 |
+| contact frequency 120 | 8.9 / 2.4 / 0.7 | 7.6 / 0.6 / 0.0 |
+| contact frequency 240 | 8.5 / 2.7 / 0.6 | 7.3 / 0.6 / 0.0 |
+| 4 inner iterations | 14.8 / 3.1 / 0.3 | 11.9 / 1.7 / 0.0 |
+| allowed error 0.0001 | 10.9 / 2.8 / 0.3 | 6.8 / 0.3 / 0.0 |
+| thin metal at least 25 kg | 11.9 / 3.2 / 1.1 | 7.9 / 0.6 / 0.0 |
+| shrunk by 0.8 cm in place of 1.5 | 9.8 / 2.8 / 0.8 | 9.9 / 1.1 / 0.3 |
+| **120, 2 substeps, 0.8 cm (kept)** | 5.9 / 1.7 / 0.0 | 6.8 / 0.3 / 0.3 |
+| **and `ease.mjs` after the run (kept)** | 2.2 / 0.0 / 0.0 | 0.6 / 0.3 / 0.3 |
+| with it, frequency 240 | 3.8 / 1.0 / 0.0 | 2.8 / 0.3 / 0.0 |
+| with it, 3 substeps | 1.5 / 0.0 / 0.0 | 2.0 / 0.6 / 0.0 |
+| with it, 10 solver steps | 2.5 / 0.3 / 0.0 | 0.8 / 0.3 / 0.0 |
+
+At 1 s: house 4 5.9 / 2.4 / 0.0, house 1 2.3 / 0.0 / 0.0. The settings stay at 120, 2 substeps and 6 solver steps.
+
+**The street on 6c82863**, by group, parts and blocks:
+
+| houses | 1 s | at rest | thin metal at rest | set down |
+|---|---|---|---|---|
+| 9, 11, 12 | 4.9 / 0.8 / 0.1 | 3.8 / 0.3 / 0.0 | 8.6 / 4.9 / 0.5 | 9 |
+| 15 | 3.3 / 0.7 / 0.0 | 3.3 / 0.9 / 0.4 | 2.0 / 0.0 / 0.0 | 1 |
+| 13, 14 | the bake stops with an error | | | |
+
+- *The error*: `RangeError: Invalid array length` in `clipped` (`trim.mjs`), called by `cut`. Read from the code, not
+  yet proven: each cut adds a point for every pair of an inner and an outer point, and most of those lie inside the
+  new shape and not on it, so a shape that is cut several times grows by squares. That would also explain why a bake
+  takes twice as long as its simulation (house 15: 13 s of 28).
+- Left at rest over 40 cm: a pane (89 cm) and a shutter (82 cm) in the ground in house 15, a floor (51 cm) in the
+  ground in house 1, a pipe (48 cm) in the ground in the street.
+- The start is in order: a tenth of the parts have moved 0.1 m at 0.10, 0.12, 0.13 and 0.27 s.
+- *Seen from above the flat roofs lie on the falling houses like lids until about 1.4 s*, as point 3 says. From the
+  side the collapse looks real. In house 15 the boards of the roof are flung up in one piece each: point 4.
