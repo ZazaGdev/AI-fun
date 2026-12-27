@@ -332,3 +332,27 @@ minutes, the longest group (38 to 41) 2 to 3 of them. Building the whole town ta
 **Open**: `--processes` (the bake is still one process, which would hold every way of the town at once), `clips.mjs` in
 processes with the line for groups in each other, `tests/town-fall.test.js`, the whole `vitest run` (only
 `fall-file.test.js` was run). The new test will meet the one part of 9 to 12 that has nothing under it in the file.
+
+### Chunk 1, sixth part (2026-12-27): the bake runs in processes and the rider test is in; cut short by a restart
+
+**Done** (19e643b, 369874d): `npm run bake -- --processes=<1 to 3>`, default 3, through `scripts/fall/pool.mjs` (`serve`,
+`spread`, usable by `clips.mjs`). The street (9, 11 to 15) is byte for byte the same with the old code, 1 process and 3.
+A child that throws or dies stops all with exit code 1 (seen with a scratch script on the pool, not with a real bake);
+the file is written under another name and renamed. "left hanging" is now counted in each group's own scene, and the
+"simulated in" seconds are summed over the processes. `tests/fall-file.test.js` has the rider test (4 of 4 pass, seen
+to fail with the carried place spoiled).
+
+**Measured**: the largest group (38 to 41, 3,109 bodies) in a process that holds the whole town, alone: 152 s in all,
+104 s of it in the engine, 1.02 GB at most, 13.5 keys a body, nothing set down or left hanging. The street: 107 s with
+3 processes, about 0.5 GB each.
+
+**The whole town**, not run: `npm run bake` in `meteor`, about 15 minutes (13 to 20: 38 minutes of one thread by the
+largest group's rate, in 3 processes, on a PC others use) and about 4 GB (three of about 1 GB and the parent).
+
+**Open**: `clips.mjs` (untouched: one process, old paths always, no line for groups, so not yet fit for the town),
+`tests/town-fall.test.js` (not written), why one part of 9, 11, 12 has nothing under it in the file, the whole
+`vitest run`. For `clips.mjs`: one job a group that returns pairs, counting a pair in the job of the lower of its two
+groups, so none is missed or counted twice; the parts table is a filter of the pairs of parts and blocks. Its output on
+the street before any change is in the scratch folder as `phys\p2\clips-before-street.txt`, made from `p2\base.fall`
+in 23 s. For the test: `hanging` over the whole town is likely too slow for 60 s; asking for contacts only between what
+is already held and what is not yet would give the same answer for far less (not measured).
