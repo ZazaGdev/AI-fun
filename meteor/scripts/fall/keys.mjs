@@ -143,9 +143,13 @@ function keysOf(way, home, close, exact = []) {
 
 // The last sample at or before `step`.
 function sampleAt(way, step) {
-  let n = way.length / 8 - 1;
-  while (n > 0 && way[n * 8] > step) n--;
-  return n;
+  let low = 0, high = way.length / 8 - 1;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (way[mid * 8] > step) high = mid - 1;
+    else low = mid;
+  }
+  return low;
 }
 
 function poseIn(way, step) {
@@ -173,14 +177,17 @@ function ridden(way, host, off) {
 
 /** For each body its keys, and the body it rides until the first of them, if any. */
 export function keyedOf(bodies, ways) {
-  const stilled = new Map(bodies.map((body) => [body, calmed(ways.get(body) ?? [])]));
+  // Kept only for what others ride on: a second copy of every way is gigabytes for a whole town.
+  const hosts = new Map();
+  const stilled = (body) => calmed(ways.get(body) ?? []);
   const closeOf = (body) => (FORGIVING.has(body.kind) ? LOOSE : CLOSE);
   const out = new Map();
   const exact = new Map();
   for (const body of bodies) {
     const way = ways.get(body);
     if (!body.host || !way?.length) continue;
-    const host = stilled.get(body.host);
+    if (!hosts.has(body.host)) hosts.set(body.host, stilled(body.host));
+    const host = hosts.get(body.host);
     const off = body.at.map((v, k) => v - body.host.at[k]);
     const count = host.length ? ridden(way, ways.get(body.host), off) : 0;
     if (!count) continue;
@@ -191,12 +198,13 @@ export function keyedOf(bodies, ways) {
     const step = way[(count - 1) * 8];
     if (!exact.has(body.host)) exact.set(body.host, []);
     exact.get(body.host).push(sampleAt(host, step));
-    const own = stilled.get(body).slice((count - 1) * 8);
+    const own = stilled(body).slice((count - 1) * 8);
     onHost(poseIn(host, step), off).forEach((v, k) => (own[k + 1] = v));
     out.set(body, { keys: keysOf(own, body.at, closeOf(body)), host: body.host });
   }
   for (const body of bodies) {
-    if (!out.has(body)) out.set(body, { keys: keysOf(stilled.get(body), body.at, closeOf(body), exact.get(body)), host: null });
+    if (!out.has(body)) out.set(body, { keys: keysOf(hosts.get(body) ?? stilled(body), body.at, closeOf(body), exact.get(body)), host: null });
+    hosts.delete(body);
   }
   return out;
 }

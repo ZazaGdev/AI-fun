@@ -28,7 +28,43 @@ export function posed(hulls, at, q = [0, 0, 0, 1]) {
   return { shapes: made.map((one) => one.shape), hulls: made.map((one) => one.points), pos: xyz(at), rot: xyzw(q), at, q, low, high };
 }
 
-export const standingPosed = (standing) => standing.map((points) => ({ ...posed([points], [0, 0, 0]), rot: STILL }));
+const WORLD = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+// Kept by item, which stays good because a posed thing is moved about but never turned.
+const outlines = new WeakMap();
+function outlineOf(item) {
+  if (!outlines.has(item)) {
+    const points = item.hulls.flatMap((own) => Array.from({ length: own.length / 3 }, (_, i) => rotate(item.q, [own[3 * i], own[3 * i + 1], own[3 * i + 2]])));
+    outlines.set(item, { points, axes: WORLD.map((axis) => rotate(item.q, axis)) });
+  }
+  return outlines.get(item);
+}
+
+// Two convex things are no deeper in each other than they overlap along any line, and below nothing there is that gap
+// at least between them. Asking the engine costs many times this, so a pair that the lines settle is not asked about.
+export function overlapAtMost(one, two) {
+  const a = outlineOf(one), b = outlineOf(two);
+  let least = Infinity;
+  for (const axes of [WORLD, a.axes, b.axes]) {
+    for (const [x, y, z] of axes) {
+      let low = Infinity, high = -Infinity, from = Infinity, to = -Infinity;
+      for (const p of a.points) {
+        const v = p[0] * x + p[1] * y + p[2] * z;
+        if (v < low) low = v;
+        if (v > high) high = v;
+      }
+      for (const p of b.points) {
+        const v = p[0] * x + p[1] * y + p[2] * z;
+        if (v < from) from = v;
+        if (v > to) to = v;
+      }
+      const off = (two.at[0] - one.at[0]) * x + (two.at[1] - one.at[1]) * y + (two.at[2] - one.at[2]) * z;
+      least = Math.min(least, high - from - off, to + off - low);
+    }
+  }
+  return least;
+}
+
+export const standingPosed =(standing) => standing.map((points) => ({ ...posed([points], [0, 0, 0]), rot: STILL }));
 
 export function overGround({ hulls, at, q }, ground) {
   let least = Infinity;

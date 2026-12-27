@@ -2,7 +2,7 @@
 // the run is over they are moved apart by their real shapes, gently enough to read as the heap settling.
 import { hanging, lastPose, ridesOn } from './hang.mjs';
 import { deepest, nearPairs, xyz } from './overlap.mjs';
-import { overGround, posed, standingPosed } from './posed.mjs';
+import { overGround, overlapAtMost, posed, standingPosed } from './posed.mjs';
 
 // What the shrunk colliders let in at rest anyway, or the whole heap would be moved.
 const LEAVE = 0.025;
@@ -40,14 +40,28 @@ export function easeApart(scene, ways, { hz, every }) {
   };
   const members = bodies.map(() => []);
   unit.forEach((host, i) => members[host].push(i));
+  const moves = new Uint32Array(items.length);
   const place = (i) => {
     const item = items[i];
     const at = poses[i].slice(0, 3).map((v, k) => v + delta[unit[i]][k]);
     const by = at.map((v, k) => v - item.at[k]);
+    if (by.some((v) => v !== 0)) moves[i]++;
     item.at = at;
     item.pos = xyz(at);
     item.low = item.low.map((v, k) => v + by[k]);
     item.high = item.high.map((v, k) => v + by[k]);
+  };
+
+  // Most of a heap lies still from the first round on, and asking the engine about every pair again takes a whole town
+  // many minutes. The counts only rise, so their sum is the same only while neither of the two has moved.
+  const asked = new Map();
+  const between = (i, j) => {
+    const key = i * items.length + j;
+    const since = moves[i] + moves[j];
+    let known = asked.get(key);
+    // A millimetre to spare for the engine, which rounds coarser than this counts.
+    if (known?.since !== since) asked.set(key, (known = { since, hit: overlapAtMost(items[i], items[j]) > LEAVE - 0.001 ? deepest(items[i], items[j]) : null }));
+    return known.hit;
   };
 
   // Some are under the ground from home on, and lifting those would push them into all that lies on them.
@@ -59,7 +73,7 @@ export function easeApart(scene, ways, { hz, every }) {
       if (a === b) return;
       const [one, two] = [give(i), give(j)];
       if (!one && !two) return;
-      const hit = deepest(items[i], items[j]);
+      const hit = between(i, j);
       if (!hit || hit.depth <= LEAVE) return;
       worst = Math.max(worst, hit.depth);
       const push = Math.min(STEP, (hit.depth - LEAVE) * 0.7);
