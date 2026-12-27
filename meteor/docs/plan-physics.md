@@ -356,3 +356,49 @@ groups, so none is missed or counted twice; the parts table is a filter of the p
 the street before any change is in the scratch folder as `phys\p2\clips-before-street.txt`, made from `p2\base.fall`
 in 23 s. For the test: `hanging` over the whole town is likely too slow for 60 s; asking for contacts only between what
 is already held and what is not yet would give the same answer for far less (not measured).
+
+### Chunk 1, seventh part (2026-12-27): the town is counted and does not hold the limits; fall.bin is not committed
+
+**Built.** `clips.mjs [--file] [--why] [--old] [--processes]` counts one job a group, a pair across groups with the lower
+group, and has a line for parts of different groups in each other. The town takes 59 s in 3 processes. On `p2\base.fall`
+it prints the numbers of `clips-before-street.txt`, the same bytes with 1 process and 3. `hanging` asks contacts only
+from what is held (same bodies as before on the street, at rest and in mid fall; the street bakes to the same bytes) and
+takes 5 s for the town. `tests/town-fall.test.js` (7 tests, 23 s) is written and **not committed**, as it needs the file.
+
+**The town**, 40,753 solid parts and blocks, new overlaps only, over 5 / 15 / 40 cm in percent (in brackets the count):
+
+| | 0.3 s | 0.6 s | 1 s | 2 s | at rest |
+|---|---|---|---|---|---|
+| parts and blocks | 3.0 / 1.0 / 0.01 (1232, 425, 4) | 4.1 / 0.7 / 0.01 (1657, 303, 6) | 4.7 / 0.8 / 0.07 (1908, 324, 27) | 7.5 / 1.7 / 0.34 (3052, 682, 139) | 4.9 / 2.4 / 0.48 (2016, 988, 194) |
+| parts only (30,054) | 3.9 / 1.4 / 0.01 | 5.0 / 1.0 / 0.02 | 5.1 / 1.0 / 0.09 | 8.9 / 2.2 / 0.46 | 6.2 / 3.2 / 0.64 |
+| thin metal (5,558) | 2.4 / 0.1 / 0 | 5.9 / 0.3 / 0 | 7.0 / 0.4 / 0.09 | 11.9 / 1.7 / 0.40 | 11.7 / 3.9 / 1.48 |
+| solid in another group | 0 / 0 / 0 | 0 / 0 / 0 | 0.08 / 0.06 / 0.02 (33, 26, 9) | 1.21 / 0.87 / 0.26 (494, 356, 105) | 2.88 / 2.05 / 0.45 (1175, 837, 184) |
+
+- **Limits.** At 1 s they hold. At rest 15 cm is 2.4 % (limit 1.5) and 40 cm is 194 parts (limit 0). Parts of different
+  groups at rest over 15 cm: 837 solid and 188 thin, 2.2 % of all 46,311 (limit 0.5).
+- **Cause: the groups.** A group knows the others' ruins as boxes 1.2 m high and nothing of their rubble. Without the
+  pairs across groups the town at rest is 2.1 / 0.38 / 0.02 %. 29 pairs of groups are over 15 cm in each other, most of
+  all 34 to 37 with 38 to 41, with 68, and 66 to 70 with 98 to 103: their heaps meet in the streets.
+- **Hanging**: 25 in the whole town. 20 lie on a 1.2 m box that is not there. 5 were rounding only (held in the
+  unrounded places of the same group): a gap grown past 3 cm by under 3 mm, or an overlap of 7 cm whose shortest way out
+  turned sideways. `hanging` now takes `slack`, and a check on the file's places gives `ROUNDED` (5 mm). The one part of
+  9, 11, 12 was of this kind.
+- **In the ground**: 477 are over 40 cm deep at rest, nearly all so from home (uphill sides). The test fails what is over
+  40 cm and more than 5 cm deeper than at home: one floor slab (3778 of house 8, 1.07 m, 0.84 at home). Four more are
+  deeper than at home by 2 to 3 cm.
+- **The other five tests pass** (each seen to fail on spoiled input): all 90 ruins and every falling part are there,
+  nothing moves before its front or after 12 s, the start follows the distance (rank correlation 0.96), and in 86 of 90
+  houses the half toward the hit starts first. The whole `vitest run`: 182 pass, those 2 fail.
+
+**What else looks wrong** (seen in numbers, not in pictures; causes not looked into):
+
+- 9 bodies rise more than 5 m above home. Three floor slabs (12478 of house 26, 13169 of 30, 26594 of 65) go 32 to 35 m
+  up; 26594 comes down 49 m away.
+- Some still fly when the run ends at 9 s and are then set down: they stop in the air and drop. 47 bodies move more than
+  5 cm between 9 and 10 s.
+- Within one group 10 solid parts are still over 40 cm in something at rest (awnings in what stands, parts of house 30).
+- 30 blocks of the insides above the ground never move.
+
+**Cure for the groups, not built** (it needs a new bake): bake in waves, so that groups whose heaps meet do not run
+together (4 waves by the 29 pairs measured), each wave with the rest places of the earlier ones as things that stand, and
+ruins not yet baked as their stumps in place of the 1.2 m box.
