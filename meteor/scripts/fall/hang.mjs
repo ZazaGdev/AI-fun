@@ -44,8 +44,10 @@ export function hanging(scene, ways, { slack = 0 } = {}) {
   const held = new Uint8Array(items.length).fill(1, bodies.length);
   const number = new Map(bodies.map((body, i) => [body, i]));
   const riders = bodies.map(() => []);
+  // Rounding also moves a corner sideways, and off a step of the ground that is a gap of the whole step.
+  const beside = slack && ((x, z) => Math.max(ground(x - slack, z), ground(x + slack, z), ground(x, z - slack), ground(x, z + slack)));
   bodies.forEach((body, i) => {
-    if (body.sunk || overGround(items[i], ground) <= reach) held[i] = 1;
+    if (body.sunk || overGround(items[i], ground) <= reach || (beside && overGround(items[i], beside) <= reach)) held[i] = 1;
     if (!body.host || !ridesOn(body, poses[i], poses[number.get(body.host)])) return;
     const host = number.get(body.host);
     riders[host].push(body);
