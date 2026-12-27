@@ -1,0 +1,96 @@
+// The engine leaves parts squeezed into each other at the bottom of a pile, under weights it cannot hold apart, so once
+// the run is over they are moved apart by their real shapes, gently enough to read as the heap settling.
+import { lastPose, ridesOn } from './hang.mjs';
+import { deepest, nearPairs, xyz } from './overlap.mjs';
+import { overGround, posed, standingPosed } from './posed.mjs';
+
+// What the shrunk colliders let in at rest anyway, or the whole heap would be moved.
+const LEAVE = 0.025;
+const ROUNDS = 24;
+const STEP = 0.1;
+const FARTHEST = 0.3;
+const SLIDE = 0.5;
+const STIRRED = 0.05;
+// Gives way to what it lies against, as thin metal would bend.
+const THIN = new Set(['pipe', 'railing', 'cable', 'trim', 'fittings']);
+
+export function easeApart(scene, ways, { hz, every }) {
+  const { bodies, standing, ground } = scene;
+  const poses = bodies.map((body) => lastPose(body, ways.get(body)));
+  const number = new Map(bodies.map((body, i) => [body, i]));
+  const unit = bodies.map((body, i) => (body.host && ridesOn(body, poses[i], poses[number.get(body.host)]) ? number.get(body.host) : i));
+  const moved = bodies.map((body, i) => Math.hypot(...body.at.map((v, k) => v - poses[i][k])) > STIRRED);
+  const items = bodies.map((body, i) => posed(body.real, poses[i].slice(0, 3), poses[i].slice(3))).concat(standingPosed(standing));
+  const delta = bodies.map(() => [0, 0, 0]);
+  // What never stirred stays, or a part would leave its home with no blast behind it.
+  const give = (i) => {
+    if (i >= bodies.length || !moved[unit[i]] || bodies[unit[i]].sunk) return 0;
+    return (THIN.has(bodies[i].kind) && unit[i] === i ? 1000 : 1) / bodies[unit[i]].mass;
+  };
+  const shift = (i, by) => {
+    const d = delta[i];
+    const to = d.map((v, k) => v + by[k]);
+    const long = Math.hypot(...to);
+    const share = long > FARTHEST ? FARTHEST / long : 1;
+    to.forEach((v, k) => (d[k] = v * share));
+  };
+  const members = bodies.map(() => []);
+  unit.forEach((host, i) => members[host].push(i));
+  const place = (i) => {
+    const item = items[i];
+    const at = poses[i].slice(0, 3).map((v, k) => v + delta[unit[i]][k]);
+    const by = at.map((v, k) => v - item.at[k]);
+    item.at = at;
+    item.pos = xyz(at);
+    item.low = item.low.map((v, k) => v + by[k]);
+    item.high = item.high.map((v, k) => v + by[k]);
+  };
+
+  // Some are under the ground from home on, and lifting those would push them into all that lies on them.
+  const sunk = bodies.map((body) => Math.min(-LEAVE, overGround(posed(body.real, body.at), ground)));
+  for (let round = 0; round < ROUNDS; round++) {
+    let worst = 0;
+    nearPairs(items, (i, j) => {
+      const a = i < bodies.length ? unit[i] : i, b = j < bodies.length ? unit[j] : j;
+      if (a === b) return;
+      const [one, two] = [give(i), give(j)];
+      if (!one && !two) return;
+      const hit = deepest(items[i], items[j]);
+      if (!hit || hit.depth <= LEAVE) return;
+      worst = Math.max(worst, hit.depth);
+      const push = Math.min(STEP, (hit.depth - LEAVE) * 0.7);
+      const n = [hit.normal.x, hit.normal.y, hit.normal.z];
+      // At once, or a part squeezed from many sides takes the sum of all their pushes and flies into others.
+      if (one) shift(a, n.map((v) => (-v * push * one) / (one + two)));
+      if (two) shift(b, n.map((v) => (v * push * two) / (one + two)));
+      if (one) for (const m of members[a]) place(m);
+      if (two) for (const m of members[b]) place(m);
+    });
+    bodies.forEach((body, i) => {
+      if (unit[i] !== i || !give(i)) return;
+      for (const m of members[i]) place(m);
+      const low = overGround(items[i], ground);
+      if (low < sunk[i]) {
+        shift(i, [0, sunk[i] - low, 0]);
+        for (const m of members[i]) place(m);
+      }
+    });
+    if (!worst) break;
+  }
+
+  let eased = 0;
+  bodies.forEach((body, i) => {
+    const d = delta[unit[i]];
+    const way = ways.get(body);
+    if (!way?.length || Math.hypot(...d) < 0.004) return;
+    eased++;
+    const last = way.slice(-8);
+    const long = Math.round(SLIDE * hz);
+    for (let t = every; t <= long; t += every) {
+      const u = t / long;
+      const share = u * u * (3 - 2 * u);
+      way.push(last[0] + t, last[1] + d[0] * share, last[2] + d[1] * share, last[3] + d[2] * share, ...last.slice(4));
+    }
+  });
+  return eased;
+}

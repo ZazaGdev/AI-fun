@@ -1,6 +1,7 @@
 import { windAt } from '../../src/blast/blast.js';
 import { HIT } from '../../src/ground/height.js';
 import { LET_GO, pushOf } from './blast.mjs';
+import { easeApart } from './ease.mjs';
 import { dropHanging } from './hang.mjs';
 import { RAPIER, STILL, nearPairs, shapeOf, xyz, xyzw } from './overlap.mjs';
 import { rotate } from './posed.mjs';
@@ -360,6 +361,7 @@ export function simulate(scene, { say = () => {} } = {}) {
   const stats = { steps: step - first, seconds: (performance.now() - started) / 1000, ran: step * dt, still, met: meets.length, detached: fixed.filter((r) => r.loose).length, lifted };
   events.free();
   world.free();
+  stats.eased = easeApart(scene, ways, { hz: HZ, every: EVERY });
   stats.dropped = dropHanging(scene, ways, { hz: HZ, every: EVERY });
   return { ways, stats };
 }
