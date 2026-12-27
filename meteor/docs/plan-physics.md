@@ -108,3 +108,59 @@ Differences from the plan and what still looks wrong:
   In house 1, 148 of 382 never move; not looked into.
 - Some blocks find no free place (174 of 523 in houses 4 and 1).
 - The sheet of house 1 has not been looked at.
+
+### Chunk 1, second part (2026-12-27): file, counts and a street; parts still go into each other
+
+Built: the faults above are fixed (blocks only under a floor or roof and on the ground where it is higher than the
+floor; `hang.mjs` checks that nothing hangs; engine sleep off; a thing under the ground is lifted back). What rides
+a wall part now collides as part of it. `npm run bake` (`--house`, `--near`, `--out`; default `public/fall.bin`),
+`scripts/fall/keys.mjs`, `src/damage/fall-file.js` with `tests/fall-file.test.js` (each test seen to fail),
+`scripts/clips.mjs [--file] [--why]`, baking group by group (houses within 10 m). Two bakes of house 1 give the same
+bytes (checked by hand: a bake is too slow for a test). Nothing on the page changed.
+
+**The key.** Three words, 12 bytes: `time (14 bits, 1/120 s since the hit) | bend (2 bits: 0, 1/3, 2/3, 1 of
+gravity) | x (16)`, `y (16) | z (16)` (way from home in 1/512 m, 32768 for none), then the turn by its three
+smallest parts (2 bits which is left out, three of 10 bits). The turn is counted from home; for a block it goes on
+top of the home turn in the block table. A part's row is id, first key, count. The layout is in `fall-file.js`.
+
+**The street**: houses 9, 11, 12, 13 (heaps) and 14, 15 (torn), 61 to 142 m out; 3,449 bodies in 3 groups.
+40 s of simulating for 9 s (about 4 s a simulated second), 55 s in all, with the PC busy with other work.
+87,553 keys, 1.15 MB, 333 bytes a body (280 gzipped).
+
+Share of parts and blocks more than 5 / 15 / 40 cm inside something, not counting pairs that were so at home:
+
+| | 0.3 s | 0.6 s | 1 s | 2 s | at rest |
+|---|---|---|---|---|---|
+| old paths (parts) | 30.9/10.7/1.2 | 47.8/24.6/3.9 | 48.3/30.8/8.7 | 68.6/54.9/20.3 | 91.2/79.1/31.2 |
+| baked | 8.2/1.4/0.0 | 9.9/1.4/0.1 | 10.4/1.8/0.1 | 16.8/2.4/0.1 | 18.1/4.9/1.1 |
+
+At home already: 46.2 / 19.8 / 5.0 % (baked, with blocks).
+
+**The plan's numbers that do not hold:**
+
+- *Under 2 % over 5 cm, none over 15 cm*: not met, see the table. At rest mostly shard+shard 70 pairs, pipe+shard
+  42, column+shard 33, railing+shard 26, ground+pipe 25, block+lid 24. Two causes measured in house 4 at the end of
+  a run: of 148 pairs still let through each other since home, 28 are deeper than 5 cm (`apart` never ends it while
+  they move further in); and contacts the engine does solve are squeezed deeper than 5 cm in piles (about 40 to 70).
+  The colliders are shrunk by 1.5 cm a side, so up to 3 cm is by construction. More solver steps, less shrinking and
+  longer settling were not tried.
+- *Under 8 MB*: 90 ruins have 36,461 parts and about 9,000 blocks would join them, so about 15 MB, 13 MB gzipped.
+  House 4 by tolerance: 1.5 cm and 1.5 degrees 359 bytes a body, 3 and 3 241, 5 and 5 177. So 5 and 5 would be
+  about 7.5 MB (6.4 gzipped). Not changed.
+- *Half of a house has moved later the farther it is*: not so. 0.3 m: 0.47, 0.40, 0.47, 0.53 s for the heaps
+  (front 0.04 to 0.09), 0.43 and 0.40 s for the torn (0.13, 0.21): the far timber houses are light and go fast,
+  the near ones are heavy. The start is in order: a tenth of the parts have moved 0.1 m at 0.10, 0.12, 0.12, 0.18,
+  0.22, 0.27 s, and in each house the half toward the hit goes before the far half. A test should use the start.
+
+**What still looks wrong:**
+
+- From above the flat roofs hide the near houses coming down, while the far pitched roofs break up at once, so from
+  there the order reads badly.
+- 39 bodies on the street (1 %) are still caught on something when the run ends and are set down straight afterwards
+  (`dropHanging`), some by more than 2 m. `clips.mjs` then still finds 6 with nothing under them in the file's
+  places; the bake's own check on the unrounded places finds none. Not looked into.
+- Rubble of one group does not meet that of the next; a house of another group is a box 1.2 m high.
+
+**The whole town** (not run): 34 groups at 10 m, the largest 2,737 parts. By the street about 10 to 20 minutes in
+one process, more than one run may take: it wants up to 3 processes, each baking some groups, and their ways put
+into one file. That is not built.
