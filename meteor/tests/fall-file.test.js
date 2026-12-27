@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fileOf } from '../scripts/fall/keys.mjs';
+import { rotate } from '../scripts/fall/posed.mjs';
 import { BLOCK_ID, readFall } from '../src/damage/fall-file.js';
 
 // Made-up ways and not a bake, which takes far longer than a test may.
@@ -62,6 +63,44 @@ describe('the file of the baked fall', () => {
       const last = samplesOf(body).at(-1);
       expect(Math.hypot(rest[0] - last[1], rest[1] - last[2], rest[2] - last[3])).toBeLessThan(0.005);
     }
+  });
+
+  it('carries a rider by its host\'s place and turn until it comes off, and by its own keys from then on', () => {
+    const wall = { id: 0, at: piece.at };
+    const frame = { id: 1, at: [100.75, 9.8, -150.025], host: wall };
+    const sign = { id: 2, at: [99.75, 9.2, -150.025], host: wall };
+    const town = [wall, frame, sign].map(({ id, at }) => ({ ...piece, id, at }));
+    const onWall = (body, [x, y, z, ...q]) => {
+      const off = rotate(q, body.at.map((v, k) => v - wall.at[k]));
+      return [x + off[0], y + off[1], z + off[2], ...q];
+    };
+    const flown = wayOf(wall.at, 2.1);
+    const samples = Array.from({ length: flown.length / 8 }, (_, n) => flown.slice(n * 8, n * 8 + 8));
+    const comesOff = samples[20][0];
+    const ridingOf = (body) => samples.flatMap(([step, ...pose]) => [step, ...onWall(body, pose)]);
+    const leaving = samples.flatMap(([step, ...pose]) => {
+      const [x, y, z, ...q] = onWall(sign, pose);
+      const gone = Math.max(0, step - comesOff) / 120;
+      return [step, x - 2 * gone, y, z + 3 * gone, ...q];
+    });
+    const ridden = new Map([[wall, flown], [frame, ridingOf(frame)], [sign, leaving]]);
+    const file = fileOf({ bodies: [wall, frame, sign], ground }, ridden, { houses, pieces: town, cars: [] });
+    const fall = readFall(file.buffer, { pieces: town, ground, cars: [] });
+
+    const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    for (let step = 0; step <= 540; step += 3) {
+      const since = step / 120;
+      const host = fall.poseAt(wall.id, since);
+      for (const body of step <= comesOff ? [frame, sign] : [frame]) {
+        const want = onWall(body, host);
+        fall.poseAt(body.id, since).forEach((v, k) => expect(v).toBeCloseTo(want[k], 4));
+      }
+    }
+    for (let n = 20; n < samples.length; n++) {
+      const [step, ...pose] = leaving.slice(n * 8, n * 8 + 8);
+      expect(apart(fall.poseAt(sign.id, step / 120), pose)).toBeLessThan(0.036);
+    }
+    expect(apart(fall.poseAt(sign.id, 540 / 120), onWall(sign, fall.poseAt(wall.id, 540 / 120)))).toBeGreaterThan(5);
   });
 
   it('is refused for a town that has changed, saying how to make it again', () => {
