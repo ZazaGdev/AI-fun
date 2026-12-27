@@ -23,6 +23,9 @@ const DRAG_FOR = 0.45;
 const LOOK = 60;
 const HARD = 3.5;
 const TURNED = 1;
+// Parts that overlap at home are given this long to get clear of each other before they are solid to one another.
+const GRACE = 0.2;
+const DEEPER = 0.01;
 
 function groundUnder(world, { x0, x1, z0, z1 }, ground) {
   const nx = Math.ceil((x1 - x0) / PITCH), nz = Math.ceil((z1 - z0) / PITCH);
@@ -83,10 +86,12 @@ export function simulate(scene, { say = () => {} } = {}) {
   const number = new Map(own.map((body, i) => [body, i]));
 
   const ignored = new Map();
-  const ignore = (a, b) => {
+  const ignore = (a, b, lasting = false) => {
+    const contact = lasting ? null : world.getCollider(a).contactCollider(world.getCollider(b), 0);
+    const pair = { home: contact ? -contact.distance : 0, lasting };
     for (const [p, q] of [[a, b], [b, a]]) {
-      if (!ignored.has(p)) ignored.set(p, new Set());
-      ignored.get(p).add(q);
+      if (!ignored.has(p)) ignored.set(p, new Map());
+      ignored.get(p).set(q, pair);
     }
     for (const handle of [a, b]) world.getCollider(handle).setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS);
   };
@@ -95,6 +100,8 @@ export function simulate(scene, { say = () => {} } = {}) {
     for (const a of state[i].colliders) for (const b of others) ignore(a.handle, b.handle);
   }
   const hooks = { filterContactPair: (a, b) => (ignored.get(a)?.has(b) ? null : RAPIER.SolverFlags.COMPUTE_IMPULSE), filterIntersectionPair: () => true };
+  // rapier.js drops the hooks of a step that is given no event queue, and then nothing is ever let through.
+  const events = new RAPIER.EventQueue(true);
   // What rides a wall part is part of it to the engine, or the wall part would carry it through whatever it meets.
   const fixed = riders.map((body) => {
     const host = state[number.get(body.host)];
@@ -107,19 +114,21 @@ export function simulate(scene, { say = () => {} } = {}) {
   });
   ignoreAtHome(own, state, fixed, standing, statics, ignore);
   const forget = (handle) => {
-    for (const other of ignored.get(handle) ?? []) ignored.get(other)?.delete(handle);
+    for (const other of ignored.get(handle)?.keys() ?? []) ignored.get(other)?.delete(handle);
     ignored.delete(handle);
   };
-  const apart = () => {
+  const letGoAt = new Map();
+  const apart = (step) => {
     for (const [a, others] of ignored) {
       const one = world.getCollider(a);
-      for (const b of others) {
+      for (const [b, pair] of others) {
         if (b < a) continue;
         const two = world.getCollider(b);
         const moving = [one, two].some((c) => c.parent()?.isDynamic());
         if (!moving) continue;
         const contact = one.contactCollider(two, 0.01);
-        if (contact && contact.distance < 0.002) continue;
+        const long = step - Math.min(...[one, two].map((c) => letGoAt.get(c.parent()?.handle) ?? Infinity)) >= GRACE * HZ;
+        if (contact && contact.distance < 0.002 && (pair.lasting || !(long || -contact.distance > pair.home + DEEPER))) continue;
         others.delete(b);
         ignored.get(b)?.delete(a);
       }
@@ -136,6 +145,7 @@ export function simulate(scene, { say = () => {} } = {}) {
     one.at = step;
     gone[number.get(body)] = 1;
     if (body.sunk) return;
+    letGoAt.set(made.handle, step);
     made.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
     if (pushed) made.setLinvel(xyz(push.speed), true);
     made.setAngvel(xyz(push.spin), true);
@@ -168,7 +178,7 @@ export function simulate(scene, { say = () => {} } = {}) {
         const holder = other.parent();
         if (!holder || settled.has(holder.handle)) fixedOnes.push(other.handle);
       });
-      for (const other of fixedOnes) ignore(mine.handle, other);
+      for (const other of fixedOnes) ignore(mine.handle, other, true);
     }
   };
   const freeze = (one) => {
@@ -195,7 +205,7 @@ export function simulate(scene, { say = () => {} } = {}) {
     const { host, body } = rider;
     host.colliders = host.colliders.filter((one) => !rider.colliders.includes(one));
     // What it was let through while it rode it is let through still, or the two would burst apart now.
-    const passed = rider.colliders.map((one) => [...(ignored.get(one.handle) ?? [])]);
+    const passed = rider.colliders.map((one) => [...(ignored.get(one.handle)?.keys() ?? [])]);
     for (const one of rider.colliders) {
       forget(one.handle);
       world.removeCollider(one, false);
@@ -206,6 +216,7 @@ export function simulate(scene, { say = () => {} } = {}) {
     made.setLinvel(v, true);
     made.setAngvel(host.made.angvel(), true);
     made.setSoftCcdPrediction(0.3);
+    letGoAt.set(made.handle, step);
     // It comes out of the wall part it sat in and what lay against that.
     const i = number.get(host.body);
     for (const j of [i, ...neighbours[i]]) for (const a of colliders) for (const b of state[j].colliders) ignore(a.handle, b.handle);
@@ -259,8 +270,8 @@ export function simulate(scene, { say = () => {} } = {}) {
       }
     }
 
-    world.step(undefined, hooks);
-    if (step % 12 === 0) apart();
+    world.step(events, hooks);
+    if (step % 4 === 0) apart(step);
 
     let awake = 0;
     const settle = (one) => {
@@ -343,6 +354,7 @@ export function simulate(scene, { say = () => {} } = {}) {
   for (const rider of fixed) ways.set(rider.body, rider.samples);
   const still = state.concat(fixed.map((r) => r.loose).filter(Boolean)).filter((one) => one.made.isDynamic()).length;
   const stats = { steps: step - first, seconds: (performance.now() - started) / 1000, ran: step * dt, still, met: meets.length, detached: fixed.filter((r) => r.loose).length, lifted };
+  events.free();
   world.free();
   stats.dropped = dropHanging(scene, ways, { hz: HZ, every: EVERY });
   return { ways, stats };

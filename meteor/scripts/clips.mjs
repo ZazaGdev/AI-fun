@@ -18,6 +18,8 @@ const REST = 1000;
 const ASKED = 1 / 60;
 const MOVED = 0.3;
 const LANDED = 0.15;
+// Would bend where it meets something, so it is not held to the numbers of what breaks.
+const THIN = new Set(['pipe', 'railing', 'cable', 'trim', 'fittings']);
 
 const { values } = parseArgs({ options: { file: { type: 'string' }, why: { type: 'boolean' } } });
 const path = values.file ?? fileURLToPath(new URL('../public/fall.bin', import.meta.url));
@@ -83,22 +85,30 @@ const worstOf = (count, pairs, list) => {
 const whatIs = (list, n) => (n < 0 ? 'ground' : n < list.length ? list[n].kind : 'standing');
 
 console.log(`${town.chosen.length} houses, ${parts.length} parts and ${bodies.length - parts.length} blocks of the insides`);
+console.log('Thin metal (pipes, rails, cables, trim, fittings) and what is in it are on a line of their own.');
 console.log(`Share of them more than ${OVER.map((v) => v * 100).join(' / ')} cm inside something, in percent; after ">5 cm in" its share by what it is in.`);
 for (const [name, list, poseOf] of [['old paths, parts', parts, oldAt], ['baked, parts', parts, newAt], ['baked, parts and blocks', bodies, newAt]]) {
   console.log(`\n${name}`);
   const home = inside(list, poseOf, 0);
   const atHome = new Set(home.map(([a, b]) => `${a} ${b}`));
   for (const since of MOMENTS) {
-    const pairs = since === 0 ? home : inside(list, poseOf, since).filter(([a, b]) => !atHome.has(`${a} ${b}`));
+    const found = since === 0 ? home : inside(list, poseOf, since).filter(([a, b]) => !atHome.has(`${a} ${b}`));
+    const thin = (n) => n >= 0 && n < list.length && THIN.has(list[n].kind);
+    const pairs = found.filter(([a, b]) => !thin(a) && !thin(b));
+    const among = (metal, of) => {
+      const worst = worstOf(list.length, of, list.length);
+      return worst.filter((d, i) => THIN.has(list[i].kind) === metal);
+    };
     const by = (what) => {
       const of = pairs.filter(([, b]) => (what === 'parts' ? b >= 0 && b < list.length : what === 'ground' ? b < 0 : b >= list.length));
-      return `${what} ${((100 * worstOf(list.length, of, list.length).filter((d) => d > OVER[1]).length) / list.length).toFixed(1)}`;
+      const solid = among(false, of);
+      return `${what} ${((100 * solid.filter((d) => d > OVER[1]).length) / solid.length).toFixed(1)}`;
     };
     const label = since === 0 ? 'at home already' : since === Infinity ? 'at rest, new' : `${since} s, new`;
-    console.log(`  ${label.padEnd(16)} ${shares(worstOf(list.length, pairs, list.length))}   >5 cm in: ${['parts', 'ground', 'standing'].map(by).join(', ')}`);
+    console.log(`  ${label.padEnd(16)} ${shares(among(false, pairs))}   >5 cm in: ${['parts', 'ground', 'standing'].map(by).join(', ')}   | thin metal ${shares(among(true, found))}`);
     if (values.why && since === Infinity) {
       const kinds = {};
-      for (const [a, b, depth] of pairs) {
+      for (const [a, b, depth] of found) {
         if (depth <= OVER[1]) continue;
         const key = [list[a].kind, whatIs(list, b)].sort().join('+');
         const row = (kinds[key] ??= [0, 0]);
