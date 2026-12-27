@@ -74,7 +74,7 @@ export async function spread(jobs, { processes, here, script, args, nameOf, onDo
       });
       child.on('error', (error) => fail(`A child process could not be run ${during()}: ${error.message}`));
       child.on('exit', (code, signal) => {
-        if (!ended) fail(`A child process died ${during()} (${signal ?? `exit code ${code}`}). Look for its own message above; if it ran out of memory, give fewer --processes.`);
+        if (!ended) fail(`A child process died ${during()} (${signal ?? `exit code ${code}`}). Look for its own message above; if its heap ran out, start the bake with npm run bake, which raises the limit of Node, and if the PC's memory did, give fewer --processes.`);
       });
       children.push(child);
     }

@@ -8,6 +8,7 @@ import { rotate } from './posed.mjs';
 import { rangeAt, worldBounds } from './scene.mjs';
 import { heldBy, supportOf } from './support.mjs';
 import { buried, trimHome } from './trim.mjs';
+import { FAR, clockOf, holdNear, roomOf } from './watch.mjs';
 
 export const HZ = 120;
 // A sample every second step, which is what the eye and the keys need.
@@ -97,7 +98,9 @@ function reachOf(hulls, off = [0, 0, 0]) {
   return out;
 }
 
-export function simulate(scene, { say = () => {} } = {}) {
+export function simulate(scene, { say = () => {}, until = LONGEST, far = FAR } = {}) {
+  const clock = clockOf(say);
+  const stopped = new Map();
   const { bodies, standing, ground } = scene;
   const dt = 1 / HZ;
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -128,7 +131,7 @@ export function simulate(scene, { say = () => {} } = {}) {
     const { made, colliders } = make(body, xyz(body.at), STILL, RAPIER.RigidBodyDesc.fixed);
     const push = pushOf(body, scene.houses.get(body.house));
     const size = body.high.map((v, k) => v - body.low[k]).sort((p, q) => q - p);
-    return { body, made, colliders, push, gone: false, at: 0, samples: [], slow: 0, was: null, areaMass: body.mass / Math.max(0.05, size[0] * size[1]), area: size[0] * size[1], riding: [], reach: reachOf(body.hulls) };
+    return { body, made, colliders, push, gone: false, at: 0, samples: [], slow: 0, was: null, areaMass: body.mass / Math.max(0.05, size[0] * size[1]), area: size[0] * size[1], riding: [], reach: reachOf(body.hulls), room: far };
   });
   const number = new Map(own.map((body, i) => [body, i]));
   for (const one of state) {
@@ -170,6 +173,7 @@ export function simulate(scene, { say = () => {} } = {}) {
     return rider;
   });
   ignoreAtHome(own, state, fixed, standing, statics, ignore);
+  for (const one of state) one.room = roomOf(one.riding, far);
   const forget = (handle) => {
     for (const other of ignored.get(handle)?.keys() ?? []) ignored.get(other)?.delete(handle);
     ignored.delete(handle);
@@ -289,18 +293,19 @@ export function simulate(scene, { say = () => {} } = {}) {
       });
       for (const other of inside) ignore(a.handle, other, true);
     }
-    rider.loose = { body, made, colliders, riding: [], reach: reachOf(body.hulls), at: step, samples: rider.samples, slow: 0, was: [v.x, v.y, v.z] };
+    rider.loose = { body, made, colliders, riding: [], reach: reachOf(body.hulls), at: step, samples: rider.samples, slow: 0, was: [v.x, v.y, v.z], room: far };
   };
 
   const fronts = own.map((b) => b.front);
   const first = Math.floor(Math.min(...fronts) * HZ);
   const lastFront = Math.max(...fronts);
-  const steps = LONGEST * HZ;
+  const steps = until * HZ;
   let changed = true;
   let lifted = 0;
   let held = null;
   let step = first;
   const started = performance.now();
+  clock.stage(`homes trimmed and the world of ${bodies.length} bodies built`);
 
   // Taken after the step, so it is the next one's time, and no two samples of a body share a time.
   const sample = (one, pose) => one.samples.push(step + 1, ...pose);
@@ -369,7 +374,7 @@ export function simulate(scene, { say = () => {} } = {}) {
       const w = made.angvel();
       const spin = Math.hypot(w.x, w.y, w.z);
       if (spin > 14) made.setAngvel({ x: (w.x * 14) / spin, y: (w.y * 14) / spin, z: (w.z * 14) / spin }, true);
-      if (step % EVERY === 0) sample(one, poseOf(made));
+      if (step % EVERY === 0) sample(one, holdNear(one, poseOf(made), since, stopped));
       // Debris trembles on a pile without end, so what has all but stopped is brought to rest the sooner the later it is.
       const age = since - one.body.front;
       const calm = age > 6 ? 3 : age > 4 ? 2 : age > 2.5 ? 1 : 0;
@@ -419,7 +424,7 @@ export function simulate(scene, { say = () => {} } = {}) {
       const v = one.made.linvel();
       one.was = [v.x, v.y, v.z];
     }
-    if (step % HZ === 0) say(`${since.toFixed(1)} s: ${awake} awake, ${((performance.now() - started) / 1000).toFixed(1)} s spent`);
+    if (step % HZ === 0) clock.second(step, steps, HZ, awake);
     if (since > lastFront + LET_GO + 0.5 && !awake) break;
   }
 
@@ -430,7 +435,13 @@ export function simulate(scene, { say = () => {} } = {}) {
   const stats = { steps: step - first, seconds: (performance.now() - started) / 1000, ran: step * dt, still, met: meets.length, detached: fixed.filter((r) => r.loose).length, lifted };
   events.free();
   world.free();
+  stats.stopped = [...stopped.values()];
+  // A run cut short is for timing: its parts still fly, and setting all of them down would take far longer than it did.
+  if (until < LONGEST) return { ways, stats };
+  clock.stage('run over, easing apart what is inside something');
   stats.eased = easeApart(scene, ways, { hz: HZ, every: EVERY });
+  clock.stage('eased apart, setting down what hangs');
   stats.dropped = dropHanging(scene, ways, { hz: HZ, every: EVERY });
+  clock.stage('set down');
   return { ways, stats };
 }
