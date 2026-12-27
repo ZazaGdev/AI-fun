@@ -39,10 +39,13 @@ export const ease = (from, to, value) => {
 };
 
 export const SLOWED = 1 / 4;
+export const CROSSING = 1 / 8;
 
 // How fast the clock runs at a time, on top of the pace the viewer chose: the last second of the way is slowed, or nobody
-// sees a stone at this speed. It runs on into the hit, so that the flash and the first houses are still seen slowly.
-export const paceAt = (time) => SLOWED ** (ease(HIT_AT - 1.25, HIT_AT - 0.9, time) * (1 - ease(HIT_AT + 0.1, HIT_AT + 0.7, time)));
+// sees a stone at this speed. From the hit it is slower still, until the front has passed the last ruin 0.35 s later, or
+// the eye cannot see the houses go one after another.
+export const paceAt = (time) => (SLOWED ** ease(HIT_AT - 1.25, HIT_AT - 0.9, time) * (CROSSING / SLOWED) ** ease(HIT_AT, HIT_AT + 0.2, time))
+  ** (1 - ease(HIT_AT + 0.35, HIT_AT + 1.2, time));
 
 // Seconds to go against the light on the town, with the low sun as 11.
 export const LIGHT_TABLE = [[0, 90], [0.2, 70], [0.7, 40], [1.5, 24], [2.6, 22], [3, 60], [3.6, 8], [5, 3.2], [7, 0.6], [9, 0.01]];
