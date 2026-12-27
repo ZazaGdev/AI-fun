@@ -3,6 +3,9 @@ import { nearPairs } from './overlap.mjs';
 import { overGround, posed, rotate, standingPosed } from './posed.mjs';
 
 const REACH = 0.03;
+// The fall file keeps places to 1/512 m and turns to 10 bits, which can open a gap by this much between two faces that
+// held in the run. A check on the file's places has to give that as `slack`.
+export const ROUNDED = 0.005;
 // Less upward than this and a contact is a lean against a side, which holds nothing up.
 const UPWARD = 0.15;
 
@@ -20,7 +23,21 @@ function placed(scene, ways) {
   return { poses, items: bodies.map((body, i) => posed(body.real, poses[i].slice(0, 3), poses[i].slice(3))).concat(standingPosed(standing)) };
 }
 
-export function hanging(scene, ways) {
+// Asked in the order of the items, or the engine's rounding would depend on which of the two was reached first.
+function holdsUp(items, count, from, to, reach) {
+  const [i, j] = from < to ? [from, to] : [to, from];
+  const a = items[i], b = items[j];
+  // It may sit a little into the top of a stump, where the shortest way out is sideways and reads as a lean.
+  const seated = j >= count && b.high[1] < (a.low[1] + a.high[1]) / 2;
+  return a.shapes.some((one) => b.shapes.some((two) => {
+    const contact = one.contactShape(a.pos, a.rot, two, b.pos, b.rot, reach);
+    if (!contact || contact.distance > reach) return false;
+    return from === j ? seated || contact.normal1.y < -UPWARD : contact.normal1.y > UPWARD;
+  }));
+}
+
+export function hanging(scene, ways, { slack = 0 } = {}) {
+  const reach = REACH + slack;
   const { bodies, ground } = scene;
   const { poses, items } = placed(scene, ways);
   const holds = items.map(() => []);
@@ -28,39 +45,31 @@ export function hanging(scene, ways) {
   const number = new Map(bodies.map((body, i) => [body, i]));
   const riders = bodies.map(() => []);
   bodies.forEach((body, i) => {
-    if (body.sunk || overGround(items[i], ground) <= REACH) held[i] = 1;
+    if (body.sunk || overGround(items[i], ground) <= reach) held[i] = 1;
     if (!body.host || !ridesOn(body, poses[i], poses[number.get(body.host)])) return;
     const host = number.get(body.host);
     riders[host].push(body);
     holds[host].push(i);
     holds[i].push(host);
   });
-  const wide = items.map(({ low, high }) => ({ low: low.map((v) => v - REACH / 2), high: high.map((v) => v + REACH / 2) }));
+  const wide = items.map(({ low, high }) => ({ low: low.map((v) => v - reach / 2), high: high.map((v) => v + reach / 2) }));
+  const near = items.map(() => []);
   nearPairs(wide, (i, j) => {
     if (i >= bodies.length && j >= bodies.length) return;
-    const a = items[i], b = items[j];
-    let under = false, over = false;
-    // It may sit a little into the top of a stump, where the shortest way out is sideways and reads as a lean.
-    const seated = j >= bodies.length && b.high[1] < (a.low[1] + a.high[1]) / 2;
-    for (const one of a.shapes) {
-      for (const two of b.shapes) {
-        const contact = one.contactShape(a.pos, a.rot, two, b.pos, b.rot, REACH);
-        if (!contact || contact.distance > REACH) continue;
-        under ||= seated || contact.normal1.y < -UPWARD;
-        over ||= contact.normal1.y > UPWARD;
-      }
-    }
-    if (under) holds[j].push(i);
-    if (over) holds[i].push(j);
+    near[i].push(j);
+    near[j].push(i);
   });
+  // Contacts are asked only from what is held toward what is not yet, or a whole town takes too long.
   const reached = [];
   for (let i = 0; i < items.length; i++) if (held[i]) reached.push(i);
+  const take = (i) => {
+    held[i] = 1;
+    reached.push(i);
+  };
   for (let k = 0; k < reached.length; k++) {
-    for (const i of holds[reached[k]]) {
-      if (held[i]) continue;
-      held[i] = 1;
-      reached.push(i);
-    }
+    const from = reached[k];
+    for (const i of holds[from]) if (!held[i]) take(i);
+    for (const i of near[from]) if (!held[i] && holdsUp(items, bodies.length, from, i, reach)) take(i);
   }
   return bodies.flatMap((body, i) => (held[i] ? [] : [{ body, above: overGround(items[i], ground), pose: poses[i], riders: riders[i] }]));
 }
