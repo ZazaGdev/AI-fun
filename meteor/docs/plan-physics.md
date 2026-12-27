@@ -290,3 +290,45 @@ and their roofs come down sooner), and houses 4 and 1 have more over 5 cm at res
 - Boards of the far slope of house 14's tiled roof go up in an arc at about 1 s.
 - House 15 slumps more than it is pushed over, and a few boards stand upright in its heap at rest.
 - `clips.mjs` finds one part of 9 to 12 with nothing under it in the file's rounded places.
+
+### Chunk 1, fifth part (2026-12-27): point 1 of Part 1d is done (e13375b); points 2 to 5 are open
+
+**The format** (version 2, the layout is in `fall-file.js`): a part row is 2 words (id and host; count and first key), a
+block row 10 words in place of 23 (size to 1/256 m, colour to 1/512, paint to 1/1023, turn as one angle), keys as before.
+What rides a wall part has no keys until it comes off: `poseAt` works its pose out from the host's. **Chunk 2's card has
+to do the same.** `readFall` gives blocks the same fields as before.
+
+**The tolerance**: 1.5 cm and 1.5 degrees below 0.5 m/s, above 4 m/s 3.5 and 3.5 for solid parts and 6 and 6 for thin
+metal and the blocks. Not 6 for all: that took houses 9, 11, 12 at 1 s from 6.1 to 8.9 % over 5 cm. Slow samples are
+averaged over a window even on both sides (at most 0.25 s each), never further than 3 cm and 3 degrees from the sample; a
+body within 3 cm and 3 degrees of its rest (8 and 8 after 3 s) glides there. Riding alone costs the shares nothing.
+
+**Bytes a body** on the same run: the street 350 before, 212 after (houses 86, 87: 215; 118 to 120: 170; 30 to 33: 198).
+The town by these six groups, 15.6 keys a body: about 9.4 MB (by the street's mix alone 9.8).
+
+Over 5 / 15 / 40 cm in percent, parts and blocks, thin metal left out; before is the old keys on the same run.
+
+| houses | 1 s before | 1 s after | rest before and after | 2 s over 5 cm, before / after |
+|---|---|---|---|---|
+| 9, 11, 12 | 6.1 / 1.6 / 0.1 | 7.1 / 1.6 / 0.1 | 3.8 / 0.8 / 0.0 | 5.5 / 6.8 |
+| 13, 14 | 6.6 / 1.2 / 0.0 | 6.4 / 1.1 / 0.0 | 5.0 / 1.4 / 0.0 | 4.2 / 5.2 |
+| 15 | 4.2 / 0.0 / 0.0 | 4.2 / 0.0 / 0.0 | 0.7 / 0.2 / 0.0 | 7.6 / 9.3 |
+| 30 to 33 | 7.3 / 1.3 / 0.2 | 7.8 / 1.3 / 0.2 | 3.5 / 0.9 / 0.0 | 7.5 / 9.1 |
+| 86, 87 | 3.7 / 0.1 / 0.0 | 3.5 / 0.1 / 0.0 | 2.7 / 0.1 / 0.0 | 3.6 / 4.5 |
+| 118 to 120 | 1.4 / 0.0 / 0.0 | 1.4 / 0.0 / 0.0 | 0.1 / 0.0 / 0.0 | 2.7 / 4.5 |
+
+On the street every body rests within 1.6 mm (riders 3.8 mm) of the simulation and no rider jumps more than 1.5 cm when
+it comes off. The twelve pictures of houses 9, 11, 12 from the side cannot be told from those of before. On the way a
+part strays at most 10.9 cm and a rider, turning with its host, 19.5 cm.
+
+**The town, not simulated**: 90 houses, 46,311 bodies (10,699 blocks) in 34 groups. Bodies and houses of each, largest
+first: 3109 (38-41), 3038 (22-25), 2996 (59-65), 2941 (98-103), 2807 (42-45), 2777 (91-95, 97), 2762 (26-29),
+2326 (55-58), 2151 (34-37), 2094 (30-33), 2077 (9-12), 1982 (5-8), 1772 (66, 67, 69, 70), 1614 (73-75), 1405 (3, 4),
+1327 (13, 14), 1076 (76, 77), 1013 (71, 72), 889 (86, 87), 889 (118-120), 808 (104, 105), 627 (78), 625 (68), 546 (107),
+501 (15), 420 (123), 389 (1), 324 (18), 319 (117), 304 (47), 254 (121), 53 (124), 50 (126), 46 (125). At 12 s of one
+thread a simulated second of 3,449 bodies, 9 s of the town is about 24 minutes of one thread: in 3 processes about 10
+minutes, the longest group (38 to 41) 2 to 3 of them. Building the whole town takes 22 s and about 0.6 GB.
+
+**Open**: `--processes` (the bake is still one process, which would hold every way of the town at once), `clips.mjs` in
+processes with the line for groups in each other, `tests/town-fall.test.js`, the whole `vitest run` (only
+`fall-file.test.js` was run). The new test will meet the one part of 9 to 12 that has nothing under it in the file.
