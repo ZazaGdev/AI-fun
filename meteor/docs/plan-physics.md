@@ -445,3 +445,27 @@ Single groups go both ways, as any change moves every piece after it. The most w
 - The 2 hanging (13, 14) are a wall part and its window at a 15 cm step of the ground: the file's 2 mm rounding moves
   their lowest corner off it. `tests/town-fall.test.js` will name them.
 - The heaps of neighbour groups still go into each other (seventh part).
+
+### Chunk 1, ninth part (2026-12-27): the bake can do the town as one world; not run yet
+
+**Built.** The bake's groups reach 20 m (4 groups: one of 87 houses, houses 15, 117 and 121 alone); `clips.mjs` keeps
+10 m. `npm run bake` gives Node 8 GB of heap. A body that would leave the 64 m a key holds is stopped 63 m from home
+(less under wall parts with things far out, the least 54 m) and named at the end: stopping the run would lose all the
+work, and the physics could not be changed in its place. A long group prints a line per simulated second, also from a
+child. `tests/town-fall.test.js` has a test that no solid part rises over 10 m, and `hanging` given `slack` looks for
+the ground that far sideways too.
+
+**Cured.** `easeApart` asked the engine about every near pair in every round: it now keeps the answer while neither has
+moved, and asks only where the shapes can overlap by 2.5 cm (35 s to 11 s on 3,109 bodies, the same bytes). Keying
+looked up times from the end of the way and held a second copy of every way. Not cured: setting up the world of the
+town takes 1 to 1.7 minutes, much of it Node collecting garbage while the engine's memory grows.
+
+**Measured**, on a PC others use, where one run can take twice another:
+
+- Run, per body and simulated second: 4.5 ms at 3,109 bodies and 5.3 ms at 15,969 (first second, one after the other);
+  the town's first half second was 2.2 and 3.6 ms in two runs. No growth that stands out of the spread.
+- After the run, the town with ways of the old file at full length: easing 160 to 210 s, setting down 20 s, keys 30 to
+  45 s, 5.3 GB at most under the 8 GB limit.
+
+**Expected** for `npm run bake`: about 30 minutes, up to an hour when the PC is busy (run 17 to 25 minutes, setting up 1
+to 2, afterwards 4 to 5); about 6 GB in the long process and 7 GB in all.
