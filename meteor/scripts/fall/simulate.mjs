@@ -2,11 +2,11 @@ import { windAt } from '../../src/blast/blast.js';
 import { HIT } from '../../src/ground/height.js';
 import { LET_GO, pushOf } from './blast.mjs';
 import { dropHanging } from './hang.mjs';
-import { RAPIER, STILL, xyz, xyzw } from './overlap.mjs';
+import { RAPIER, STILL, nearPairs, shapeOf, xyz, xyzw } from './overlap.mjs';
 import { rotate } from './posed.mjs';
 import { rangeAt, worldBounds } from './scene.mjs';
 import { heldBy, supportOf } from './support.mjs';
-import { trimHome } from './trim.mjs';
+import { buried, trimHome } from './trim.mjs';
 
 export const HZ = 120;
 // A sample every second step, which is what the eye and the keys need.
@@ -30,6 +30,22 @@ function groundUnder(world, { x0, x1, z0, z1 }, ground) {
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) heights[i * (nz + 1) + j] = ground(x0 + ((x1 - x0) * i) / nx, z0 + ((z1 - z0) * j) / nz);
   const desc = RAPIER.ColliderDesc.heightfield(nz, nx, heights, { x: x1 - x0, y: 1, z: z1 - z0 }).setTranslation((x0 + x1) / 2, 0, (z0 + z1) / 2).setFriction(0.8);
   return world.createCollider(desc);
+}
+
+// Riders overlap much of what is round them at home, and are not cut as the bodies are.
+function ignoreAtHome(own, state, fixed, standing, statics, ignore) {
+  const items = own.map((body, i) => ({ at: body.at, hulls: body.hulls, colliders: state[i].colliders.slice(0, body.hulls.length), on: state[i] }))
+    .concat(fixed.map((rider) => ({ at: rider.body.at, hulls: rider.body.hulls, colliders: rider.colliders, on: rider.host, rides: true })))
+    .concat(standing.map((points, n) => ({ at: [0, 0, 0], hulls: [points], colliders: [statics[n]], on: null })))
+    .filter((item) => item.hulls.length)
+    .map((item) => ({ ...item, ...worldBounds(item.at, item.hulls), shapes: item.hulls.map(shapeOf), pos: xyz(item.at) }));
+  nearPairs(items, (i, j) => {
+    const a = items[i], b = items[j];
+    if (!(a.rides || b.rides) || a.on === b.on) return;
+    a.shapes.forEach((one, m) => b.shapes.forEach((two, n) => {
+      if (one.contactShape(a.pos, STILL, two, b.pos, STILL, 0)?.distance < -0.003) ignore(a.colliders[m].handle, b.colliders[n].handle);
+    }));
+  });
 }
 
 export function simulate(scene, { say = () => {} } = {}) {
@@ -79,6 +95,21 @@ export function simulate(scene, { say = () => {} } = {}) {
     for (const a of state[i].colliders) for (const b of others) ignore(a.handle, b.handle);
   }
   const hooks = { filterContactPair: (a, b) => (ignored.get(a)?.has(b) ? null : RAPIER.SolverFlags.COMPUTE_IMPULSE), filterIntersectionPair: () => true };
+  // What rides a wall part is part of it to the engine, or the wall part would carry it through whatever it meets.
+  const fixed = riders.map((body) => {
+    const host = state[number.get(body.host)];
+    const off = body.at.map((v, k) => v - body.host.at[k]);
+    buried(body, ground);
+    body.hulls = body.hulls.filter(shapeOf);
+    const colliders = body.hulls.map((points) => world.createCollider(RAPIER.ColliderDesc.convexHull(points).setTranslation(...off).setFriction(0.7).setRestitution(0.03).setMass(0), host.made));
+    host.colliders.push(...colliders);
+    return { body, host, off, colliders, loose: null, samples: [] };
+  });
+  ignoreAtHome(own, state, fixed, standing, statics, ignore);
+  const forget = (handle) => {
+    for (const other of ignored.get(handle) ?? []) ignored.get(other)?.delete(handle);
+    ignored.delete(handle);
+  };
   const apart = () => {
     for (const [a, others] of ignored) {
       const one = world.getCollider(a);
@@ -114,11 +145,6 @@ export function simulate(scene, { say = () => {} } = {}) {
     one.was = pushed ? push.speed : [0, 0, 0];
   };
 
-  const fixed = riders.map((body) => {
-    const host = state[number.get(body.host)];
-    return { body, host, off: body.at.map((v, k) => v - body.host.at[k]), loose: null, samples: [] };
-  });
-
   const settled = new Set();
   // A body made fixed on one that still moves would be left in the air when that one goes.
   const rests = (one) => one.colliders.some((mine) => {
@@ -134,6 +160,17 @@ export function simulate(scene, { say = () => {} } = {}) {
     });
     return under;
   });
+  // Squeezed by what will not give way and with nothing under it, friction alone would hold it up there for good.
+  const letThrough = (one) => {
+    for (const mine of one.colliders) {
+      const fixedOnes = [];
+      world.contactPairsWith(mine, (other) => {
+        const holder = other.parent();
+        if (!holder || settled.has(holder.handle)) fixedOnes.push(other.handle);
+      });
+      for (const other of fixedOnes) ignore(mine.handle, other);
+    }
+  };
   const freeze = (one) => {
     one.made.setBodyType(RAPIER.RigidBodyType.Fixed, false);
     settled.add(one.made.handle);
@@ -156,7 +193,15 @@ export function simulate(scene, { say = () => {} } = {}) {
   const detach = (rider, step) => {
     const pose = riding(rider);
     const { host, body } = rider;
+    host.colliders = host.colliders.filter((one) => !rider.colliders.includes(one));
+    // What it was let through while it rode it is let through still, or the two would burst apart now.
+    const passed = rider.colliders.map((one) => [...(ignored.get(one.handle) ?? [])]);
+    for (const one of rider.colliders) {
+      forget(one.handle);
+      world.removeCollider(one, false);
+    }
     const { made, colliders } = make(body, xyz(pose), xyzw(pose.slice(3)), RAPIER.RigidBodyDesc.dynamic);
+    passed.forEach((others, n) => { for (const other of others) ignore(colliders[n].handle, other); });
     const v = host.made.linvel();
     made.setLinvel(v, true);
     made.setAngvel(host.made.angvel(), true);
@@ -253,8 +298,7 @@ export function simulate(scene, { say = () => {} } = {}) {
       one.mark = { step, pose };
       if (!calm || !still) return;
       if (!rests(one)) {
-        // Squeezed by standing walls with nothing under it, friction alone would hold it up there for good.
-        if (calm > 1) for (const a of one.colliders) for (const b of statics) if (a.contactCollider(b, 0.01)) ignore(a.handle, b.handle);
+        if (calm > 1) letThrough(one);
         return;
       }
       // Made fixed and never put to sleep: the engine loses the ground under a sleeping body and lets it through.

@@ -96,7 +96,10 @@ export function dropHanging(scene, ways, { hz, every }) {
     const { items } = placed(scene, ways);
     const loose = new Set(list.flatMap((one) => [one.body, ...one.riders]).map((body) => number.get(body)));
     let moved = 0;
+    const carried = new Set(list.flatMap((one) => one.riders));
     for (const { body, pose, riders } of list) {
+      // It comes down with the thing it rides on, and would leave that if it were dropped on its own as well.
+      if (carried.has(body)) continue;
       const i = number.get(body);
       const fall = roomUnder(items, i, scene.ground, loose);
       loose.delete(i);
@@ -107,9 +110,7 @@ export function dropHanging(scene, ways, { hz, every }) {
         items[number.get(one)] = posed(one.real, last.slice(0, 3), last.slice(3));
         loose.delete(number.get(one));
       }
-      pose[1] -= fall;
-      moved++;
-    }
+      moved++;    }
     dropped += moved;
     if (!moved) break;
   }

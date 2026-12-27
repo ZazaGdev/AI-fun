@@ -87,7 +87,7 @@ export function trimHome(bodies, standing, ground) {
 }
 
 // What reaches into the ground at home is cut off at it; what lies all under it never moves.
-function buried(body, ground) {
+export function buried(body, ground) {
   const floor = (x, z) => ground(x, z) - 0.005;
   let above = false;
   const hulls = body.hulls.map((points) => {
