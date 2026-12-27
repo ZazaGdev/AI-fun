@@ -30,6 +30,9 @@ const TURNED = 1;
 // Parts that overlap at home are given this long to get clear of each other before they are solid to one another.
 const GRACE = 0.2;
 const DEEPER = 0.01;
+const THROUGH = 0.1;
+// Slow enough that nothing pops up out of the ground.
+const RISE = 0.04;
 
 function groundUnder(world, { x0, x1, z0, z1 }, ground) {
   const nx = Math.ceil((x1 - x0) / PITCH), nz = Math.ceil((z1 - z0) / PITCH);
@@ -53,6 +56,33 @@ function ignoreAtHome(own, state, fixed, standing, statics, ignore) {
       if (one.contactShape(a.pos, STILL, two, b.pos, STILL, 0)?.distance < -0.003) ignore(a.colliders[m].handle, b.colliders[n].handle);
     }));
   });
+}
+
+function depthUnder(one, riding, ground) {
+  const t = one.made.translation(), q = one.made.rotation();
+  const com = one.made.worldCom();
+  if (com.y - one.reach > ground(com.x, com.z) + 1) return 0;
+  const turn = [q.x, q.y, q.z, q.w];
+  let deep = 0;
+  const look = (hulls, off) => {
+    for (const points of hulls) {
+      for (let i = 0; i < points.length; i += 3) {
+        const [x, y, z] = rotate(turn, [points[i] + off[0], points[i + 1] + off[1], points[i + 2] + off[2]]);
+        deep = Math.max(deep, ground(t.x + x, t.z + z) - t.y - y);
+      }
+    }
+  };
+  look(one.body.hulls, [0, 0, 0]);
+  for (const rider of riding) look(rider.body.hulls, rider.off);
+  return deep;
+}
+
+function reachOf(hulls, off = [0, 0, 0]) {
+  let out = 0;
+  for (const points of hulls) {
+    for (let i = 0; i < points.length; i += 3) out = Math.max(out, Math.hypot(points[i] + off[0], points[i + 1] + off[1], points[i + 2] + off[2]));
+  }
+  return out;
 }
 
 export function simulate(scene, { say = () => {} } = {}) {
@@ -86,7 +116,7 @@ export function simulate(scene, { say = () => {} } = {}) {
     const { made, colliders } = make(body, xyz(body.at), STILL, RAPIER.RigidBodyDesc.fixed);
     const push = pushOf(body, scene.houses.get(body.house));
     const size = body.high.map((v, k) => v - body.low[k]).sort((p, q) => q - p);
-    return { body, made, colliders, push, gone: false, at: 0, samples: [], slow: 0, was: null, areaMass: body.mass / Math.max(0.05, size[0] * size[1]), area: size[0] * size[1] };
+    return { body, made, colliders, push, gone: false, at: 0, samples: [], slow: 0, was: null, areaMass: body.mass / Math.max(0.05, size[0] * size[1]), area: size[0] * size[1], riding: [], reach: reachOf(body.hulls) };
   });
   const number = new Map(own.map((body, i) => [body, i]));
   for (const one of state) {
@@ -122,7 +152,10 @@ export function simulate(scene, { say = () => {} } = {}) {
     body.hulls = body.hulls.filter(shapeOf);
     const colliders = body.hulls.map((points) => world.createCollider(RAPIER.ColliderDesc.convexHull(points).setTranslation(...off).setFriction(0.7).setRestitution(0.03).setMass(0), host.made));
     host.colliders.push(...colliders);
-    return { body, host, off, colliders, loose: null, samples: [] };
+    const rider = { body, host, off, colliders, loose: null, samples: [] };
+    host.riding.push(rider);
+    host.reach = Math.max(host.reach, reachOf(body.hulls, off));
+    return rider;
   });
   ignoreAtHome(own, state, fixed, standing, statics, ignore);
   const forget = (handle) => {
@@ -216,6 +249,7 @@ export function simulate(scene, { say = () => {} } = {}) {
     const pose = riding(rider);
     const { host, body } = rider;
     host.colliders = host.colliders.filter((one) => !rider.colliders.includes(one));
+    host.riding = host.riding.filter((one) => one !== rider);
     // What it was let through while it rode it is let through still, or the two would burst apart now.
     const passed = rider.colliders.map((one) => [...(ignored.get(one.handle)?.keys() ?? [])]);
     for (const one of rider.colliders) {
@@ -234,7 +268,7 @@ export function simulate(scene, { say = () => {} } = {}) {
     for (const j of [i, ...neighbours[i]]) for (const a of colliders) for (const b of state[j].colliders) ignore(a.handle, b.handle);
     // A thing that starts inside a stump would stay wedged in it.
     for (const a of colliders) for (const b of statics) if (a.contactCollider(b, 0)?.distance < -0.01) ignore(a.handle, b.handle);
-    rider.loose = { body, made, colliders, at: step, samples: rider.samples, slow: 0, was: [v.x, v.y, v.z] };
+    rider.loose = { body, made, colliders, riding: [], reach: reachOf(body.hulls), at: step, samples: rider.samples, slow: 0, was: [v.x, v.y, v.z] };
   };
 
   const fronts = own.map((b) => b.front);
@@ -297,6 +331,13 @@ export function simulate(scene, { say = () => {} } = {}) {
         made.setTranslation({ x: t.x, y: t.y + sunk + 0.02, z: t.z }, true);
         made.setLinvel({ x: u.x * 0.6, y: Math.max(0, u.y), z: u.z * 0.6 }, true);
         lifted++;
+      }
+      // Its middle can be above ground while the end of a long or flat thing has gone through it.
+      const deep = step % 4 === 0 ? depthUnder(one, one.riding, ground) : 0;
+      if (deep > THROUGH) {
+        const t = made.translation(), u = made.linvel();
+        made.setTranslation({ x: t.x, y: t.y + Math.min(RISE, deep - THROUGH / 2), z: t.z }, true);
+        made.setLinvel({ x: u.x * 0.6, y: Math.max(0, u.y), z: u.z * 0.6 }, true);
       }
       const v = made.linvel();
       let speed = Math.hypot(v.x, v.y, v.z);

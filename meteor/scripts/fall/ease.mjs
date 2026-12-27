@@ -1,6 +1,6 @@
 // The engine leaves parts squeezed into each other at the bottom of a pile, under weights it cannot hold apart, so once
 // the run is over they are moved apart by their real shapes, gently enough to read as the heap settling.
-import { lastPose, ridesOn } from './hang.mjs';
+import { hanging, lastPose, ridesOn } from './hang.mjs';
 import { deepest, nearPairs, xyz } from './overlap.mjs';
 import { overGround, posed, standingPosed } from './posed.mjs';
 
@@ -11,8 +11,12 @@ const STEP = 0.1;
 const FARTHEST = 0.3;
 const SLIDE = 0.5;
 const STIRRED = 0.05;
+const ROUND = 0.03;
 // Gives way to what it lies against, as thin metal would bend.
 const THIN = new Set(['pipe', 'railing', 'cable', 'trim', 'fittings']);
+
+const touching = (a, b) => [0, 1, 2].every((k) => a.low[k] <= b.high[k] + ROUND && b.low[k] <= a.high[k] + ROUND)
+  && a.shapes.some((one) => b.shapes.some((two) => one.contactShape(a.pos, a.rot, two, b.pos, b.rot, ROUND)));
 
 export function easeApart(scene, ways, { hz, every }) {
   const { bodies, standing, ground } = scene;
@@ -76,6 +80,21 @@ export function easeApart(scene, ways, { hz, every }) {
       }
     });
     if (!worst) break;
+  }
+
+  // A heap eased apart must still hold itself up: round whatever this left with nothing under it, nothing is moved.
+  const before = new Set(hanging(scene, ways).map((one) => one.body));
+  const asRun = bodies.map((body, i) => posed(body.real, poses[i].slice(0, 3), poses[i].slice(3)));
+  for (let round = 0; round < 8; round++) {
+    const made = new Map(bodies.map((body, i) => [body, [0, ...poses[i].slice(0, 3).map((v, k) => v + delta[unit[i]][k]), ...poses[i].slice(3)]]));
+    const left = hanging(scene, made).filter((one) => !before.has(one.body));
+    if (!left.length) break;
+    for (const { body } of left) {
+      const me = asRun[number.get(body)];
+      asRun.forEach((other, j) => {
+        if (touching(me, other)) delta[unit[j]].fill(0);
+      });
+    }
   }
 
   let eased = 0;

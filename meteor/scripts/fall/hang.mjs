@@ -40,11 +40,13 @@ export function hanging(scene, ways) {
     if (i >= bodies.length && j >= bodies.length) return;
     const a = items[i], b = items[j];
     let under = false, over = false;
+    // It may sit a little into the top of a stump, where the shortest way out is sideways and reads as a lean.
+    const seated = j >= bodies.length && b.high[1] < (a.low[1] + a.high[1]) / 2;
     for (const one of a.shapes) {
       for (const two of b.shapes) {
         const contact = one.contactShape(a.pos, a.rot, two, b.pos, b.rot, REACH);
         if (!contact || contact.distance > REACH) continue;
-        under ||= contact.normal1.y < -UPWARD;
+        under ||= seated || contact.normal1.y < -UPWARD;
         over ||= contact.normal1.y > UPWARD;
       }
     }
@@ -101,7 +103,8 @@ export function dropHanging(scene, ways, { hz, every }) {
       // It comes down with the thing it rides on, and would leave that if it were dropped on its own as well.
       if (carried.has(body)) continue;
       const i = number.get(body);
-      const fall = roomUnder(items, i, scene.ground, loose);
+      // What rides on it may be the lower of the two, and would be driven into the ground.
+      const fall = Math.min(...[body, ...riders].map((one) => roomUnder(items, number.get(one), scene.ground, loose)));
       loose.delete(i);
       if (fall < 0.01) continue;
       for (const one of [body, ...riders]) {
