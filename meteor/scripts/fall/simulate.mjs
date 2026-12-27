@@ -79,6 +79,13 @@ function depthUnder(one, riding, ground) {
   };
   look(one.body.hulls, [0, 0, 0]);
   for (const rider of riding) look(rider.body.hulls, rider.off);
+  // The corners cut off at home are not in the engine's shape, and go in unfelt once the thing tilts.
+  const { corners, deepest } = one.body.cut;
+  for (let i = 0; i < corners.length; i += 3) {
+    const [x, y, z] = rotate(turn, [corners[i], corners[i + 1], corners[i + 2]]);
+    const over = ground(t.x + x, t.z + z) - t.y - y - deepest;
+    if (over > 0) deep = Math.max(deep, over + THROUGH / 2);
+  }
   return deep;
 }
 

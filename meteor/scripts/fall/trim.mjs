@@ -5,6 +5,8 @@ import { STILL, deepest, nearPairs, shapeOf, xyz } from './overlap.mjs';
 
 const SHALLOW = 0.08;
 const LEAST = 0.003;
+// A corner cut off this far under the ground can come out of a tilted part deeper than any corner was at home.
+const WATCHED = 0.3;
 
 function rimOf(inside, outside, [nx, ny, nz]) {
   const side = Math.abs(nx) < 0.9 ? [0, nz, -ny] : [-nz, 0, nx];
@@ -101,12 +103,18 @@ export function trimHome(bodies, standing, ground) {
 export function buried(body, ground) {
   const floor = (x, z) => ground(x, z) - 0.005;
   let above = false;
+  const corners = [];
+  let deepest = 0;
   const hulls = body.hulls.map((points) => {
     const out = Float32Array.from(points);
     let kept = false;
     for (let i = 0; i < out.length; i += 3) {
       const least = floor(out[i] + body.at[0], out[i + 2] + body.at[2]) - body.at[1];
       if (out[i + 1] >= least + 0.03) kept = true;
+      if (least - out[i + 1] > WATCHED) {
+        corners.push(out[i], out[i + 1], out[i + 2]);
+        deepest = Math.max(deepest, least - out[i + 1]);
+      }
       out[i + 1] = Math.max(out[i + 1], least);
     }
     above ||= kept;
@@ -114,4 +122,5 @@ export function buried(body, ground) {
   }).filter(Boolean);
   body.hulls = hulls;
   body.sunk = !above;
+  body.cut = { corners, deepest };
 }
