@@ -6,7 +6,8 @@ session logs or your setup, and shows it back to you in a form you can read at a
 glance. Every project comes two ways: a Claude Code skill you install once, and a
 single prompt you paste into Claude Code without installing anything. They run
 locally, use only Python's standard library, and keep your data on your machine.
-Each project has its own folder and its own README.
+Each project has its own folder and its own README. The one exception is exploded-pc:
+a live 3D scene with a prompt only, and it needs Node.js.
 
 ## Projects
 
@@ -16,6 +17,7 @@ Each project has its own folder and its own README.
 | [setup-map](setup-map/) | Your whole Claude Code setup as an interactive 3D map: skills, plugins, agents, MCP servers, hooks, rules and memory, plus which projects have a setup of their own. A skill and a paste-in prompt. |
 | [disk-cleanup](disk-cleanup/) | What could be cleaned up on a Windows drive or folder, grouped by kind with sizes and how safe each group is. It removes nothing unless you ask, and then only to the Recycle Bin. A skill and a paste-in prompt. |
 | [review-cycle](review-cycle/) | A code review cycle you can copy: four read-only review agents, a staged build skill, a paste-in prompt, a whole-codebase audit prompt and a review-criteria template. |
+| [exploded-pc](exploded-pc/) | A real PC as a live 3D scene that comes apart in the air and goes back together ([see it live](https://zazagdev.github.io/AI-fun/exploded-pc/)), and a paste-in prompt that builds the same scene of your own PC from photos or part names. |
 
 ## Adding a project
 

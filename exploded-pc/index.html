@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exploded PC</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/ui/bar.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070a; }
+  canvas { display: block; }
+  #message { position: fixed; inset: 45% 0 auto; margin: 0; text-align: center; color: #9aa3b8; font: 15px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<p id="message">Loading</p>
+<svg id="labels"></svg>
+<div id="bar" hidden>
+  <input id="share" type="range" min="0" max="1" step="0.001" value="0" aria-label="Take apart">
+  <button id="play" type="button" title="Space">Play</button>
+  <span id="views"></span>
+  <button id="names" type="button" title="L" aria-pressed="true">Labels</button>
+  <button id="hide" type="button" title="H or a tap brings it back">Hide</button>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
