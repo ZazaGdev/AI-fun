@@ -1,4 +1,5 @@
 import { PCFShadowMap, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
+import { DynamicLighting } from 'three/addons/lighting/DynamicLighting.js';
 import { assemble } from './build/assemble.js';
 import { createOrbit } from './camera/orbit.js';
 import { KEYS, viewAt } from './camera/views.js';
@@ -26,6 +27,8 @@ async function start() {
     throw new Error('This page needs WebGPU: open it in a current Chrome or Edge with hardware acceleration switched on.');
   }
   const renderer = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
+  // One loop over the lights: written out light by light each shader is several times as long to compile.
+  renderer.lighting = new DynamicLighting({ maxPointLights: 32 });
   await renderer.init();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
@@ -56,6 +59,7 @@ async function start() {
   let paused = false;
   let byHand = false;
   let last = null;
+  let shown = false;
 
   const look = (spot) => {
     camera.up.set(...(spot.up ?? [0, 1, 0]));
@@ -147,6 +151,10 @@ async function start() {
     bar.update(share, running);
     labels.update(share);
     picture.render(clock);
+    if (!shown) {
+      shown = true;
+      renderer.backend.device.queue.onSubmittedWorkDone().then(() => { message.textContent = ''; });
+    }
   };
   renderer.setAnimationLoop((now) => {
     const seconds = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
@@ -217,7 +225,6 @@ async function start() {
       return (count * 1000) / (performance.now() - from);
     },
   };
-  message.textContent = '';
 }
 
 start().catch((error) => {

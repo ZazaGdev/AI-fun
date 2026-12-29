@@ -1,6 +1,6 @@
 import { AgXToneMapping, HalfFloatType, NoToneMapping, RenderPipeline, RGFormat, UnsignedByteType } from 'three/webgpu';
 import {
-  Fn, builtinAOContext, float, fract, luminance, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenCoordinate, screenUV, sin, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
+  Fn, builtinAOContext, float, fract, luminance, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -29,7 +29,8 @@ export function createPicture(renderer, scene, camera) {
   shade.useTemporalFiltering = true;
 
   const main = pass(scene, camera, { type: HalfFloatType });
-  main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r);
+  // The bare texture: the shade's own node in here would be built again, with a shader of its own, for every material.
+  main.contextNode = builtinAOContext(texture(shade.getTextureNode().value).sample(screenUV).r);
 
   // Motion and depth come from the first pass: it has no glass to smear them, and in a second pass the instanced
   // copies would already count as standing still.
@@ -39,6 +40,8 @@ export function createPicture(renderer, scene, camera) {
   const lit = smooth.rgb.max(0);
   const glow = bloom(vec4(lit, 1), 0.6, 0.85, 0.8);
   const graded = Fn(() => {
+    // Read first and not used, because three draws the passes in the order they are met and the main one needs the shade.
+    shade.getTextureNode().sample(screenUV).r.toVar();
     const all = lit.add(glow.rgb).toVar();
     const shown = renderOutput(vec4(all.mul(EXPOSURE), 1), AgXToneMapping, renderer.outputColorSpace).rgb.toVar();
     const l = luminance(shown).toVar();

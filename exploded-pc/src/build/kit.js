@@ -99,7 +99,11 @@ const plain = (geometry) => {
 function painted(geometry, [hex, rough, metal]) {
   const count = geometry.getAttribute('position').count;
   const colour = new Color(hex).toArray();
-  const spread = (values) => new BufferAttribute(Float32Array.from({ length: count * values.length }, (_, i) => values[i % values.length]), values.length);
+  const spread = (values) => {
+    const all = new Float32Array(count * values.length);
+    for (let i = 0; i < all.length; i++) all[i] = values[i % values.length];
+    return new BufferAttribute(all, values.length);
+  };
   geometry.setAttribute('paint', spread(colour));
   geometry.setAttribute('surface', spread([rough, metal]));
   return geometry;

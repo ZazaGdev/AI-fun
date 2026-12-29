@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, DoubleSide, MeshBasicNodeMaterial, MeshLambertNodeMaterial,MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
+import { AdditiveBlending, Color, DoubleSide, MeshBasicNodeMaterial, MeshLambertNodeMaterial,MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu';
 import { attribute, color, float, lights, mix, mx_noise_float, normalView, positionGeometry, positionViewDirection, reflectVector, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { holeTexture } from '../build/kit.js';
 import { createBoardFace } from './boardface.js';
@@ -11,6 +11,9 @@ export const loose = uniform(0);
 
 // Small things cast no shadow: it would cost a draw each and never be seen.
 const SMALL = { cast: false };
+
+// As uniforms, so that looks which differ only in their numbers share one shader.
+const three = (values) => uniform(new Vector3(...values));
 
 // A little unevenness in the lacquer: a perfectly even black reads as plastic toy.
 const grain = (rough, spread, size = 0.8) => float(rough).add(mx_noise_float(positionGeometry.mul(size)).mul(spread));
@@ -51,9 +54,9 @@ function iridescent() {
 
 function brushed(hex, rough, stretch, more = {}) {
   const material = new MeshStandardNodeMaterial({ color: hex, metalness: 0.9 });
-  const streak = mx_noise_float(positionGeometry.mul(vec3(...stretch)));
-  material.roughnessNode = float(rough).add(streak.mul(0.12));
-  material.colorNode = vec3(...new Color(hex).toArray()).mul(streak.mul(0.22).add(1));
+  const streak = mx_noise_float(positionGeometry.mul(three(stretch)));
+  material.roughnessNode = uniform(rough).add(streak.mul(0.12));
+  material.colorNode = three(new Color(hex).toArray()).mul(streak.mul(0.22).add(1));
   material.userData = more;
   return material;
 }
@@ -62,14 +65,14 @@ function brushed(hex, rough, stretch, more = {}) {
 function line(colour, pale, strength, core) {
   const material = new MeshBasicNodeMaterial({ side: DoubleSide });
   const middle = uv().y.mul(2).sub(1).pow(2).oneMinus().max(0);
-  material.colorNode = mix(vec3(...colour).mul(strength), vec3(...pale).mul(core), middle.pow(4));
+  material.colorNode = mix(three(colour).mul(uniform(strength)), three(pale).mul(uniform(core)), middle.pow(4));
   material.userData = { cast: false, receive: false };
   return material;
 }
 
 function glow(colour, strength, more = {}) {
   const material = new MeshBasicNodeMaterial({ side: DoubleSide, ...more });
-  material.colorNode = vec3(...colour).mul(strength);
+  material.colorNode = three(colour).mul(uniform(strength));
   material.userData = { cast: false, receive: false };
   return material;
 }
@@ -84,8 +87,8 @@ function blade() {
 // Real holes where the eye is near, see holeTexture for the far.
 function holed(hex, rough, map) {
   const material = new MeshStandardNodeMaterial({ metalness: 0.45, roughness: rough, side: DoubleSide });
-  const sample = texture(map, uv().mul(vec2(map.repeat.x, map.repeat.y)));
-  material.colorNode = vec3(...new Color(hex).toArray()).mul(sample.r);
+  const sample = texture(map, uv().mul(uniform(map.repeat)));
+  material.colorNode = three(new Color(hex).toArray()).mul(sample.r);
   material.opacityNode = sample.a;
   material.alphaTest = 0.45;
   return material;
