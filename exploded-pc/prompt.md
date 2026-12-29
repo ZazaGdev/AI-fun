@@ -91,8 +91,8 @@ Rules:
   tower come apart into fans, fin stack with pipes, base and bracket. The view called "block" then shows the cooler,
   and so does that moment of the run.
 - A thin ring made with extrude() needs walls thicker than twice its bevel, or its hole silently closes.
-- TALL in paths.js spreads the parts up and down for phones and upright videos, and TALL_KEYS in run.js and TALL_APART
-  in views.js aim the camera there. Fit them to my parts too and check with npm run look -- ../stills/tall --portrait.
+- For phones and upright videos TALL in paths.js spreads the parts up and down, and TALL_KEYS in run.js, TALL_CLOSED and
+  TALL_APART in views.js aim the camera. Fit them to my parts too: npm run look -- ../stills/tall --portrait.
 - In the opened picture every part is seen from the main eye, gaps are even, nothing is cut off by the frame.
   A smaller case needs shorter ways; then bring the cameras of the views and the run nearer by the same share.
 - Maker and model names in plain type only. Do not copy logos or artwork.

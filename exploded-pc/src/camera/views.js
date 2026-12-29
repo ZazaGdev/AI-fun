@@ -17,12 +17,15 @@ const fixed = (at, turn, rise, away, fov) => () => eye(at, turn, rise, away, fov
 
 const CLOSED = [0, -0.16, 0, 42, 11, 15.2, 26];
 const APART = [-0.6, 0.15, 1.9, 47, 15, 29.5, 28];
+// From the wide picture's angle, but further off, the top edge throws the rim lamp straight into the eye.
+export const TALL_CLOSED = [46, 8];
 const TALL_APART = [0, -0.35, 1.5, 70, 10, 22.5, 28];
 const apart = () => (layout.tall ? TALL_APART : APART);
 // The page opens on this view and the slider is used from it, so it has to give the parts room as they leave.
 const giving = (share) => {
   const k = smooth(0.01, 0.24, share);
-  const [x, y, z, turn, rise, away, fov] = CLOSED.map((v, i) => v + (apart()[i] - v) * k);
+  const home = layout.tall ? [...CLOSED.slice(0, 3), ...TALL_CLOSED, ...CLOSED.slice(5)] : CLOSED;
+  const [x, y, z, turn, rise, away, fov] = home.map((v, i) => v + (apart()[i] - v) * k);
   return eye([x, y, z], turn, rise, away, fov);
 };
 

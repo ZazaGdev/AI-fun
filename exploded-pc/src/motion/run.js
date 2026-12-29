@@ -1,4 +1,4 @@
-import { eye, framed, SNUG } from '../camera/views.js';
+import { eye, framed, SNUG, TALL_CLOSED } from '../camera/views.js';
 import { partOf } from '../build/parts.js';
 import { TALL } from './paths.js';
 import { clamp, isTall, offsetOf, smooth } from './apart.js';
@@ -35,12 +35,16 @@ const KEYS = [
   [RUN_SECONDS, [0, -0.16, 0], 42, 11, 15.2, SNUG],
 ];
 const beside = ([x, y, z], id) => [x, y, z].map((v, k) => v + TALL.by[id][k] / 100);
+// Card and pump hang further from each other here, so the way between them gets more time, or it is a whip.
+const LATER = { 11.8: 11.6, 12.4: 12, 13.5: 14, 14.4: 14.7 };
 const TALL_KEYS = KEYS.map(([t, at, ...rest]) => {
+  if (t === 3) return [t, at, 47, 8, 14.4, SNUG];
+  if (t < 3 || t >= 19) return [t, at, ...TALL_CLOSED, 15.2, SNUG];
   if (t === 6.5) return [t, [0.2, 0.4, 1.2], 58, 12, 22, 1.05];
   if (t === 10) return [t, [0, -0.35, 1.5], 70, 10, 23, 1.05];
   if (t === 16.6) return [t, [0.1, 0, 1.4], 58, 12, 22.5, 1.05];
-  if (t > 11 && t < 13) return [t, beside(at, 'graphics-card'), ...rest];
-  if (t > 13 && t < 15) return [t, beside(at, 'cooler'), ...rest];
+  if (t > 11 && t < 13) return [LATER[t], beside(at, 'graphics-card'), ...rest];
+  if (t > 13 && t < 15) return [LATER[t], beside(at, 'cooler'), ...rest];
   return [t, at, ...rest];
 });
 function curveOf(keys) {
